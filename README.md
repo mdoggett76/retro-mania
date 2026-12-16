@@ -8,7 +8,7 @@ Built with C# on .NET 10 and Avalonia 12. Installs and updates itself from GitHu
 
 ## Status
 
-Phase 0 (foundations): the Neon Arcade main window with sample data, an installer, and background auto-update.
+Phase 0 (foundations) complete: the Neon Arcade main window with sample data, a one-click installer, and background auto-update from GitHub Releases. Next: Phase 1, the library and RetroArch.
 
 ## Build and run
 
