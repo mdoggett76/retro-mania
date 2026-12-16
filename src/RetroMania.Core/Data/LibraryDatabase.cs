@@ -27,7 +27,8 @@ public sealed record GameQuery(
     string? Search = null,
     int Offset = 0,
     int Limit = 200,
-    GameSort Sort = GameSort.Name);
+    GameSort Sort = GameSort.Name,
+    IReadOnlyList<long>? CategoryIds = null);
 
 /// <summary>The SQLite catalogue (library.db). Safe to call from any thread; each call opens a pooled connection.</summary>
 public sealed class LibraryDatabase
@@ -54,6 +55,10 @@ public sealed class LibraryDatabase
     }
 
     public string DatabasePath { get; }
+
+    private const string GameSelect =
+        "g.*, (SELECT f.RootId FROM GameFile f WHERE f.GameId = g.Id ORDER BY f.Id LIMIT 1) AS PrimaryRootId, " +
+        "(SELECT m.Thumb FROM Media m WHERE m.GameId = g.Id AND m.Type = 'boxfront') AS BoxThumb";
 
     private SqliteConnection Open()
     {
@@ -166,7 +171,7 @@ public sealed class LibraryDatabase
         };
         return c.Query<GameRecord>(
             $"""
-            SELECT g.*, (SELECT f.RootId FROM GameFile f WHERE f.GameId = g.Id ORDER BY f.Id LIMIT 1) AS PrimaryRootId
+            SELECT {GameSelect}
             FROM Game g {where}
             ORDER BY {order}
             LIMIT @limit OFFSET @offset
@@ -186,6 +191,14 @@ public sealed class LibraryDatabase
             clauses.Add("g.IsFavourite = 1");
         if (q.Section == LibrarySection.RecentlyPlayed)
             clauses.Add("g.LastPlayed IS NOT NULL");
+        if (q.CategoryIds is { Count: > 0 } cats)
+        {
+            for (var i = 0; i < cats.Count; i++)
+            {
+                clauses.Add($"g.Id IN (SELECT GameId FROM GameCategory WHERE CategoryId = @cat{i} AND IsHidden = 0)");
+                args.Add($"cat{i}", cats[i]);
+            }
+        }
         if (ToFtsQuery(q.Search) is { } fts)
         {
             clauses.Add("g.Id IN (SELECT rowid FROM GameSearch WHERE GameSearch MATCH @fts)");
@@ -217,14 +230,14 @@ public sealed class LibraryDatabase
     {
         using var c = Open();
         return c.QuerySingleOrDefault<GameRecord>(
-            "SELECT g.*, (SELECT f.RootId FROM GameFile f WHERE f.GameId = g.Id ORDER BY f.Id LIMIT 1) AS PrimaryRootId FROM Game g WHERE g.LastPlayed IS NOT NULL ORDER BY g.LastPlayed DESC LIMIT 1");
+            $"SELECT {GameSelect} FROM Game g WHERE g.LastPlayed IS NOT NULL ORDER BY g.LastPlayed DESC LIMIT 1");
     }
 
     public GameRecord? GetGame(long id)
     {
         using var c = Open();
         return c.QuerySingleOrDefault<GameRecord>(
-            "SELECT g.*, (SELECT f.RootId FROM GameFile f WHERE f.GameId = g.Id ORDER BY f.Id LIMIT 1) AS PrimaryRootId FROM Game g WHERE g.Id = @id",
+            $"SELECT {GameSelect} FROM Game g WHERE g.Id = @id",
             new { id });
     }
 
@@ -266,11 +279,12 @@ public sealed class LibraryDatabase
             game.Id = c.ExecuteScalar<long>(
                 """
                 INSERT INTO Game (PlatformId, Title, SortTitle, Region, Tags, Year, Publisher, Developer, Genre, Players,
-                                  Description, Serial, AddedAt, Emulator, Core)
+                                  Description, Serial, AddedAt, Emulator, Core, DbName)
                 VALUES (@PlatformId, @Title, @SortTitle, @Region, @Tags, @Year, @Publisher, @Developer, @Genre, @Players,
-                        @Description, @Serial, @AddedAt, @Emulator, @Core);
+                        @Description, @Serial, @AddedAt, @Emulator, @Core, @DbName);
                 SELECT last_insert_rowid();
                 """, game, tx);
+            RebuildAutoCategories(c, tx, game);
             foreach (var f in files)
             {
                 f.GameId = game.Id;
@@ -302,6 +316,194 @@ public sealed class LibraryDatabase
         c.Execute("UPDATE Game SET PlayCount = PlayCount + 1, PlaySeconds = PlaySeconds + @seconds, LastPlayed = @started WHERE Id = @gameId",
             new { gameId, seconds, started }, tx);
         tx.Commit();
+    }
+
+    // ---------- Metadata and artwork ----------
+
+    /// <summary>Games still waiting for artwork and info: recently played and favourites first.</summary>
+    public IReadOnlyList<GameRecord> GetMetadataQueue(int limit, IReadOnlyCollection<long>? skip = null)
+    {
+        using var c = Open();
+        var list = c.Query<GameRecord>(
+            $"""
+            SELECT {GameSelect} FROM Game g WHERE g.MetaState = 0
+            ORDER BY g.LastPlayed IS NULL, g.LastPlayed DESC, g.IsFavourite DESC, g.SortTitle
+            LIMIT @limit
+            """, new { limit = limit + (skip?.Count ?? 0) }).AsList();
+        if (skip is { Count: > 0 })
+            list.RemoveAll(g => skip.Contains(g.Id));
+        return list.Count > limit ? list.GetRange(0, limit) : list;
+    }
+
+    public (int Pending, int Done, int NotFound) GetMetadataCounts()
+    {
+        using var c = Open();
+        var rows = c.Query<(long State, long Count)>("SELECT MetaState, COUNT(*) FROM Game GROUP BY MetaState").ToList();
+        int Of(int state) => (int)rows.Where(r => r.State == state).Sum(r => r.Count);
+        return (Of(MetadataState.Pending), Of(MetadataState.Done), Of(MetadataState.NotFound));
+    }
+
+    public IReadOnlyList<MediaRecord> GetMedia(long gameId)
+    {
+        using var c = Open();
+        return c.Query<MediaRecord>("SELECT * FROM Media WHERE GameId = @gameId", new { gameId }).AsList();
+    }
+
+    /// <summary>Saves fetched info and artwork for one game, and rebuilds its automatic categories.</summary>
+    public void SaveMetadata(GameRecord game, IReadOnlyList<MediaRecord> media)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        game.MetaUpdatedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        c.Execute(
+            """
+            UPDATE Game SET Year = @Year, Publisher = @Publisher, Developer = @Developer, Genre = @Genre, Players = @Players,
+                Description = @Description, Series = @Series, Rating = @Rating, DbName = @DbName, MetaState = @MetaState,
+                MetaUpdatedAt = @MetaUpdatedAt, IgdbId = @IgdbId, ScreenScraperId = @ScreenScraperId
+            WHERE Id = @Id
+            """, game, tx);
+        foreach (var m in media)
+        {
+            m.GameId = game.Id;
+            c.Execute(
+                """
+                INSERT INTO Media (GameId, Type, File, Thumb, Source, Width, Height)
+                VALUES (@GameId, @Type, @File, @Thumb, @Source, @Width, @Height)
+                ON CONFLICT (GameId, Type) DO UPDATE SET File = excluded.File, Thumb = excluded.Thumb,
+                    Source = excluded.Source, Width = excluded.Width, Height = excluded.Height
+                """, m, tx);
+        }
+        RebuildAutoCategories(c, tx, game);
+        tx.Commit();
+    }
+
+    /// <summary>Queues games for another metadata pass: one game, or every game nothing was found for.</summary>
+    public int ResetMetadata(long? gameId = null)
+    {
+        using var c = Open();
+        return gameId is { } id
+            ? c.Execute("UPDATE Game SET MetaState = 0 WHERE Id = @id", new { id })
+            : c.Execute("UPDATE Game SET MetaState = 0 WHERE MetaState = 2");
+    }
+
+    // ---------- Categories ----------
+
+    public IReadOnlyList<CategoryRecord> GetCategories(string kind, string? platformId = null)
+    {
+        using var c = Open();
+        return c.Query<CategoryRecord>(
+            """
+            SELECT cat.Id, cat.Kind, cat.Name, COUNT(*) AS Games
+            FROM Category cat
+            JOIN GameCategory gc ON gc.CategoryId = cat.Id AND gc.IsHidden = 0
+            JOIN Game g ON g.Id = gc.GameId
+            WHERE cat.Kind = @kind AND (@platformId IS NULL OR g.PlatformId = @platformId)
+            GROUP BY cat.Id
+            ORDER BY cat.Name
+            """, new { kind, platformId }).AsList();
+    }
+
+    public IReadOnlyList<CategoryRecord> GetGameCategories(long gameId)
+    {
+        using var c = Open();
+        return c.Query<CategoryRecord>(
+            """
+            SELECT cat.Id, cat.Kind, cat.Name, gc.IsUser FROM GameCategory gc JOIN Category cat ON cat.Id = gc.CategoryId
+            WHERE gc.GameId = @gameId AND gc.IsHidden = 0
+            ORDER BY CASE cat.Kind WHEN 'genre' THEN 0 WHEN 'series' THEN 1 WHEN 'tag' THEN 2 WHEN 'players' THEN 3 ELSE 4 END, cat.Name
+            """, new { gameId }).AsList();
+    }
+
+    /// <summary>Adds a category the user typed. It survives later metadata refreshes.</summary>
+    public void AddUserCategory(long gameId, string kind, string name)
+    {
+        name = name.Trim();
+        if (name.Length == 0)
+            return;
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        var id = EnsureCategory(c, tx, kind, name);
+        c.Execute(
+            """
+            INSERT INTO GameCategory (GameId, CategoryId, IsUser, IsHidden) VALUES (@gameId, @id, 1, 0)
+            ON CONFLICT (GameId, CategoryId) DO UPDATE SET IsUser = 1, IsHidden = 0
+            """, new { gameId, id }, tx);
+        tx.Commit();
+    }
+
+    /// <summary>Removes a category from a game. Automatic ones are hidden so a refresh doesn't bring them back.</summary>
+    public void RemoveCategory(long gameId, long categoryId)
+    {
+        using var c = Open();
+        c.Execute(
+            """
+            DELETE FROM GameCategory WHERE GameId = @gameId AND CategoryId = @categoryId AND IsUser = 1;
+            UPDATE GameCategory SET IsHidden = 1 WHERE GameId = @gameId AND CategoryId = @categoryId;
+            """, new { gameId, categoryId });
+    }
+
+    /// <summary>Builds categories for games imported before categories existed. Runs once.</summary>
+    public void EnsureCategoriesBuilt()
+    {
+        const string key = "categories.built";
+        if (GetSetting(key) == "1")
+            return;
+        using (var c = Open())
+        {
+            using var tx = c.BeginTransaction();
+            foreach (var g in c.Query<GameRecord>("SELECT * FROM Game", transaction: tx).AsList())
+                RebuildAutoCategories(c, tx, g);
+            tx.Commit();
+        }
+        SetSetting(key, "1");
+    }
+
+    /// <summary>The automatic categories for a game: genres, series, decade and player count.</summary>
+    public static IEnumerable<(string Kind, string Name)> AutoCategories(GameRecord g)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var genre in SplitList(g.Genre))
+        {
+            if (seen.Add(genre))
+                yield return (CategoryKind.Genre, genre);
+        }
+        if (!string.IsNullOrWhiteSpace(g.Series))
+            yield return (CategoryKind.Series, g.Series.Trim());
+        if (g.Year is >= 1970 and <= 2100)
+            yield return (CategoryKind.Decade, $"{g.Year / 10 * 10}s");
+        switch (g.Players)
+        {
+            case 1:
+                yield return (CategoryKind.Players, "Single player");
+                break;
+            case >= 2:
+                yield return (CategoryKind.Players, "2+ players");
+                if (g.Players >= 4)
+                    yield return (CategoryKind.Players, "4+ players");
+                break;
+        }
+    }
+
+    public static IEnumerable<string> SplitList(string? value) =>
+        (value ?? "").Split([',', ';', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                     .Where(v => v.Length > 1)
+                     .Select(v => char.ToUpperInvariant(v[0]) + v[1..]);
+
+    private static void RebuildAutoCategories(SqliteConnection c, SqliteTransaction tx, GameRecord game)
+    {
+        // Keep the user's own categories and the automatic ones they hid; replace the rest.
+        c.Execute("DELETE FROM GameCategory WHERE GameId = @Id AND IsUser = 0 AND IsHidden = 0", new { game.Id }, tx);
+        foreach (var (kind, name) in AutoCategories(game))
+        {
+            var id = EnsureCategory(c, tx, kind, name);
+            c.Execute("INSERT OR IGNORE INTO GameCategory (GameId, CategoryId) VALUES (@gameId, @id)", new { gameId = game.Id, id }, tx);
+        }
+    }
+
+    private static long EnsureCategory(SqliteConnection c, SqliteTransaction tx, string kind, string name)
+    {
+        c.Execute("INSERT OR IGNORE INTO Category (Kind, Name) VALUES (@kind, @name)", new { kind, name }, tx);
+        return c.ExecuteScalar<long>("SELECT Id FROM Category WHERE Kind = @kind AND Name = @name", new { kind, name }, tx);
     }
 
     // ---------- Settings ----------

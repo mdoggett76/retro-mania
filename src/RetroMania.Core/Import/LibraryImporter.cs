@@ -91,6 +91,7 @@ public sealed class LibraryImporter(LibraryDatabase db, string managedRomsFolder
                     Players = game.Players,
                     Serial = game.Serial,
                     Description = game.Description,
+                    DbName = game.DbName,
                 }, files));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

@@ -1,0 +1,311 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using RetroMania.Core.Data;
+using RetroMania.Core.Import;
+using RetroMania.Core.Library;
+using RetroMania.Core.Platforms;
+
+namespace RetroMania.Core.Metadata;
+
+/// <summary>
+/// Fetches artwork and game info in the background. Games are taken from the library a batch at a
+/// time (recently played and favourites first); a game the user is looking at jumps the queue. Each
+/// web source has its own rate limit, and nothing here ever blocks the interface or play.
+/// </summary>
+public sealed class MetadataService : IDisposable
+{
+    private const int BatchSize = 24;
+    private const int Parallelism = 4;
+
+    private readonly LibraryDatabase _db;
+    private readonly ImageStore _images;
+    private readonly Func<MetadataSettings> _settings;
+    private readonly Func<string?> _rdbFolder;
+    private readonly HttpClient _http;
+    private readonly LibretroThumbnails _libretro;
+    private readonly ScreenScraperClient _screenScraper;
+    private readonly IgdbClient _igdb;
+    private readonly ConcurrentQueue<long> _priority = new();
+    private readonly ConcurrentDictionary<string, Lazy<Dictionary<uint, RdbEntry>?>> _rdb = new();
+    private readonly HashSet<long> _failedThisSession = [];
+    private readonly SemaphoreSlim _wake = new(0);
+    private readonly CancellationTokenSource _stop = new();
+    private Task? _loop;
+    private DateTime _screenScraperOffUntil = DateTime.MinValue;
+    private string? _screenScraperOffFor;
+    private string? _igdbOffFor;
+    private volatile bool _paused;
+
+    public MetadataService(LibraryDatabase db, AppPaths paths, Func<MetadataSettings> settings, Func<string?> rdbFolder, HttpClient? http = null)
+    {
+        _db = db;
+        _images = new ImageStore(paths);
+        _settings = settings;
+        _rdbFolder = rdbFolder;
+        _http = http ?? CreateHttpClient();
+        _libretro = new LibretroThumbnails(_http, Path.Combine(paths.DataFolder, "cache", "libretro-thumbnails"));
+        _screenScraper = new ScreenScraperClient(_http);
+        _igdb = new IgdbClient(_http);
+    }
+
+    /// <summary>A game's info or artwork changed. Raised on a background thread.</summary>
+    public event Action<long>? GameUpdated;
+
+    /// <summary>Progress or a problem to show in the status bar. Raised on a background thread.</summary>
+    public event Action<string>? StatusChanged;
+
+    public string Status { get; private set; } = "";
+    public IgdbClient Igdb => _igdb;
+    public ScreenScraperClient ScreenScraper => _screenScraper;
+
+    /// <summary>Paused while a game is running, so downloads never compete with an emulator.</summary>
+    public bool IsPaused
+    {
+        get => _paused;
+        set
+        {
+            _paused = value;
+            if (!value)
+                Wake();
+        }
+    }
+
+    public void Start()
+    {
+        _loop ??= Task.Run(() => RunAsync(_stop.Token));
+    }
+
+    /// <summary>New games were imported or settings changed: look at the queue again.</summary>
+    public void Wake()
+    {
+        if (_wake.CurrentCount == 0)
+            _wake.Release();
+    }
+
+    /// <summary>Fetch this game next, for example because the user selected it.</summary>
+    public void Prioritise(long gameId)
+    {
+        _priority.Enqueue(gameId);
+        Wake();
+    }
+
+    public void Dispose()
+    {
+        _stop.Cancel();
+        try
+        {
+            _loop?.Wait(TimeSpan.FromSeconds(2));
+        }
+        catch (AggregateException)
+        {
+            // Stopping.
+        }
+        _stop.Dispose();
+    }
+
+    private async Task RunAsync(CancellationToken ct)
+    {
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                var settings = _settings();
+                if (!settings.Enabled || _paused)
+                {
+                    SetStatus("");
+                    await _wake.WaitAsync(ct).ConfigureAwait(false);
+                    continue;
+                }
+
+                var batch = NextBatch();
+                if (batch.Count == 0)
+                {
+                    SetStatus("");
+                    await _wake.WaitAsync(TimeSpan.FromMinutes(10), ct).ConfigureAwait(false);
+                    continue;
+                }
+
+                var (pending, _, _) = _db.GetMetadataCounts();
+                SetStatus(string.Format(CultureInfo.CurrentCulture, "Fetching artwork and game info · {0:N0} to go", pending));
+
+                var networkFailures = 0;
+                await Parallel.ForEachAsync(batch, new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = ct },
+                    async (game, token) =>
+                    {
+                        if (_paused)
+                            return;
+                        try
+                        {
+                            await ProcessAsync(game, settings, token).ConfigureAwait(false);
+                        }
+                        catch (Exception ex) when (ex is HttpRequestException or IOException ||
+                                                   (ex is TaskCanceledException && !token.IsCancellationRequested))
+                        {
+                            Interlocked.Increment(ref networkFailures);
+                            lock (_failedThisSession)
+                                _failedThisSession.Add(game.Id);
+                        }
+                    }).ConfigureAwait(false);
+
+                if (networkFailures == batch.Count)
+                {
+                    // Probably offline: wait a while before trying again.
+                    SetStatus("Can't reach the artwork sites. Retrying in a few minutes.");
+                    lock (_failedThisSession)
+                        _failedThisSession.Clear();
+                    await _wake.WaitAsync(TimeSpan.FromMinutes(3), ct).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                return;
+            }
+#pragma warning disable CA1031 // The loop must survive anything a single batch throws.
+            catch (Exception ex)
+#pragma warning restore CA1031
+            {
+                SetStatus("Artwork paused: " + ex.Message);
+                await Task.Delay(TimeSpan.FromMinutes(1), ct).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private List<GameRecord> NextBatch()
+    {
+        var batch = new List<GameRecord>();
+        var ids = new HashSet<long>();
+        while (batch.Count < Parallelism && _priority.TryDequeue(out var id))
+        {
+            if (ids.Add(id) && _db.GetGame(id) is { MetaState: MetadataState.Pending } g)
+                batch.Add(g);
+        }
+        List<long> skip;
+        lock (_failedThisSession)
+            skip = [.. _failedThisSession, .. ids];
+        foreach (var g in _db.GetMetadataQueue(BatchSize - batch.Count, skip))
+            batch.Add(g);
+        return batch;
+    }
+
+    /// <summary>Looks one game up in every source that's set up, downloads its artwork and saves the result.</summary>
+    public async Task ProcessAsync(GameRecord game, MetadataSettings settings, CancellationToken ct)
+    {
+        if (PlatformCatalog.Find(game.PlatformId) is not { } platform)
+            return;
+        var files = _db.GetFiles(game.Id);
+        var first = files.FirstOrDefault();
+        if (game.DbName is null && first?.Crc32 is { } crcText && LookUpRdb(platform, crcText) is { } entry)
+            game.DbName = entry.Name;
+
+        var request = new LookupRequest(game, platform, first is null ? null : Path.GetFileName(first.RelativePath), first?.Size, first?.Crc32);
+        var have = _db.GetMedia(game.Id).Select(m => m.Type).ToHashSet(StringComparer.Ordinal);
+        var candidates = new Dictionary<string, MediaCandidate>(StringComparer.Ordinal);
+
+        FoundInfo? ss = null;
+        if (settings.HasScreenScraper && ScreenScraperAllowed(settings))
+        {
+            try
+            {
+                ss = await _screenScraper.LookUpAsync(request, settings, ct).ConfigureAwait(false);
+            }
+            catch (ScreenScraperUnavailableException ex)
+            {
+                _screenScraperOffFor = Key(settings);
+                _screenScraperOffUntil = ex.UntilTomorrow ? DateTime.Today.AddDays(1) : DateTime.MaxValue;
+                SetStatus(ex.Message);
+            }
+            foreach (var m in ss?.Media ?? [])
+                candidates.TryAdd(m.Type, m);
+        }
+
+        foreach (var m in await _libretro.FindAsync(request, settings.Region, ct).ConfigureAwait(false))
+            candidates.TryAdd(m.Type, m);
+
+        FoundInfo? igdb = null;
+        var wantsInfo = game.Description is null || game.Genre is null || game.Series is null;
+        if (wantsInfo && settings.HasIgdb && _igdbOffFor != Key(settings))
+        {
+            try
+            {
+                igdb = await _igdb.LookUpAsync(request, settings, ct).ConfigureAwait(false);
+            }
+            catch (IgdbUnavailableException ex)
+            {
+                _igdbOffFor = Key(settings);
+                SetStatus(ex.Message);
+            }
+        }
+
+        Merge(game, ss, igdb);
+
+        var media = new List<MediaRecord>();
+        foreach (var candidate in candidates.Values)
+        {
+            if (have.Contains(candidate.Type))
+                continue;
+            var bytes = candidate.Source == ScreenScraperClient.SourceName
+                ? await _screenScraper.DownloadAsync(candidate.Url, ct).ConfigureAwait(false)
+                : await _libretro.DownloadAsync(candidate.Url, ct).ConfigureAwait(false);
+            if (bytes is not null && _images.Save(bytes, platform.Id, candidate.Type, candidate.Source) is { } saved)
+                media.Add(saved);
+        }
+
+        var found = media.Count > 0 || have.Count > 0 || ss is not null || igdb is not null;
+        game.MetaState = found ? MetadataState.Done : MetadataState.NotFound;
+        _db.SaveMetadata(game, media);
+        GameUpdated?.Invoke(game.Id);
+    }
+
+    /// <summary>Fills gaps in a game's info. Library data from the libretro database is kept unless a source knows better.</summary>
+    public static void Merge(GameRecord game, FoundInfo? ss, FoundInfo? igdb)
+    {
+        game.Description ??= ss?.Description ?? igdb?.Description;
+        if (ss is { Genres.Count: > 0 })
+            game.Genre = string.Join(", ", ss.Genres.Distinct(StringComparer.OrdinalIgnoreCase));
+        else if (game.Genre is null && igdb is { Genres.Count: > 0 })
+            game.Genre = string.Join(", ", igdb.Genres.Distinct(StringComparer.OrdinalIgnoreCase).Take(3));
+        game.Series ??= igdb?.Series ?? ss?.Series;
+        game.Year ??= ss?.Year ?? igdb?.Year;
+        game.Publisher ??= ss?.Publisher ?? igdb?.Publisher;
+        game.Developer ??= ss?.Developer ?? igdb?.Developer;
+        game.Players ??= ss?.Players ?? igdb?.Players;
+        game.Rating ??= igdb?.Rating ?? ss?.Rating;
+        game.IgdbId ??= igdb?.SourceId;
+        game.ScreenScraperId ??= ss?.SourceId;
+    }
+
+    private bool ScreenScraperAllowed(MetadataSettings settings) =>
+        _screenScraperOffFor != Key(settings) || DateTime.Now >= _screenScraperOffUntil;
+
+    private static string Key(MetadataSettings s) =>
+        string.Join('|', s.ScreenScraperUser, s.ScreenScraperPassword, s.ScreenScraperDevId, s.ScreenScraperDevPassword, s.IgdbClientId, s.IgdbClientSecret);
+
+    private RdbEntry? LookUpRdb(PlatformInfo platform, string crcText)
+    {
+        if (_rdbFolder() is not { } folder || platform.LibretroSystem is null ||
+            !uint.TryParse(crcText, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var crc))
+            return null;
+        var index = _rdb.GetOrAdd(platform.Id, _ => new Lazy<Dictionary<uint, RdbEntry>?>(() =>
+        {
+            var file = Path.Combine(folder, platform.LibretroSystem + ".rdb");
+            return File.Exists(file) ? LibretroRdb.BuildCrcIndex(file) : null;
+        })).Value;
+        return index is not null && index.TryGetValue(crc, out var hit) ? hit : null;
+    }
+
+    private void SetStatus(string text)
+    {
+        if (text == Status)
+            return;
+        Status = text;
+        StatusChanged?.Invoke(text);
+    }
+
+    private static HttpClient CreateHttpClient()
+    {
+        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        var version = typeof(MetadataService).Assembly.GetName().Version?.ToString(3) ?? "0";
+        http.DefaultRequestHeaders.UserAgent.ParseAdd($"RetroMania/{version} (+https://github.com/mdoggett76/retro-mania)");
+        return http;
+    }
+}

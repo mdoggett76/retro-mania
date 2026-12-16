@@ -26,13 +26,23 @@ public sealed record PlatformNavItem(PlatformInfo Info, int Count)
 
 public sealed record SortItem(string Name, GameSort Sort);
 
+/// <summary>One choice in a filter drop-down; a null category means "any".</summary>
+public sealed record FilterOption(string Name, long? CategoryId)
+{
+    public override string ToString() => Name;
+}
+
 /// <summary>The main window: sidebar, featured game, and a virtualised grid over the whole library.</summary>
 public partial class MainViewModel : ViewModelBase
 {
     private readonly AppServices? _services;
     private List<GameTileViewModel> _tiles = [];
+    private Dictionary<long, GameTileViewModel> _tileById = [];
     private CancellationTokenSource? _reloadCts;
     private bool _suppressReload;
+    private readonly HashSet<long> _updatedGames = [];
+    private DispatcherTimer? _updateTimer;
+    private int _updatesSinceFilterRefresh;
 
     /// <summary>Design-time and test constructor: no library behind it.</summary>
     public MainViewModel() : this(null) { }
@@ -58,13 +68,27 @@ public partial class MainViewModel : ViewModelBase
         _suppressReload = true;
         SelectedSection = Sections[0];
         SelectedSort = SortOptions[0];
+        SelectedGenre = Genres[0];
+        SelectedDecade = Decades[0];
+        SelectedPlayers = PlayerCounts[0];
         _suppressReload = false;
+
+        if (services is not null)
+        {
+            services.Metadata.GameUpdated += id => Dispatcher.UIThread.Post(() => QueueUpdate(id));
+            services.Metadata.StatusChanged += text => Dispatcher.UIThread.Post(() => MetadataStatus = text);
+            GameTileViewModel.Images = services.Images;
+            GameTileViewModel.ArtworkWanted += services.Metadata.Prioritise;
+        }
     }
 
     public ObservableCollection<SectionItem> Sections { get; }
     public ObservableCollection<PlatformNavItem> Platforms { get; } = [];
     public ObservableCollection<SortItem> SortOptions { get; }
     public ObservableCollection<GameRowViewModel> Rows { get; } = [];
+    public ObservableCollection<FilterOption> Genres { get; } = [new("All genres", null)];
+    public ObservableCollection<FilterOption> Decades { get; } = [new("Any decade", null)];
+    public ObservableCollection<FilterOption> PlayerCounts { get; } = [new("Any players", null)];
     public string VersionText { get; }
 
     /// <summary>Raised when the import wizard or settings should open; the view owns the windows.</summary>
@@ -111,16 +135,56 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? UpdateVersion { get; set; }
 
+    [ObservableProperty]
+    public partial string MetadataStatus { get; set; } = "";
+
+    [ObservableProperty]
+    public partial FilterOption? SelectedGenre { get; set; }
+
+    [ObservableProperty]
+    public partial FilterOption? SelectedDecade { get; set; }
+
+    [ObservableProperty]
+    public partial FilterOption? SelectedPlayers { get; set; }
+
+    public bool HasActiveFilter =>
+        SelectedGenre?.CategoryId is not null || SelectedDecade?.CategoryId is not null || SelectedPlayers?.CategoryId is not null;
+
+    partial void OnSelectedGenreChanged(FilterOption? value) => FilterChanged();
+
+    partial void OnSelectedDecadeChanged(FilterOption? value) => FilterChanged();
+
+    partial void OnSelectedPlayersChanged(FilterOption? value) => FilterChanged();
+
+    private void FilterChanged()
+    {
+        OnPropertyChanged(nameof(HasActiveFilter));
+        _ = ReloadAsync();
+    }
+
+    [RelayCommand]
+    private void ClearFilters()
+    {
+        _suppressReload = true;
+        SelectedGenre = Genres[0];
+        SelectedDecade = Decades[0];
+        SelectedPlayers = PlayerCounts[0];
+        _suppressReload = false;
+        OnPropertyChanged(nameof(HasActiveFilter));
+        _ = ReloadAsync();
+    }
+
     public int Columns { get; private set; } = 6;
 
     partial void OnSelectedSectionChanged(SectionItem? value)
     {
         if (value is null)
             return;
+        var hadPlatform = SelectedPlatform is not null;
         _suppressReload = true;
         SelectedPlatform = null;
         _suppressReload = false;
-        _ = ReloadAsync();
+        _ = hadPlatform ? RefreshFiltersThenReloadAsync() : ReloadAsync();
     }
 
     partial void OnSelectedPlatformChanged(PlatformNavItem? value)
@@ -130,7 +194,13 @@ public partial class MainViewModel : ViewModelBase
         _suppressReload = true;
         SelectedSection = null;
         _suppressReload = false;
-        _ = ReloadAsync();
+        _ = RefreshFiltersThenReloadAsync();
+    }
+
+    private async Task RefreshFiltersThenReloadAsync()
+    {
+        await RefreshFiltersAsync();
+        await ReloadAsync();
     }
 
     partial void OnSelectedSortChanged(SortItem? value) => _ = ReloadAsync();
@@ -155,6 +225,71 @@ public partial class MainViewModel : ViewModelBase
             return;
         await RefreshPlatformsAsync();
         await ReloadAsync();
+        await Task.Run(_services.Db.EnsureCategoriesBuilt);
+        await RefreshFiltersAsync();
+        _services.Metadata.Start();
+    }
+
+    /// <summary>Fills the genre, decade and player drop-downs for the current platform, keeping the selections.</summary>
+    public async Task RefreshFiltersAsync()
+    {
+        if (_services is null)
+            return;
+        var platform = SelectedPlatform?.Info.Id;
+        var db = _services.Db;
+        var (genres, decades, players) = await Task.Run(() => (
+            db.GetCategories(CategoryKind.Genre, platform),
+            db.GetCategories(CategoryKind.Decade, platform),
+            db.GetCategories(CategoryKind.Players, platform)));
+
+        _suppressReload = true;
+        Fill(Genres, genres.Where(c => c.Games >= 2).OrderByDescending(c => c.Games).Take(40).OrderBy(c => c.Name), SelectedGenre, v => SelectedGenre = v);
+        Fill(Decades, decades, SelectedDecade, v => SelectedDecade = v);
+        Fill(PlayerCounts, players.OrderBy(c => c.Name == "Single player" ? 0 : c.Name == "2+ players" ? 1 : 2), SelectedPlayers, v => SelectedPlayers = v);
+        _suppressReload = false;
+        _updatesSinceFilterRefresh = 0;
+    }
+
+    private static void Fill(ObservableCollection<FilterOption> list, IEnumerable<CategoryRecord> cats, FilterOption? selected, Action<FilterOption> select)
+    {
+        var keep = selected?.CategoryId;
+        while (list.Count > 1)
+            list.RemoveAt(list.Count - 1);
+        foreach (var c in cats)
+            list.Add(new FilterOption($"{c.Name} ({c.Games:N0})", c.Id));
+        select(list.FirstOrDefault(o => o.CategoryId == keep) ?? list[0]);
+    }
+
+    /// <summary>Artwork or info arrived for a game: refresh its tile (and the panel) in batches, twice a second.</summary>
+    private void QueueUpdate(long gameId)
+    {
+        _updatedGames.Add(gameId);
+        if (_updateTimer is null)
+        {
+            _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            _updateTimer.Tick += (_, _) => ApplyUpdates();
+        }
+        _updateTimer.Start();
+    }
+
+    private void ApplyUpdates()
+    {
+        _updateTimer?.Stop();
+        if (_services is null || _updatedGames.Count == 0)
+            return;
+        var ids = _updatedGames.ToList();
+        _updatedGames.Clear();
+        foreach (var id in ids)
+        {
+            if (!_tileById.TryGetValue(id, out var tile) || _services.Db.GetGame(id) is not { } updated)
+                continue;
+            tile.Refresh(updated);
+            if (Detail?.Tile == tile)
+                Select(tile);
+        }
+        _updatesSinceFilterRefresh += ids.Count;
+        if (_updatesSinceFilterRefresh >= 400)
+            _ = RefreshFiltersAsync();
     }
 
     public async Task RefreshPlatformsAsync()
@@ -198,7 +333,9 @@ public partial class MainViewModel : ViewModelBase
                 Section: SelectedSection?.Section ?? LibrarySection.All,
                 Search: SearchText,
                 Limit: 200_000,
-                Sort: SelectedSort?.Sort ?? GameSort.Name);
+                Sort: SelectedSort?.Sort ?? GameSort.Name,
+                CategoryIds: new[] { SelectedGenre, SelectedDecade, SelectedPlayers }
+                    .Select(f => f?.CategoryId).OfType<long>().ToList());
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
                 ? SelectedPlatform?.Name ?? SelectedSection?.Name ?? "Library"
@@ -208,7 +345,8 @@ public partial class MainViewModel : ViewModelBase
             var (games, featured) = await Task.Run(() =>
             {
                 var list = services.Db.QueryGames(query);
-                var last = query.Section == LibrarySection.All && query.PlatformId is null && string.IsNullOrWhiteSpace(query.Search)
+                var last = query.Section == LibrarySection.All && query.PlatformId is null && string.IsNullOrWhiteSpace(query.Search) &&
+                           query.CategoryIds is not { Count: > 0 }
                     ? services.Db.GetLastPlayed()
                     : null;
                 return (list, last);
@@ -221,6 +359,7 @@ public partial class MainViewModel : ViewModelBase
             {
                 IsFavourite = g.IsFavourite,
             }).ToList();
+            _tileById = _tiles.ToDictionary(t => t.Game.Id);
             BuildRows();
             CountText = _tiles.Count == 1 ? "1 game" : $"{_tiles.Count:N0} games";
 
@@ -272,7 +411,25 @@ public partial class MainViewModel : ViewModelBase
             emulator ??= ex.Message;
             location ??= tile.IsAvailable ? "File missing" : null;
         }
-        Detail = new GameDetailViewModel(tile, states, emulator, location);
+        var fetching = _services.MetadataSettings.Enabled && tile.Game.MetaState == MetadataState.Pending;
+        if (fetching)
+            _services.Metadata.Prioritise(tile.Game.Id);
+        var detail = new GameDetailViewModel(tile, states, emulator, location, _services, fetching);
+        detail.CategoriesEdited += (_, _) => _ = RefreshFiltersAsync();
+        Detail = detail;
+    }
+
+    [RelayCommand]
+    private void RefreshInfo()
+    {
+        if (_services is null || Detail?.Tile is not { } tile)
+            return;
+        _services.Db.ResetMetadata(tile.Game.Id);
+        _services.Metadata.Prioritise(tile.Game.Id);
+        if (_services.Db.GetGame(tile.Game.Id) is { } updated)
+            tile.Refresh(updated);
+        Select(tile);
+        StatusText = $"Looking up {tile.Title} again…";
     }
 
     [RelayCommand]
@@ -295,6 +452,7 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             IsPlaying = true;
+            _services.Metadata.IsPaused = true;
             StatusText = $"Playing {tile.Title}…";
             GameStarting?.Invoke(this, EventArgs.Empty);
             var result = await _services.Launcher.PlayAsync(tile.Game, slot);
@@ -313,6 +471,7 @@ public partial class MainViewModel : ViewModelBase
         finally
         {
             IsPlaying = false;
+            _services.Metadata.IsPaused = false;
             GameEnded?.Invoke(this, EventArgs.Empty);
         }
 
@@ -343,7 +502,9 @@ public partial class MainViewModel : ViewModelBase
     public async Task LibraryChangedAsync()
     {
         await RefreshPlatformsAsync();
+        await RefreshFiltersAsync();
         await ReloadAsync();
+        _services?.Metadata.Wake();
     }
 
     [RelayCommand]

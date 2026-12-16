@@ -1,17 +1,33 @@
+using System;
 using System.Collections.Generic;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using RetroMania.App.Services;
 using RetroMania.Core.Data;
 using RetroMania.Core.Platforms;
 
 namespace RetroMania.App.ViewModels;
 
-/// <summary>One cover in the game grid. Real artwork arrives in Phase 2; until then the cover is drawn from colours.</summary>
+/// <summary>
+/// One cover in the game grid. The box art loads the first time the tile is shown (the grid is
+/// virtualised, so that is just in time); until then, and for games without art, a cover is drawn from colours.
+/// </summary>
 public partial class GameTileViewModel : ViewModelBase
 {
     private static readonly string[] Backgrounds = ["#1B0F3A", "#0E2238", "#2A1030", "#101A2E", "#23102A", "#0F2626", "#1A1030", "#0E1E33", "#260F24", "#0F2026", "#1E1530", "#2A0F18"];
     private static readonly string[] Suns = ["#FF3EA5", "#22E4F2", "#F59E0B", "#8B7CF6", "#FF7CC4", "#34D399"];
     private static readonly Dictionary<string, IBrush> BrushCache = [];
+    private Bitmap? _cover;
+    private bool _coverRequested;
+    private bool _metadataRequested;
+
+    /// <summary>Set once at start-up: where covers come from.</summary>
+    public static ImageCache? Images { get; set; }
+
+    /// <summary>Raised when a tile without artwork comes into view, so its artwork can be fetched first.</summary>
+    public static event Action<long>? ArtworkWanted;
 
     public GameTileViewModel(GameRecord game, PlatformInfo? platform, bool isAvailable)
     {
@@ -47,6 +63,54 @@ public partial class GameTileViewModel : ViewModelBase
 
     public string PlatformName => Platform?.Name ?? Game.PlatformId;
 
+    /// <summary>The box art thumbnail, or null while it loads or when there is none.</summary>
+    public Bitmap? Cover
+    {
+        get
+        {
+            if (!_coverRequested)
+            {
+                _coverRequested = true;
+                RequestCover();
+            }
+            return _cover;
+        }
+    }
+
+    public bool HasCover => _cover is not null;
+
+    private void RequestCover()
+    {
+        if (Game.BoxThumb is not { } thumb || Images is null)
+        {
+            if (!_metadataRequested && Game.MetaState == MetadataState.Pending)
+            {
+                _metadataRequested = true;
+                ArtworkWanted?.Invoke(Game.Id);
+            }
+            return;
+        }
+        if (Images.Peek(thumb) is { } ready)
+        {
+            _cover = ready;
+            return;
+        }
+        _ = LoadCoverAsync(thumb);
+    }
+
+    private async System.Threading.Tasks.Task LoadCoverAsync(string thumb)
+    {
+        var image = await Images!.LoadAsync(thumb);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (Game.BoxThumb != thumb)
+                return;
+            _cover = image;
+            OnPropertyChanged(nameof(Cover));
+            OnPropertyChanged(nameof(HasCover));
+        });
+    }
+
     public IBrush CoverBackground { get; }
     public IBrush CoverSun { get; }
     public IBrush CoverLines { get; }
@@ -59,9 +123,17 @@ public partial class GameTileViewModel : ViewModelBase
 
     public void Refresh(GameRecord updated)
     {
+        var newCover = updated.BoxThumb != Game.BoxThumb;
         Game = updated;
         IsFavourite = updated.IsFavourite;
         OnPropertyChanged(nameof(Meta));
+        if (newCover && _coverRequested)
+        {
+            _cover = null;
+            RequestCover();
+            OnPropertyChanged(nameof(Cover));
+            OnPropertyChanged(nameof(HasCover));
+        }
     }
 
     private static int StableHash(string s)

@@ -94,5 +94,70 @@ internal static class Migrations
             INSERT INTO GameSearch (rowid, Title, Publisher, Developer) VALUES (new.Id, new.Title, new.Publisher, new.Developer);
         END;
         """,
+
+        // 2: metadata, artwork and categories (Phase 2)
+        """
+        ALTER TABLE Game ADD COLUMN DbName TEXT;
+        ALTER TABLE Game ADD COLUMN Series TEXT;
+        ALTER TABLE Game ADD COLUMN Rating INTEGER;
+        ALTER TABLE Game ADD COLUMN MetaState INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE Game ADD COLUMN MetaUpdatedAt TEXT;
+        ALTER TABLE Game ADD COLUMN IgdbId INTEGER;
+        ALTER TABLE Game ADD COLUMN ScreenScraperId INTEGER;
+        CREATE INDEX IX_Game_MetaState ON Game (MetaState);
+        CREATE INDEX IX_Game_Year ON Game (Year);
+
+        CREATE TABLE Media (
+            Id INTEGER PRIMARY KEY,
+            GameId INTEGER NOT NULL REFERENCES Game(Id) ON DELETE CASCADE,
+            Type TEXT NOT NULL,
+            File TEXT NOT NULL,
+            Thumb TEXT,
+            Source TEXT NOT NULL,
+            Width INTEGER NOT NULL,
+            Height INTEGER NOT NULL,
+            UNIQUE (GameId, Type)
+        );
+
+        CREATE TABLE Category (
+            Id INTEGER PRIMARY KEY,
+            Kind TEXT NOT NULL,
+            Name TEXT NOT NULL COLLATE NOCASE,
+            UNIQUE (Kind, Name)
+        );
+        CREATE TABLE GameCategory (
+            GameId INTEGER NOT NULL REFERENCES Game(Id) ON DELETE CASCADE,
+            CategoryId INTEGER NOT NULL REFERENCES Category(Id) ON DELETE CASCADE,
+            IsUser INTEGER NOT NULL DEFAULT 0,
+            IsHidden INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (GameId, CategoryId)
+        ) WITHOUT ROWID;
+        CREATE INDEX IX_GameCategory_Category ON GameCategory (CategoryId, GameId);
+
+        DROP TRIGGER Game_ai;
+        DROP TRIGGER Game_ad;
+        DROP TRIGGER Game_au;
+        DROP TABLE GameSearch;
+        CREATE VIRTUAL TABLE GameSearch USING fts5 (
+            Title, Publisher, Developer, Genre, Series,
+            content = 'Game', content_rowid = 'Id',
+            tokenize = 'unicode61 remove_diacritics 2'
+        );
+        CREATE TRIGGER Game_ai AFTER INSERT ON Game BEGIN
+            INSERT INTO GameSearch (rowid, Title, Publisher, Developer, Genre, Series)
+            VALUES (new.Id, new.Title, new.Publisher, new.Developer, new.Genre, new.Series);
+        END;
+        CREATE TRIGGER Game_ad AFTER DELETE ON Game BEGIN
+            INSERT INTO GameSearch (GameSearch, rowid, Title, Publisher, Developer, Genre, Series)
+            VALUES ('delete', old.Id, old.Title, old.Publisher, old.Developer, old.Genre, old.Series);
+        END;
+        CREATE TRIGGER Game_au AFTER UPDATE OF Title, Publisher, Developer, Genre, Series ON Game BEGIN
+            INSERT INTO GameSearch (GameSearch, rowid, Title, Publisher, Developer, Genre, Series)
+            VALUES ('delete', old.Id, old.Title, old.Publisher, old.Developer, old.Genre, old.Series);
+            INSERT INTO GameSearch (rowid, Title, Publisher, Developer, Genre, Series)
+            VALUES (new.Id, new.Title, new.Publisher, new.Developer, new.Genre, new.Series);
+        END;
+        INSERT INTO GameSearch (GameSearch) VALUES ('rebuild');
+        """,
     ];
 }

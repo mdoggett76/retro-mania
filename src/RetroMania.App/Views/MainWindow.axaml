@@ -105,6 +105,8 @@
                                 Foreground="{StaticResource CyanBrush}" Command="{Binding RestartToUpdateCommand}">
                             <TextBlock FontSize="12" Text="{Binding UpdateVersion, StringFormat='Update {0} ready · Restart now'}" />
                         </Button>
+                        <TextBlock Text="{Binding MetadataStatus}" FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{StaticResource TextMutedBrush}" />
                         <TextBlock Text="{Binding VersionText}" FontSize="12" VerticalAlignment="Center"
                                    Foreground="{StaticResource TextLabelBrush}" />
                     </StackPanel>
@@ -156,7 +158,7 @@
                     <Grid ColumnDefinitions="390,28,*,24,260" DataContext="{Binding Detail}" x:DataType="vm:GameDetailViewModel">
                         <Border CornerRadius="12" Background="{Binding Tile.CoverBackground}" ClipToBounds="True">
                             <Panel>
-                                <Viewbox Stretch="UniformToFill">
+                                <Viewbox Stretch="UniformToFill" IsVisible="{Binding !HasArt}">
                                     <Canvas Width="390" Height="252">
                                         <Ellipse Canvas.Left="117" Canvas.Top="72" Width="156" Height="156" Fill="{Binding Tile.CoverSun}" />
                                         <Rectangle Canvas.Top="150" Width="390" Height="102" Fill="{Binding Tile.CoverBackground}" />
@@ -164,6 +166,23 @@
                                               Stroke="{Binding Tile.CoverLines}" StrokeThickness="1.5" Opacity="0.7" />
                                     </Canvas>
                                 </Viewbox>
+                                <!-- Screenshot, dimmed, with the box art in front; or the box art alone -->
+                                <Image Source="{Binding Screenshot}" Stretch="UniformToFill" IsVisible="{Binding HasScreenshot}"
+                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                <Border IsVisible="{Binding HasScreenshot}">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                                            <GradientStop Offset="0" Color="#E00B0B14" />
+                                            <GradientStop Offset="0.45" Color="#800B0B14" />
+                                            <GradientStop Offset="1" Color="#100B0B14" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                                <Image Source="{Binding BoxArt}" IsVisible="{Binding ShowBoxOverScreenshot}" Stretch="Uniform"
+                                       HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="18,40,18,18" MaxWidth="170"
+                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                <Image Source="{Binding BoxArt}" IsVisible="{Binding ShowBoxAlone}" Stretch="Uniform" Margin="18,36,18,18"
+                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
                                 <TextBlock Text="{Binding Tile.PlatformName}" Margin="16,14" FontSize="11" FontWeight="SemiBold"
                                            LetterSpacing="1.4" Foreground="{StaticResource CyanBrush}" />
                                 <Border IsVisible="{Binding !IsAvailable}" VerticalAlignment="Bottom" HorizontalAlignment="Left"
@@ -181,10 +200,46 @@
                                            FontWeight="Bold" TextTrimming="CharacterEllipsis" />
                                 <TextBlock Text="{Binding Details}" FontSize="14" Foreground="{StaticResource TextNavBrush}"
                                            TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{Binding Tags}" FontSize="12" Foreground="{StaticResource TextMutedBrush}"
-                                           TextTrimming="CharacterEllipsis" />
+                                <!-- Categories: genres, series and the user's own tags -->
+                                <StackPanel Orientation="Horizontal" Spacing="6" Height="24" ClipToBounds="True">
+                                    <ItemsControl ItemsSource="{Binding Categories}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="6" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:CategoryChip">
+                                                <Border Classes="tag" Classes.user="{Binding IsUser}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                                        <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" />
+                                                        <Button Classes="tagremove" Content="×" ToolTip.Tip="Remove"
+                                                                AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
+                                                                Command="{Binding #Root.((vm:MainViewModel)DataContext).Detail.RemoveCategoryCommand}"
+                                                                CommandParameter="{Binding}" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Button Classes="tagadd" Content="+ Tag" ToolTip.Tip="Add your own tag" AutomationProperties.Name="Add tag">
+                                        <Button.Flyout>
+                                            <Flyout Placement="Bottom">
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <TextBox Text="{Binding NewTag}" Width="200" PlaceholderText="For example: Co-op favourites">
+                                                        <TextBox.KeyBindings>
+                                                            <KeyBinding Gesture="Enter" Command="{Binding AddTagCommand}" />
+                                                        </TextBox.KeyBindings>
+                                                    </TextBox>
+                                                    <Button Classes="primary" Padding="16,8" Content="Add" Command="{Binding AddTagCommand}" />
+                                                </StackPanel>
+                                            </Flyout>
+                                        </Button.Flyout>
+                                    </Button>
+                                </StackPanel>
                                 <TextBlock Text="{Binding Description}" FontSize="14" LineHeight="21"
                                            TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Description}"
                                            Foreground="{StaticResource TextSecondaryBrush}" />
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
@@ -213,6 +268,9 @@
                                                TextTrimming="CharacterEllipsis" MaxWidth="420" />
                                     <TextBlock Text="{Binding Location}" FontSize="11" Foreground="{StaticResource TextLabelBrush}"
                                                TextTrimming="CharacterEllipsis" MaxWidth="420" />
+                                    <Button Classes="link" Padding="0" FontSize="11" Content="Look up artwork and info again"
+                                            Foreground="{StaticResource CyanBrush}" HorizontalAlignment="Left"
+                                            Command="{Binding #Root.((vm:MainViewModel)DataContext).RefreshInfoCommand}" />
                                 </StackPanel>
                             </StackPanel>
                         </DockPanel>
@@ -251,6 +309,19 @@
                     </Grid>
                 </Border>
 
+                <!-- Filters -->
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,16"
+                            IsVisible="{Binding !IsLibraryEmpty}">
+                    <ComboBox Classes="filter" ItemsSource="{Binding Genres}" SelectedItem="{Binding SelectedGenre}"
+                              AutomationProperties.Name="Genre" MaxDropDownHeight="420" />
+                    <ComboBox Classes="filter" ItemsSource="{Binding Decades}" SelectedItem="{Binding SelectedDecade}"
+                              AutomationProperties.Name="Decade" />
+                    <ComboBox Classes="filter" ItemsSource="{Binding PlayerCounts}" SelectedItem="{Binding SelectedPlayers}"
+                              AutomationProperties.Name="Players" />
+                    <Button Classes="link" Content="Clear filters" Command="{Binding ClearFiltersCommand}"
+                            IsVisible="{Binding HasActiveFilter}" VerticalAlignment="Center" Foreground="{StaticResource CyanBrush}" />
+                </StackPanel>
+
                 <!-- Game grid: a virtualised list of rows -->
                 <ListBox x:Name="GameGrid" Classes="grid" ItemsSource="{Binding Rows}" SizeChanged="GameGrid_SizeChanged">
                     <ListBox.ItemsPanel>
@@ -277,12 +348,17 @@
                                             <StackPanel Spacing="8">
                                                 <Border Classes="tile" Background="{Binding CoverBackground}">
                                                     <Panel>
+                                                        <!-- A fixed 3:4 cover: the drawn placeholder, or the box art fitted inside it -->
                                                         <Viewbox Stretch="Uniform">
-                                                            <Canvas Width="120" Height="160">
-                                                                <Ellipse Canvas.Left="30" Canvas.Top="40" Width="60" Height="60" Fill="{Binding CoverSun}" />
-                                                                <Path Data="M0 100H120M0 114H120M0 132H120M0 154H120"
-                                                                      Stroke="{Binding CoverLines}" StrokeThickness="1.2" />
-                                                            </Canvas>
+                                                            <Panel Width="120" Height="160">
+                                                                <Canvas IsVisible="{Binding !HasCover}">
+                                                                    <Ellipse Canvas.Left="30" Canvas.Top="40" Width="60" Height="60" Fill="{Binding CoverSun}" />
+                                                                    <Path Data="M0 100H120M0 114H120M0 132H120M0 154H120"
+                                                                          Stroke="{Binding CoverLines}" StrokeThickness="1.2" />
+                                                                </Canvas>
+                                                                <Image Source="{Binding Cover}" Stretch="Uniform"
+                                                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                                            </Panel>
                                                         </Viewbox>
                                                         <Path IsVisible="{Binding IsFavourite}" Width="14" Height="14" Stretch="Uniform"
                                                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"

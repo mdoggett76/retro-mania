@@ -4,6 +4,8 @@ using System.IO;
 using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
 using RetroMania.Core.Library;
+using RetroMania.Core.Metadata;
+using RetroMania.Core.Security;
 
 namespace RetroMania.App.Services;
 
@@ -13,7 +15,10 @@ public sealed class AppServices
     private const string RetroArchFolderKey = "retroarch.folder";
     private const string AutoResumeKey = "launch.autoResume";
 
+    private const string MetaPrefix = "metadata.";
+
     private RetroArchAdapter? _retroArch;
+    private MetadataSettings? _metadataSettings;
 
     public AppServices(AppPaths paths, UpdateService? updates)
     {
@@ -22,6 +27,8 @@ public sealed class AppServices
         Db = new LibraryDatabase(paths.Database);
         Roots = new RootResolver(Db);
         Launcher = new GameLauncher(Db, Roots, () => RetroArch);
+        Images = new ImageCache(paths.DataFolder);
+        Metadata = new MetadataService(Db, paths, () => MetadataSettings, () => RetroArch?.RdbFolder);
     }
 
     public AppPaths Paths { get; }
@@ -29,6 +36,45 @@ public sealed class AppServices
     public RootResolver Roots { get; }
     public GameLauncher Launcher { get; }
     public UpdateService? Updates { get; }
+    public ImageCache Images { get; }
+    public MetadataService Metadata { get; }
+
+    /// <summary>Scraper settings. Passwords and secrets are stored encrypted for this Windows user.</summary>
+    public MetadataSettings MetadataSettings
+    {
+        get => _metadataSettings ??= new MetadataSettings
+        {
+            Enabled = Db.GetSetting(MetaPrefix + "enabled") != "0",
+            Region = Db.GetSetting(MetaPrefix + "region") ?? "Europe",
+            ScreenScraperUser = Db.GetSetting(MetaPrefix + "ss.user"),
+            ScreenScraperPassword = SecretStore.Unprotect(Db.GetSetting(MetaPrefix + "ss.password")),
+            ScreenScraperDevId = Db.GetSetting(MetaPrefix + "ss.devid"),
+            ScreenScraperDevPassword = SecretStore.Unprotect(Db.GetSetting(MetaPrefix + "ss.devpassword")),
+            IgdbClientId = Db.GetSetting(MetaPrefix + "igdb.clientid"),
+            IgdbClientSecret = SecretStore.Unprotect(Db.GetSetting(MetaPrefix + "igdb.secret")),
+        };
+        set
+        {
+            var old = MetadataSettings;
+            Db.SetSetting(MetaPrefix + "enabled", value.Enabled ? "1" : "0");
+            Db.SetSetting(MetaPrefix + "region", value.Region);
+            Db.SetSetting(MetaPrefix + "ss.user", Blank(value.ScreenScraperUser));
+            Db.SetSetting(MetaPrefix + "ss.password", SecretStore.Protect(Blank(value.ScreenScraperPassword)));
+            Db.SetSetting(MetaPrefix + "ss.devid", Blank(value.ScreenScraperDevId));
+            Db.SetSetting(MetaPrefix + "ss.devpassword", SecretStore.Protect(Blank(value.ScreenScraperDevPassword)));
+            Db.SetSetting(MetaPrefix + "igdb.clientid", Blank(value.IgdbClientId));
+            Db.SetSetting(MetaPrefix + "igdb.secret", SecretStore.Protect(Blank(value.IgdbClientSecret)));
+            _metadataSettings = value;
+
+            // New accounts can find games the free sources missed: give those another go.
+            if ((value.HasScreenScraper && !old.HasScreenScraper) || (value.HasIgdb && !old.HasIgdb) ||
+                value.ScreenScraperUser != old.ScreenScraperUser || value.IgdbClientId != old.IgdbClientId)
+                Db.ResetMetadata();
+            Metadata.Wake();
+        }
+    }
+
+    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
     public string? RetroArchFolder
     {

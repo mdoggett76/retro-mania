@@ -5,7 +5,7 @@
         x:DataType="vm:SettingsViewModel"
         Icon="/Assets/retro-mania.ico"
         Title="Settings"
-        Width="720" Height="600"
+        Width="760" Height="720"
         WindowStartupLocation="CenterOwner">
     <DockPanel Margin="28,24">
         <TextBlock DockPanel.Dock="Top" Text="Settings" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="Bold" Margin="0,0,0,20" />
@@ -27,6 +27,54 @@
                                 <TextBlock Classes="hint" Text="RetroArch writes an auto save state when a game closes and loads it next time." />
                             </StackPanel>
                         </CheckBox>
+                    </StackPanel>
+                </Border>
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="label" Text="ARTWORK AND GAME INFO" />
+                        <CheckBox IsChecked="{Binding MetadataEnabled}">
+                            <StackPanel>
+                                <TextBlock Text="Fetch artwork and game info automatically" FontSize="14" />
+                                <TextBlock Classes="hint" Text="Runs in the background and pauses while you play. Box art, title screens and screenshots come from libretro-thumbnails, which needs no account." />
+                            </StackPanel>
+                        </CheckBox>
+                        <DockPanel>
+                            <TextBlock Text="Preferred region for names and box art" FontSize="13" VerticalAlignment="Center" Width="300" />
+                            <ComboBox ItemsSource="{Binding Regions}" SelectedItem="{Binding Region}" MinWidth="180" />
+                        </DockPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="outline" Content="Look again for missing games" Command="{Binding RetryNotFoundCommand}" />
+                            <TextBlock Classes="hint" Text="{Binding MetadataProgress}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="label" Text="SCREENSCRAPER" />
+                        <TextBlock Classes="hint" TextWrapping="Wrap"
+                                   Text="Matches games by checksum and adds descriptions, genres, logos and box backs. Your own login raises the daily limit. The developer ID and password are requested from ScreenScraper's forum and are separate from your login." />
+                        <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,8,Auto">
+                            <TextBox Grid.Column="0" Text="{Binding ScreenScraperUser}" PlaceholderText="Your username" AutomationProperties.Name="ScreenScraper username" />
+                            <TextBox Grid.Column="2" Text="{Binding ScreenScraperPassword}" PasswordChar="●" PlaceholderText="Your password" AutomationProperties.Name="ScreenScraper password" />
+                            <TextBox Grid.Row="2" Grid.Column="0" Text="{Binding ScreenScraperDevId}" PlaceholderText="Developer ID" AutomationProperties.Name="ScreenScraper developer ID" />
+                            <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding ScreenScraperDevPassword}" PasswordChar="●" PlaceholderText="Developer password" AutomationProperties.Name="ScreenScraper developer password" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="label" Text="IGDB (THROUGH TWITCH)" />
+                        <TextBlock Classes="hint" TextWrapping="Wrap"
+                                   Text="Adds descriptions, series and ratings. Use the client ID and secret of an application you registered at dev.twitch.tv." />
+                        <Grid ColumnDefinitions="*,12,*">
+                            <TextBox Grid.Column="0" Text="{Binding IgdbClientId}" PlaceholderText="Client ID" AutomationProperties.Name="IGDB client ID" />
+                            <TextBox Grid.Column="2" Text="{Binding IgdbClientSecret}" PasswordChar="●" PlaceholderText="Client secret" AutomationProperties.Name="IGDB client secret" />
+                        </Grid>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Left" Classes="outline" Content="Test" Command="{Binding TestIgdbCommand}" Margin="0,0,12,0" />
+                            <TextBlock Classes="hint" Text="{Binding IgdbTestResult}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        </DockPanel>
+                        <TextBlock Classes="hint" Text="Passwords and secrets are stored encrypted for your Windows account." />
                     </StackPanel>
                 </Border>
                 <Border Classes="card">

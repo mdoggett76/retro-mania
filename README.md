@@ -8,14 +8,20 @@ Built with C# on .NET 10 and Avalonia 12. Installs and updates itself from GitHu
 
 ## Status
 
-Phase 1 (library and RetroArch) complete:
+Phase 1 (library and RetroArch):
 
 - A SQLite game library with instant search, favourites, recently played and play time.
 - ROM import that detects the platform from file contents, extension and folder, names games from RetroArch's libretro database, groups multi-disc sets, and can leave files in place (external disks are tracked by volume, so a new drive letter is fine) or copy or move them into a library folder.
 - One-click launching in RetroArch with the right core, save states with screenshots, and optional save-on-exit and resume.
 - Amiga Forever and C64 Forever RP9 packages launch in their own players.
 
-Next: Phase 2, artwork and metadata.
+Phase 2 (metadata, artwork and search) complete:
+
+- Box art, title screens and screenshots fetched in the background from libretro-thumbnails (no account needed), stored as WebP with 300 px grid thumbnails and loaded just in time as you scroll.
+- Descriptions, genres, series and ratings from ScreenScraper and IGDB using each user's own account details, entered in Settings and stored encrypted with Windows DPAPI.
+- Automatic categories (genre, series, decade, player count), filters above the grid, and your own tags on any game.
+
+Next: Phase 3, emulators, BIOS, display settings and controllers.
 
 ## Build and run
 
@@ -45,6 +51,7 @@ Installed copies check for updates in the background after the window opens.
   - `Import/`: ROM scanning, platform detection, libretro database reader, name parsing
   - `Library/`: data folder, library roots tracked by volume serial
   - `Emulators/`: RetroArch and Amiga/C64 Forever launchers
+  - `Metadata/`: background scraper, libretro-thumbnails, ScreenScraper and IGDB clients, WebP image store
 - `tests/RetroMania.Tests`: xUnit tests
 - `.github/workflows`: CI on every push, Velopack release on version tags
 

@@ -23,4 +23,10 @@ public partial class SettingsWindow : Window
     }
 
     private void Done_Click(object? sender, RoutedEventArgs e) => Close();
+
+    protected override void OnClosed(System.EventArgs e)
+    {
+        (DataContext as SettingsViewModel)?.SaveMetadataSettings();
+        base.OnClosed(e);
+    }
 }

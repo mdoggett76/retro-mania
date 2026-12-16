@@ -3,8 +3,14 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using RetroMania.App.Services;
+using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
 
 namespace RetroMania.App.ViewModels;
@@ -45,11 +51,18 @@ public sealed class SaveStateViewModel(SaveState state)
     }
 }
 
+/// <summary>A category chip on the featured panel, such as a genre or one of the user's own tags.</summary>
+public sealed record CategoryChip(long Id, string Name, string Kind, bool IsUser);
+
 /// <summary>The featured panel's content for the selected game.</summary>
-public sealed class GameDetailViewModel
+public sealed partial class GameDetailViewModel : ViewModelBase
 {
-    public GameDetailViewModel(GameTileViewModel tile, IReadOnlyList<SaveState> states, string? emulator, string? location)
+    private readonly AppServices? _services;
+
+    public GameDetailViewModel(GameTileViewModel tile, IReadOnlyList<SaveState> states, string? emulator, string? location,
+                               AppServices? services = null, bool fetching = false)
     {
+        _services = services;
         Tile = tile;
         var g = tile.Game;
         Title = g.Title;
@@ -61,21 +74,23 @@ public sealed class GameDetailViewModel
         if (!string.IsNullOrEmpty(g.Publisher))
             line.Add(g.Publisher!);
         if (!string.IsNullOrEmpty(g.Genre))
-            line.Add(g.Genre!);
+            line.Add(string.Join(", ", LibraryDatabase.SplitList(g.Genre).Take(2)));
         if (g.Players is { } p and > 0)
             line.Add(p == 1 ? "1 player" : $"1–{p} players");
-        Details = string.Join(" · ", line);
-
-        var tags = new List<string>();
         if (!string.IsNullOrEmpty(g.Region))
-            tags.Add(g.Region!);
-        if (!string.IsNullOrEmpty(g.Tags))
-            tags.Add(g.Tags!);
-        Tags = string.Join(" · ", tags);
+            line.Add(g.Region!);
+        if (g.Rating is { } rating and > 0)
+            line.Add($"Rated {rating}%");
+        Details = string.Join(" · ", line);
+        Tags = g.Tags ?? "";
 
-        Description = string.IsNullOrWhiteSpace(g.Description)
-            ? "Artwork, descriptions and genres will be fetched from ScreenScraper and IGDB in a later update."
-            : g.Description!;
+        Description = !string.IsNullOrWhiteSpace(g.Description) ? g.Description!.ReplaceLineEndings(" ")
+            : g.MetaState == MetadataState.Pending && fetching ? "Looking up artwork and game info…"
+            : g.MetaState == MetadataState.NotFound ? "Retro Mania couldn't find this game online. Add your own tags with the + button."
+            : g.MetaState == MetadataState.Pending ? "Artwork and game info will be fetched when \"Fetch artwork and game info\" is on in Settings."
+            : services is { MetadataSettings.HasIgdb: false, MetadataSettings.HasScreenScraper: false }
+                ? "No description yet. Add your IGDB or ScreenScraper details in Settings to fetch descriptions."
+                : "No description found for this game.";
 
         Kicker = g.LastPlayed is { } lp && DateTime.TryParse(lp, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var when)
             ? $"LAST PLAYED {Ago(when)} · {AppServices.FormatPlayTime(g.PlaySeconds).ToUpperInvariant()} IN TOTAL"
@@ -90,6 +105,94 @@ public sealed class GameDetailViewModel
         Location = location ?? "Drive not connected";
         IsAvailable = tile.IsAvailable;
         SaveStates = new ObservableCollection<SaveStateViewModel>(states.ConvertAll(s => new SaveStateViewModel(s)));
+        LoadCategories();
+        if (services is not null)
+            _ = LoadArtAsync(services);
+    }
+
+    public ObservableCollection<CategoryChip> Categories { get; } = [];
+
+    [ObservableProperty]
+    public partial Bitmap? BoxArt { get; set; }
+
+    [ObservableProperty]
+    public partial Bitmap? Screenshot { get; set; }
+
+    [ObservableProperty]
+    public partial string NewTag { get; set; } = "";
+
+    public bool HasBoxArt => BoxArt is not null;
+    public bool HasScreenshot => Screenshot is not null;
+    public bool HasArt => BoxArt is not null || Screenshot is not null;
+
+    /// <summary>Box art over a dimmed screenshot only when there are both.</summary>
+    public bool ShowBoxOverScreenshot => BoxArt is not null && Screenshot is not null;
+    public bool ShowBoxAlone => BoxArt is not null && Screenshot is null;
+
+    partial void OnBoxArtChanged(Bitmap? value) => ArtChanged();
+
+    partial void OnScreenshotChanged(Bitmap? value) => ArtChanged();
+
+    private void ArtChanged()
+    {
+        OnPropertyChanged(nameof(HasBoxArt));
+        OnPropertyChanged(nameof(HasScreenshot));
+        OnPropertyChanged(nameof(HasArt));
+        OnPropertyChanged(nameof(ShowBoxOverScreenshot));
+        OnPropertyChanged(nameof(ShowBoxAlone));
+    }
+
+    private async Task LoadArtAsync(AppServices services)
+    {
+        var media = await Task.Run(() => services.Db.GetMedia(Tile.Game.Id));
+        var box = media.FirstOrDefault(m => m.Type == MediaType.BoxFront);
+        var shot = media.FirstOrDefault(m => m.Type == MediaType.Snap) ?? media.FirstOrDefault(m => m.Type == MediaType.Title);
+        var boxTask = box is null ? Task.FromResult<Bitmap?>(null) : services.Images.LoadAsync(box.File, 360);
+        var shotTask = shot is null ? Task.FromResult<Bitmap?>(null) : services.Images.LoadAsync(shot.File, 780);
+        var (b, s) = (await boxTask, await shotTask);
+        Dispatcher.UIThread.Post(() =>
+        {
+            BoxArt = b;
+            Screenshot = s;
+        });
+    }
+
+    private void LoadCategories()
+    {
+        Categories.Clear();
+        if (_services is null)
+            return;
+        foreach (var c in _services.Db.GetGameCategories(Tile.Game.Id))
+        {
+            // Decade and player count are already in the details line.
+            if (c.Kind is CategoryKind.Decade or CategoryKind.Players)
+                continue;
+            Categories.Add(new CategoryChip(c.Id, c.Name, c.Kind, c.IsUser));
+        }
+    }
+
+    /// <summary>Raised when the user adds or removes a category, so filter lists can refresh.</summary>
+    public event EventHandler? CategoriesEdited;
+
+    [RelayCommand]
+    private void AddTag()
+    {
+        if (_services is null || string.IsNullOrWhiteSpace(NewTag))
+            return;
+        _services.Db.AddUserCategory(Tile.Game.Id, CategoryKind.Tag, NewTag);
+        NewTag = "";
+        LoadCategories();
+        CategoriesEdited?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void RemoveCategory(CategoryChip? chip)
+    {
+        if (_services is null || chip is null)
+            return;
+        _services.Db.RemoveCategory(Tile.Game.Id, chip.Id);
+        LoadCategories();
+        CategoriesEdited?.Invoke(this, EventArgs.Empty);
     }
 
     public GameTileViewModel Tile { get; }

@@ -29,6 +29,7 @@ public partial class App : Application
                 await viewModel.CheckForUpdatesAsync();
             };
             desktop.MainWindow = window;
+            desktop.ShutdownRequested += (_, _) => services.Metadata.Dispose();
         }
 
         base.OnFrameworkInitializationCompleted();

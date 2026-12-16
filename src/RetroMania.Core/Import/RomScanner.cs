@@ -31,6 +31,9 @@ public sealed class ScannedGame
     public int? Players { get; set; }
     public string? Serial { get; set; }
     public string? Description { get; set; }
+
+    /// <summary>The exact No-Intro/Redump name from the libretro database, used to find thumbnails.</summary>
+    public string? DbName { get; set; }
     public bool MatchedDatabase { get; set; }
     public List<ScannedFile> Files { get; } = [];
 
@@ -238,6 +241,7 @@ public sealed class RomScanner(LibraryDatabase db, ScanOptions options)
             game.Genre = entry.Genre;
             game.Players = entry.Players;
             game.Serial = entry.Serial;
+            game.DbName = entry.Name;
             game.MatchedDatabase = true;
             game.Method = method == DetectionMethod.Extension ? DetectionMethod.Hash : method;
         }

@@ -34,6 +34,22 @@ public sealed class GameRecord
     public string? Emulator { get; set; }
     public string? Core { get; set; }
 
+    /// <summary>The exact libretro database (No-Intro/Redump) name, when the file matched by CRC.</summary>
+    public string? DbName { get; set; }
+    public string? Series { get; set; }
+
+    /// <summary>0 to 100.</summary>
+    public int? Rating { get; set; }
+
+    /// <summary>See <see cref="MetadataState"/>.</summary>
+    public int MetaState { get; set; }
+    public string? MetaUpdatedAt { get; set; }
+    public long? IgdbId { get; set; }
+    public long? ScreenScraperId { get; set; }
+
+    /// <summary>Filled by queries: the grid thumbnail of the box art, relative to the data folder.</summary>
+    public string? BoxThumb { get; set; }
+
     /// <summary>Filled by queries: the first file's root, so the UI can grey out games on unplugged disks.</summary>
     public long? PrimaryRootId { get; set; }
 }
@@ -53,4 +69,60 @@ public sealed class PlatformCount
 {
     public string PlatformId { get; set; } = "";
     public int Games { get; set; }
+}
+
+public static class MetadataState
+{
+    public const int Pending = 0;
+    public const int Done = 1;
+    public const int NotFound = 2;
+}
+
+/// <summary>Kinds of artwork, named the same whatever source they came from.</summary>
+public static class MediaType
+{
+    public const string BoxFront = "boxfront";
+    public const string BoxBack = "boxback";
+    public const string Title = "title";
+    public const string Snap = "snap";
+    public const string Logo = "logo";
+    public const string Fanart = "fanart";
+}
+
+public sealed class MediaRecord
+{
+    public long Id { get; set; }
+    public long GameId { get; set; }
+    public string Type { get; set; } = "";
+
+    /// <summary>Full-size image, relative to the data folder.</summary>
+    public string File { get; set; } = "";
+
+    /// <summary>300 px thumbnail, relative to the data folder.</summary>
+    public string? Thumb { get; set; }
+    public string Source { get; set; } = "";
+    public int Width { get; set; }
+    public int Height { get; set; }
+}
+
+public static class CategoryKind
+{
+    public const string Genre = "genre";
+    public const string Series = "series";
+    public const string Decade = "decade";
+    public const string Players = "players";
+    public const string Tag = "tag";
+}
+
+public sealed class CategoryRecord
+{
+    public long Id { get; set; }
+    public string Kind { get; set; } = "";
+    public string Name { get; set; } = "";
+
+    /// <summary>Filled by count queries.</summary>
+    public int Games { get; set; }
+
+    /// <summary>Filled by per-game queries: added by the user rather than built from metadata.</summary>
+    public bool IsUser { get; set; }
 }
