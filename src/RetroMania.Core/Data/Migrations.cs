@@ -159,5 +159,18 @@ internal static class Migrations
         END;
         INSERT INTO GameSearch (GameSearch) VALUES ('rebuild');
         """,
+
+        // 3: per-game display settings and BIOS files (Phase 3)
+        """
+        ALTER TABLE Game ADD COLUMN Display TEXT;
+
+        CREATE TABLE BiosFile (
+            Md5 TEXT PRIMARY KEY,
+            FileName TEXT NOT NULL,
+            Size INTEGER NOT NULL,
+            SourcePath TEXT,
+            AddedAt TEXT NOT NULL
+        );
+        """,
     ];
 }

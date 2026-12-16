@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -21,12 +23,15 @@ public partial class SettingsViewModel : ViewModelBase
     public SettingsViewModel(AppServices services)
     {
         _services = services;
-        RetroArchFolder = services.RetroArchFolder ?? "";
         AutoResume = services.AutoResume;
+        Emulators = [
+            new EmulatorRowViewModel(services, EmulatorKind.RetroArch),
+            new EmulatorRowViewModel(services, EmulatorKind.Dolphin),
+            new EmulatorRowViewModel(services, EmulatorKind.Pcsx2),
+        ];
         DataFolder = services.Paths.DataFolder;
         AmigaForever = RetroPlatformAdapter.FindAmigaForever() ?? "Not installed";
         C64Forever = RetroPlatformAdapter.FindC64Forever() ?? "Not installed";
-        RefreshCores();
 
         var m = services.MetadataSettings;
         MetadataEnabled = m.Enabled;
@@ -34,7 +39,137 @@ public partial class SettingsViewModel : ViewModelBase
         ScreenScraperUser = m.ScreenScraperUser ?? "";
         ScreenScraperPassword = m.ScreenScraperPassword ?? "";
         RefreshMetadataProgress();
+
+        services.Controllers.PadsChanged += OnPadsChanged;
+        RefreshPads();
+        _ = LoadBiosAsync();
     }
+
+    // ---------- Emulators ----------
+
+    public IReadOnlyList<EmulatorRowViewModel> Emulators { get; }
+
+    // ---------- BIOS ----------
+
+    public ObservableCollection<BiosGroupViewModel> BiosGroups { get; } = [];
+
+    [ObservableProperty]
+    public partial string BiosStatus { get; set; } = "Loading the BIOS list…";
+
+    [ObservableProperty]
+    public partial bool BiosBusy { get; set; }
+
+    /// <summary>Asks the window for a folder. Set by the view.</summary>
+    public Func<string, Task<string?>>? PickFolder { get; set; }
+
+    private async Task LoadBiosAsync()
+    {
+        var groups = await _services.Bios.LoadAsync();
+        if (groups.Count == 0)
+        {
+            BiosStatus = "Couldn't load the BIOS list. Check your internet connection and open Settings again.";
+            return;
+        }
+        RefreshBios();
+    }
+
+    private void RefreshBios()
+    {
+        var counts = _services.Db.GetPlatformCounts().ToDictionary(c => c.PlatformId, c => c.Games);
+        var order = PlatformCatalog.All.Select((p, i) => (p.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        var rows = _services.Bios.Check()
+            .Select(s => new BiosGroupViewModel(s, counts.GetValueOrDefault(s.Group.PlatformId)))
+            .OrderByDescending(r => r.Games > 0)
+            .ThenBy(r => r.Satisfied)
+            .ThenByDescending(r => r.Required)
+            .ThenBy(r => order.GetValueOrDefault(PlatformCatalog.All.FirstOrDefault(p => p.Name == r.Platform)?.Id ?? "", 99))
+            .ToList();
+        BiosGroups.Clear();
+        foreach (var r in rows)
+            BiosGroups.Add(r);
+        var missing = rows.Where(r => r.Games > 0 && r.Required && !r.Satisfied).Select(r => r.Platform).ToList();
+        BiosStatus = missing.Count == 0
+            ? "Every platform in your library has the BIOS files it needs."
+            : $"Missing for {string.Join(", ", missing)}. Choose a folder with your BIOS files and Retro Mania will find them by checksum, whatever they're called.";
+    }
+
+    [RelayCommand]
+    private async Task AddBios()
+    {
+        if (PickFolder is null || await PickFolder("Choose a folder with your BIOS files") is not { } folder)
+            return;
+        BiosBusy = true;
+        try
+        {
+            var progress = new Progress<string>(name => BiosStatus = $"Checking {name}…");
+            var result = await _services.Bios.ImportFolderAsync(folder, progress);
+            RefreshBios();
+            BiosStatus = result.Added.Count == 0
+                ? $"No known BIOS files in that folder ({result.Scanned:N0} files of the right size checked). " + BiosStatus
+                : $"Added {result.Added.Count}: {string.Join(", ", result.Added.Take(8))}{(result.Added.Count > 8 ? "…" : "")}. " + BiosStatus;
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+        {
+            BiosStatus = $"Couldn't read that folder: {ex.Message}";
+        }
+        finally
+        {
+            BiosBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenBiosFolder()
+    {
+        if (_services.RetroArch is { } ra && Directory.Exists(ra.SystemFolder))
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{ra.SystemFolder}\"") { UseShellExecute = true });
+    }
+
+    // ---------- Controllers ----------
+
+    public ObservableCollection<string> Pads { get; } = [];
+    public ObservableCollection<ControllerSlotViewModel> PlayerSlots { get; } = [];
+
+    [ObservableProperty]
+    public partial string ControllerStatus { get; set; } = "";
+
+    private void OnPadsChanged(object? sender, EventArgs e) =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(RefreshPads);
+
+    private void RefreshPads()
+    {
+        var pads = _services.Controllers.Pads;
+        Pads.Clear();
+        foreach (var p in pads)
+            Pads.Add(p.PlayerIndex >= 0 ? $"{p.Name}  ·  {p.Kind}, slot {p.PlayerIndex + 1}" : $"{p.Name}  ·  {p.Kind}");
+        ControllerStatus = !_services.Controllers.Available
+            ? "Controller support couldn't start on this PC."
+            : pads.Count == 0
+                ? "No controllers connected. Plug one in or turn it on and it appears here."
+                : "In Retro Mania: the d-pad moves, A plays, Y adds a favourite, the shoulder buttons change platform. In any game: hold Select and Start for a second to quit back here.";
+
+        var auto = new PadChoice("", "First available");
+        var choices = new List<PadChoice> { auto };
+        var saved = _services.PlayerPads;
+        choices.AddRange(pads.Select(p => new PadChoice(p.Guid, p.Name)).DistinctBy(c => c.Guid));
+        foreach (var guid in saved.Where(g => g.Length > 0 && choices.All(c => c.Guid != g)))
+            choices.Add(new PadChoice(guid, "A controller that isn't connected"));
+        foreach (var slot in PlayerSlots)
+            slot.PropertyChanged -= OnSlotChanged;
+        PlayerSlots.Clear();
+        for (var i = 0; i < 4; i++)
+        {
+            var slot = new ControllerSlotViewModel(i + 1, choices, choices.FirstOrDefault(c => c.Guid == saved[i]) ?? auto);
+            slot.PropertyChanged += OnSlotChanged;
+            PlayerSlots.Add(slot);
+        }
+    }
+
+    private void OnSlotChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) =>
+        _services.PlayerPads = PlayerSlots.Select(s => s.Selected?.Guid ?? "").ToList();
+
+    /// <summary>Stops listening for controllers when the window closes.</summary>
+    public void Detach() => _services.Controllers.PadsChanged -= OnPadsChanged;
 
     public sealed record RegionOption(string Name, string Value)
     {
@@ -103,57 +238,16 @@ public partial class SettingsViewModel : ViewModelBase
     }
 
     [ObservableProperty]
-    public partial string RetroArchFolder { get; set; }
-
-    [ObservableProperty]
     public partial bool AutoResume { get; set; }
 
-    [ObservableProperty]
-    public partial string CoreSummary { get; set; } = "";
 
     public string DataFolder { get; }
     public string AmigaForever { get; }
     public string C64Forever { get; }
 
-    partial void OnRetroArchFolderChanged(string value)
-    {
-        if (File.Exists(Path.Combine(value, "retroarch.exe")))
-        {
-            _services.RetroArchFolder = value;
-            RefreshCores();
-        }
-        else
-        {
-            CoreSummary = "retroarch.exe isn't in this folder.";
-        }
-    }
-
     partial void OnAutoResumeChanged(bool value) => _services.AutoResume = value;
-
-    [RelayCommand]
-    private void Detect()
-    {
-        if (RetroArchAdapter.Detect() is { } found)
-            RetroArchFolder = found;
-        else
-            CoreSummary = "RetroArch wasn't found in the usual places. Choose its folder.";
-    }
 
     [RelayCommand]
     private void OpenDataFolder() =>
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{DataFolder}\"") { UseShellExecute = true });
-
-    private void RefreshCores()
-    {
-        if (_services.RetroArch is not { } ra)
-        {
-            CoreSummary = "RetroArch not found.";
-            return;
-        }
-        var platforms = PlatformCatalog.All.Where(p => p.Emulator == EmulatorKind.RetroArch).ToList();
-        var missing = platforms.Where(p => ra.ChooseCore(p) is null).Select(p => p.Name).ToList();
-        CoreSummary = missing.Count == 0
-            ? $"Cores found for all {platforms.Count} RetroArch platforms."
-            : $"Cores found for {platforms.Count - missing.Count} of {platforms.Count} platforms. Missing: {string.Join(", ", missing)}.";
-    }
 }

@@ -1,10 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
+using System.Net.Http;
+using RetroMania.Core.Bios;
 using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
 using RetroMania.Core.Library;
 using RetroMania.Core.Metadata;
+using RetroMania.Core.Platforms;
 using RetroMania.Core.Security;
 
 namespace RetroMania.App.Services;
@@ -18,6 +23,8 @@ public sealed class AppServices
     private const string MetaPrefix = "metadata.";
 
     private RetroArchAdapter? _retroArch;
+    private DolphinAdapter? _dolphin;
+    private Pcsx2Adapter? _pcsx2;
     private MetadataSettings? _metadataSettings;
 
     public AppServices(AppPaths paths, UpdateService? updates)
@@ -26,7 +33,19 @@ public sealed class AppServices
         Updates = updates;
         Db = new LibraryDatabase(paths.Database);
         Roots = new RootResolver(Db);
-        Launcher = new GameLauncher(Db, Roots, () => RetroArch);
+        Http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
+        Http.DefaultRequestHeaders.UserAgent.ParseAdd($"RetroMania/{AppVersion} (+https://github.com/mdoggett76/retro-mania)");
+        Launcher = new GameLauncher(Db, Roots, new EmulatorSet(() => RetroArch, () => Dolphin, () => Pcsx2));
+        Installer = new EmulatorInstaller(Http, paths.Emulators, paths.Downloads);
+        Bios = new BiosService(Db, paths, Http)
+        {
+            SystemFolders = () => RetroArch is { } ra ? [ra.SystemFolder] : [],
+            Ps2BiosFolder = () => Pcsx2 is { Managed: true } ? Ps2BiosFolder : null,
+        };
+        Controllers = new ControllerService();
+        Launcher.EmulatorStarted += (_, process) => Controllers.Watch(process);
+        Launcher.ExtraRetroArchConfig = RetroArchControllerLines;
+        Launcher.MissingBios = platformId => Bios.MissingBlocking(platformId).Select(m => m.Group.Label).ToList();
         Images = new ImageCache(paths.DataFolder);
         Metadata = new MetadataService(Db, paths, () => MetadataSettings, () => RetroArch?.RdbFolder);
         ForgetUserApiKeys();
@@ -64,6 +83,46 @@ public sealed class AppServices
     /// <summary>Whether this build has the app's own credentials for each source.</summary>
     public static bool BuildHasIgdb => new MetadataSettings().HasIgdb;
     public static bool BuildHasScreenScraper => new MetadataSettings().HasScreenScraper;
+
+    public static string AppVersion =>
+        typeof(AppServices).Assembly.GetName().Version?.ToString(3) ?? "0";
+
+    public HttpClient Http { get; }
+    public ControllerService Controllers { get; }
+
+    private const string PlayersKey = "controllers.players";
+
+    /// <summary>The controller chosen for each player slot, by SDL GUID. Empty means "whichever comes first".</summary>
+    public IReadOnlyList<string> PlayerPads
+    {
+        get => (Db.GetSetting(PlayersKey) ?? "").Split(',').ToList() is var l && l.Count == 4 ? l : ["", "", "", ""];
+        set => Db.SetSetting(PlayersKey, string.Join(',', value.Take(4).Concat(Enumerable.Repeat("", 4)).Take(4)));
+    }
+
+    /// <summary>
+    /// Assigns RetroArch's players to the chosen pads. With RetroArch's XInput driver a pad's index is
+    /// its XInput slot, which SDL reports as the player index. Other drivers number pads differently,
+    /// so RetroArch's own assignment is left alone for them.
+    /// </summary>
+    private IReadOnlyList<string> RetroArchControllerLines()
+    {
+        if (RetroArch?.ReadConfig("input_joypad_driver") != "xinput")
+            return [];
+        var lines = new List<string>();
+        var slots = PlayerPads;
+        for (var i = 0; i < slots.Count; i++)
+        {
+            if (slots[i].Length == 0)
+                continue;
+            var pad = Controllers.Pads.FirstOrDefault(p => p.Guid == slots[i] && p.PlayerIndex >= 0);
+            if (pad is not null)
+                lines.Add($"input_player{i + 1}_joypad_index = \"{pad.PlayerIndex}\"");
+        }
+        return lines;
+    }
+    public EmulatorInstaller Installer { get; }
+    public BiosService Bios { get; }
+    public string Ps2BiosFolder => Path.Combine(Paths.Bios, "ps2");
 
     public AppPaths Paths { get; }
     public LibraryDatabase Db { get; }
@@ -107,7 +166,7 @@ public sealed class AppServices
         set
         {
             Db.SetSetting(RetroArchFolderKey, value);
-            _retroArch = null;
+            ForgetEmulators();
         }
     }
 
@@ -117,7 +176,72 @@ public sealed class AppServices
         set
         {
             Db.SetSetting(AutoResumeKey, value ? "1" : "0");
-            _retroArch = null;
+            ForgetEmulators();
+        }
+    }
+
+    private void ForgetEmulators()
+    {
+        _retroArch = null;
+        _dolphin = null;
+        _pcsx2 = null;
+    }
+
+    /// <summary>The folder set for a standalone emulator, or null to detect it.</summary>
+    public string? GetEmulatorFolder(EmulatorKind kind) => kind == EmulatorKind.RetroArch
+        ? RetroArchFolder
+        : Db.GetSetting($"emulator.{kind.ToString().ToLowerInvariant()}.folder");
+
+    public void SetEmulatorFolder(EmulatorKind kind, string? folder)
+    {
+        if (kind == EmulatorKind.RetroArch)
+            RetroArchFolder = folder;
+        else
+            Db.SetSetting($"emulator.{kind.ToString().ToLowerInvariant()}.folder", folder);
+        ForgetEmulators();
+    }
+
+    /// <summary>Uses the folder setting when it holds the exe, otherwise looks in the usual places and remembers what it finds.</summary>
+    private string? ResolveFolder(EmulatorKind kind, string exe, Func<string?> detect)
+    {
+        var folder = GetEmulatorFolder(kind);
+        if (!string.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder, exe)))
+            return folder;
+        var managed = Installer.FolderFor(kind);
+        folder = File.Exists(Path.Combine(managed, exe)) ? managed : detect();
+        if (folder is not null)
+            Db.SetSetting(kind == EmulatorKind.RetroArch ? RetroArchFolderKey : $"emulator.{kind.ToString().ToLowerInvariant()}.folder", folder);
+        return folder;
+    }
+
+    public DolphinAdapter? Dolphin
+    {
+        get
+        {
+            if (_dolphin is not null)
+                return _dolphin;
+            var folder = ResolveFolder(EmulatorKind.Dolphin, DolphinAdapter.ExeName, DolphinAdapter.Detect);
+            return folder is null ? null : _dolphin = new DolphinAdapter(folder, Paths.Playlists);
+        }
+    }
+
+    public Pcsx2Adapter? Pcsx2
+    {
+        get
+        {
+            if (_pcsx2 is not null)
+                return _pcsx2;
+            var folder = ResolveFolder(EmulatorKind.Pcsx2, Pcsx2Adapter.ExeName, Pcsx2Adapter.Detect);
+            if (folder is null)
+                return null;
+            return _pcsx2 = new Pcsx2Adapter(new Pcsx2Options
+            {
+                InstallFolder = folder,
+                BiosFolder = Ps2BiosFolder,
+                SaveStateFolder = Path.Combine(Paths.SaveStates, "pcsx2"),
+                Managed = EmulatorDetection.IsInside(folder, Paths.Emulators),
+                AutoSaveAndResume = AutoResume,
+            });
         }
     }
 
@@ -128,14 +252,9 @@ public sealed class AppServices
         {
             if (_retroArch is not null)
                 return _retroArch;
-            var folder = RetroArchFolder;
-            if (string.IsNullOrEmpty(folder) || !File.Exists(Path.Combine(folder, "retroarch.exe")))
-            {
-                folder = RetroArchAdapter.Detect();
-                if (folder is null)
-                    return null;
-                RetroArchFolder = folder;
-            }
+            var folder = ResolveFolder(EmulatorKind.RetroArch, "retroarch.exe", () => RetroArchAdapter.Detect());
+            if (folder is null)
+                return null;
             _retroArch = new RetroArchAdapter(new RetroArchOptions
             {
                 InstallFolder = folder,

@@ -95,6 +95,9 @@ public partial class MainViewModel : ViewModelBase
     public event EventHandler? ImportRequested;
     public event EventHandler? SettingsRequested;
 
+    /// <summary>Asks the view to show a game's own settings.</summary>
+    public event EventHandler<GameSettingsViewModel>? GameSettingsRequested;
+
     /// <summary>Raised before a game starts and after it closes, so the view can hide and restore the window.</summary>
     public event EventHandler? GameStarting;
     public event EventHandler? GameEnded;
@@ -385,6 +388,68 @@ public partial class MainViewModel : ViewModelBase
             Rows.Add(new GameRowViewModel(_tiles.GetRange(i, Math.Min(Columns, _tiles.Count - i))));
     }
 
+    /// <summary>Raised when controller navigation moves to a row the grid may need to scroll to.</summary>
+    public event EventHandler<GameRowViewModel>? RowRevealed;
+
+    /// <summary>
+    /// Moves around the library with a controller: the d-pad moves through the grid, A or Start
+    /// plays, Y toggles favourite, the shoulder buttons change platform and B clears the search.
+    /// </summary>
+    public void Navigate(Services.PadButton button)
+    {
+        if (IsPlaying)
+            return;
+        switch (button)
+        {
+            case Services.PadButton.Left:
+            case Services.PadButton.Right:
+            case Services.PadButton.Up:
+            case Services.PadButton.Down:
+                var tiles = Rows.SelectMany(r => r.Tiles).ToList();
+                if (tiles.Count == 0)
+                    return;
+                var at = Detail?.Tile is { } current ? tiles.IndexOf(current) : -1;
+                var step = button switch
+                {
+                    Services.PadButton.Left => -1,
+                    Services.PadButton.Right => 1,
+                    Services.PadButton.Up => -Columns,
+                    _ => Columns,
+                };
+                var next = at < 0 ? 0 : Math.Clamp(at + step, 0, tiles.Count - 1);
+                Select(tiles[next]);
+                if (Rows.FirstOrDefault(r => r.Tiles.Contains(tiles[next])) is { } row)
+                    RowRevealed?.Invoke(this, row);
+                break;
+            case Services.PadButton.A:
+            case Services.PadButton.Start:
+                if (Detail?.Tile is { } tile)
+                    _ = LaunchAsync(tile, null);
+                break;
+            case Services.PadButton.Y:
+                ToggleFavourite();
+                break;
+            case Services.PadButton.B:
+                if (SearchText.Length > 0)
+                    SearchText = string.Empty;
+                break;
+            case Services.PadButton.LeftShoulder:
+            case Services.PadButton.RightShoulder:
+                var list = new List<PlatformNavItem?> { null };
+                list.AddRange(Platforms);
+                var i = list.IndexOf(SelectedPlatform);
+                var j = Math.Clamp(i + (button == Services.PadButton.RightShoulder ? 1 : -1), 0, list.Count - 1);
+                if (j != i)
+                {
+                    if (list[j] is null)
+                        SelectedSection = Sections[0];
+                    else
+                        SelectedPlatform = list[j];
+                }
+                break;
+        }
+    }
+
     [RelayCommand]
     private void Select(GameTileViewModel? tile)
     {
@@ -437,9 +502,9 @@ public partial class MainViewModel : ViewModelBase
 
     [RelayCommand]
     private Task PlayState(SaveStateViewModel? state) =>
-        state is null ? Task.CompletedTask : LaunchAsync(Detail?.Tile, state.Slot < 0 ? null : state.Slot);
+        state is null ? Task.CompletedTask : LaunchAsync(Detail?.Tile, state.State);
 
-    private async Task LaunchAsync(GameTileViewModel? tile, int? slot)
+    private async Task LaunchAsync(GameTileViewModel? tile, SaveState? state)
     {
         if (_services is null || tile is null || IsPlaying)
             return;
@@ -455,7 +520,7 @@ public partial class MainViewModel : ViewModelBase
             _services.Metadata.IsPaused = true;
             StatusText = $"Playing {tile.Title}…";
             GameStarting?.Invoke(this, EventArgs.Empty);
-            var result = await _services.Launcher.PlayAsync(tile.Game, slot);
+            var result = await _services.Launcher.PlayAsync(tile.Game, state);
             StatusText = result.Duration.TotalSeconds > 5
                 ? $"Played {tile.Title} for {AppServices.FormatPlayTime((long)result.Duration.TotalSeconds)} in {result.Emulator}."
                 : $"{result.Emulator} closed straight away. Check the core and any BIOS files it needs.";
@@ -497,6 +562,20 @@ public partial class MainViewModel : ViewModelBase
 
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
+    private void OpenGameSettings()
+    {
+        if (_services is not null && Detail?.Tile is { } tile)
+            GameSettingsRequested?.Invoke(this, new GameSettingsViewModel(_services, tile.Game));
+    }
+
+    /// <summary>After a game's settings change, show the emulator and states it now uses.</summary>
+    public void GameSettingsChanged()
+    {
+        if (Detail?.Tile is { } tile)
+            Select(tile);
+    }
 
     /// <summary>After an import or a settings change.</summary>
     public async Task LibraryChangedAsync()

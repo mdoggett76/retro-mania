@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using RetroMania.Core.Data;
 using RetroMania.Core.Library;
@@ -7,9 +8,33 @@ namespace RetroMania.Core.Emulators;
 
 public sealed record PlayResult(TimeSpan Duration, string Emulator);
 
-/// <summary>Chooses the emulator for a game, starts it, waits for it to close and records play time.</summary>
-public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Func<RetroArchAdapter?> retroArch)
+/// <summary>The emulators Retro Mania can use right now. Each is null when it isn't set up.</summary>
+public sealed class EmulatorSet(Func<RetroArchAdapter?> retroArch, Func<DolphinAdapter?>? dolphin = null, Func<Pcsx2Adapter?>? pcsx2 = null)
 {
+    public RetroArchAdapter? RetroArch => retroArch();
+    public DolphinAdapter? Dolphin => dolphin?.Invoke();
+    public Pcsx2Adapter? Pcsx2 => pcsx2?.Invoke();
+}
+
+/// <summary>Chooses the emulator for a game, starts it, waits for it to close and records play time.</summary>
+public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, EmulatorSet emulators)
+{
+    private static readonly ConcurrentDictionary<string, string?> DiscIds = new(StringComparer.OrdinalIgnoreCase);
+
+    public GameLauncher(LibraryDatabase db, RootResolver roots, Func<RetroArchAdapter?> retroArch)
+        : this(db, roots, new EmulatorSet(retroArch))
+    {
+    }
+
+    /// <summary>Required BIOS sets that are missing for a platform, by name. Launch stops when any are.</summary>
+    public Func<string, IReadOnlyList<string>>? MissingBios { get; set; }
+
+    /// <summary>Extra RetroArch config lines for every launch, such as controller assignments.</summary>
+    public Func<IReadOnlyList<string>>? ExtraRetroArchConfig { get; set; }
+
+    /// <summary>Raised when an emulator process starts, so the app can watch for the quit combo.</summary>
+    public event EventHandler<Process>? EmulatorStarted;
+
     /// <summary>Real paths of a game's files, in disc order. Throws if its disk is unplugged.</summary>
     public IReadOnlyList<string> ResolveFiles(GameRecord game)
     {
@@ -28,43 +53,114 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Func<Re
         return paths;
     }
 
-    public LaunchPlan Plan(GameRecord game, int? stateSlot = null)
+    private static PlatformInfo PlatformOf(GameRecord game) =>
+        PlatformCatalog.Find(game.PlatformId) ?? throw new LaunchException($"Unknown platform '{game.PlatformId}'.");
+
+    private static bool IsRp9(string path) => path.EndsWith(".rp9", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Which emulator runs the game: the game's own choice, then the platform's default, falling back
+    /// to RetroArch when a standalone emulator isn't installed but a core is.
+    /// </summary>
+    public EmulatorKind ChooseEmulator(GameRecord game)
     {
-        var platform = PlatformCatalog.Find(game.PlatformId)
-            ?? throw new LaunchException($"Unknown platform '{game.PlatformId}'.");
+        var platform = PlatformOf(game);
+        var wanted = game.Emulator is { } e && Enum.TryParse<EmulatorKind>(e, true, out var k) ? k : platform.Emulator;
+        var ra = emulators.RetroArch;
+        bool HasCore() => ra is not null && ra.ChooseCore(platform, game.Core) is not null;
+        return wanted switch
+        {
+            EmulatorKind.Dolphin when emulators.Dolphin is not { IsInstalled: true } && HasCore() => EmulatorKind.RetroArch,
+            EmulatorKind.Pcsx2 when emulators.Pcsx2 is not { IsInstalled: true } && HasCore() => EmulatorKind.RetroArch,
+            _ => wanted,
+        };
+    }
+
+    /// <summary>The emulators that could run this platform, for the per-game choice.</summary>
+    public static IReadOnlyList<EmulatorKind> EmulatorsFor(PlatformInfo platform)
+    {
+        var list = new List<EmulatorKind> { platform.Emulator };
+        if (platform.Emulator != EmulatorKind.RetroArch && platform.Cores.Count > 0)
+            list.Add(EmulatorKind.RetroArch);
+        return list;
+    }
+
+    public static string DisplayName(EmulatorKind kind) => kind switch
+    {
+        EmulatorKind.RetroArch => RetroArchAdapter.Name,
+        EmulatorKind.Dolphin => DolphinAdapter.Name,
+        EmulatorKind.Pcsx2 => Pcsx2Adapter.Name,
+        EmulatorKind.Mame => "MAME",
+        EmulatorKind.AmigaForever => "Amiga Forever",
+        EmulatorKind.C64Forever => "C64 Forever",
+        _ => kind.ToString(),
+    };
+
+    public LaunchPlan Plan(GameRecord game, SaveState? state = null)
+    {
+        var platform = PlatformOf(game);
         var paths = ResolveFiles(game);
 
-        if (paths[0].EndsWith(".rp9", StringComparison.OrdinalIgnoreCase))
+        if (IsRp9(paths[0]))
             return RetroPlatformAdapter.Plan(platform.Id, paths[0]);
 
-        return platform.Emulator switch
+        var kind = ChooseEmulator(game);
+        if (kind is EmulatorKind.RetroArch or EmulatorKind.Pcsx2 && MissingBios?.Invoke(platform.Id) is { Count: > 0 } missing)
+            throw new LaunchException($"{platform.Name} games need the {missing[0]}. Add your BIOS files in Settings → BIOS.");
+
+        switch (kind)
         {
-            EmulatorKind.RetroArch => (retroArch() ?? throw new LaunchException("RetroArch is not set up. Choose its folder in Settings."))
-                .Plan(platform, paths, PlaylistStem(game), game.Core, stateSlot),
-            EmulatorKind.Mame => throw new LaunchException("Arcade games arrive with standalone MAME in Phase 4."),
-            _ => throw new LaunchException($"{platform.Emulator} support arrives in Phase 3."),
-        };
+            case EmulatorKind.RetroArch:
+                var ra = emulators.RetroArch ?? throw new LaunchException("RetroArch is not set up. Choose its folder in Settings → Emulators.");
+                return ra.Plan(platform, paths, PlaylistStem(game), game.Core, state is { IsAuto: false } s ? s.Slot : null,
+                    DisplaySettings.For(platform.Id, game.Display), ExtraRetroArchConfig?.Invoke());
+            case EmulatorKind.Dolphin:
+                var dolphin = emulators.Dolphin ?? throw new LaunchException("Dolphin is not set up. Install it or choose its folder in Settings → Emulators.");
+                return dolphin.Plan(paths, PlaylistStem(game), state?.Path);
+            case EmulatorKind.Pcsx2:
+                var pcsx2 = emulators.Pcsx2 ?? throw new LaunchException("PCSX2 is not set up. Install it or choose its folder in Settings → Emulators.");
+                return pcsx2.Plan(paths[0], state?.Path ?? ResumeState(pcsx2, game, paths[0]));
+            case EmulatorKind.Mame:
+                throw new LaunchException("Arcade games arrive with standalone MAME in Phase 4.");
+            default:
+                throw new LaunchException($"{platform.Name} games can't be launched yet.");
+        }
+    }
+
+    /// <summary>With auto-resume on, PCSX2 starts from the state it saved on exit.</summary>
+    private static string? ResumeState(Pcsx2Adapter pcsx2, GameRecord game, string path)
+    {
+        if (!pcsx2.Managed || !pcsx2.AutoSaveAndResume)
+            return null;
+        return Pcsx2Adapter.ListStates(pcsx2.StatesFolder, DiscId(path, Pcsx2Adapter.Serial)).FirstOrDefault(s => s.IsAuto)?.Path;
     }
 
     /// <summary>Which emulator would run the game, without writing anything. Throws <see cref="LaunchException"/> when none can.</summary>
     public string Describe(GameRecord game)
     {
-        var platform = PlatformCatalog.Find(game.PlatformId)
-            ?? throw new LaunchException($"Unknown platform '{game.PlatformId}'.");
+        var platform = PlatformOf(game);
         var files = db.GetFiles(game.Id);
-        if (files.Count > 0 && files[0].RelativePath.EndsWith(".rp9", StringComparison.OrdinalIgnoreCase))
+        if (files.Count > 0 && IsRp9(files[0].RelativePath))
             return platform.Id == "c64" ? "C64 Forever" : "Amiga Forever";
-        switch (platform.Emulator)
+        switch (ChooseEmulator(game))
         {
             case EmulatorKind.RetroArch:
-                var ra = retroArch() ?? throw new LaunchException("RetroArch is not set up. Choose its folder in Settings.");
+                var ra = emulators.RetroArch ?? throw new LaunchException("RetroArch is not set up. Choose its folder in Settings → Emulators.");
                 var core = ra.ChooseCore(platform, game.Core)
                     ?? throw new LaunchException($"No RetroArch core for {platform.Name} is installed ({string.Join(", ", platform.Cores)}).");
                 return $"{RetroArchAdapter.Name} · {ra.CoreDisplayName(core)}";
+            case EmulatorKind.Dolphin:
+                return emulators.Dolphin is { IsInstalled: true }
+                    ? DolphinAdapter.Name
+                    : throw new LaunchException("Dolphin isn't installed. Install it from Settings → Emulators.");
+            case EmulatorKind.Pcsx2:
+                return emulators.Pcsx2 is { IsInstalled: true }
+                    ? Pcsx2Adapter.Name
+                    : throw new LaunchException("PCSX2 isn't installed. Install it from Settings → Emulators.");
             case EmulatorKind.Mame:
                 throw new LaunchException("Arcade games arrive with standalone MAME in Phase 4.");
             default:
-                throw new LaunchException($"{platform.Emulator} support arrives in Phase 3.");
+                throw new LaunchException($"{platform.Name} games can't be launched yet.");
         }
     }
 
@@ -74,16 +170,28 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Func<Re
         try
         {
             var platform = PlatformCatalog.Find(game.PlatformId);
-            if (platform is null || platform.Emulator != EmulatorKind.RetroArch || retroArch() is not { } ra)
-                return [];
             var files = db.GetFiles(game.Id);
-            if (files.Count == 0 || files[0].RelativePath.EndsWith(".rp9", StringComparison.OrdinalIgnoreCase))
+            if (platform is null || files.Count == 0 || IsRp9(files[0].RelativePath))
                 return [];
-            var core = ra.ChooseCore(platform, game.Core);
-            if (core is null)
-                return [];
-            var stem = files.Count > 1 ? PlaylistStem(game) : Path.GetFileNameWithoutExtension(files[0].RelativePath);
-            return RetroArchAdapter.ListStates(Path.Combine(StatesRoot(ra), ra.CoreDisplayName(core)), stem);
+            switch (ChooseEmulator(game))
+            {
+                case EmulatorKind.RetroArch when emulators.RetroArch is { } ra:
+                    var core = ra.ChooseCore(platform, game.Core);
+                    if (core is null)
+                        return [];
+                    var stem = files.Count > 1 ? PlaylistStem(game) : Path.GetFileNameWithoutExtension(files[0].RelativePath);
+                    return RetroArchAdapter.ListStates(Path.Combine(ra.SaveStatesFolder, ra.CoreDisplayName(core)), stem);
+                case EmulatorKind.Dolphin when emulators.Dolphin is { IsInstalled: true } dolphin:
+                    return roots.Resolve(files[0]) is { } dp && File.Exists(dp)
+                        ? DolphinAdapter.ListStates(dolphin.StatesFolder, DiscId(dp, dolphin.GameId))
+                        : [];
+                case EmulatorKind.Pcsx2 when emulators.Pcsx2 is { IsInstalled: true } pcsx2:
+                    return roots.Resolve(files[0]) is { } pp && File.Exists(pp)
+                        ? Pcsx2Adapter.ListStates(pcsx2.StatesFolder, DiscId(pp, Pcsx2Adapter.Serial))
+                        : [];
+                default:
+                    return [];
+            }
         }
         catch (IOException)
         {
@@ -91,15 +199,16 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Func<Re
         }
     }
 
-    private static string StatesRoot(RetroArchAdapter ra) => ra.SaveStatesFolder;
+    private static string? DiscId(string path, Func<string, string?> read) => DiscIds.GetOrAdd(path, read);
 
     /// <summary>Starts the game and completes when the emulator exits.</summary>
-    public async Task<PlayResult> PlayAsync(GameRecord game, int? stateSlot = null, CancellationToken ct = default)
+    public async Task<PlayResult> PlayAsync(GameRecord game, SaveState? state = null, CancellationToken ct = default)
     {
-        var plan = Plan(game, stateSlot);
+        var plan = Plan(game, state);
         var started = DateTime.UtcNow;
         var clock = Stopwatch.StartNew();
         using var process = Process.Start(plan.StartInfo) ?? throw new LaunchException($"{plan.EmulatorName} did not start.");
+        EmulatorStarted?.Invoke(this, process);
         await process.WaitForExitAsync(ct);
         clock.Stop();
 

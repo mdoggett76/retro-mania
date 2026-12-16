@@ -21,7 +21,7 @@ public partial class App : Application
         {
             var services = new AppServices(AppPaths.Load(), new UpdateService());
             var viewModel = new MainViewModel(services);
-            var window = new MainWindow { DataContext = viewModel, Services = services };
+            var window = new MainWindow { Services = services, DataContext = viewModel };
             // Load the library and check for updates once the window is on screen, so start-up never waits.
             window.Opened += async (_, _) =>
             {
@@ -29,7 +29,12 @@ public partial class App : Application
                 await viewModel.CheckForUpdatesAsync();
             };
             desktop.MainWindow = window;
-            desktop.ShutdownRequested += (_, _) => services.Metadata.Dispose();
+            services.Controllers.Start();
+            desktop.ShutdownRequested += (_, _) =>
+            {
+                services.Metadata.Dispose();
+                services.Controllers.Dispose();
+            };
         }
 
         base.OnFrameworkInitializationCompleted();

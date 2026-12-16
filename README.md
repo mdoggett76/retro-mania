@@ -15,13 +15,22 @@ Phase 1 (library and RetroArch):
 - One-click launching in RetroArch with the right core, save states with screenshots, and optional save-on-exit and resume.
 - Amiga Forever and C64 Forever RP9 packages launch in their own players.
 
-Phase 2 (metadata, artwork and search) complete:
+Phase 2 (metadata, artwork and search):
 
 - Box art, title screens and screenshots fetched in the background from libretro-thumbnails (no account needed), stored as WebP with 300 px grid thumbnails and loaded just in time as you scroll.
 - Descriptions, genres, series and ratings from ScreenScraper and IGDB using each user's own account details, entered in Settings and stored encrypted with Windows DPAPI.
 - Automatic categories (genre, series, decade, player count), filters above the grid, and your own tags on any game.
 
-Next: Phase 3, emulators, BIOS, display settings and controllers.
+Phase 3 (emulators, BIOS, display and controllers) complete:
+
+- Standalone Dolphin for GameCube and Wii and PCSX2 for PS2, with save states, falling back to RetroArch cores. Settings → Emulators finds installed copies or installs RetroArch, Dolphin and PCSX2 from their official download sites.
+- A BIOS checklist built from libretro-database's System.dat. Point it at a folder and files are matched by MD5, whatever they're called, then copied where each emulator looks. BIOS files are never downloaded.
+- Recommended display settings per platform (CRT shader for 240p systems, LCD grid for handhelds, whole-number scaling, run-ahead for 8 and 16-bit), changeable per game. They're passed to RetroArch for each launch only, so its own config is never changed.
+- Controllers through SDL3: navigate the library with a pad, choose a controller per player, and hold Select + Start for a second to quit any emulator.
+
+The app's own API credentials (IGDB, ScreenScraper developer) are compiled in at release time from GitHub Actions secrets (`RETROMANIA_IGDB_CLIENT_ID`, `RETROMANIA_IGDB_CLIENT_SECRET`, `RETROMANIA_SS_DEVID`, `RETROMANIA_SS_DEVPASSWORD`); see `build/AppCredentials.targets`. Local builds without them skip those sources.
+
+Next: Phase 4, MAME and CHDs.
 
 ## Build and run
 
@@ -50,7 +59,8 @@ Installed copies check for updates in the background after the window opens.
   - `Data/`: the SQLite library (Dapper, FTS5 search, migrations)
   - `Import/`: ROM scanning, platform detection, libretro database reader, name parsing
   - `Library/`: data folder, library roots tracked by volume serial
-  - `Emulators/`: RetroArch and Amiga/C64 Forever launchers
+  - `Emulators/`: RetroArch, Dolphin, PCSX2 and Amiga/C64 Forever launchers, display presets, emulator installer
+  - `Bios/`: BIOS checklist and import by checksum
   - `Metadata/`: background scraper, libretro-thumbnails, ScreenScraper and IGDB clients, WebP image store
 - `tests/RetroMania.Tests`: xUnit tests
 - `.github/workflows`: CI on every push, Velopack release on version tags

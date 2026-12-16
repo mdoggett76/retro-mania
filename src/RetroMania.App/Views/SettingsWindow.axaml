@@ -5,87 +5,206 @@
         x:DataType="vm:SettingsViewModel"
         Icon="/Assets/retro-mania.ico"
         Title="Settings"
-        Width="760" Height="720"
+        Width="860" Height="760"
         WindowStartupLocation="CenterOwner">
     <DockPanel Margin="28,24">
-        <TextBlock DockPanel.Dock="Top" Text="Settings" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="Bold" Margin="0,0,0,20" />
-        <Button DockPanel.Dock="Bottom" Classes="primary" Content="Done" HorizontalAlignment="Right" Margin="0,20,0,0" Click="Done_Click" />
-        <ScrollViewer>
-            <StackPanel Spacing="16">
-                <Border Classes="card">
-                    <StackPanel Spacing="10">
-                        <TextBlock Classes="label" Text="RETROARCH" />
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Classes="outline" Content="Find" Margin="8,0,0,0" Command="{Binding DetectCommand}" />
-                            <Button DockPanel.Dock="Right" Classes="outline" Content="Browse…" Margin="8,0,0,0" Click="Browse_Click" />
-                            <TextBox Text="{Binding RetroArchFolder}" PlaceholderText="Folder that holds retroarch.exe" />
-                        </DockPanel>
-                        <TextBlock Classes="hint" Text="{Binding CoreSummary}" />
-                        <CheckBox IsChecked="{Binding AutoResume}">
-                            <StackPanel>
-                                <TextBlock Text="Save on exit and resume where I left off" FontSize="14" />
-                                <TextBlock Classes="hint" Text="RetroArch writes an auto save state when a game closes and loads it next time." />
+        <TextBlock DockPanel.Dock="Top" Text="Settings" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="Bold" Margin="0,0,0,12" />
+        <Button DockPanel.Dock="Bottom" Classes="primary" Content="Done" HorizontalAlignment="Right" Margin="0,16,0,0" Click="Done_Click" />
+        <TabControl Classes="settings">
+            <TabItem Header="Emulators">
+                <ScrollViewer>
+                    <StackPanel Spacing="16" Margin="0,12,8,0">
+                        <ItemsControl ItemsSource="{Binding Emulators}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="16" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EmulatorRowViewModel">
+                                    <Border Classes="card">
+                                        <StackPanel Spacing="8">
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                                                    <Button Classes="outline" Content="Find" Command="{Binding FindCommand}" IsEnabled="{Binding CanInstall}" />
+                                                    <Button Classes="outline" Content="Browse…" Command="{Binding BrowseCommand}" IsEnabled="{Binding CanInstall}" />
+                                                    <Button Classes="outline" Content="{Binding InstallLabel}" Command="{Binding InstallCommand}" IsVisible="{Binding ShowInstall}"
+                                                            AutomationProperties.Name="{Binding Name, StringFormat='Install {0}'}" />
+                                                </StackPanel>
+                                                <StackPanel>
+                                                    <TextBlock Classes="label" Text="{Binding Name}" />
+                                                    <TextBlock Classes="hint" Text="{Binding Platforms}" TextWrapping="Wrap" Margin="0,2,12,0" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Folder}" FontSize="13" TextTrimming="CharacterEllipsis" IsVisible="{Binding IsInstalled}" />
+                                            <ProgressBar Value="{Binding Progress}" Maximum="1" IsVisible="{Binding IsBusy}" Height="4" />
+                                            <TextBlock Classes="hint" Text="{Binding Status}" TextWrapping="Wrap" />
+                                            <Button Classes="link" Content="Download missing cores" Command="{Binding InstallCoresCommand}"
+                                                    IsVisible="{Binding HasMissingCores}" HorizontalAlignment="Left" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Border Classes="card">
+                            <CheckBox IsChecked="{Binding AutoResume}">
+                                <StackPanel>
+                                    <TextBlock Text="Save on exit and resume where I left off" FontSize="14" />
+                                    <TextBlock Classes="hint" TextWrapping="Wrap" Text="RetroArch, and PCSX2 when Retro Mania installed it, save a state when a game closes and load it next time." />
+                                </StackPanel>
+                            </CheckBox>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="label" Text="AMIGA AND C64 (RP9 PACKAGES)" />
+                                <TextBlock Text="{Binding AmigaForever, StringFormat='Amiga Forever: {0}'}" FontSize="13" />
+                                <TextBlock Text="{Binding C64Forever, StringFormat='C64 Forever: {0}'}" FontSize="13" />
+                                <TextBlock Classes="hint" Text="Retro Mania finds these automatically. Loose Amiga and C64 disk images use RetroArch's PUAE and VICE cores." />
                             </StackPanel>
-                        </CheckBox>
+                        </Border>
                     </StackPanel>
-                </Border>
-                <Border Classes="card">
-                    <StackPanel Spacing="10">
-                        <TextBlock Classes="label" Text="ARTWORK AND GAME INFO" />
-                        <CheckBox IsChecked="{Binding MetadataEnabled}">
-                            <StackPanel>
-                                <TextBlock Text="Fetch artwork and game info automatically" FontSize="14" />
-                                <TextBlock Classes="hint" Text="Runs in the background and pauses while you play. Box art, title screens and screenshots come from libretro-thumbnails, which needs no account." />
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="BIOS">
+                <DockPanel Margin="0,12,0,0">
+                    <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,8,16">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="hint" TextWrapping="Wrap" FontSize="13"
+                                       Text="Some systems need files copied from the real console. Retro Mania never downloads them: point it at a folder with yours and it matches them by checksum, then copies each one where the emulators look for it." />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="primary" Content="Add BIOS files from a folder…" Command="{Binding AddBiosCommand}" IsEnabled="{Binding !BiosBusy}" />
+                                <Button Classes="outline" Content="Open RetroArch's system folder" Command="{Binding OpenBiosFolderCommand}" />
                             </StackPanel>
-                        </CheckBox>
-                        <DockPanel>
-                            <TextBlock Text="Preferred region for names and box art" FontSize="13" VerticalAlignment="Center" Width="300" />
-                            <ComboBox ItemsSource="{Binding Regions}" SelectedItem="{Binding Region}" MinWidth="180" />
-                        </DockPanel>
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Classes="outline" Content="Look again for missing games" Command="{Binding RetryNotFoundCommand}" />
-                            <TextBlock Classes="hint" Text="{Binding MetadataProgress}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
-                        </DockPanel>
+                            <TextBlock Text="{Binding BiosStatus}" TextWrapping="Wrap" FontSize="13" />
+                        </StackPanel>
+                    </Border>
+                    <ScrollViewer>
+                        <ItemsControl ItemsSource="{Binding BiosGroups}" Margin="0,0,8,0">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="8" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:BiosGroupViewModel">
+                                    <Border Classes="card" Padding="16,12">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Right" Classes="badge" Classes.found="{Binding Satisfied}" Classes.missing="{Binding Required}"
+                                                    VerticalAlignment="Top">
+                                                <TextBlock Text="{Binding StateText}" FontSize="12" FontWeight="SemiBold" />
+                                            </Border>
+                                            <StackPanel Spacing="3">
+                                                <TextBlock FontSize="14" FontWeight="SemiBold">
+                                                    <Run Text="{Binding Platform}" />
+                                                    <Run Text=" · " Foreground="{StaticResource TextMutedBrush}" />
+                                                    <Run Text="{Binding Label}" FontWeight="Normal" />
+                                                </TextBlock>
+                                                <TextBlock Classes="hint" Text="{Binding GamesText}" />
+                                                <TextBlock Classes="hint" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
+                                                <TextBlock Text="{Binding FilesText}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="Controllers">
+                <ScrollViewer>
+                    <StackPanel Spacing="16" Margin="0,12,8,0">
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="label" Text="CONNECTED" />
+                                <ItemsControl ItemsSource="{Binding Pads}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{Binding}" FontSize="14" Margin="0,2" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Classes="hint" Text="{Binding ControllerStatus}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="PLAYERS" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="Choose which controller is each player in RetroArch games. Leave them on First available to let RetroArch decide." />
+                                <ItemsControl ItemsSource="{Binding PlayerSlots}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ControllerSlotViewModel">
+                                            <DockPanel Margin="0,4">
+                                                <TextBlock Text="{Binding Label}" Width="120" VerticalAlignment="Center" FontSize="14" />
+                                                <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" MinWidth="320"
+                                                          AutomationProperties.Name="{Binding Label}" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
-                </Border>
-                <Border Classes="card">
-                    <StackPanel Spacing="10">
-                        <TextBlock Classes="label" Text="SCREENSCRAPER" />
-                        <TextBlock Classes="hint" TextWrapping="Wrap"
-                                   Text="Matches games by checksum and adds descriptions, genres, logos and box backs. Your own free ScreenScraper login raises the number of games it looks up each day." />
-                        <Grid ColumnDefinitions="*,12,*">
-                            <TextBox Grid.Column="0" Text="{Binding ScreenScraperUser}" PlaceholderText="Your username" AutomationProperties.Name="ScreenScraper username" />
-                            <TextBox Grid.Column="2" Text="{Binding ScreenScraperPassword}" PasswordChar="●" PlaceholderText="Your password" AutomationProperties.Name="ScreenScraper password" />
-                        </Grid>
-                        <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding ScreenScraperStatus}" />
-                        <TextBlock Classes="hint" Text="Your password is stored encrypted for your Windows account." />
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Artwork and info">
+                <ScrollViewer>
+                    <StackPanel Spacing="16" Margin="0,12,8,0">
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="ARTWORK AND GAME INFO" />
+                                <CheckBox IsChecked="{Binding MetadataEnabled}">
+                                    <StackPanel>
+                                        <TextBlock Text="Fetch artwork and game info automatically" FontSize="14" />
+                                        <TextBlock Classes="hint" Text="Runs in the background and pauses while you play. Box art, title screens and screenshots come from libretro-thumbnails, which needs no account." />
+                                    </StackPanel>
+                                </CheckBox>
+                                <DockPanel>
+                                    <TextBlock Text="Preferred region for names and box art" FontSize="13" VerticalAlignment="Center" Width="300" />
+                                    <ComboBox ItemsSource="{Binding Regions}" SelectedItem="{Binding Region}" MinWidth="180" />
+                                </DockPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Classes="outline" Content="Look again for missing games" Command="{Binding RetryNotFoundCommand}" />
+                                    <TextBlock Classes="hint" Text="{Binding MetadataProgress}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="SCREENSCRAPER" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Matches games by checksum and adds descriptions, genres, logos and box backs. Your own free ScreenScraper login raises the number of games it looks up each day." />
+                                <Grid ColumnDefinitions="*,12,*">
+                                    <TextBox Grid.Column="0" Text="{Binding ScreenScraperUser}" PlaceholderText="Your username" AutomationProperties.Name="ScreenScraper username" />
+                                    <TextBox Grid.Column="2" Text="{Binding ScreenScraperPassword}" PasswordChar="●" PlaceholderText="Your password" AutomationProperties.Name="ScreenScraper password" />
+                                </Grid>
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding ScreenScraperStatus}" />
+                                <TextBlock Classes="hint" Text="Your password is stored encrypted for your Windows account." />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="label" Text="IGDB" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding IgdbStatus}" />
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
-                </Border>
-                <Border Classes="card">
-                    <StackPanel Spacing="8">
-                        <TextBlock Classes="label" Text="IGDB" />
-                        <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding IgdbStatus}" />
-                    </StackPanel>
-                </Border>
-                <Border Classes="card">
-                    <StackPanel Spacing="8">
-                        <TextBlock Classes="label" Text="AMIGA AND C64 (RP9 PACKAGES)" />
-                        <TextBlock Text="{Binding AmigaForever, StringFormat='Amiga Forever: {0}'}" FontSize="13" />
-                        <TextBlock Text="{Binding C64Forever, StringFormat='C64 Forever: {0}'}" FontSize="13" />
-                        <TextBlock Classes="hint" Text="Retro Mania finds these automatically. Loose Amiga and C64 disk images use RetroArch's PUAE and VICE cores." />
-                    </StackPanel>
-                </Border>
-                <Border Classes="card">
-                    <StackPanel Spacing="8">
-                        <TextBlock Classes="label" Text="LIBRARY DATA" />
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Classes="outline" Content="Open" Command="{Binding OpenDataFolderCommand}" />
-                            <TextBlock Text="{Binding DataFolder}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
-                        <TextBlock Classes="hint" Text="The catalogue, save states and copied games live here. Back up this one folder to back up your library." />
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="Library">
+                <StackPanel Spacing="16" Margin="0,12,8,0">
+                    <Border Classes="card">
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="label" Text="LIBRARY DATA" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Classes="outline" Content="Open" Command="{Binding OpenDataFolderCommand}" />
+                                <TextBlock Text="{Binding DataFolder}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                            <TextBlock Classes="hint" Text="The catalogue, save states and copied games live here. Back up this one folder to back up your library." />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </TabItem>
+        </TabControl>
     </DockPanel>
 </Window>

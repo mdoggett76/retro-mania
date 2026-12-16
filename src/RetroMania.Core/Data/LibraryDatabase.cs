@@ -321,6 +321,34 @@ public sealed class LibraryDatabase
     // ---------- Metadata and artwork ----------
 
     /// <summary>Games still waiting for artwork and info: recently played and favourites first.</summary>
+    /// <summary>Saves the game's own emulator, core and display choices (null means the platform default).</summary>
+    public void SaveGameSetup(long gameId, string? emulator, string? core, string? display)
+    {
+        using var c = Open();
+        c.Execute("UPDATE Game SET Emulator = @emulator, Core = @core, Display = @display WHERE Id = @gameId",
+            new { gameId, emulator, core, display });
+    }
+
+    // ---------- BIOS ----------
+
+    public IReadOnlyList<BiosFileRecord> GetBiosFiles()
+    {
+        using var c = Open();
+        return c.Query<BiosFileRecord>("SELECT * FROM BiosFile ORDER BY FileName").ToList();
+    }
+
+    public void SaveBiosFile(BiosFileRecord file)
+    {
+        using var c = Open();
+        c.Execute(
+            """
+            INSERT INTO BiosFile (Md5, FileName, Size, SourcePath, AddedAt)
+            VALUES (@Md5, @FileName, @Size, @SourcePath, @AddedAt)
+            ON CONFLICT(Md5) DO UPDATE SET FileName = excluded.FileName, Size = excluded.Size,
+                SourcePath = excluded.SourcePath, AddedAt = excluded.AddedAt
+            """, file);
+    }
+
     public IReadOnlyList<GameRecord> GetMetadataQueue(int limit, IReadOnlyCollection<long>? skip = null)
     {
         using var c = Open();

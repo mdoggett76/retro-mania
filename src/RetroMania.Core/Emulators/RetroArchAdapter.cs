@@ -55,6 +55,48 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
 
     public bool IsInstalled => File.Exists(Executable);
 
+    public string ShadersFolder => Path.Combine(options.InstallFolder, "shaders");
+
+    /// <summary>The main retroarch.cfg, read for a few settings and never written.</summary>
+    public string ConfigFile => Path.Combine(options.InstallFolder, "retroarch.cfg");
+
+    /// <summary>RetroArch's own system (BIOS) folder, as its config sets it.</summary>
+    public string SystemFolder
+    {
+        get
+        {
+            var value = ReadConfig("system_directory");
+            if (string.IsNullOrEmpty(value) || value == "default")
+                return Path.Combine(options.InstallFolder, "system");
+            // ":\system" means relative to the RetroArch folder.
+            return value.StartsWith(":\\", StringComparison.Ordinal) || value.StartsWith(":/", StringComparison.Ordinal)
+                ? Path.Combine(options.InstallFolder, value[2..])
+                : value;
+        }
+    }
+
+    /// <summary>OpenGL drivers take GLSL shaders; Vulkan and Direct3D take slang.</summary>
+    public bool UsesGlsl => ReadConfig("video_driver") == "gl";
+
+    public string? ReadConfig(string key)
+    {
+        try
+        {
+            if (!File.Exists(ConfigFile))
+                return null;
+            foreach (var line in File.ReadLines(ConfigFile))
+            {
+                var eq = line.IndexOf('=');
+                if (eq > 0 && line[..eq].Trim() == key)
+                    return line[(eq + 1)..].Trim().Trim('"');
+            }
+        }
+        catch (IOException)
+        {
+        }
+        return null;
+    }
+
     public bool HasCore(string core) => File.Exists(CorePath(core));
 
     public string CorePath(string core) => Path.Combine(CoresFolder, core + "_libretro.dll");
@@ -89,7 +131,8 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
     /// Builds the launch. <paramref name="contentPaths"/> holds one path, or several discs in order.
     /// <paramref name="stem"/> names the generated playlist so save states stay tied to the game.
     /// </summary>
-    public LaunchPlan Plan(PlatformInfo platform, IReadOnlyList<string> contentPaths, string stem, string? preferredCore, int? stateSlot)
+    public LaunchPlan Plan(PlatformInfo platform, IReadOnlyList<string> contentPaths, string stem, string? preferredCore, int? stateSlot,
+        DisplaySettings? display = null, IReadOnlyList<string>? extraConfig = null)
     {
         if (!IsInstalled)
             throw new LaunchException($"RetroArch was not found at {options.InstallFolder}. Set its folder in Settings.");
@@ -114,7 +157,8 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
 
         var cfg = Path.Combine(options.WorkFolder, "retromania-append.cfg");
         var auto = options.AutoSaveAndResume ? "true" : "false";
-        File.WriteAllText(cfg, string.Join('\n',
+        var lines = new List<string>
+        {
             $"savestate_directory = \"{options.SaveStateFolder}\"",
             "sort_savestates_enable = \"true\"",
             "sort_savestates_by_content_enable = \"false\"",
@@ -122,7 +166,12 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
             $"savestate_auto_save = \"{auto}\"",
             $"savestate_auto_load = \"{auto}\"",
             "video_fullscreen = \"true\"",
-            ""), new UTF8Encoding(false));
+        };
+        if (display is not null)
+            lines.AddRange(display.RetroArchLines());
+        if (extraConfig is not null)
+            lines.AddRange(extraConfig);
+        File.WriteAllText(cfg, string.Join('\n', lines) + "\n", new UTF8Encoding(false));
 
         var psi = new ProcessStartInfo(Executable)
         {
@@ -133,6 +182,12 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
         psi.ArgumentList.Add(CorePath(core));
         psi.ArgumentList.Add("--appendconfig");
         psi.ArgumentList.Add(cfg);
+        if (display is not null && DisplaySettings.ShaderPreset(display.Shader, UsesGlsl) is { } preset &&
+            File.Exists(Path.Combine(ShadersFolder, preset)))
+        {
+            psi.ArgumentList.Add("--set-shader");
+            psi.ArgumentList.Add(Path.Combine(ShadersFolder, preset));
+        }
         if (stateSlot is { } slot)
         {
             psi.ArgumentList.Add("-e");

@@ -268,9 +268,14 @@
                                                TextTrimming="CharacterEllipsis" MaxWidth="420" />
                                     <TextBlock Text="{Binding Location}" FontSize="11" Foreground="{StaticResource TextLabelBrush}"
                                                TextTrimming="CharacterEllipsis" MaxWidth="420" />
-                                    <Button Classes="link" Padding="0" FontSize="11" Content="Look up artwork and info again"
-                                            Foreground="{StaticResource CyanBrush}" HorizontalAlignment="Left"
-                                            Command="{Binding #Root.((vm:MainViewModel)DataContext).RefreshInfoCommand}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="14">
+                                        <Button Classes="link" Padding="0" FontSize="11" Content="Game settings"
+                                                Foreground="{StaticResource CyanBrush}"
+                                                Command="{Binding #Root.((vm:MainViewModel)DataContext).OpenGameSettingsCommand}" />
+                                        <Button Classes="link" Padding="0" FontSize="11" Content="Look up artwork and info again"
+                                                Foreground="{StaticResource CyanBrush}"
+                                                Command="{Binding #Root.((vm:MainViewModel)DataContext).RefreshInfoCommand}" />
+                                    </StackPanel>
                                 </StackPanel>
                             </StackPanel>
                         </DockPanel>

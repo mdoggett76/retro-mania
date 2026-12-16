@@ -31,8 +31,12 @@ public sealed class GameRecord
     public long PlaySeconds { get; set; }
     public string? LastPlayed { get; set; }
     public string AddedAt { get; set; } = "";
+    /// <summary>The game's own emulator choice (an <see cref="Platforms.EmulatorKind"/> name), or null for the platform default.</summary>
     public string? Emulator { get; set; }
     public string? Core { get; set; }
+
+    /// <summary>The game's own display settings as JSON (see <see cref="Emulators.DisplaySettings"/>), or null for the platform preset.</summary>
+    public string? Display { get; set; }
 
     /// <summary>The exact libretro database (No-Intro/Redump) name, when the file matched by CRC.</summary>
     public string? DbName { get; set; }
@@ -125,4 +129,14 @@ public sealed class CategoryRecord
 
     /// <summary>Filled by per-game queries: added by the user rather than built from metadata.</summary>
     public bool IsUser { get; set; }
+}
+
+/// <summary>A BIOS file the user supplied, stored in the bios folder under its own name.</summary>
+public sealed class BiosFileRecord
+{
+    public string Md5 { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public long Size { get; set; }
+    public string? SourcePath { get; set; }
+    public string AddedAt { get; set; } = "";
 }

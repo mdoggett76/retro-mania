@@ -51,6 +51,22 @@ public partial class MainWindow : Window
             await new SettingsWindow { DataContext = new SettingsViewModel(Services) }.ShowDialog(this);
             await vm.LibraryChangedAsync();
         };
+        vm.RowRevealed += (_, row) => GameGrid.ScrollIntoView(row);
+        vm.GameSettingsRequested += async (_, settings) =>
+        {
+            await new GameSettingsWindow { DataContext = settings }.ShowDialog(this);
+            if (settings.Saved)
+                vm.GameSettingsChanged();
+        };
+        if (Services is { } services)
+        {
+            services.Controllers.ButtonPressed += (_, button) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                // Only steer Retro Mania while it's the window in front and no dialog is open.
+                if (IsActive && OwnedWindows.Count == 0)
+                    vm.Navigate(button);
+            });
+        }
         vm.GameStarting += (_, _) =>
         {
             _stateBeforeGame = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
@@ -58,6 +74,7 @@ public partial class MainWindow : Window
         };
         vm.GameEnded += (_, _) =>
         {
+            Services?.Controllers.Watch(null);
             WindowState = _stateBeforeGame;
             Activate();
         };

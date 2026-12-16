@@ -99,9 +99,14 @@ public sealed partial class GameDetailViewModel : ViewModelBase
         EmulatorSummary = emulator ?? "No emulator set up";
         SaveStateHint = emulator is null
             ? "Set up an emulator in Settings to play this game."
-            : emulator.StartsWith("RetroArch", StringComparison.Ordinal)
-                ? "None yet. While playing, press F2 to save and F4 to load. Saves show here with a screenshot."
-                : $"{emulator} keeps its own save states inside the game's package.";
+            : emulator switch
+            {
+                _ when emulator.StartsWith("RetroArch", StringComparison.Ordinal) =>
+                    "None yet. While playing, press F2 to save and F4 to load. Saves show here with a screenshot.",
+                "Dolphin" => "None yet. While playing, press Shift+F1 to save to slot 1 and F1 to load it. Saves show here.",
+                "PCSX2" => "None yet. While playing, press F1 to save and F3 to load. Saves show here.",
+                _ => $"{emulator} keeps its own save states inside the game's package.",
+            };
         Location = location ?? "Drive not connected";
         IsAvailable = tile.IsAvailable;
         SaveStates = new ObservableCollection<SaveStateViewModel>(states.ConvertAll(s => new SaveStateViewModel(s)));

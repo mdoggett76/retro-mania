@@ -225,6 +225,28 @@
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
     </Style>
+    <!-- BIOS checklist badges: grey for optional, pink for missing, cyan for found -->
+    <Style Selector="Border.badge">
+        <Setter Property="CornerRadius" Value="999" />
+        <Setter Property="Padding" Value="10,3" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{StaticResource ChipBorderBrush}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource TextMutedBrush}" />
+    </Style>
+    <Style Selector="Border.badge.missing">
+        <Setter Property="BorderBrush" Value="{StaticResource MagentaBrush}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource MagentaBrush}" />
+    </Style>
+    <Style Selector="Border.badge.found">
+        <Setter Property="BorderBrush" Value="{StaticResource CyanBrush}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource CyanBrush}" />
+    </Style>
+    <!-- Settings tabs -->
+    <Style Selector="TabControl.settings TabItem">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="MinHeight" Value="40" />
+        <Setter Property="Padding" Value="0,0,24,0" />
+    </Style>
     <!-- Category chips on the featured panel -->
     <Style Selector="Border.tag">
         <Setter Property="CornerRadius" Value="999" />

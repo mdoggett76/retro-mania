@@ -31,6 +31,8 @@ public sealed class AppPaths
     public string SaveStates => Path.Combine(DataFolder, "states");
     public string Logs => Path.Combine(DataFolder, "logs");
     public string Temp => Path.Combine(DataFolder, "temp");
+    public string Emulators => Path.Combine(DataFolder, "emulators");
+    public string Downloads => Path.Combine(DataFolder, "downloads");
 
     public static AppPaths Load()
     {

@@ -52,18 +52,18 @@ public static class PlatformCatalog
             FolderAliases = ["nintendo ds", "nds"],
             Cores = ["melondsds", "melonds", "desmume"] },
 
-        // Standalone Dolphin becomes the default in Phase 3; until then the RetroArch Dolphin core runs these.
+        // Standalone Dolphin by default; the RetroArch Dolphin core is the fallback.
         new() { Id = "gc", Name = "GameCube", Maker = "Nintendo", Year = 2001, Accent = "#A78BFA",
             LibretroSystem = "Nintendo - GameCube",
             Extensions = [".gcm", ".gcz", ".rvz", ".ciso"], SharedExtensions = [".iso"],
             FolderAliases = ["gamecube", "game cube", "ngc"],
-            Cores = ["dolphin"], IsDiscBased = true },
+            Cores = ["dolphin"], IsDiscBased = true, Emulator = EmulatorKind.Dolphin },
 
         new() { Id = "wii", Name = "Wii", Maker = "Nintendo", Year = 2006, Accent = "#E5E7EB",
             LibretroSystem = "Nintendo - Wii",
             Extensions = [".wbfs", ".wad"], SharedExtensions = [".iso", ".rvz"],
             FolderAliases = ["nintendo wii", "wii"],
-            Cores = ["dolphin"], IsDiscBased = true },
+            Cores = ["dolphin"], IsDiscBased = true, Emulator = EmulatorKind.Dolphin },
 
         new() { Id = "megadrive", Name = "Mega Drive", Maker = "Sega", Year = 1988, Accent = "#3B82F6",
             LibretroSystem = "Sega - Mega Drive - Genesis",
@@ -117,7 +117,7 @@ public static class PlatformCatalog
             LibretroSystem = "Sony - PlayStation 2",
             SharedExtensions = [".iso", ".chd", ".cso"],
             FolderAliases = ["sony playstation 2", "playstation 2", "ps2"],
-            Emulator = EmulatorKind.Pcsx2, ImportSupported = false, IsDiscBased = true },
+            Cores = ["pcsx2", "play"], Emulator = EmulatorKind.Pcsx2, IsDiscBased = true },
 
         new() { Id = "pce", Name = "PC Engine", Maker = "NEC", Year = 1987, Accent = "#FB923C",
             LibretroSystem = "NEC - PC Engine - TurboGrafx 16",
