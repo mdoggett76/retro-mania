@@ -1,0 +1,50 @@
+using System;
+using System.Threading.Tasks;
+using Velopack;
+using Velopack.Sources;
+
+namespace RetroMania.App.Services;
+
+/// <summary>
+/// Checks GitHub Releases for a newer Retro Mania build and downloads it in the background.
+/// Runs only after the main window is showing, so it never slows start-up.
+/// </summary>
+public sealed class UpdateService
+{
+    public const string RepositoryUrl = "https://github.com/mdoggett76/retro-mania";
+
+    private readonly UpdateManager _manager;
+    private UpdateInfo? _pending;
+
+    public UpdateService(string? accessToken = null, bool includePrereleases = false)
+    {
+        // While the repository is private, release downloads need a GitHub token.
+        accessToken ??= Environment.GetEnvironmentVariable("RETROMANIA_GITHUB_TOKEN");
+        _manager = new UpdateManager(new GithubSource(RepositoryUrl, accessToken, includePrereleases));
+    }
+
+    /// <summary>False when running from Visual Studio or a plain build rather than an installed copy.</summary>
+    public bool IsInstalled => _manager.IsInstalled;
+
+    public string? CurrentVersion => _manager.CurrentVersion?.ToString();
+
+    /// <summary>Returns the new version number once it is downloaded and ready, or null.</summary>
+    public async Task<string?> CheckAndDownloadAsync()
+    {
+        if (!_manager.IsInstalled)
+            return null;
+
+        _pending = await _manager.CheckForUpdatesAsync().ConfigureAwait(false);
+        if (_pending is null)
+            return null;
+
+        await _manager.DownloadUpdatesAsync(_pending).ConfigureAwait(false);
+        return _pending.TargetFullRelease.Version.ToString();
+    }
+
+    public void ApplyAndRestart()
+    {
+        if (_pending is not null)
+            _manager.ApplyUpdatesAndRestart(_pending.TargetFullRelease);
+    }
+}

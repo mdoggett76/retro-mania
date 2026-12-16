@@ -1,0 +1,32 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Neon Arcade palette (UI direction A). Shared later by the Big Screen mode. -->
+    <Color x:Key="BackgroundColor">#0B0B14</Color>
+    <SolidColorBrush x:Key="BackgroundBrush" Color="#0B0B14" />
+    <SolidColorBrush x:Key="SidebarBrush" Color="#0F0F1C" />
+    <SolidColorBrush x:Key="SidebarBorderBrush" Color="#1F1F35" />
+    <SolidColorBrush x:Key="PanelBrush" Color="#13132A" />
+    <SolidColorBrush x:Key="PanelBorderBrush" Color="#25254A" />
+    <SolidColorBrush x:Key="InputBrush" Color="#17172A" />
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#26263F" />
+    <SolidColorBrush x:Key="HoverBrush" Color="#1A1A2E" />
+    <SolidColorBrush x:Key="SelectedNavBrush" Color="#1D1A33" />
+    <SolidColorBrush x:Key="ChipBorderBrush" Color="#2C2C48" />
+    <SolidColorBrush x:Key="OutlineBrush" Color="#3A3A60" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#ECECF7" />
+    <SolidColorBrush x:Key="TextNavBrush" Color="#B9B9D6" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#9A9ABD" />
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#8C8CB0" />
+    <SolidColorBrush x:Key="TextLabelBrush" Color="#7C7CA0" />
+
+    <SolidColorBrush x:Key="MagentaBrush" Color="#FF3EA5" />
+    <SolidColorBrush x:Key="MagentaSoftBrush" Color="#FF7CC4" />
+    <SolidColorBrush x:Key="CyanBrush" Color="#22E4F2" />
+
+    <!-- Fluent 2 theme overrides -->
+    <SolidColorBrush x:Key="ListViewItemSelectionIndicatorFill" Color="#FF3EA5" />
+
+    <FontFamily x:Key="DisplayFont">avares://RetroMania/Assets/Fonts#Chakra Petch</FontFamily>
+    <FontFamily x:Key="BodyFont">fonts:Inter#Inter</FontFamily>
+</ResourceDictionary>
