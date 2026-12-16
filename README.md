@@ -8,7 +8,14 @@ Built with C# on .NET 10 and Avalonia 12. Installs and updates itself from GitHu
 
 ## Status
 
-Phase 0 (foundations) complete: the Neon Arcade main window with sample data, a one-click installer, and background auto-update from GitHub Releases. Next: Phase 1, the library and RetroArch.
+Phase 1 (library and RetroArch) complete:
+
+- A SQLite game library with instant search, favourites, recently played and play time.
+- ROM import that detects the platform from file contents, extension and folder, names games from RetroArch's libretro database, groups multi-disc sets, and can leave files in place (external disks are tracked by volume, so a new drive letter is fine) or copy or move them into a library folder.
+- One-click launching in RetroArch with the right core, save states with screenshots, and optional save-on-exit and resume.
+- Amiga Forever and C64 Forever RP9 packages launch in their own players.
+
+Next: Phase 2, artwork and metadata.
 
 ## Build and run
 
@@ -27,14 +34,17 @@ Push a version tag (for example `git tag v0.0.2; git push origin v0.0.2`). GitHu
 packages it with Velopack and publishes a GitHub Release with `RetroMania-win-Setup.exe` and delta update packages.
 Installed copies check for updates in the background after the window opens.
 
-While this repository is private, the in-app updater needs a GitHub token with read access to it,
-supplied in the `RETROMANIA_GITHUB_TOKEN` environment variable.
-
 ## Layout
 
 - `src/RetroMania.App`: the Avalonia app (MVVM with CommunityToolkit.Mvvm)
   - `Styles/`: the Neon Arcade palette and control styles
   - `Services/UpdateService.cs`: Velopack update checks against GitHub Releases
+  - `Views/`: main window, import wizard and settings
+- `src/RetroMania.Core`: no UI code
+  - `Data/`: the SQLite library (Dapper, FTS5 search, migrations)
+  - `Import/`: ROM scanning, platform detection, libretro database reader, name parsing
+  - `Library/`: data folder, library roots tracked by volume serial
+  - `Emulators/`: RetroArch and Amiga/C64 Forever launchers
 - `tests/RetroMania.Tests`: xUnit tests
 - `.github/workflows`: CI on every push, Velopack release on version tags
 

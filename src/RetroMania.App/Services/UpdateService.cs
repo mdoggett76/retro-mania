@@ -18,7 +18,7 @@ public sealed class UpdateService
 
     public UpdateService(string? accessToken = null, bool includePrereleases = false)
     {
-        // While the repository is private, release downloads need a GitHub token.
+        // The repository is public, so no token is needed; one can still be supplied for testing forks.
         accessToken ??= Environment.GetEnvironmentVariable("RETROMANIA_GITHUB_TOKEN");
         _manager = new UpdateManager(new GithubSource(RepositoryUrl, accessToken, includePrereleases));
     }

@@ -1,11 +1,79 @@
+using System;
 using Avalonia.Controls;
+using Avalonia.Input;
+using RetroMania.App.Services;
+using RetroMania.App.ViewModels;
 
 namespace RetroMania.App.Views;
 
 public partial class MainWindow : Window
 {
+    private const double MinTileWidth = 160;
+    private const double TileSpacing = 18;
+    private WindowState _stateBeforeGame = WindowState.Normal;
+
     public MainWindow()
     {
         InitializeComponent();
+        KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            {
+                SearchBox.Focus();
+                SearchBox.SelectAll();
+                e.Handled = true;
+            }
+        };
+    }
+
+    public AppServices? Services { get; init; }
+
+    private MainViewModel? Vm => DataContext as MainViewModel;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (Vm is not { } vm)
+            return;
+        vm.ImportRequested += async (_, _) =>
+        {
+            if (Services is null)
+                return;
+            var dialog = new ImportWindow { DataContext = new ImportViewModel(Services) };
+            await dialog.ShowDialog(this);
+            if (dialog.Imported)
+                await vm.LibraryChangedAsync();
+        };
+        vm.SettingsRequested += async (_, _) =>
+        {
+            if (Services is null)
+                return;
+            await new SettingsWindow { DataContext = new SettingsViewModel(Services) }.ShowDialog(this);
+            await vm.LibraryChangedAsync();
+        };
+        vm.GameStarting += (_, _) =>
+        {
+            _stateBeforeGame = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
+            WindowState = WindowState.Minimized;
+        };
+        vm.GameEnded += (_, _) =>
+        {
+            WindowState = _stateBeforeGame;
+            Activate();
+        };
+    }
+
+    private void GameGrid_SizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        // Leave room for the scroll bar, then fit as many 160 px tiles as possible.
+        var usable = e.NewSize.Width - 16;
+        var columns = (int)Math.Floor((usable + TileSpacing) / (MinTileWidth + TileSpacing));
+        Vm?.SetColumns(columns);
+    }
+
+    private void Tile_DoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is Control { DataContext: GameTileViewModel tile })
+            Vm?.PlayCommand.Execute(tile);
     }
 }

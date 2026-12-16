@@ -5,35 +5,24 @@ namespace RetroMania.Tests;
 public class MainViewModelTests
 {
     [Fact]
-    public void Starts_on_first_platform_and_home_section()
+    public void Starts_on_home_sorted_by_name()
     {
         var vm = new MainViewModel();
 
-        Assert.Equal("Arcade", vm.PageTitle);
-        Assert.Equal("Home", vm.SelectedSection);
-        Assert.Equal("All", vm.SelectedFilter);
-        Assert.NotEmpty(vm.Games);
-    }
-
-    [Fact]
-    public void Page_title_follows_selected_platform()
-    {
-        var vm = new MainViewModel();
-        var raised = false;
-        vm.PropertyChanged += (_, e) => raised |= e.PropertyName == nameof(MainViewModel.PageTitle);
-
-        vm.SelectedPlatform = vm.Platforms[3];
-
-        Assert.True(raised);
-        Assert.Equal("Mega Drive", vm.PageTitle);
-    }
-
-    [Fact]
-    public void Dev_build_has_no_update_service()
-    {
-        var vm = new MainViewModel();
-
+        Assert.Equal("Home", vm.SelectedSection?.Name);
+        Assert.Equal("A–Z", vm.SelectedSort?.Name);
+        Assert.Null(vm.SelectedPlatform);
         Assert.Equal("dev build", vm.VersionText);
-        Assert.Null(vm.UpdateVersion);
+    }
+
+    [Fact]
+    public void Column_count_is_clamped()
+    {
+        var vm = new MainViewModel();
+
+        vm.SetColumns(1);
+        Assert.Equal(2, vm.Columns);
+        vm.SetColumns(40);
+        Assert.Equal(12, vm.Columns);
     }
 }

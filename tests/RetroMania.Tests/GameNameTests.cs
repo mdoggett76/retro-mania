@@ -1,0 +1,36 @@
+using RetroMania.Core.Import;
+
+namespace RetroMania.Tests;
+
+public class GameNameTests
+{
+    [Theory]
+    [InlineData("Addams Family, The (USA, Europe)", "The Addams Family", "USA, Europe", null)]
+    [InlineData("Baldur's Gate (USA) (Disc 2)", "Baldur's Gate", "USA", 2)]
+    [InlineData("Sonic The Hedgehog (Japan, USA) (En)", "Sonic The Hedgehog", "Japan, USA", null)]
+    [InlineData("Turrican II (Europe) (Disk 1 of 2)", "Turrican II", "Europe", 1)]
+    public void Parses_no_intro_and_redump_names(string raw, string title, string? region, int? disc)
+    {
+        var n = GameName.Parse(raw);
+
+        Assert.Equal(title, n.Title);
+        Assert.Equal(region, n.Region);
+        Assert.Equal(disc, n.Disc);
+    }
+
+    [Fact]
+    public void Parses_tosec_year_and_publisher()
+    {
+        var n = GameName.Parse("Arabian Nights (1993)(Buzz)(M4)[!]");
+
+        Assert.Equal("Arabian Nights", n.Title);
+        Assert.Equal(1993, n.Year);
+        Assert.Equal("Buzz", n.Publisher);
+    }
+
+    [Fact]
+    public void Sort_title_drops_leading_article()
+    {
+        Assert.Equal("legend of zelda", GameName.MakeSortTitle("The Legend of Zelda"));
+    }
+}

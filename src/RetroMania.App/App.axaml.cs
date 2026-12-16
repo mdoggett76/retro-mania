@@ -4,6 +4,7 @@ using Avalonia.Markup.Xaml;
 using RetroMania.App.Services;
 using RetroMania.App.ViewModels;
 using RetroMania.App.Views;
+using RetroMania.Core.Library;
 
 namespace RetroMania.App;
 
@@ -18,10 +19,15 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var viewModel = new MainViewModel(new UpdateService());
-            var window = new MainWindow { DataContext = viewModel };
-            // Check for updates only after the window is on screen, so start-up never waits on the network.
-            window.Opened += async (_, _) => await viewModel.CheckForUpdatesAsync();
+            var services = new AppServices(AppPaths.Load(), new UpdateService());
+            var viewModel = new MainViewModel(services);
+            var window = new MainWindow { DataContext = viewModel, Services = services };
+            // Load the library and check for updates once the window is on screen, so start-up never waits.
+            window.Opened += async (_, _) =>
+            {
+                await viewModel.InitialiseAsync();
+                await viewModel.CheckForUpdatesAsync();
+            };
             desktop.MainWindow = window;
         }
 

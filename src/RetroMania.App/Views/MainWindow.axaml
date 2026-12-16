@@ -1,7 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:RetroMania.App.ViewModels"
-        xmlns:m="using:RetroMania.App.Models"
         xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -21,6 +20,10 @@
         <vm:MainViewModel />
     </Design.DataContext>
 
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Enter" Command="{Binding PlayCommand}" />
+    </Window.KeyBindings>
+
     <Grid ColumnDefinitions="248,*" RowDefinitions="36,*">
 
         <!-- ============ Sidebar ============ -->
@@ -28,7 +31,6 @@
                 BorderBrush="{StaticResource SidebarBorderBrush}" BorderThickness="0,0,1,0"
                 Padding="16,44,16,24">
             <DockPanel>
-                <!-- Logo -->
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="8,0,8,20">
                     <Canvas Width="30" Height="30">
                         <Rectangle Canvas.Left="2" Canvas.Top="2" Width="26" Height="26" RadiusX="7" RadiusY="7"
@@ -42,10 +44,10 @@
                     </TextBlock>
                 </StackPanel>
 
-                <!-- Search -->
-                <TextBox DockPanel.Dock="Top" Margin="0,0,0,20"
+                <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Margin="0,0,0,20"
                          Text="{Binding SearchText}"
                          PlaceholderText="Search your library"
+                         ToolTip.Tip="Ctrl+F"
                          AutomationProperties.Name="Search games"
                          Background="{StaticResource InputBrush}" BorderBrush="{StaticResource InputBorderBrush}"
                          CornerRadius="10" Padding="8,10" FontSize="14">
@@ -56,32 +58,39 @@
                     </TextBox.InnerLeftContent>
                 </TextBox>
 
-                <!-- Bottom actions -->
-                <StackPanel DockPanel.Dock="Bottom" Spacing="8">
+                <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
                     <Button Classes="import" Content="+ Import ROMs" Command="{Binding ImportRomsCommand}" />
-                    <Button Classes="link" Content="Settings · Controllers · BIOS" />
+                    <Button Classes="link" Content="Settings" Command="{Binding OpenSettingsCommand}" />
                 </StackPanel>
 
-                <StackPanel Spacing="20">
-                    <ListBox Classes="nav" ItemsSource="{Binding Sections}" SelectedItem="{Binding SelectedSection}" />
+                <DockPanel>
+                    <ListBox DockPanel.Dock="Top" Classes="nav" ItemsSource="{Binding Sections}"
+                             SelectedItem="{Binding SelectedSection}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SectionItem">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
 
-                    <StackPanel Spacing="8">
-                        <TextBlock Text="PLATFORMS" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
-                                   Foreground="{StaticResource TextLabelBrush}" Margin="12,0" />
-                        <ListBox Classes="nav" ItemsSource="{Binding Platforms}"
-                                 SelectedItem="{Binding SelectedPlatform}">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate x:DataType="m:PlatformItem">
+                    <TextBlock DockPanel.Dock="Top" Text="PLATFORMS" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                               Foreground="{StaticResource TextLabelBrush}" Margin="12,20,12,8" />
+                    <ListBox Classes="nav" ItemsSource="{Binding Platforms}" SelectedItem="{Binding SelectedPlatform}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PlatformNavItem">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="12" Margin="10,0,4,0"
+                                               Foreground="{StaticResource TextLabelBrush}" VerticalAlignment="Center" />
                                     <StackPanel Orientation="Horizontal" Spacing="12">
                                         <Border Width="8" Height="8" CornerRadius="2" Background="{Binding Accent}"
                                                 VerticalAlignment="Center" />
                                         <TextBlock Text="{Binding Name}" />
                                     </StackPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </StackPanel>
-                </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
             </DockPanel>
         </Border>
 
@@ -99,133 +108,202 @@
                         <TextBlock Text="{Binding VersionText}" FontSize="12" VerticalAlignment="Center"
                                    Foreground="{StaticResource TextLabelBrush}" />
                     </StackPanel>
-                    <TextBlock Text="{Binding StatusText}" FontSize="12" VerticalAlignment="Center"
+                    <TextBlock Text="{Binding StatusText}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                Foreground="{StaticResource TextMutedBrush}" />
                 </DockPanel>
             </Border>
 
-            <ScrollViewer>
-                <StackPanel Margin="32,4,32,24" Spacing="24">
-
-                    <!-- Header and filter chips -->
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Left" Text="{Binding PageTitle}" Margin="0,0,24,0"
-                                   FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="SemiBold"
-                                   VerticalAlignment="Center" />
-                        <TextBlock DockPanel.Dock="Right" Text="Sort: Name A–Z" FontSize="13"
-                                   Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                        <ListBox Classes="chips" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}"
-                                 VerticalAlignment="Center">
-                            <ListBox.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ListBox.ItemsPanel>
-                        </ListBox>
-                    </DockPanel>
-
-                    <!-- Featured game -->
-                    <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
-                            BorderThickness="1" CornerRadius="18" Padding="24" Height="300">
-                        <Grid ColumnDefinitions="390,28,*">
-                            <Border CornerRadius="12" Background="#1B0F3A" ClipToBounds="True">
-                                <Panel>
-                                    <Viewbox Stretch="UniformToFill">
-                                        <Canvas Width="390" Height="252">
-                                            <Ellipse Canvas.Left="117" Canvas.Top="72" Width="156" Height="156"
-                                                     Fill="{StaticResource MagentaBrush}" />
-                                            <Rectangle Canvas.Top="150" Width="390" Height="102" Fill="#1B0F3A" />
-                                            <Path Data="M0 170H390M0 190H390M0 214H390M0 242H390M195 150 40 252M195 150 350 252M195 150 120 252M195 150 270 252"
-                                                  Stroke="{StaticResource CyanBrush}" StrokeThickness="1.5" Opacity="0.7" />
-                                            <Path Data="M180 92l15-26 15 26-15-6z" Fill="{StaticResource TextPrimaryBrush}" />
-                                        </Canvas>
-                                    </Viewbox>
-                                    <TextBlock Text="{Binding Featured.Badge}" Margin="16,14" FontSize="11" FontWeight="SemiBold"
-                                               LetterSpacing="1.4" Foreground="{StaticResource CyanBrush}" />
-                                </Panel>
-                            </Border>
-
-                            <DockPanel Grid.Column="2">
-                                <StackPanel DockPanel.Dock="Top" Spacing="12">
-                                    <TextBlock Text="{Binding Featured.LastPlayed}" FontSize="12" FontWeight="SemiBold"
-                                               LetterSpacing="1.6" Foreground="{StaticResource MagentaSoftBrush}" />
-                                    <TextBlock Text="{Binding Featured.Title}" FontFamily="{StaticResource DisplayFont}"
-                                               FontSize="42" FontWeight="Bold" LineHeight="44" />
-                                    <TextBlock Text="{Binding Featured.Details}" FontSize="14"
-                                               Foreground="{StaticResource TextNavBrush}" />
-                                    <TextBlock Text="{Binding Featured.Description}" FontSize="14" LineHeight="22"
-                                               TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
-                                               MaxWidth="560" HorizontalAlignment="Left"
-                                               Foreground="{StaticResource TextSecondaryBrush}" />
-                                </StackPanel>
-                                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
-                                    <Button Classes="primary" Command="{Binding PlayCommand}"
-                                            CommandParameter="{Binding Featured.Title}">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <Path Data="M2 1l11 6-11 6z" Fill="{StaticResource BackgroundBrush}"
-                                                  VerticalAlignment="Center" />
-                                            <TextBlock Text="Play" />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button Classes="outline" Content="Display settings" />
-                                    <Button Classes="outline" Width="46" Height="46" Padding="0"
-                                            AutomationProperties.Name="Add to favourites"
-                                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
-                                        <Path Width="18" Height="18" Stretch="Uniform"
-                                              Data="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
-                                              Stroke="{StaticResource MagentaSoftBrush}" StrokeThickness="2" />
-                                    </Button>
-                                    <Border Margin="12,0,0,0" BorderBrush="{StaticResource ChipBorderBrush}"
-                                            BorderThickness="1" CornerRadius="6" Padding="10,6" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Featured.EmulatorSummary}" FontSize="12"
-                                                   Foreground="{StaticResource TextMutedBrush}" />
-                                    </Border>
-                                </StackPanel>
-                            </DockPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- Shelf -->
-                    <DockPanel>
-                        <Button DockPanel.Dock="Right" Classes="link" Content="See all" Padding="0"
-                                Foreground="{StaticResource CyanBrush}" />
-                        <TextBlock Text="Shooters" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    </DockPanel>
-
-                    <ItemsControl ItemsSource="{Binding Games}">
-                        <ItemsControl.ItemsPanel>
+            <DockPanel Margin="32,4,32,0">
+                <!-- Header and sort chips -->
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="14" Margin="0,0,24,0">
+                        <TextBlock Text="{Binding PageTitle}" FontFamily="{StaticResource DisplayFont}" FontSize="28"
+                                   FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding CountText}" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center" Margin="0,6,0,0" />
+                    </StackPanel>
+                    <ListBox Classes="chips" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"
+                             HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <UniformGrid Columns="6" ColumnSpacing="18" RowSpacing="18" />
+                                <StackPanel Orientation="Horizontal" />
                             </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="m:GameItem">
-                                <Button Classes="game"
-                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).PlayCommand}"
-                                        CommandParameter="{Binding Title}"
-                                        AutomationProperties.Name="{Binding Title}">
-                                    <StackPanel Spacing="8">
-                                        <Border Classes="tile" Background="{Binding CoverBackground}">
-                                            <Viewbox Stretch="Uniform">
-                                                <Canvas Width="120" Height="160">
-                                                    <Ellipse Canvas.Left="30" Canvas.Top="40" Width="60" Height="60"
-                                                             Fill="{Binding CoverSun}" />
-                                                    <Path Data="M0 100H120M0 114H120M0 132H120M0 154H120"
-                                                          Stroke="{Binding CoverLines}" StrokeThickness="1.2" />
-                                                </Canvas>
-                                            </Viewbox>
-                                        </Border>
-                                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"
-                                                   TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Meta}" FontSize="12" Margin="0,-4,0,0"
-                                                   Foreground="{StaticResource TextMutedBrush}" />
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SortItem">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+
+                <!-- Empty library -->
+                <Border DockPanel.Dock="Top" IsVisible="{Binding IsLibraryEmpty}"
+                        Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
+                        BorderThickness="1" CornerRadius="18" Padding="40" Margin="0,0,0,24">
+                    <StackPanel Spacing="14" HorizontalAlignment="Left">
+                        <TextBlock Text="Your library is empty" FontFamily="{StaticResource DisplayFont}" FontSize="32" FontWeight="Bold" />
+                        <TextBlock Text="Point Retro Mania at the folders that hold your games. It works out the platform of each file, names it from the libretro database, and can leave files where they are or move them into a library folder."
+                                   TextWrapping="Wrap" MaxWidth="640" FontSize="14" LineHeight="22" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <Button Classes="primary" Content="Import ROMs" Command="{Binding ImportRomsCommand}" HorizontalAlignment="Left" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Featured / selected game -->
+                <Border DockPanel.Dock="Top" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
+                        BorderThickness="1" CornerRadius="18" Padding="24" Height="300" Margin="0,0,0,24">
+                    <Grid ColumnDefinitions="390,28,*,24,260" DataContext="{Binding Detail}" x:DataType="vm:GameDetailViewModel">
+                        <Border CornerRadius="12" Background="{Binding Tile.CoverBackground}" ClipToBounds="True">
+                            <Panel>
+                                <Viewbox Stretch="UniformToFill">
+                                    <Canvas Width="390" Height="252">
+                                        <Ellipse Canvas.Left="117" Canvas.Top="72" Width="156" Height="156" Fill="{Binding Tile.CoverSun}" />
+                                        <Rectangle Canvas.Top="150" Width="390" Height="102" Fill="{Binding Tile.CoverBackground}" />
+                                        <Path Data="M0 170H390M0 190H390M0 214H390M0 242H390M195 150 40 252M195 150 350 252M195 150 120 252M195 150 270 252"
+                                              Stroke="{Binding Tile.CoverLines}" StrokeThickness="1.5" Opacity="0.7" />
+                                    </Canvas>
+                                </Viewbox>
+                                <TextBlock Text="{Binding Tile.PlatformName}" Margin="16,14" FontSize="11" FontWeight="SemiBold"
+                                           LetterSpacing="1.4" Foreground="{StaticResource CyanBrush}" />
+                                <Border IsVisible="{Binding !IsAvailable}" VerticalAlignment="Bottom" HorizontalAlignment="Left"
+                                        Margin="14" Padding="10,5" CornerRadius="6" Background="#CC0B0B14">
+                                    <TextBlock Text="Drive not connected" FontSize="12" Foreground="{StaticResource MagentaSoftBrush}" />
+                                </Border>
+                            </Panel>
+                        </Border>
+
+                        <DockPanel Grid.Column="2">
+                            <StackPanel DockPanel.Dock="Top" Spacing="10">
+                                <TextBlock Text="{Binding Kicker}" FontSize="12" FontWeight="SemiBold"
+                                           LetterSpacing="1.6" Foreground="{StaticResource MagentaSoftBrush}" />
+                                <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="36"
+                                           FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Details}" FontSize="14" Foreground="{StaticResource TextNavBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Tags}" FontSize="12" Foreground="{StaticResource TextMutedBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Description}" FontSize="14" LineHeight="21"
+                                           TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                           Foreground="{StaticResource TextSecondaryBrush}" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
+                                <Button Classes="primary" Command="{Binding #Root.((vm:MainViewModel)DataContext).PlayCommand}"
+                                        IsEnabled="{Binding IsAvailable}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <Path Data="M2 1l11 6-11 6z" Fill="{StaticResource BackgroundBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="Play" />
                                     </StackPanel>
                                 </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </ScrollViewer>
+                                <Button Classes="outline" Width="46" Height="46" Padding="0"
+                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleFavouriteCommand}"
+                                        AutomationProperties.Name="Favourite"
+                                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                                    <Panel>
+                                        <Path Width="18" Height="18" Stretch="Uniform" IsVisible="{Binding !Tile.IsFavourite}"
+                                              Data="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
+                                              Stroke="{StaticResource MagentaSoftBrush}" StrokeThickness="2" />
+                                        <Path Width="18" Height="18" Stretch="Uniform" IsVisible="{Binding Tile.IsFavourite}"
+                                              Data="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
+                                              Fill="{StaticResource MagentaBrush}" />
+                                    </Panel>
+                                </Button>
+                                <StackPanel Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding EmulatorSummary}" FontSize="12" Foreground="{StaticResource TextNavBrush}"
+                                               TextTrimming="CharacterEllipsis" MaxWidth="420" />
+                                    <TextBlock Text="{Binding Location}" FontSize="11" Foreground="{StaticResource TextLabelBrush}"
+                                               TextTrimming="CharacterEllipsis" MaxWidth="420" />
+                                </StackPanel>
+                            </StackPanel>
+                        </DockPanel>
+
+                        <!-- Save states -->
+                        <DockPanel Grid.Column="4">
+                            <TextBlock DockPanel.Dock="Top" Text="SAVE STATES" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                                       Foreground="{StaticResource TextLabelBrush}" Margin="0,0,0,8" />
+                            <TextBlock DockPanel.Dock="Top" IsVisible="{Binding !HasSaveStates}" TextWrapping="Wrap" FontSize="12" LineHeight="18"
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       Text="{Binding SaveStateHint}" />
+                            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl ItemsSource="{Binding SaveStates}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SaveStateViewModel">
+                                            <Button Classes="state" Margin="0,0,0,8"
+                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).PlayStateCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip.Tip="Start the game from this save state">
+                                                <DockPanel>
+                                                    <Border DockPanel.Dock="Left" Width="72" Height="54" CornerRadius="6" ClipToBounds="True"
+                                                            Background="#1B0F3A" Margin="0,0,10,0">
+                                                        <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                                                    </Border>
+                                                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                                                        <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding When}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Game grid: a virtualised list of rows -->
+                <ListBox x:Name="GameGrid" Classes="grid" ItemsSource="{Binding Rows}" SizeChanged="GameGrid_SizeChanged">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <VirtualizingStackPanel />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:GameRowViewModel">
+                            <ItemsControl ItemsSource="{Binding Tiles}" Margin="0,0,0,18">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="{Binding #Root.((vm:MainViewModel)DataContext).Columns}"
+                                                     ColumnSpacing="18" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:GameTileViewModel">
+                                        <Button Classes="game" Classes.selected="{Binding IsSelected}" Classes.offline="{Binding !IsAvailable}"
+                                                Command="{Binding #Root.((vm:MainViewModel)DataContext).SelectCommand}"
+                                                CommandParameter="{Binding}"
+                                                DoubleTapped="Tile_DoubleTapped"
+                                                AutomationProperties.Name="{Binding Title}">
+                                            <StackPanel Spacing="8">
+                                                <Border Classes="tile" Background="{Binding CoverBackground}">
+                                                    <Panel>
+                                                        <Viewbox Stretch="Uniform">
+                                                            <Canvas Width="120" Height="160">
+                                                                <Ellipse Canvas.Left="30" Canvas.Top="40" Width="60" Height="60" Fill="{Binding CoverSun}" />
+                                                                <Path Data="M0 100H120M0 114H120M0 132H120M0 154H120"
+                                                                      Stroke="{Binding CoverLines}" StrokeThickness="1.2" />
+                                                            </Canvas>
+                                                        </Viewbox>
+                                                        <Path IsVisible="{Binding IsFavourite}" Width="14" Height="14" Stretch="Uniform"
+                                                              HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"
+                                                              Data="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
+                                                              Fill="{StaticResource MagentaBrush}" />
+                                                    </Panel>
+                                                </Border>
+                                                <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"
+                                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                                <TextBlock Text="{Binding Meta}" FontSize="12" Margin="0,-4,0,0"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{StaticResource TextMutedBrush}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
         </DockPanel>
 
         <!-- Custom title bar: Windows treats this strip as the caption (drag, snap, double-click to maximise). -->

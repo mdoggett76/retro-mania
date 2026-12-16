@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/RetroMania.App/RetroMania.App.csproj" />
+    <Project Path="src/RetroMania.Core/RetroMania.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/RetroMania.Tests/RetroMania.Tests.csproj" />

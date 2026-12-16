@@ -1,0 +1,165 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:RetroMania.App.ViewModels"
+        xmlns:p="using:RetroMania.Core.Platforms"
+        x:Class="RetroMania.App.Views.ImportWindow"
+        x:Name="Dialog"
+        x:DataType="vm:ImportViewModel"
+        Icon="/Assets/retro-mania.ico"
+        Title="Import ROMs"
+        Width="820" Height="680" MinWidth="720" MinHeight="560"
+        WindowStartupLocation="CenterOwner">
+
+    <Grid Margin="28,24" RowDefinitions="Auto,*,Auto">
+        <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,20">
+            <TextBlock Text="Import ROMs" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="Bold" />
+            <TextBlock Classes="hint" FontSize="13"
+                       Text="Retro Mania checks every file, works out its platform from its contents, extension and folder, and names it from RetroArch's libretro database. Nothing changes on disk until you press Import." />
+        </StackPanel>
+
+        <!-- Footer buttons -->
+        <DockPanel Grid.Row="2" Margin="0,20,0,0">
+            <Button DockPanel.Dock="Left" Classes="outline" Content="Back" Command="{Binding BackCommand}" IsVisible="{Binding IsReview}" />
+            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+                <Button Classes="outline" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding !IsDone}" />
+                <Button Classes="primary" Content="Scan folders" Command="{Binding ScanCommand}" IsVisible="{Binding IsChoosing}" />
+                <Button Classes="primary" Content="Import" Command="{Binding ImportCommand}" IsVisible="{Binding IsReview}" />
+                <Button Classes="primary" Content="Done" Command="{Binding CloseCommand}" IsVisible="{Binding IsDone}" />
+            </StackPanel>
+        </DockPanel>
+
+        <Panel Grid.Row="1">
+            <!-- 1. Choose folders and where files go -->
+            <ScrollViewer IsVisible="{Binding IsChoosing}" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="16" Margin="0,0,12,0">
+                <Border Classes="card">
+                    <StackPanel Spacing="12">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="outline" Content="Add folder…" Click="AddFolder_Click" />
+                            <TextBlock Classes="label" Text="FOLDERS TO SCAN" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <TextBlock Classes="hint" Text="Add a whole drive (such as E:\) or individual platform folders. Sub-folders are included." />
+                        <ItemsControl ItemsSource="{Binding Folders}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <DockPanel Margin="0,4">
+                                        <Button DockPanel.Dock="Right" Classes="link" Content="Remove" Padding="8,2"
+                                                Command="{Binding #Dialog.((vm:ImportViewModel)DataContext).RemoveFolderCommand}"
+                                                CommandParameter="{Binding}" />
+                                        <TextBlock Text="{Binding}" FontSize="14" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="label" Text="WHERE SHOULD THE FILES LIVE?" />
+                        <RadioButton GroupName="mode" IsChecked="{Binding LeaveInPlace}">
+                            <StackPanel>
+                                <TextBlock Text="Leave them where they are" FontSize="14" />
+                                <TextBlock Classes="hint" Text="Best for an external disk. Retro Mania remembers the disk itself, so a new drive letter doesn't matter." />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton GroupName="mode" IsChecked="{Binding CopyFiles}">
+                            <StackPanel>
+                                <TextBlock Text="Copy into the Retro Mania library folder" FontSize="14" />
+                                <TextBlock Classes="hint" Text="{Binding ManagedFolder, StringFormat='Copies go to {0}\\&lt;platform&gt;. Originals are kept.'}" />
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton GroupName="mode" IsChecked="{Binding MoveFiles}">
+                            <StackPanel>
+                                <TextBlock Text="Move into the Retro Mania library folder" FontSize="14" />
+                                <TextBlock Classes="hint" Text="Like copy, then removes the originals." />
+                            </StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            </ScrollViewer>
+
+            <!-- 2 and 4. Progress -->
+            <StackPanel Spacing="14" IsVisible="{Binding IsBusy}" VerticalAlignment="Center">
+                <TextBlock Text="{Binding ProgressText}" FontSize="15" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <ProgressBar Minimum="0" Maximum="{Binding ProgressMax}" Value="{Binding ProgressValue}" Height="8"
+                             Foreground="{StaticResource MagentaBrush}" />
+            </StackPanel>
+
+            <!-- 3. Review -->
+            <DockPanel IsVisible="{Binding IsReview}">
+                <TextBlock DockPanel.Dock="Top" Text="{Binding ResultText}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,12" />
+                <Border DockPanel.Dock="Bottom" Classes="card" Margin="0,12,0,0" IsVisible="{Binding HasUnknown}" MaxHeight="190">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Classes="label" Text="FILES THAT NEED A PLATFORM" Margin="0,0,0,4" />
+                        <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="0,0,0,8"
+                                   Text="Pick a platform to include a file, or leave it blank to skip it." />
+                        <ScrollViewer>
+                            <ItemsControl ItemsSource="{Binding Unknown}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:UnknownFileViewModel">
+                                        <DockPanel Margin="0,3">
+                                            <ComboBox DockPanel.Dock="Right" Width="200" PlaceholderText="Skip"
+                                                      ItemsSource="{Binding #Dialog.((vm:ImportViewModel)DataContext).AssignablePlatforms}"
+                                                      SelectedItem="{Binding Platform}">
+                                                <ComboBox.ItemTemplate>
+                                                    <DataTemplate x:DataType="p:PlatformInfo">
+                                                        <TextBlock Text="{Binding Name}" />
+                                                    </DataTemplate>
+                                                </ComboBox.ItemTemplate>
+                                            </ComboBox>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding FileName}" FontSize="13" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Folder}" FontSize="11" Foreground="{StaticResource TextLabelBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+                <Border Classes="card" Padding="0">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" ColumnDefinitions="*,70,70,90,70" Margin="20,14,20,8">
+                            <TextBlock Classes="label" Text="PLATFORM" />
+                            <TextBlock Classes="label" Grid.Column="1" Text="FOUND" HorizontalAlignment="Right" />
+                            <TextBlock Classes="label" Grid.Column="2" Text="NEW" HorizontalAlignment="Right" />
+                            <TextBlock Classes="label" Grid.Column="3" Text="IN LIBRARY" HorizontalAlignment="Right" />
+                            <TextBlock Classes="label" Grid.Column="4" Text="DUPES" HorizontalAlignment="Right" />
+                        </Grid>
+                        <ScrollViewer>
+                            <ItemsControl ItemsSource="{Binding Summary}" Margin="20,0,20,12">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PlatformSummary">
+                                        <Grid ColumnDefinitions="*,70,70,90,70" Margin="0,6">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding Note}" FontSize="11" Foreground="{StaticResource TextLabelBrush}" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1" Text="{Binding Found, StringFormat='{}{0:N0}'}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="2" Text="{Binding New, StringFormat='{}{0:N0}'}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                       Foreground="{StaticResource CyanBrush}" FontWeight="SemiBold" />
+                                            <TextBlock Grid.Column="3" Text="{Binding AlreadyInLibrary, StringFormat='{}{0:N0}'}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                       Foreground="{StaticResource TextMutedBrush}" />
+                                            <TextBlock Grid.Column="4" Text="{Binding Duplicates, StringFormat='{}{0:N0}'}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                       Foreground="{StaticResource TextMutedBrush}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+            </DockPanel>
+
+            <!-- 5. Done -->
+            <StackPanel IsVisible="{Binding IsDone}" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock Text="{Binding ResultText}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="600" />
+                <TextBlock Classes="hint" HorizontalAlignment="Center" FontSize="13"
+                           Text="Your games are ready to play. Artwork and descriptions arrive in a later update." />
+            </StackPanel>
+        </Panel>
+    </Grid>
+</Window>

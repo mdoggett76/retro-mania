@@ -1,0 +1,38 @@
+using System;
+using System.Linq;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using RetroMania.App.ViewModels;
+
+namespace RetroMania.App.Views;
+
+public partial class ImportWindow : Window
+{
+    public ImportWindow()
+    {
+        InitializeComponent();
+    }
+
+    public bool Imported => (DataContext as ImportViewModel)?.Imported ?? false;
+
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e);
+        if (DataContext is ImportViewModel vm)
+            vm.CloseRequested += (_, _) => Close();
+    }
+
+    private async void AddFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ImportViewModel vm)
+            return;
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Choose folders that hold your games",
+            AllowMultiple = true,
+        });
+        foreach (var path in folders.Select(f => f.TryGetLocalPath()).OfType<string>())
+            vm.AddFolder(path);
+    }
+}

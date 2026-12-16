@@ -8,7 +8,7 @@
     <AssemblyName>RetroMania</AssemblyName>
     <RootNamespace>RetroMania.App</RootNamespace>
     <Product>Retro Mania</Product>
-    <Version>0.0.1</Version>
+    <Version>0.1.0</Version>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
@@ -27,5 +27,9 @@
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RetroMania.Core\RetroMania.Core.csproj" />
   </ItemGroup>
 </Project>

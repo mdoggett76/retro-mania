@@ -1,0 +1,53 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:RetroMania.App.ViewModels"
+        x:Class="RetroMania.App.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Icon="/Assets/retro-mania.ico"
+        Title="Settings"
+        Width="720" Height="600"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="28,24">
+        <TextBlock DockPanel.Dock="Top" Text="Settings" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="Bold" Margin="0,0,0,20" />
+        <Button DockPanel.Dock="Bottom" Classes="primary" Content="Done" HorizontalAlignment="Right" Margin="0,20,0,0" Click="Done_Click" />
+        <ScrollViewer>
+            <StackPanel Spacing="16">
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="label" Text="RETROARCH" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="outline" Content="Find" Margin="8,0,0,0" Command="{Binding DetectCommand}" />
+                            <Button DockPanel.Dock="Right" Classes="outline" Content="Browse…" Margin="8,0,0,0" Click="Browse_Click" />
+                            <TextBox Text="{Binding RetroArchFolder}" PlaceholderText="Folder that holds retroarch.exe" />
+                        </DockPanel>
+                        <TextBlock Classes="hint" Text="{Binding CoreSummary}" />
+                        <CheckBox IsChecked="{Binding AutoResume}">
+                            <StackPanel>
+                                <TextBlock Text="Save on exit and resume where I left off" FontSize="14" />
+                                <TextBlock Classes="hint" Text="RetroArch writes an auto save state when a game closes and loads it next time." />
+                            </StackPanel>
+                        </CheckBox>
+                    </StackPanel>
+                </Border>
+                <Border Classes="card">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="label" Text="AMIGA AND C64 (RP9 PACKAGES)" />
+                        <TextBlock Text="{Binding AmigaForever, StringFormat='Amiga Forever: {0}'}" FontSize="13" />
+                        <TextBlock Text="{Binding C64Forever, StringFormat='C64 Forever: {0}'}" FontSize="13" />
+                        <TextBlock Classes="hint" Text="Retro Mania finds these automatically. Loose Amiga and C64 disk images use RetroArch's PUAE and VICE cores." />
+                    </StackPanel>
+                </Border>
+                <Border Classes="card">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="label" Text="LIBRARY DATA" />
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="outline" Content="Open" Command="{Binding OpenDataFolderCommand}" />
+                            <TextBlock Text="{Binding DataFolder}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </DockPanel>
+                        <TextBlock Classes="hint" Text="The catalogue, save states and copied games live here. Back up this one folder to back up your library." />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>
