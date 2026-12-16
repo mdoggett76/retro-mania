@@ -23,7 +23,8 @@ internal static partial class AppCredentials
         var bytes = Convert.FromBase64String(data);
         for (var i = 0; i < bytes.Length; i++)
             bytes[i] ^= Key[i % Key.Length];
-        var value = Encoding.UTF8.GetString(bytes);
-        return value.Length == 0 ? null : value;
+        var value = Encoding.UTF8.GetString(bytes).Trim();
+        // Placeholders such as "TBD" stand in for values that haven't arrived yet.
+        return value.Length < 4 || value.Equals("TBD", StringComparison.OrdinalIgnoreCase) ? null : value;
     }
 }
