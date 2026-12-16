@@ -386,6 +386,13 @@ public sealed class LibraryDatabase
             : c.Execute("UPDATE Game SET MetaState = 0 WHERE MetaState = 2");
     }
 
+    /// <summary>Queues every game that still has no description, for when a new source becomes available.</summary>
+    public int RequeueGamesWithoutInfo()
+    {
+        using var c = Open();
+        return c.Execute("UPDATE Game SET MetaState = 0 WHERE MetaState <> 0 AND (Description IS NULL OR Description = '')");
+    }
+
     // ---------- Categories ----------
 
     public IReadOnlyList<CategoryRecord> GetCategories(string kind, string? platformId = null)

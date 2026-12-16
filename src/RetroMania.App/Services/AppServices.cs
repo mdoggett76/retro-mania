@@ -30,6 +30,20 @@ public sealed class AppServices
         Images = new ImageCache(paths.DataFolder);
         Metadata = new MetadataService(Db, paths, () => MetadataSettings, () => RetroArch?.RdbFolder);
         ForgetUserApiKeys();
+        RequeueWhenSourcesChange();
+    }
+
+    /// <summary>
+    /// When an update adds a source (IGDB or ScreenScraper built in), games looked up before it have
+    /// art but no description: look those up again, once.
+    /// </summary>
+    private void RequeueWhenSourcesChange()
+    {
+        var sources = (BuildHasIgdb ? "igdb" : "") + (BuildHasScreenScraper ? ",ss" : "");
+        if (sources.Length == 0 || Db.GetSetting(MetaPrefix + "sources") == sources)
+            return;
+        Db.RequeueGamesWithoutInfo();
+        Db.SetSetting(MetaPrefix + "sources", sources);
     }
 
     /// <summary>
