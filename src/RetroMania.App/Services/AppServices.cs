@@ -29,7 +29,27 @@ public sealed class AppServices
         Launcher = new GameLauncher(Db, Roots, () => RetroArch);
         Images = new ImageCache(paths.DataFolder);
         Metadata = new MetadataService(Db, paths, () => MetadataSettings, () => RetroArch?.RdbFolder);
+        ForgetUserApiKeys();
     }
+
+    /// <summary>
+    /// Version 0.2.0 asked each user for the IGDB keys and ScreenScraper developer login. They are now
+    /// built into release builds, so once one runs, the copies typed into Settings are removed.
+    /// </summary>
+    private void ForgetUserApiKeys()
+    {
+        if (!BuildHasIgdb)
+            return; // a developer build without the keys: keep them until a release build takes over
+        foreach (var key in new[] { "ss.devid", "ss.devpassword", "igdb.clientid", "igdb.secret" })
+        {
+            if (Db.GetSetting(MetaPrefix + key) is not null)
+                Db.SetSetting(MetaPrefix + key, null);
+        }
+    }
+
+    /// <summary>Whether this build has the app's own credentials for each source.</summary>
+    public static bool BuildHasIgdb => new MetadataSettings().HasIgdb;
+    public static bool BuildHasScreenScraper => new MetadataSettings().HasScreenScraper;
 
     public AppPaths Paths { get; }
     public LibraryDatabase Db { get; }
@@ -48,10 +68,6 @@ public sealed class AppServices
             Region = Db.GetSetting(MetaPrefix + "region") ?? "Europe",
             ScreenScraperUser = Db.GetSetting(MetaPrefix + "ss.user"),
             ScreenScraperPassword = SecretStore.Unprotect(Db.GetSetting(MetaPrefix + "ss.password")),
-            ScreenScraperDevId = Db.GetSetting(MetaPrefix + "ss.devid"),
-            ScreenScraperDevPassword = SecretStore.Unprotect(Db.GetSetting(MetaPrefix + "ss.devpassword")),
-            IgdbClientId = Db.GetSetting(MetaPrefix + "igdb.clientid"),
-            IgdbClientSecret = SecretStore.Unprotect(Db.GetSetting(MetaPrefix + "igdb.secret")),
         };
         set
         {
@@ -60,15 +76,10 @@ public sealed class AppServices
             Db.SetSetting(MetaPrefix + "region", value.Region);
             Db.SetSetting(MetaPrefix + "ss.user", Blank(value.ScreenScraperUser));
             Db.SetSetting(MetaPrefix + "ss.password", SecretStore.Protect(Blank(value.ScreenScraperPassword)));
-            Db.SetSetting(MetaPrefix + "ss.devid", Blank(value.ScreenScraperDevId));
-            Db.SetSetting(MetaPrefix + "ss.devpassword", SecretStore.Protect(Blank(value.ScreenScraperDevPassword)));
-            Db.SetSetting(MetaPrefix + "igdb.clientid", Blank(value.IgdbClientId));
-            Db.SetSetting(MetaPrefix + "igdb.secret", SecretStore.Protect(Blank(value.IgdbClientSecret)));
-            _metadataSettings = value;
+            _metadataSettings = null;
 
-            // New accounts can find games the free sources missed: give those another go.
-            if ((value.HasScreenScraper && !old.HasScreenScraper) || (value.HasIgdb && !old.HasIgdb) ||
-                value.ScreenScraperUser != old.ScreenScraperUser || value.IgdbClientId != old.IgdbClientId)
+            // A new ScreenScraper login can find games the free sources missed: give those another go.
+            if (value.HasScreenScraper && value.ScreenScraperUser != old.ScreenScraperUser)
                 Db.ResetMetadata();
             Metadata.Wake();
         }

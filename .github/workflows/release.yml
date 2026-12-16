@@ -26,6 +26,12 @@ jobs:
         run: dotnet test RetroMania.slnx -c Release
 
       - name: Publish app
+        # The app's own API credentials are compiled in from repository secrets (build/AppCredentials.targets).
+        env:
+          RETROMANIA_IGDB_CLIENT_ID: ${{ secrets.RETROMANIA_IGDB_CLIENT_ID }}
+          RETROMANIA_IGDB_CLIENT_SECRET: ${{ secrets.RETROMANIA_IGDB_CLIENT_SECRET }}
+          RETROMANIA_SS_DEVID: ${{ secrets.RETROMANIA_SS_DEVID }}
+          RETROMANIA_SS_DEVPASSWORD: ${{ secrets.RETROMANIA_SS_DEVPASSWORD }}
         run: >
           dotnet publish src/RetroMania.App/RetroMania.App.csproj -c Release -r win-x64
           --self-contained -p:Version=${{ steps.ver.outputs.version }} -o publish

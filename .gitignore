@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Built-in API credentials are generated at build time and must never be committed
+AppCredentials.g.cs

@@ -5,7 +5,7 @@ using RetroMania.Core.Import;
 
 namespace RetroMania.Core.Metadata;
 
-/// <summary>What the scraper may use. Account details are entered by each user in Settings.</summary>
+/// <summary>What the scraper may use: the user's choices and login from Settings, plus the app's built-in API credentials.</summary>
 public sealed record MetadataSettings
 {
     public bool Enabled { get; init; } = true;
@@ -16,12 +16,16 @@ public sealed record MetadataSettings
     /// <summary>Two-letter language code for descriptions and genres.</summary>
     public string Language { get; init; } = "en";
 
+    /// <summary>The user's own ScreenScraper login, from Settings. It raises their thread count and daily quota.</summary>
     public string? ScreenScraperUser { get; init; }
     public string? ScreenScraperPassword { get; init; }
-    public string? ScreenScraperDevId { get; init; }
-    public string? ScreenScraperDevPassword { get; init; }
-    public string? IgdbClientId { get; init; }
-    public string? IgdbClientSecret { get; init; }
+
+    // The app's own credentials, the same on every PC. They default to the values built into the app
+    // and are only set directly by tests.
+    public string? ScreenScraperDevId { get; init; } = AppCredentials.ScreenScraperDevId;
+    public string? ScreenScraperDevPassword { get; init; } = AppCredentials.ScreenScraperDevPassword;
+    public string? IgdbClientId { get; init; } = AppCredentials.IgdbClientId;
+    public string? IgdbClientSecret { get; init; } = AppCredentials.IgdbClientSecret;
 
     public bool HasScreenScraper =>
         !string.IsNullOrWhiteSpace(ScreenScraperDevId) && !string.IsNullOrWhiteSpace(ScreenScraperDevPassword);

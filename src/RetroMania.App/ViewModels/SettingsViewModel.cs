@@ -33,10 +33,6 @@ public partial class SettingsViewModel : ViewModelBase
         Region = Regions.FirstOrDefault(r => r.Value == m.Region) ?? Regions[0];
         ScreenScraperUser = m.ScreenScraperUser ?? "";
         ScreenScraperPassword = m.ScreenScraperPassword ?? "";
-        ScreenScraperDevId = m.ScreenScraperDevId ?? "";
-        ScreenScraperDevPassword = m.ScreenScraperDevPassword ?? "";
-        IgdbClientId = m.IgdbClientId ?? "";
-        IgdbClientSecret = m.IgdbClientSecret ?? "";
         RefreshMetadataProgress();
     }
 
@@ -65,20 +61,13 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     public partial string ScreenScraperPassword { get; set; }
 
-    [ObservableProperty]
-    public partial string ScreenScraperDevId { get; set; }
+    public string IgdbStatus { get; } = AppServices.BuildHasIgdb
+        ? "Built in. Descriptions, series and ratings come from IGDB."
+        : "Not included in this build, so IGDB isn't used. Release builds include it.";
 
-    [ObservableProperty]
-    public partial string ScreenScraperDevPassword { get; set; }
-
-    [ObservableProperty]
-    public partial string IgdbClientId { get; set; }
-
-    [ObservableProperty]
-    public partial string IgdbClientSecret { get; set; }
-
-    [ObservableProperty]
-    public partial string IgdbTestResult { get; set; } = "";
+    public string ScreenScraperStatus { get; } = AppServices.BuildHasScreenScraper
+        ? "Retro Mania's ScreenScraper developer access is built in."
+        : "Retro Mania's ScreenScraper developer access isn't in this build yet, so ScreenScraper isn't used. Your login is kept for when it is.";
 
     [ObservableProperty]
     public partial string MetadataProgress { get; set; } = "";
@@ -95,26 +84,7 @@ public partial class SettingsViewModel : ViewModelBase
         Region = Region.Value,
         ScreenScraperUser = ScreenScraperUser,
         ScreenScraperPassword = ScreenScraperPassword,
-        ScreenScraperDevId = ScreenScraperDevId,
-        ScreenScraperDevPassword = ScreenScraperDevPassword,
-        IgdbClientId = IgdbClientId,
-        IgdbClientSecret = IgdbClientSecret,
     };
-
-    [RelayCommand]
-    private async Task TestIgdb()
-    {
-        var settings = BuildSettings();
-        if (!settings.HasIgdb)
-        {
-            IgdbTestResult = "Enter both the client ID and the client secret first.";
-            return;
-        }
-        IgdbTestResult = "Checking…";
-        using var cts = new CancellationTokenSource(System.TimeSpan.FromSeconds(20));
-        var error = await _services.Metadata.Igdb.TestAsync(settings, cts.Token);
-        IgdbTestResult = error ?? "Connected. IGDB details will be used for descriptions, genres and series.";
-    }
 
     [RelayCommand]
     private void RetryNotFound()
