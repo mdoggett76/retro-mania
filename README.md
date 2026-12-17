@@ -50,6 +50,10 @@ Version 1.1:
 - The Desktop and Start menu shortcuts are checked after every update, and put back or repaired if an update lost them.
 - `RetroMania-Install.exe` on each release asks where to install the app (built with Inno Setup from `build/installer/RetroMania.iss`, wrapping Velopack's Setup.exe). Program Files is refused because Velopack can't update there. `RetroMania-win-Setup.exe` still installs straight to the default folder.
 
+Version 1.2:
+
+- The library can live inside the install folder: if the install folder has a `Library` folder, Retro Mania keeps everything there (database, artwork, BIOS, save states, emulators it installed). Updates leave it alone, and uninstalling moves it out beside the install folder as `Retro Mania Library` rather than deleting it.
+
 Still to come: game videos (muted, half a second after a game is selected), once ScreenScraper approves the developer account they come from.
 
 ## Build and run

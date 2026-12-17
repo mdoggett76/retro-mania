@@ -14,7 +14,10 @@ sealed class Program
         // Velopack must run first: it handles install, update and uninstall hooks and exits early when needed.
         var velopack = VelopackApp.Build();
         if (OperatingSystem.IsWindows())
+        {
             velopack.OnBeforeUpdateFastCallback(_ => Services.Shortcuts.RememberBeforeUpdate());
+            velopack.OnBeforeUninstallFastCallback(_ => Core.Library.AppPaths.KeepLibraryOnUninstall());
+        }
         velopack.Run();
 
         // One copy at a time: a second launch brings the open copy to the front and closes.

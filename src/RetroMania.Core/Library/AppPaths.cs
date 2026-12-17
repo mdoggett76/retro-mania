@@ -3,9 +3,10 @@ using System.Text.Json;
 namespace RetroMania.Core.Library;
 
 /// <summary>
-/// Where Retro Mania keeps its data. The data folder is configurable; a tiny pointer file in
-/// %APPDATA%\RetroMania remembers it. The default sits beside, not inside, the Velopack install
-/// folder so that uninstalling the app never deletes the library.
+/// Where Retro Mania keeps its data, in this order: a folder named in the pointer file
+/// %APPDATA%\RetroMania\location.json; a <c>Library</c> folder inside the install folder (so the app
+/// and everything it keeps live in one place); otherwise %LOCALAPPDATA%\RetroMania Library.
+/// An in-folder library is moved out before an uninstall (see <see cref="KeepLibraryOnUninstall"/>).
 /// </summary>
 public sealed class AppPaths
 {
@@ -34,6 +35,39 @@ public sealed class AppPaths
     public string Emulators => Path.Combine(DataFolder, "emulators");
     public string Downloads => Path.Combine(DataFolder, "downloads");
 
+    /// <summary>The name of the data folder when it lives inside the install folder.</summary>
+    public const string InFolderName = "Library";
+
+    /// <summary>The Velopack install folder (the parent of <c>current</c>) when running an installed copy.</summary>
+    public static string? InstallRoot
+    {
+        get
+        {
+            var current = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+            return current.Name.Equals("current", StringComparison.OrdinalIgnoreCase) && current.Parent is { } root &&
+                   File.Exists(Path.Combine(root.FullName, "Update.exe"))
+                ? root.FullName
+                : null;
+        }
+    }
+
+    /// <summary>
+    /// Velopack deletes the whole install folder on uninstall. Before it does, a library kept inside
+    /// it is moved beside it (a rename on the same drive, so it is instant) as "Retro Mania Library".
+    /// </summary>
+    public static void KeepLibraryOnUninstall()
+    {
+        if (InstallRoot is not { } root || Directory.GetParent(root) is not { } parent)
+            return;
+        var library = Path.Combine(root, InFolderName);
+        if (!Directory.Exists(library))
+            return;
+        var target = Path.Combine(parent.FullName, "Retro Mania Library");
+        for (var n = 2; Directory.Exists(target); n++)
+            target = Path.Combine(parent.FullName, $"Retro Mania Library ({n})");
+        Directory.Move(library, target);
+    }
+
     public static AppPaths Load()
     {
         try
@@ -46,6 +80,8 @@ public sealed class AppPaths
         {
             // Fall back to the default below.
         }
+        if (InstallRoot is { } root && Directory.Exists(Path.Combine(root, InFolderName)))
+            return new AppPaths(Path.Combine(root, InFolderName));
         return new AppPaths(DefaultDataFolder);
     }
 

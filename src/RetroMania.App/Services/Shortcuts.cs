@@ -25,17 +25,7 @@ public static class Shortcuts
     private static string MarkerFile => Path.Combine(AppPaths.Load().DataFolder, "shortcuts-before-update.json");
 
     /// <summary>The install folder (the parent of <c>current</c>) when running an installed copy, else null.</summary>
-    public static string? InstallRoot
-    {
-        get
-        {
-            var current = new DirectoryInfo(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
-            return current.Name.Equals("current", StringComparison.OrdinalIgnoreCase) && current.Parent is { } root &&
-                   File.Exists(Path.Combine(root.FullName, "Update.exe"))
-                ? root.FullName
-                : null;
-        }
-    }
+    public static string? InstallRoot => AppPaths.InstallRoot;
 
     /// <summary>What a shortcut should open: the launcher in the install folder, which never moves between versions.</summary>
     private static string? Target(string root)
