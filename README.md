@@ -70,6 +70,10 @@ Version 1.6:
 
 - Start-up checks on the splash screen: the library database (SQLite integrity check, search index, leftover rows), Retro Mania's updater, an emulator and RetroArch core for every platform that has games, required BIOS files, game folder drives and free disk space. A damaged database offers the daily safety copy (or an empty library) and keeps the damaged file. Results are listed in Settings > Administration with "Run the checks again"; anything needing attention is flagged in the status bar.
 
+Version 1.7:
+
+- Bezels from [The Bezel Project](https://github.com/thebezelproject/BezelProject) around RetroArch games on 26 platforms. Settings > Bezels chooses game artwork or console artwork, and whether a game without its own bezel uses the console's. A game's bezel is downloaded the first time it is played (matched by No-Intro/Redump name, file name, then title and region) and kept in the library's `bezels` folder; each game's settings can turn its bezel off. Nothing is bundled with Retro Mania.
+
 Still to come: game videos (muted, half a second after a game is selected), once ScreenScraper approves the developer account they come from.
 
 ## Build and run

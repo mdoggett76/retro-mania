@@ -35,6 +35,12 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     /// <summary>Extra RetroArch config lines for every launch, such as controller assignments.</summary>
     public Func<IReadOnlyList<string>>? ExtraRetroArchConfig { get; set; }
 
+    /// <summary>
+    /// Extra RetroArch lines for one game, worked out just before it starts (bezels, which may need a
+    /// download). Given the game, its platform and its first file's name without extension.
+    /// </summary>
+    public Func<GameRecord, PlatformInfo, string, CancellationToken, Task<IReadOnlyList<string>>>? GameRetroArchConfig { get; set; }
+
     /// <summary>The monitor Retro Mania is on, as Windows names it (\\.\DISPLAY1), for emulators that take one.</summary>
     public Func<string?>? CurrentScreen { get; set; }
 
@@ -102,7 +108,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         _ => kind.ToString(),
     };
 
-    public LaunchPlan Plan(GameRecord game, SaveState? state = null)
+    public LaunchPlan Plan(GameRecord game, SaveState? state = null, IReadOnlyList<string>? gameLines = null)
     {
         var platform = PlatformOf(game);
         var paths = ResolveFiles(game);
@@ -119,7 +125,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
             case EmulatorKind.RetroArch:
                 var ra = emulators.RetroArch ?? throw new LaunchException("RetroArch is not set up. Choose its folder in Settings → Emulators.");
                 return ra.Plan(platform, paths, PlaylistStem(game), game.Core, state is { IsAuto: false } s ? s.Slot : null,
-                    DisplaySettings.For(platform.Id, game.Display), ExtraRetroArchConfig?.Invoke());
+                    DisplaySettings.For(platform.Id, game.Display), [.. ExtraRetroArchConfig?.Invoke() ?? [], .. gameLines ?? []]);
             case EmulatorKind.Dolphin:
                 var dolphin = emulators.Dolphin ?? throw new LaunchException("Dolphin is not set up. Install it or choose its folder in Settings → Emulators.");
                 return dolphin.Plan(paths, PlaylistStem(game), state?.Path);
@@ -216,7 +222,14 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     /// <summary>Starts the game and completes when the emulator exits.</summary>
     public async Task<PlayResult> PlayAsync(GameRecord game, SaveState? state = null, CancellationToken ct = default)
     {
-        var plan = Plan(game, state);
+        IReadOnlyList<string>? gameLines = null;
+        if (GameRetroArchConfig is { } extra && ChooseEmulator(game) == EmulatorKind.RetroArch)
+        {
+            var files = ResolveFiles(game);
+            if (!IsRp9(files[0]))
+                gameLines = await extra(game, PlatformOf(game), Path.GetFileNameWithoutExtension(files[0]), ct);
+        }
+        var plan = Plan(game, state, gameLines);
         var started = DateTime.UtcNow;
         var clock = Stopwatch.StartNew();
         using var process = Process.Start(plan.StartInfo) ?? throw new LaunchException($"{plan.EmulatorName} did not start.");

@@ -60,6 +60,12 @@
                                     <TextBlock Classes="hint" Text="Show the bezel and backdrop around the screen when MAME has artwork for this game." TextWrapping="Wrap" />
                                 </StackPanel>
                             </CheckBox>
+                            <CheckBox Grid.Row="10" Grid.ColumnSpan="2" IsChecked="{Binding Bezel}" IsVisible="{Binding UsesRetroArch}">
+                                <StackPanel>
+                                    <TextBlock Text="Bezel" FontSize="14" />
+                                    <TextBlock Classes="hint" Text="Frame the screen with this game's bezel from The Bezel Project, when bezels are on in Settings > Bezels." TextWrapping="Wrap" />
+                                </StackPanel>
+                            </CheckBox>
                         </Grid>
                         <TextBlock Classes="hint" TextWrapping="Wrap" IsVisible="{Binding UsesRetroArch}"
                                    Text="Run-ahead hides a frame or two of input lag. It needs a faster PC, so it's off for 3D systems." />

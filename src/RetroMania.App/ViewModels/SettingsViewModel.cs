@@ -47,6 +47,62 @@ public partial class SettingsViewModel : ViewModelBase
         RefreshPads();
         _ = LoadBiosAsync();
         ShowChecks(StartupChecks.Load(services));
+        BezelsEnabled = services.BezelsEnabled;
+        BezelSystemStyle = services.BezelStyle == BezelStyle.System;
+        BezelGameStyle = !BezelSystemStyle;
+        BezelSystemFallback = services.BezelSystemFallback;
+        var counts = services.Db.GetPlatformCounts().Where(c => c.Games > 0).Select(c => c.PlatformId).ToHashSet();
+        var withBezels = PlatformCatalog.All.Where(p => counts.Contains(p.Id) && RetroMania.Core.Emulators.BezelProject.Supports(p.Id)).Select(p => p.Name).ToList();
+        BezelPlatforms = withBezels.Count == 0 ? "None of the platforms in your library yet." : string.Join(", ", withBezels) + ".";
+        _ = RefreshBezelCacheAsync();
+    }
+
+    // ---------- Bezels ----------
+
+    [ObservableProperty]
+    public partial bool BezelsEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial bool BezelGameStyle { get; set; }
+
+    [ObservableProperty]
+    public partial bool BezelSystemStyle { get; set; }
+
+    [ObservableProperty]
+    public partial bool BezelSystemFallback { get; set; }
+
+    public string BezelPlatforms { get; }
+
+    [ObservableProperty]
+    public partial string BezelCache { get; set; } = "";
+
+    partial void OnBezelsEnabledChanged(bool value) => _services.BezelsEnabled = value;
+
+    partial void OnBezelSystemStyleChanged(bool value)
+    {
+        if (value)
+            _services.BezelStyle = BezelStyle.System;
+    }
+
+    partial void OnBezelGameStyleChanged(bool value)
+    {
+        if (value)
+            _services.BezelStyle = BezelStyle.Game;
+    }
+
+    partial void OnBezelSystemFallbackChanged(bool value) => _services.BezelSystemFallback = value;
+
+    private async Task RefreshBezelCacheAsync()
+    {
+        var bytes = await Task.Run(_services.Bezels.CacheBytes);
+        BezelCache = bytes == 0 ? "None downloaded yet." : $"{RetroMania.Core.Library.LibraryBackup.Size(bytes)} of bezels kept in the library folder.";
+    }
+
+    [RelayCommand]
+    private async Task ClearBezelsAsync()
+    {
+        await Task.Run(_services.Bezels.ClearCache);
+        await RefreshBezelCacheAsync();
     }
 
     // ---------- Start-up checks ----------

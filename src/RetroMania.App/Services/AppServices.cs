@@ -4,6 +4,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using RetroMania.Core.Bios;
 using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
@@ -50,6 +52,8 @@ public sealed class AppServices
         Controllers = new ControllerService();
         Launcher.EmulatorStarted += (_, process) => Controllers.Watch(process);
         Launcher.ExtraRetroArchConfig = RetroArchControllerLines;
+        Bezels = new BezelProject(Http, Path.Combine(paths.DataFolder, "bezels"));
+        Launcher.GameRetroArchConfig = BezelLinesAsync;
         Launcher.MissingBios = platformId => Bios.MissingBlocking(platformId).Select(m => m.Group.Label).ToList();
         Images = new ImageCache(paths.DataFolder);
         Metadata = new MetadataService(Db, paths, () => MetadataSettings, () => RetroArch?.RdbFolder);
@@ -181,6 +185,41 @@ public sealed class AppServices
     {
         get => Db.GetSetting(StartBigScreenKey) == "1";
         set => Db.SetSetting(StartBigScreenKey, value ? "1" : "0");
+    }
+
+    // ---------- Bezels ----------
+
+    public BezelProject Bezels { get; }
+
+    /// <summary>Show The Bezel Project's bezels around RetroArch games. On unless turned off.</summary>
+    public bool BezelsEnabled
+    {
+        get => Db.GetSetting("bezels.enabled") != "0";
+        set => Db.SetSetting("bezels.enabled", value ? "1" : "0");
+    }
+
+    public BezelStyle BezelStyle
+    {
+        get => Db.GetSetting("bezels.style") == "system" ? BezelStyle.System : BezelStyle.Game;
+        set => Db.SetSetting("bezels.style", value == BezelStyle.System ? "system" : "game");
+    }
+
+    /// <summary>Use the console's general bezel for a game that has none of its own.</summary>
+    public bool BezelSystemFallback
+    {
+        get => Db.GetSetting("bezels.fallback") != "0";
+        set => Db.SetSetting("bezels.fallback", value ? "1" : "0");
+    }
+
+    private async Task<IReadOnlyList<string>> BezelLinesAsync(GameRecord game, PlatformInfo platform, string fileStem, CancellationToken ct)
+    {
+        if (!BezelsEnabled || DisplaySettings.FromJson(game.Display) is { Bezel: false })
+            return BezelProject.RetroArchLines(null);
+        // A slow connection never holds a game up for long: no bezel this time, it is tried again next time.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(8));
+        var cfg = await Bezels.OverlayForAsync(game, platform.Id, fileStem, MetadataSettings.Region, BezelStyle, BezelSystemFallback, timeout.Token).ConfigureAwait(false);
+        return BezelProject.RetroArchLines(cfg);
     }
 
     public bool AutoResume

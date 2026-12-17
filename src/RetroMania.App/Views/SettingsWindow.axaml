@@ -277,6 +277,61 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="Bezels">
+                <ScrollViewer>
+                    <StackPanel Spacing="16" Margin="0,12,8,0">
+                        <Border Classes="card">
+                            <StackPanel Spacing="12">
+                                <TextBlock Classes="label" Text="THE BEZEL PROJECT" />
+                                <CheckBox IsChecked="{Binding BezelsEnabled}">
+                                    <StackPanel>
+                                        <TextBlock Text="Frame games with bezels" FontSize="14" />
+                                        <TextBlock Classes="hint" Text="Artwork from The Bezel Project fills the sides of a widescreen around RetroArch games. Each game's bezel downloads the first time you play it and is kept for next time." />
+                                    </StackPanel>
+                                </CheckBox>
+                                <StackPanel Spacing="6" IsEnabled="{Binding BezelsEnabled}">
+                                    <TextBlock Text="Style" FontSize="13" />
+                                    <RadioButton GroupName="bezelstyle" IsChecked="{Binding BezelGameStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="Game artwork" FontSize="14" />
+                                            <TextBlock Classes="hint" Text="Each game has its own bezel, themed on the game." />
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <RadioButton GroupName="bezelstyle" IsChecked="{Binding BezelSystemStyle}">
+                                        <StackPanel>
+                                            <TextBlock Text="Console artwork" FontSize="14" />
+                                            <TextBlock Classes="hint" Text="The console, its controller and the game's box around the screen." />
+                                        </StackPanel>
+                                    </RadioButton>
+                                    <CheckBox IsChecked="{Binding BezelSystemFallback}" Margin="0,6,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="Use the console's bezel when a game has none" FontSize="14" />
+                                            <TextBlock Classes="hint" Text="Otherwise games without their own bezel play without one." />
+                                        </StackPanel>
+                                    </CheckBox>
+                                </StackPanel>
+                                <TextBlock Classes="hint" Text="Bezels show for games played in RetroArch. A game can be left without one in its own settings. Whole-number scaling is switched off while a bezel shows, so the picture fills the bezel's window." />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="label" Text="PLATFORMS WITH BEZELS" />
+                                <TextBlock Text="{Binding BezelPlatforms}" FontSize="13" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="label" Text="DOWNLOADED BEZELS" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Classes="outline" Content="Delete downloaded bezels" Command="{Binding ClearBezelsCommand}" />
+                                    <TextBlock Text="{Binding BezelCache}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
+                                </DockPanel>
+                                <TextBlock Classes="hint" Text="Bezel artwork is by The Bezel Project (github.com/thebezelproject) and its contributors." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
             <TabItem Header="Library">
                 <StackPanel Spacing="16" Margin="0,12,8,0">
                     <Border Classes="card">
