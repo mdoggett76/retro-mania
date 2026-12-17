@@ -61,6 +61,8 @@
                 <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
                     <Button Classes="import" Content="+ Import ROMs" Command="{Binding ImportRomsCommand}" />
                     <Button Classes="link" Content="Settings" Command="{Binding OpenSettingsCommand}" />
+                    <Button Classes="link" Content="Big Screen" Command="{Binding OpenBigScreenCommand}"
+                            ToolTip.Tip="Full-screen view for playing with a controller (F11, or the View button on a pad)" />
                 </StackPanel>
 
                 <DockPanel>
@@ -124,7 +126,21 @@
                         <TextBlock Text="{Binding CountText}" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"
                                    VerticalAlignment="Center" Margin="0,6,0,0" />
                     </StackPanel>
+                    <!-- Grid or list -->
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <Button Classes="viewtoggle" Classes.on="{Binding IsGridView}" Command="{Binding ShowGridCommand}"
+                                ToolTip.Tip="Covers" AutomationProperties.Name="Show covers">
+                            <Path Width="16" Height="16" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
+                                  Data="M0 0h7v7H0zM9 0h7v7H9zM0 9h7v7H0zM9 9h7v7H9z" />
+                        </Button>
+                        <Button Classes="viewtoggle" Classes.on="{Binding IsListView}" Command="{Binding ShowListCommand}"
+                                ToolTip.Tip="List with sortable columns" AutomationProperties.Name="Show list">
+                            <Path Width="16" Height="16" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
+                                  Data="M0 1h16v2.5H0zM0 6.75h16v2.5H0zM0 12.5h16v2.5H0z" />
+                        </Button>
+                    </StackPanel>
                     <ListBox Classes="chips" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"
+                             IsVisible="{Binding IsGridView}"
                              HorizontalAlignment="Right" VerticalAlignment="Center">
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -327,8 +343,53 @@
                             IsVisible="{Binding HasActiveFilter}" VerticalAlignment="Center" Foreground="{StaticResource CyanBrush}" />
                 </StackPanel>
 
+                <Panel>
+                <!-- List view: a sortable table, virtualised so 40,000 MAME sets scroll smoothly -->
+                <DockPanel IsVisible="{Binding IsListView}">
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="3*,1.4*,0.6*,1.6*,1.4*,0.7*,0.8*,1.1*" Margin="12,0,24,6">
+                        <Button Grid.Column="0" Classes="colhead" Content="{Binding TitleHeader}" Command="{Binding SortListCommand}" CommandParameter="title" />
+                        <Button Grid.Column="1" Classes="colhead" Content="{Binding PlatformHeader}" Command="{Binding SortListCommand}" CommandParameter="platform" />
+                        <Button Grid.Column="2" Classes="colhead" Content="{Binding YearHeader}" Command="{Binding SortListCommand}" CommandParameter="year" />
+                        <Button Grid.Column="3" Classes="colhead" Content="{Binding PublisherHeader}" Command="{Binding SortListCommand}" CommandParameter="publisher" />
+                        <Button Grid.Column="4" Classes="colhead" Content="{Binding GenreHeader}" Command="{Binding SortListCommand}" CommandParameter="genre" />
+                        <Button Grid.Column="5" Classes="colhead" Content="{Binding PlayersHeader}" Command="{Binding SortListCommand}" CommandParameter="players" />
+                        <Button Grid.Column="6" Classes="colhead" Content="{Binding PlayTimeHeader}" Command="{Binding SortListCommand}" CommandParameter="played" />
+                        <Button Grid.Column="7" Classes="colhead" Content="{Binding LastPlayedHeader}" Command="{Binding SortListCommand}" CommandParameter="last" />
+                    </Grid>
+                    <ListBox x:Name="GameList" Classes="table" ItemsSource="{Binding ListTiles}">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GameTileViewModel">
+                                <Button Classes="row" Classes.selected="{Binding IsSelected}" Classes.offline="{Binding !IsAvailable}"
+                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).SelectCommand}" CommandParameter="{Binding}"
+                                        DoubleTapped="Tile_DoubleTapped" AutomationProperties.Name="{Binding Title}">
+                                    <Grid ColumnDefinitions="3*,1.4*,0.6*,1.6*,1.4*,0.7*,0.8*,1.1*">
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="0,0,12,0">
+                                            <Path IsVisible="{Binding IsFavourite}" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"
+                                                  Data="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" Fill="{StaticResource MagentaBrush}" />
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                        </StackPanel>
+                                        <TextBlock Grid.Column="1" Classes="cell" Text="{Binding PlatformName}" />
+                                        <TextBlock Grid.Column="2" Classes="cell" Text="{Binding YearText}" />
+                                        <TextBlock Grid.Column="3" Classes="cell" Text="{Binding PublisherText}" />
+                                        <TextBlock Grid.Column="4" Classes="cell" Text="{Binding GenreText}" />
+                                        <TextBlock Grid.Column="5" Classes="cell" Text="{Binding PlayersText}" />
+                                        <TextBlock Grid.Column="6" Classes="cell" Text="{Binding PlayTimeText}" />
+                                        <TextBlock Grid.Column="7" Classes="cell" Text="{Binding LastPlayedText}" />
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+
                 <!-- Game grid: a virtualised list of rows -->
-                <ListBox x:Name="GameGrid" Classes="grid" ItemsSource="{Binding Rows}" SizeChanged="GameGrid_SizeChanged">
+                <ListBox x:Name="GameGrid" Classes="grid" ItemsSource="{Binding Rows}" SizeChanged="GameGrid_SizeChanged"
+                         IsVisible="{Binding IsGridView}">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
                             <VirtualizingStackPanel />
@@ -384,6 +445,7 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+                </Panel>
             </DockPanel>
         </DockPanel>
 

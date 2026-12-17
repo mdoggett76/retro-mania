@@ -30,6 +30,8 @@
                                                     <Button Classes="outline" Content="Browse…" Command="{Binding BrowseCommand}" IsEnabled="{Binding CanInstall}" />
                                                     <Button Classes="outline" Content="{Binding InstallLabel}" Command="{Binding InstallCommand}" IsVisible="{Binding ShowInstall}"
                                                             AutomationProperties.Name="{Binding Name, StringFormat='Install {0}'}" />
+                                                    <Button Classes="outline" Content="Check for a new version" Command="{Binding CheckMameCommand}"
+                                                            IsVisible="{Binding CanCheckMame}" IsEnabled="{Binding CanInstall}" />
                                                 </StackPanel>
                                                 <StackPanel>
                                                     <TextBlock Classes="label" Text="{Binding Name}" />
@@ -46,6 +48,14 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <Border Classes="card">
+                            <CheckBox IsChecked="{Binding StartInBigScreen}">
+                                <StackPanel>
+                                    <TextBlock Text="Start in Big Screen" FontSize="14" />
+                                    <TextBlock Classes="hint" TextWrapping="Wrap" Text="Open full screen, ready for a controller. Press F11, or Start then Back to the desktop view, to leave it. Starting Retro Mania with --bigscreen does the same once." />
+                                </StackPanel>
+                            </CheckBox>
+                        </Border>
                         <Border Classes="card">
                             <CheckBox IsChecked="{Binding AutoResume}">
                                 <StackPanel>

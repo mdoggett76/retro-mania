@@ -85,6 +85,7 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
         OnPropertyChanged(nameof(InstallLabel));
         OnPropertyChanged(nameof(IsManaged));
         OnPropertyChanged(nameof(ShowInstall));
+        OnPropertyChanged(nameof(CanCheckMame));
         HasMissingCores = Kind == EmulatorKind.RetroArch && _services.RetroArch is { } r &&
             PlatformCatalog.All.Any(p => p.Emulator == EmulatorKind.RetroArch && p.Cores.Count > 0 && r.ChooseCore(p) is null);
         OnPropertyChanged(nameof(HasMissingCores));
@@ -113,6 +114,27 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
                 ? $" MAME {latest} is out: press Update, then check your arcade sets again."
                 : $" MAME {latest} is out. Update it from mamedev.org, then check your arcade sets again in the Arcade tab.";
         return text;
+    }
+
+    public bool CanCheckMame => Kind == EmulatorKind.Mame && IsInstalled;
+
+    /// <summary>Asks mamedev for its newest release now, rather than waiting for the daily check.</summary>
+    [RelayCommand]
+    private async Task CheckMame()
+    {
+        Status = "Checking mamedev for the newest MAME…";
+        try
+        {
+            var latest = await _services.CheckLatestMameAsync(now: true);
+            Refresh();
+            var version = _services.Mame?.Version;
+            if (latest is not null && MameAdapter.VersionNumber(latest) <= MameAdapter.VersionNumber(version))
+                Status = "You have the newest MAME. " + Status;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or System.Text.Json.JsonException or TaskCanceledException or InstallException)
+        {
+            Status = $"Couldn't reach mamedev to check: {ex.Message}";
+        }
     }
 
     private string CoreSummary()

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -62,6 +63,17 @@ public partial class GameTileViewModel : ViewModelBase
     }
 
     public string PlatformName => Platform?.Name ?? Game.PlatformId;
+
+    // Columns of the list view.
+    public string YearText => Game.Year?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    public string PublisherText => Game.Publisher ?? "";
+    public string GenreText => string.Join(", ", LibraryDatabase.SplitList(Game.Genre).Take(2));
+    public string PlayersText => Game.Players is { } p and > 0 ? (p == 1 ? "1" : $"1–{p}") : "";
+    public string PlayTimeText => Game.PlaySeconds > 0 ? AppServices.FormatPlayTime(Game.PlaySeconds) : "";
+    public string LastPlayedText =>
+        Game.LastPlayed is { } lp && DateTime.TryParse(lp, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var when)
+            ? when.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentCulture)
+            : "";
 
     /// <summary>The box art thumbnail, or null while it loads or when there is none.</summary>
     public Bitmap? Cover
@@ -127,6 +139,12 @@ public partial class GameTileViewModel : ViewModelBase
         Game = updated;
         IsFavourite = updated.IsFavourite;
         OnPropertyChanged(nameof(Meta));
+        OnPropertyChanged(nameof(PlayTimeText));
+        OnPropertyChanged(nameof(LastPlayedText));
+        OnPropertyChanged(nameof(PublisherText));
+        OnPropertyChanged(nameof(GenreText));
+        OnPropertyChanged(nameof(YearText));
+        OnPropertyChanged(nameof(PlayersText));
         if (newCover && _coverRequested)
         {
             _cover = null;

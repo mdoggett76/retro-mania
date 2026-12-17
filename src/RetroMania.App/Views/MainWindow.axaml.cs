@@ -17,7 +17,12 @@ public partial class MainWindow : Window
         InitializeComponent();
         KeyDown += (_, e) =>
         {
-            if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            if (e.Key == Key.F11)
+            {
+                Vm?.OpenBigScreenCommand.Execute(null);
+                e.Handled = true;
+            }
+            else if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
             {
                 SearchBox.Focus();
                 SearchBox.SelectAll();
@@ -54,6 +59,8 @@ public partial class MainWindow : Window
             await vm.LibraryChangedAsync();
         };
         vm.RowRevealed += (_, row) => GameGrid.ScrollIntoView(row);
+        vm.BigScreenRequested += (_, _) => ShowBigScreen();
+        vm.TileRevealed += (_, tile) => GameList.ScrollIntoView(tile);
         vm.GameSettingsRequested += async (_, settings) =>
         {
             await new GameSettingsWindow { DataContext = settings }.ShowDialog(this);
@@ -81,6 +88,40 @@ public partial class MainWindow : Window
             Activate();
         };
     }
+
+    /// <summary>Swaps this window for Big Screen on the same monitor, and back again when it closes.</summary>
+    public void ShowBigScreen()
+    {
+        if (Services is null || _bigScreen is not null)
+            return;
+        var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+        var vm = new BigScreenViewModel(Services);
+        var window = _bigScreen = new BigScreenWindow { DataContext = vm };
+        window.Attach(Services);
+        if (screen is not null)
+        {
+            window.WindowStartupLocation = WindowStartupLocation.Manual;
+            window.Position = screen.Bounds.Position;
+        }
+        window.Closed += async (_, _) =>
+        {
+            _bigScreen = null;
+            if (window.QuitRequested)
+            {
+                Close();
+                return;
+            }
+            Show();
+            Activate();
+            if (Vm is { } main)
+                await main.LibraryChangedAsync();
+        };
+        window.Show();
+        Hide();
+        _ = vm.StartAsync();
+    }
+
+    private BigScreenWindow? _bigScreen;
 
     private void GameGrid_SizeChanged(object? sender, SizeChangedEventArgs e)
     {

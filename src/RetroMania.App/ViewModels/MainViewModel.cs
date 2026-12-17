@@ -75,6 +75,7 @@ public partial class MainViewModel : ViewModelBase
 
         if (services is not null)
         {
+            _isListView = services.Db.GetSetting(ListViewKey) == "1";
             services.Metadata.GameUpdated += id => Dispatcher.UIThread.Post(() => QueueUpdate(id));
             services.Metadata.StatusChanged += text => Dispatcher.UIThread.Post(() => MetadataStatus = text);
             GameTileViewModel.Images = services.Images;
@@ -94,6 +95,9 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Raised when the import wizard or settings should open; the view owns the windows.</summary>
     public event EventHandler? ImportRequested;
     public event EventHandler? SettingsRequested;
+
+    /// <summary>Raised to switch to the full-screen controller view.</summary>
+    public event EventHandler? BigScreenRequested;
 
     /// <summary>Asks the view to show a game's own settings.</summary>
     public event EventHandler<GameSettingsViewModel>? GameSettingsRequested;
@@ -178,6 +182,97 @@ public partial class MainViewModel : ViewModelBase
     }
 
     public int Columns { get; private set; } = 6;
+
+    private const string ListViewKey = "ui.listView";
+    private bool _isListView;
+
+    /// <summary>Shows the library as a table with sortable columns, handy for big arcade libraries.</summary>
+    public bool IsListView
+    {
+        get => _isListView;
+        set
+        {
+            if (!SetProperty(ref _isListView, value))
+                return;
+            OnPropertyChanged(nameof(IsGridView));
+            _services?.Db.SetSetting(ListViewKey, value ? "1" : "0");
+            BuildRows();
+        }
+    }
+
+    public bool IsGridView => !_isListView;
+
+    [RelayCommand]
+    private void ShowList() => IsListView = true;
+
+    [RelayCommand]
+    private void ShowGrid() => IsListView = false;
+
+    /// <summary>The games in list order, for the list view.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<GameTileViewModel> ListTiles { get; set; } = [];
+
+    private string? _listColumn;
+    private bool _listDescending;
+
+    /// <summary>The arrow shown on each list column header.</summary>
+    public string ListArrow(string column) => _listColumn == column ? (_listDescending ? " ▼" : " ▲") : "";
+
+    public string TitleHeader => "Title" + ListArrow("title");
+    public string PlatformHeader => "Platform" + ListArrow("platform");
+    public string YearHeader => "Year" + ListArrow("year");
+    public string PublisherHeader => "Publisher" + ListArrow("publisher");
+    public string GenreHeader => "Genre" + ListArrow("genre");
+    public string PlayersHeader => "Players" + ListArrow("players");
+    public string PlayTimeHeader => "Played" + ListArrow("played");
+    public string LastPlayedHeader => "Last played" + ListArrow("last");
+
+    /// <summary>Sorts the list by a column; a second click reverses it.</summary>
+    [RelayCommand]
+    private void SortList(string column)
+    {
+        if (_listColumn == column)
+            _listDescending = !_listDescending;
+        else
+        {
+            _listColumn = column;
+            // Numbers and dates read best biggest or newest first.
+            _listDescending = column is "played" or "last" or "players";
+        }
+        foreach (var h in new[] { nameof(TitleHeader), nameof(PlatformHeader), nameof(YearHeader), nameof(PublisherHeader),
+                                  nameof(GenreHeader), nameof(PlayersHeader), nameof(PlayTimeHeader), nameof(LastPlayedHeader) })
+            OnPropertyChanged(h);
+        BuildRows();
+    }
+
+    private List<GameTileViewModel> SortedForList()
+    {
+        if (_listColumn is null)
+            return _tiles;
+        static int Blank(string? s) => string.IsNullOrEmpty(s) ? 1 : 0;
+        IOrderedEnumerable<GameTileViewModel> ordered = _listColumn switch
+        {
+            "platform" => Order(t => t.PlatformName, StringComparer.CurrentCultureIgnoreCase),
+            "year" => _tiles.OrderBy(t => t.Game.Year is null ? 1 : 0).ThenBy(t => t.Game.Year ?? 0, Direction),
+            "publisher" => _tiles.OrderBy(t => Blank(t.Game.Publisher)).ThenBy(t => t.Game.Publisher ?? "", Flip(StringComparer.CurrentCultureIgnoreCase)),
+            "genre" => _tiles.OrderBy(t => Blank(t.GenreText)).ThenBy(t => t.GenreText, Flip(StringComparer.CurrentCultureIgnoreCase)),
+            "players" => _tiles.OrderBy(t => t.Game.Players is null ? 1 : 0).ThenBy(t => t.Game.Players ?? 0, Direction),
+            "played" => _tiles.OrderBy(t => t.Game.PlaySeconds, DirectionLong),
+            "last" => _tiles.OrderBy(t => t.Game.LastPlayed is null ? 1 : 0).ThenBy(t => t.Game.LastPlayed ?? "", Flip(StringComparer.Ordinal)),
+            _ => Order(t => t.Game.SortTitle ?? t.Title, StringComparer.CurrentCultureIgnoreCase),
+        };
+        return ordered.ThenBy(t => t.Game.SortTitle ?? t.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+        IOrderedEnumerable<GameTileViewModel> Order(Func<GameTileViewModel, string> key, IComparer<string> c) =>
+            _tiles.OrderBy(key, Flip(c));
+        IComparer<T> Flip<T>(IComparer<T> c) => _listDescending ? System.Collections.Generic.Comparer<T>.Create((a, b) => c.Compare(b, a)) : c;
+    }
+
+    private IComparer<int> Direction => _listDescending ? Comparer<int>.Create((a, b) => b.CompareTo(a)) : Comparer<int>.Default;
+    private IComparer<long> DirectionLong => _listDescending ? Comparer<long>.Create((a, b) => b.CompareTo(a)) : Comparer<long>.Default;
+
+    /// <summary>Raised when controller navigation moves in the list view, so it can scroll.</summary>
+    public event EventHandler<GameTileViewModel>? TileRevealed;
 
     partial void OnSelectedSectionChanged(SectionItem? value)
     {
@@ -384,6 +479,12 @@ public partial class MainViewModel : ViewModelBase
     private void BuildRows()
     {
         Rows.Clear();
+        if (IsListView)
+        {
+            ListTiles = SortedForList();
+            return;
+        }
+        ListTiles = [];
         for (var i = 0; i < _tiles.Count; i += Columns)
             Rows.Add(new GameRowViewModel(_tiles.GetRange(i, Math.Min(Columns, _tiles.Count - i))));
     }
@@ -405,7 +506,8 @@ public partial class MainViewModel : ViewModelBase
             case Services.PadButton.Right:
             case Services.PadButton.Up:
             case Services.PadButton.Down:
-                var tiles = Rows.SelectMany(r => r.Tiles).ToList();
+                var tiles = IsListView ? ListTiles.ToList() : Rows.SelectMany(r => r.Tiles).ToList();
+                var columns = IsListView ? 1 : Columns;
                 if (tiles.Count == 0)
                     return;
                 var at = Detail?.Tile is { } current ? tiles.IndexOf(current) : -1;
@@ -413,12 +515,14 @@ public partial class MainViewModel : ViewModelBase
                 {
                     Services.PadButton.Left => -1,
                     Services.PadButton.Right => 1,
-                    Services.PadButton.Up => -Columns,
-                    _ => Columns,
+                    Services.PadButton.Up => -columns,
+                    _ => columns,
                 };
                 var next = at < 0 ? 0 : Math.Clamp(at + step, 0, tiles.Count - 1);
                 Select(tiles[next]);
-                if (Rows.FirstOrDefault(r => r.Tiles.Contains(tiles[next])) is { } row)
+                if (IsListView)
+                    TileRevealed?.Invoke(this, tiles[next]);
+                else if (Rows.FirstOrDefault(r => r.Tiles.Contains(tiles[next])) is { } row)
                     RowRevealed?.Invoke(this, row);
                 break;
             case Services.PadButton.A:
@@ -428,6 +532,9 @@ public partial class MainViewModel : ViewModelBase
                 break;
             case Services.PadButton.Y:
                 ToggleFavourite();
+                break;
+            case Services.PadButton.Back:
+                OpenBigScreen();
                 break;
             case Services.PadButton.B:
                 if (SearchText.Length > 0)
@@ -562,6 +669,9 @@ public partial class MainViewModel : ViewModelBase
 
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    [RelayCommand]
+    private void OpenBigScreen() => BigScreenRequested?.Invoke(this, EventArgs.Empty);
 
     [RelayCommand]
     private void OpenGameSettings()

@@ -37,7 +37,14 @@ Phase 4 (MAME and CHDs) complete:
 - Filters hide what isn't an arcade game (consoles, computers, devices), fruit machines, mechanical games, mahjong, adult games, games that don't work and incomplete sets, and show one version of each game, preferring a working World or US release.
 - When MAME is updated, or a newer MAME is out, the status bar and Settings say so, and checking the sets again refreshes the library. Retro Mania never downloads ROM sets or CHDs.
 
-Next: Phase 5, polish and a full-screen controller mode.
+Phase 5 (version 1.0):
+
+- Big Screen: a full-screen view for playing on a TV with a controller. The selected game's artwork fills the top of the screen with shelves of games below (Continue playing, Favourites, Best rated, Recently added, then a shelf per platform or genre). LB and RB change tab, A plays, X shows details and save states, Y adds a favourite, Start opens the menu. Open it with F11, the pad's View button or the sidebar, start in it with Settings → Emulators → "Start in Big Screen", or run `RetroMania.exe --bigscreen`.
+- A list view next to the covers: a table of title, platform, year, publisher, genre, players, play time and last played, sorted by clicking a column. Handy for thousands of arcade games.
+- Settings → Emulators has "Check for a new version" for MAME, so you can check again at any time as well as the daily check.
+- The published app is precompiled (ReadyToRun), so it opens about 40% faster.
+
+Still to come: game videos (muted, half a second after a game is selected), once ScreenScraper approves the developer account they come from.
 
 ## Build and run
 

@@ -24,6 +24,7 @@ public partial class SettingsViewModel : ViewModelBase
     {
         _services = services;
         AutoResume = services.AutoResume;
+        StartInBigScreen = services.StartInBigScreen;
         Emulators = [
             new EmulatorRowViewModel(services, EmulatorKind.RetroArch),
             new EmulatorRowViewModel(services, EmulatorKind.Dolphin),
@@ -250,6 +251,11 @@ public partial class SettingsViewModel : ViewModelBase
     public string C64Forever { get; }
 
     partial void OnAutoResumeChanged(bool value) => _services.AutoResume = value;
+
+    [ObservableProperty]
+    public partial bool StartInBigScreen { get; set; }
+
+    partial void OnStartInBigScreenChanged(bool value) => _services.StartInBigScreen = value;
 
     [RelayCommand]
     private void OpenDataFolder() =>

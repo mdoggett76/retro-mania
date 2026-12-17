@@ -19,6 +19,9 @@ public enum GameSort
     Year,
     RecentlyAdded,
     MostPlayed,
+
+    /// <summary>Best rated first (IGDB or ScreenScraper rating), unrated games last.</summary>
+    Rating,
 }
 
 public sealed record GameQuery(
@@ -167,6 +170,7 @@ public sealed class LibraryDatabase
             GameSort.Year => "g.Year IS NULL, g.Year, g.SortTitle",
             GameSort.RecentlyAdded => "g.Id DESC",
             GameSort.MostPlayed => "g.PlaySeconds DESC, g.SortTitle",
+            GameSort.Rating => "g.Rating IS NULL, g.Rating DESC, g.SortTitle",
             _ => "g.SortTitle, g.Region",
         };
         return c.Query<GameRecord>(

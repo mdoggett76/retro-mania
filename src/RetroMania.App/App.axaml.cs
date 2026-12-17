@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -25,6 +27,9 @@ public partial class App : Application
             // Load the library and check for updates once the window is on screen, so start-up never waits.
             window.Opened += async (_, _) =>
             {
+                var args = desktop.Args ?? [];
+                if (services.StartInBigScreen || args.Contains("--bigscreen", StringComparer.OrdinalIgnoreCase))
+                    window.ShowBigScreen();
                 await viewModel.InitialiseAsync();
                 await viewModel.CheckForUpdatesAsync();
             };

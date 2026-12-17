@@ -20,6 +20,7 @@ public sealed class AppServices
 {
     private const string RetroArchFolderKey = "retroarch.folder";
     private const string AutoResumeKey = "launch.autoResume";
+    private const string StartBigScreenKey = "ui.startBigScreen";
 
     private const string MetaPrefix = "metadata.";
 
@@ -174,6 +175,13 @@ public sealed class AppServices
         }
     }
 
+    /// <summary>Open straight into Big Screen, for a PC under the TV.</summary>
+    public bool StartInBigScreen
+    {
+        get => Db.GetSetting(StartBigScreenKey) == "1";
+        set => Db.SetSetting(StartBigScreenKey, value ? "1" : "0");
+    }
+
     public bool AutoResume
     {
         get => Db.GetSetting(AutoResumeKey) == "1";
@@ -266,9 +274,9 @@ public sealed class AppServices
     /// <summary>The newest MAME release, checked at most once a day. Null until known.</summary>
     public string? LatestMame => Db.GetSetting("mame.latest");
 
-    public async System.Threading.Tasks.Task<string?> CheckLatestMameAsync(System.Threading.CancellationToken ct = default)
+    public async System.Threading.Tasks.Task<string?> CheckLatestMameAsync(bool now = false, System.Threading.CancellationToken ct = default)
     {
-        if (Db.GetSetting("mame.latestcheckedat") is { } at &&
+        if (!now && Db.GetSetting("mame.latestcheckedat") is { } at &&
             DateTime.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var when) &&
             when > DateTime.UtcNow.AddDays(-1))
             return LatestMame;
@@ -280,6 +288,8 @@ public sealed class AppServices
         }
         catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or System.Threading.Tasks.TaskCanceledException or InstallException)
         {
+            if (now)
+                throw;
         }
         return LatestMame;
     }
@@ -295,7 +305,7 @@ public sealed class AppServices
         if (Arcade.ImportedVersion is { } imported && MameAdapter.VersionNumber(version) > MameAdapter.VersionNumber(imported))
             return $"MAME is now {version}. Check your arcade sets again in Settings → Arcade.";
         if (LatestMame is { } latest && MameAdapter.VersionNumber(latest) > MameAdapter.VersionNumber(version))
-            return $"MAME {latest} is out (you have {version}).";
+            return $"MAME {latest} is out (you have {version}). Update it in Settings → Emulators.";
         return null;
     }
 
