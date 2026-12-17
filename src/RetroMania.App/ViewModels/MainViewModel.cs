@@ -17,11 +17,20 @@ namespace RetroMania.App.ViewModels;
 
 public sealed record SectionItem(string Name, LibrarySection Section);
 
-public sealed record PlatformNavItem(PlatformInfo Info, int Count)
+public sealed partial class PlatformNavItem(PlatformInfo info, int count) : ObservableObject
 {
+    public PlatformInfo Info { get; } = info;
+    public int Count { get; } = count;
     public string Name => Info.Name;
-    public IBrush Accent { get; } = new SolidColorBrush(Color.Parse(Info.Accent)).ToImmutable();
+    public IBrush Accent { get; } = new SolidColorBrush(Color.Parse(info.Accent)).ToImmutable();
     public string CountText => Count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
+
+    /// <summary>A small picture of the machine, once downloaded; the accent dot shows until then.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIcon))]
+    public partial Avalonia.Media.Imaging.Bitmap? Icon { get; set; }
+
+    public bool HasIcon => Icon is not null;
 }
 
 public sealed record SortItem(string Name, GameSort Sort);
@@ -50,6 +59,7 @@ public partial class MainViewModel : ViewModelBase
     public MainViewModel(AppServices? services)
     {
         _services = services;
+        MachineInfoHidden = services?.Db.GetSetting("ui.machineInfoHidden") == "1";
         VersionText = services?.Updates?.CurrentVersion is { } v ? $"v{v}" : "dev build";
 
         Sections =
@@ -126,6 +136,66 @@ public partial class MainViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial GameDetailViewModel? Detail { get; set; }
+
+    /// <summary>The console or computer picked in the sidebar, shown above its games.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowMachine))]
+    public partial MachineViewModel? Machine { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowMachine), nameof(MachineToggleText))]
+    public partial bool MachineInfoHidden { get; set; }
+
+    public string MachineToggleText => MachineInfoHidden ? "Show machine info" : "Hide machine info";
+
+    public bool ShowMachine => Machine is not null && !MachineInfoHidden;
+
+    [RelayCommand]
+    private void ToggleMachineInfo()
+    {
+        MachineInfoHidden = !MachineInfoHidden;
+        _services?.Db.SetSetting("ui.machineInfoHidden", MachineInfoHidden ? "1" : "0");
+    }
+
+    [RelayCommand]
+    private void OpenMachineArticle()
+    {
+        if (Machine?.ArticleUrl is { } url)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+    }
+
+    private async Task ShowMachineAsync(PlatformNavItem? item)
+    {
+        if (item is null || _services is null || Machines.For(item.Info.Id) is not { } facts)
+        {
+            Machine = null;
+            return;
+        }
+        var machine = new MachineViewModel(item.Info, facts, item.Count);
+        Machine = machine;
+        var id = item.Info.Id;
+        var machines = _services.Machines;
+        await machines.EnsureAsync(id);
+        var picture = await MachineViewModel.LoadPictureAsync(machines.ImagePath(id), 520);
+        if (Machine == machine)
+            machine.Show(machines.Details(id), picture);
+        if (item.Icon is null)
+            item.Icon = await MachineViewModel.LoadPictureAsync(machines.ImagePath(id), 64);
+    }
+
+    /// <summary>Fills in the sidebar pictures, downloading any that are missing one at a time.</summary>
+    private async Task LoadPlatformIconsAsync()
+    {
+        if (_services is null)
+            return;
+        foreach (var item in Platforms.ToList())
+        {
+            if (item.Icon is not null || Machines.For(item.Info.Id) is null)
+                continue;
+            if (await _services.Machines.EnsureAsync(item.Info.Id))
+                item.Icon = await MachineViewModel.LoadPictureAsync(_services.Machines.ImagePath(item.Info.Id), 64);
+        }
+    }
 
     [ObservableProperty]
     public partial bool IsLibraryEmpty { get; set; }
@@ -287,6 +357,7 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnSelectedPlatformChanged(PlatformNavItem? value)
     {
+        _ = ShowMachineAsync(value);
         if (value is null)
             return;
         _suppressReload = true;
@@ -407,10 +478,12 @@ public partial class MainViewModel : ViewModelBase
         var selectedId = SelectedPlatform?.Info.Id;
 
         _suppressReload = true;
+        var icons = Platforms.Where(p => p.Icon is not null).ToDictionary(p => p.Info.Id, p => p.Icon);
         Platforms.Clear();
         foreach (var p in PlatformCatalog.All)
             if (byId.TryGetValue(p.Id, out var n) && n > 0)
-                Platforms.Add(new PlatformNavItem(p, n));
+                Platforms.Add(new PlatformNavItem(p, n) { Icon = icons.GetValueOrDefault(p.Id) });
+        _ = LoadPlatformIconsAsync();
         if (selectedId is not null)
             SelectedPlatform = Platforms.FirstOrDefault(p => p.Info.Id == selectedId);
         _suppressReload = false;

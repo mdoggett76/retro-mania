@@ -1,0 +1,158 @@
+using System.Collections.Concurrent;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace RetroMania.Core.Platforms;
+
+/// <summary>Facts about a console or computer that Retro Mania keeps itself.</summary>
+public sealed record MachineFacts(string Years, string CreatedBy, string GamesReleased, string WikipediaTitle, string ImageFile);
+
+/// <summary>What is downloaded about a machine: its description and the credit for its picture.</summary>
+public sealed record MachineDetails(string Description, string ImageCredit, string ImagePage, string ArticleUrl);
+
+/// <summary>
+/// Pictures and descriptions of the consoles and computers. Facts (years, makers, how many games)
+/// are kept here; the photo comes from Wikimedia Commons (mostly Evan Amos's public-domain photos) and
+/// the description from the opening of the machine's Wikipedia article. Both are fetched once and
+/// kept in the library's "machines" folder, so they show offline afterwards.
+/// </summary>
+public sealed class Machines(HttpClient http, string cacheFolder)
+{
+    public static readonly IReadOnlyDictionary<string, MachineFacts> Facts = new Dictionary<string, MachineFacts>
+    {
+        ["arcade"] = new("1971 to today", "Many makers, including Namco, Capcom, Konami, Sega, Taito and SNK", "Thousands", "Arcade video game", "Arcade-20071020-a.jpg"),
+        ["nes"] = new("1983 to 2003", "Nintendo (Masayuki Uemura, Nintendo R&D2)", "About 1,400 worldwide, Famicom included", "Nintendo Entertainment System", "NES-Console-Set.png"),
+        ["snes"] = new("1990 to 2003", "Nintendo (Masayuki Uemura, Nintendo R&D2)", "About 1,750 worldwide, Super Famicom included", "Super Nintendo Entertainment System", "SNES-Mod1-Console-Set.png"),
+        ["n64"] = new("1996 to 2002", "Nintendo with Silicon Graphics (Genyo Takeda)", "388", "Nintendo 64", "Nintendo-64-wController-L.jpg"),
+        ["gb"] = new("1989 to 2003", "Nintendo R&D1 (Gunpei Yokoi, Satoru Okada)", "Over 1,000", "Game Boy", "Game-Boy-FL.png"),
+        ["gbc"] = new("1998 to 2003", "Nintendo R&D1", "Over 500 made for colour, and it plays Game Boy games too", "Game Boy Color", "Nintendo-Game-Boy-Color-FL.png"),
+        ["gba"] = new("2001 to 2010", "Nintendo R&D1", "About 1,500", "Game Boy Advance", "Nintendo-Game-Boy-Advance-Purple-FL.png"),
+        ["nds"] = new("2004 to 2014", "Nintendo", "About 1,800", "Nintendo DS", "Nintendo-DS-Fat-Blue.png"),
+        ["gc"] = new("2001 to 2007", "Nintendo with ArtX", "About 650", "GameCube", "GameCube-Console-Set.png"),
+        ["wii"] = new("2006 to 2013", "Nintendo", "About 1,600", "Wii", "Wii-Console.png"),
+        ["megadrive"] = new("1988 to 1997", "Sega (Masami Ishikawa)", "About 900", "Sega Genesis", "Sega-Mega-Drive-JP-Mk1-Console-Set.jpg"),
+        ["mastersystem"] = new("1985 to 1996", "Sega (Hideki Sato)", "About 340", "Master System", "Sega-Master-System-Set.png"),
+        ["gamegear"] = new("1990 to 1997", "Sega", "About 360", "Game Gear", "Sega-Game-Gear-WB.png"),
+        ["32x"] = new("1994 to 1996", "Sega", "40", "32X", "Sega-Genesis-Model2-32X.jpg"),
+        ["segacd"] = new("1991 to 1996", "Sega", "About 200", "Sega CD", "Sega-CD-Model1-Set.jpg"),
+        ["saturn"] = new("1994 to 2000", "Sega (Hideki Sato)", "About 1,000", "Sega Saturn", "Sega-Saturn-Console-Set-Mk2.png"),
+        ["dreamcast"] = new("1998 to 2001", "Sega (Hideki Sato)", "Over 600", "Dreamcast", "Dreamcast-Console-Set.png"),
+        ["psx"] = new("1994 to 2006", "Sony (Ken Kutaragi)", "About 4,100", "PlayStation (console)", "PSX-Console-wController.png"),
+        ["ps2"] = new("2000 to 2013", "Sony (Ken Kutaragi)", "Over 4,000", "PlayStation 2", "Sony_PlayStation_2.png"),
+        ["pce"] = new("1987 to 1994", "NEC with Hudson Soft", "About 650, HuCards and CDs", "TurboGrafx-16", "PC-Engine-Console-Set.png"),
+        ["atari2600"] = new("1977 to 1992", "Atari (Jay Miner, Joe Decuir)", "Over 500", "Atari 2600", "Atari-2600-Wood-4Sw-Set.png"),
+        ["lynx"] = new("1989 to 1995", "Epyx (R. J. Mical, Dave Needle), made by Atari", "About 75", "Atari Lynx", "Atari-Lynx-I-Handheld.jpg"),
+        ["jaguar"] = new("1993 to 1996", "Atari, with Flare Technology", "About 60, cartridges and CDs", "Atari Jaguar", "Atari-Jaguar-Console-Set.png"),
+        ["amiga"] = new("1985 to 1996", "Amiga Corporation (Jay Miner), then Commodore", "Thousands", "Amiga", "Amiga500 system.jpg"),
+        ["cd32"] = new("1993 to 1994", "Commodore", "About 140", "Amiga CD32", "Amiga-CD32-wController-L-TRSP.png"),
+        ["c64"] = new("1982 to 1994", "Commodore", "Over 10,000", "Commodore 64", "Commodore-64-Computer-FL.jpg"),
+    };
+
+    private readonly ConcurrentDictionary<string, Lazy<Task<bool>>> _fetching = new();
+
+    public static MachineFacts? For(string platformId) => Facts.GetValueOrDefault(platformId);
+
+    public string ImagePath(string platformId) => Path.Combine(cacheFolder, platformId + ".png");
+
+    private string DetailsPath(string platformId) => Path.Combine(cacheFolder, platformId + ".json");
+
+    /// <summary>The downloaded description and credit, if they have been fetched.</summary>
+    public MachineDetails? Details(string platformId)
+    {
+        try
+        {
+            return File.Exists(DetailsPath(platformId))
+                ? JsonSerializer.Deserialize<MachineDetails>(File.ReadAllText(DetailsPath(platformId)))
+                : null;
+        }
+        catch (Exception e) when (e is IOException or JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Downloads the picture and description once. True when both are now on disk.</summary>
+    public Task<bool> EnsureAsync(string platformId, CancellationToken ct = default)
+    {
+        if (File.Exists(ImagePath(platformId)) && File.Exists(DetailsPath(platformId)))
+            return Task.FromResult(true);
+        if (!Facts.TryGetValue(platformId, out var facts))
+            return Task.FromResult(false);
+        var task = _fetching.GetOrAdd(platformId, id => new Lazy<Task<bool>>(() => FetchAsync(id, facts, ct))).Value;
+        _ = task.ContinueWith(t => { if (!t.IsCompletedSuccessfully || !t.Result) _fetching.TryRemove(platformId, out _); }, TaskScheduler.Default);
+        return task;
+    }
+
+    private async Task<bool> FetchAsync(string platformId, MachineFacts facts, CancellationToken ct)
+    {
+        try
+        {
+            Directory.CreateDirectory(cacheFolder);
+            // The photo: a 512-pixel copy, with its author and licence for the credit line.
+            var file = "File:" + facts.ImageFile;
+            var imageQuery = "https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo"
+                + "&iiprop=url|extmetadata&iiurlwidth=512&iiextmetadatafilter=LicenseShortName|Artist&titles=" + Uri.EscapeDataString(file);
+            using var imageDoc = await GetJsonAsync(imageQuery, ct).ConfigureAwait(false);
+            var info = imageDoc.RootElement.GetProperty("query").GetProperty("pages")[0].GetProperty("imageinfo")[0];
+            var thumbUrl = info.GetProperty("thumburl").GetString()!;
+            var meta = info.GetProperty("extmetadata");
+            var artist = PlainText(Meta(meta, "Artist")) is { Length: > 0 } a ? a : "Unknown";
+            var licence = Meta(meta, "LicenseShortName") is { Length: > 0 } l ? l : "see Wikimedia Commons";
+            var imagePage = info.GetProperty("descriptionurl").GetString() ?? "https://commons.wikimedia.org/wiki/" + Uri.EscapeDataString(file);
+
+            // The description: the first few sentences of the Wikipedia article.
+            var articleQuery = "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1"
+                + "&prop=extracts&exintro=1&explaintext=1&exsentences=4&titles=" + Uri.EscapeDataString(facts.WikipediaTitle);
+            using var articleDoc = await GetJsonAsync(articleQuery, ct).ConfigureAwait(false);
+            var page = articleDoc.RootElement.GetProperty("query").GetProperty("pages")[0];
+            var extract = page.TryGetProperty("extract", out var e) ? e.GetString() ?? "" : "";
+            var title = page.GetProperty("title").GetString() ?? facts.WikipediaTitle;
+
+            var bytes = await http.GetByteArrayAsync(thumbUrl, ct).ConfigureAwait(false);
+            await File.WriteAllBytesAsync(ImagePath(platformId) + ".part", bytes, ct).ConfigureAwait(false);
+            File.Move(ImagePath(platformId) + ".part", ImagePath(platformId), overwrite: true);
+
+            var details = new MachineDetails(
+                Tidy(extract),
+                $"Photo: {artist}, {licence}, via Wikimedia Commons. Text: Wikipedia, CC BY-SA 4.0.",
+                imagePage,
+                "https://en.wikipedia.org/wiki/" + Uri.EscapeDataString(title.Replace(' ', '_')));
+            await File.WriteAllTextAsync(DetailsPath(platformId), JsonSerializer.Serialize(details), new UTF8Encoding(false), ct).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or KeyNotFoundException
+                                       or InvalidOperationException or IndexOutOfRangeException or TaskCanceledException)
+        {
+            return false; // offline: tried again next time the machine is shown
+        }
+    }
+
+    private async Task<JsonDocument> GetJsonAsync(string url, CancellationToken ct)
+    {
+        await using var stream = await http.GetStreamAsync(url, ct).ConfigureAwait(false);
+        return await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+    }
+
+    private static string Meta(JsonElement meta, string name) =>
+        meta.TryGetProperty(name, out var p) && p.TryGetProperty("value", out var v) ? v.GetString() ?? "" : "";
+
+    /// <summary>Commons credits are HTML: keep the text only.</summary>
+    internal static string PlainText(string html) =>
+        System.Net.WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]+>", "")).Trim();
+
+    /// <summary>Wikipedia extracts keep pronunciation brackets and double spaces; tidy them for a short panel.</summary>
+    internal static string Tidy(string extract)
+    {
+        var text = Regex.Replace(extract, @"\s*\(\s*[;,]?\s*\)", "");
+        text = Regex.Replace(text, @"\s{2,}", " ");
+        return text.Trim();
+    }
+
+    public void Clear()
+    {
+        _fetching.Clear();
+        if (Directory.Exists(cacheFolder))
+            Directory.Delete(cacheFolder, recursive: true);
+    }
+}

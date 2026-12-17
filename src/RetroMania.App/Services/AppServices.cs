@@ -53,6 +53,7 @@ public sealed class AppServices
         Launcher.EmulatorStarted += (_, process) => Controllers.Watch(process);
         Launcher.ExtraRetroArchConfig = RetroArchControllerLines;
         Bezels = new BezelProject(Http, Path.Combine(paths.DataFolder, "bezels"));
+        Machines = new Machines(Http, Path.Combine(paths.DataFolder, "machines"));
         Launcher.GameRetroArchConfig = BezelLinesAsync;
         Launcher.MissingBios = platformId => Bios.MissingBlocking(platformId).Select(m => m.Group.Label).ToList();
         Images = new ImageCache(paths.DataFolder);
@@ -190,6 +191,9 @@ public sealed class AppServices
     // ---------- Bezels ----------
 
     public BezelProject Bezels { get; }
+
+    /// <summary>Pictures and descriptions of the consoles and computers.</summary>
+    public Machines Machines { get; }
 
     /// <summary>Show The Bezel Project's bezels around RetroArch games. On unless turned off.</summary>
     public bool BezelsEnabled

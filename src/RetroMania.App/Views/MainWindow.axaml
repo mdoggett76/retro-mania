@@ -83,11 +83,14 @@
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="12" Margin="10,0,4,0"
                                                Foreground="{StaticResource TextLabelBrush}" VerticalAlignment="Center" />
-                                    <StackPanel Orientation="Horizontal" Spacing="12">
-                                        <Border Width="8" Height="8" CornerRadius="2" Background="{Binding Accent}"
-                                                VerticalAlignment="Center" />
-                                        <TextBlock Text="{Binding Name}" />
-                                    </StackPanel>
+                                    <DockPanel>
+                                        <Panel DockPanel.Dock="Left" Width="30" Height="22" VerticalAlignment="Center" Margin="0,0,10,0">
+                                            <Border Width="8" Height="8" CornerRadius="2" Background="{Binding Accent}"
+                                                    HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasIcon}" />
+                                            <Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                        </Panel>
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
                                 </DockPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -165,6 +168,54 @@
                                    TextWrapping="Wrap" MaxWidth="640" FontSize="14" LineHeight="22" Foreground="{StaticResource TextSecondaryBrush}" />
                         <Button Classes="primary" Content="Import ROMs" Command="{Binding ImportRomsCommand}" HorizontalAlignment="Left" />
                     </StackPanel>
+                </Border>
+
+                <!-- The machine picked in the sidebar -->
+                <Button DockPanel.Dock="Top" Classes="link" Padding="0" Margin="0,-12,0,12" HorizontalAlignment="Left"
+                        IsVisible="{Binding Machine, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Command="{Binding ToggleMachineInfoCommand}">
+                    <TextBlock FontSize="12" Foreground="{StaticResource TextLabelBrush}"
+                               Text="{Binding MachineToggleText}" />
+                </Button>
+                <Border DockPanel.Dock="Top" IsVisible="{Binding ShowMachine}"
+                        Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
+                        BorderThickness="1" CornerRadius="18" Padding="20" Margin="0,0,0,24">
+                    <Grid ColumnDefinitions="220,24,*" DataContext="{Binding Machine}" x:DataType="vm:MachineViewModel">
+                        <Border Width="220" Height="150" CornerRadius="12" Background="#0FFFFFFF" ClipToBounds="True" VerticalAlignment="Top">
+                            <Image Source="{Binding Picture}" Stretch="Uniform" Margin="10"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        </Border>
+                        <StackPanel Grid.Column="2" Spacing="8">
+                            <WrapPanel ItemSpacing="28" LineSpacing="6">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="label" Text="YEARS MADE" FontSize="10" Foreground="{StaticResource TextLabelBrush}" />
+                                    <TextBlock Text="{Binding Years}" FontSize="13" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="label" Text="GAMES RELEASED" FontSize="10" Foreground="{StaticResource TextLabelBrush}" />
+                                    <TextBlock Text="{Binding GamesReleased}" FontSize="13" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="label" Text="IN YOUR LIBRARY" FontSize="10" Foreground="{StaticResource TextLabelBrush}" />
+                                    <TextBlock Text="{Binding InLibrary}" FontSize="13" />
+                                </StackPanel>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="label" Text="CREATED BY" FontSize="10" Foreground="{StaticResource TextLabelBrush}" />
+                                    <TextBlock Text="{Binding CreatedBy}" FontSize="13" />
+                                </StackPanel>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding Description}" FontSize="13" LineHeight="20" TextWrapping="Wrap" MaxLines="3"
+                                       ToolTip.Tip="{Binding Description}"
+                                       TextTrimming="WordEllipsis" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Classes="link" Padding="0" Content="Read more on Wikipedia" FontSize="12"
+                                        IsVisible="{Binding ArticleUrl, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenMachineArticleCommand}" />
+                                <TextBlock Text="{Binding Credit}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextLabelBrush}"
+                                           Margin="0,0,16,0" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Grid>
                 </Border>
 
                 <!-- Featured / selected game -->

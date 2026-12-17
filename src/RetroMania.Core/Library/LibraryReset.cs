@@ -26,6 +26,7 @@ public static class LibraryReset
         ("media", "Downloaded artwork and videos"),
         ("thumbs", "Small copies of the artwork"),
         ("bezels", "Downloaded bezels"),
+        ("machines", "Pictures and descriptions of the machines"),
         ("bios", "BIOS files"),
         ("states", "Save states"),
         ("emulators", "Emulators Retro Mania installed, with their own saves"),

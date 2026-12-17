@@ -74,6 +74,10 @@ Version 1.7:
 
 - Bezels from [The Bezel Project](https://github.com/thebezelproject/BezelProject) around RetroArch games on 26 platforms. Settings > Bezels chooses game artwork or console artwork, and whether a game without its own bezel uses the console's. A game's bezel is downloaded the first time it is played (matched by No-Intro/Redump name, file name, then title and region) and kept in the library's `bezels` folder; each game's settings can turn its bezel off. Nothing is bundled with Retro Mania.
 
+Version 1.8:
+
+- Pictures of each console and computer beside its name in the sidebar. Picking a machine shows a panel above its games with the years it was made, who created it, how many games were released, how many are in your library, and a short description, with a link to read more. The photos come from Wikimedia Commons (mostly Evan Amos's public-domain photos) and the descriptions from Wikipedia; both download once into the library's `machines` folder. "Hide machine info" folds the panel away.
+
 Still to come: game videos (muted, half a second after a game is selected), once ScreenScraper approves the developer account they come from.
 
 ## Build and run
