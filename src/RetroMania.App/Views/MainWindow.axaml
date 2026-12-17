@@ -178,47 +178,6 @@
                     <TextBlock FontSize="12" Foreground="{StaticResource TextLabelBrush}"
                                Text="{Binding MachineToggleText}" />
                 </Button>
-                <Border DockPanel.Dock="Top" IsVisible="{Binding ShowMachine}"
-                        Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
-                        BorderThickness="1" CornerRadius="18" Padding="20" Margin="0,0,0,24">
-                    <Grid ColumnDefinitions="220,24,*" DataContext="{Binding Machine}" x:DataType="vm:MachineViewModel">
-                        <Border Width="220" Height="150" CornerRadius="12" Background="#0FFFFFFF" ClipToBounds="True" VerticalAlignment="Top">
-                            <Image Source="{Binding Picture}" Stretch="Uniform" Margin="10"
-                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
-                        </Border>
-                        <StackPanel Grid.Column="2" Spacing="8">
-                            <WrapPanel ItemSpacing="28" LineSpacing="6">
-                                <StackPanel Spacing="2">
-                                    <TextBlock Classes="label" Text="YEARS MADE" FontSize="10" Foreground="{StaticResource TextLabelBrush}" />
-                                    <TextBlock Text="{Binding Years}" FontSize="13" />
-                                </StackPanel>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Classes="label" Text="GAMES RELEASED" FontSize="10" Foreground="{StaticResource TextLabelBrush}" />
-                                    <TextBlock Text="{Binding GamesReleased}" FontSize="13" />
-                                </StackPanel>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Classes="label" Text="IN YOUR LIBRARY" FontSize="10" Foreground="{StaticResource TextLabelBrush}" />
-                                    <TextBlock Text="{Binding InLibrary}" FontSize="13" />
-                                </StackPanel>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Classes="label" Text="CREATED BY" FontSize="10" Foreground="{StaticResource TextLabelBrush}" />
-                                    <TextBlock Text="{Binding CreatedBy}" FontSize="13" />
-                                </StackPanel>
-                            </WrapPanel>
-                            <TextBlock Text="{Binding Description}" FontSize="13" LineHeight="20" TextWrapping="Wrap" MaxLines="3"
-                                       ToolTip.Tip="{Binding Description}"
-                                       TextTrimming="WordEllipsis" Foreground="{StaticResource TextSecondaryBrush}" />
-                            <DockPanel>
-                                <Button DockPanel.Dock="Right" Classes="link" Padding="0" Content="Read more on Wikipedia" FontSize="12"
-                                        IsVisible="{Binding ArticleUrl, Converter={x:Static ObjectConverters.IsNotNull}}"
-                                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenMachineArticleCommand}" />
-                                <TextBlock Text="{Binding Credit}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextLabelBrush}"
-                                           Margin="0,0,16,0" VerticalAlignment="Center" />
-                            </DockPanel>
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
                 <!-- Featured / selected game -->
                 <Border DockPanel.Dock="Top" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}"
                         Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
@@ -384,6 +343,46 @@
                             </ScrollViewer>
                         </DockPanel>
                     </Grid>
+                </Border>
+
+                <!-- The machine picked in the sidebar, beside the games -->
+                <Border DockPanel.Dock="Right" IsVisible="{Binding ShowMachine}" Width="300"
+                        Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
+                        BorderThickness="1" CornerRadius="18" Margin="24,0,0,24">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="20">
+                        <StackPanel Spacing="16" DataContext="{Binding Machine}" x:DataType="vm:MachineViewModel">
+                            <Border Height="170" CornerRadius="12" Background="#0FFFFFFF" ClipToBounds="True">
+                                <Image Source="{Binding Picture}" Stretch="Uniform" Margin="10"
+                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            </Border>
+                            <TextBlock Text="{Binding Name}" FontFamily="{StaticResource DisplayFont}" FontSize="20" FontWeight="SemiBold"
+                                       TextWrapping="Wrap" />
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="12" ColumnSpacing="12">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="label" Text="YEARS MADE" FontSize="10" Foreground="{StaticResource TextLabelBrush}" />
+                                    <TextBlock Text="{Binding Years}" FontSize="13" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Spacing="2">
+                                    <TextBlock Classes="label" Text="GAMES RELEASED" FontSize="10" Foreground="{StaticResource TextLabelBrush}" />
+                                    <TextBlock Text="{Binding GamesReleased}" FontSize="13" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Spacing="2">
+                                    <TextBlock Classes="label" Text="IN YOUR LIBRARY" FontSize="10" Foreground="{StaticResource TextLabelBrush}" />
+                                    <TextBlock Text="{Binding InLibrary}" FontSize="13" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2">
+                                    <TextBlock Classes="label" Text="CREATED BY" FontSize="10" Foreground="{StaticResource TextLabelBrush}" />
+                                    <TextBlock Text="{Binding CreatedBy}" FontSize="13" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Text="{Binding Description}" FontSize="13" LineHeight="20" TextWrapping="Wrap"
+                                       Foreground="{StaticResource TextSecondaryBrush}" />
+                            <Button Classes="link" Padding="0" Content="Read more on Wikipedia" FontSize="12" HorizontalAlignment="Left"
+                                    IsVisible="{Binding ArticleUrl, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                    Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenMachineArticleCommand}" />
+                            <TextBlock Text="{Binding Credit}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextLabelBrush}" />
+                        </StackPanel>
+                    </ScrollViewer>
                 </Border>
 
                 <!-- Filters -->

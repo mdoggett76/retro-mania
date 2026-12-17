@@ -100,6 +100,10 @@ Version 1.13:
 
 - Import C64 Dreams from the Import window: choose the folder it was downloaded to (the .7z files as published, or an unpacked copy). Retro Mania unpacks the games, the collection's own RetroArch and its tools into `Library\Collections\C64 Dreams`, applies any hotfix, and adds the games under Commodore 64 with the collection's info, artwork and a "C64 Dreams" tag. Games start with the collection's own scripts, so its per-game joystick, drive and cropping settings, manuals and music all work. Unpacking the .7z files needs 7-Zip.
 
+Version 1.13.1:
+
+- The machine's picture and information sit in a column on the right, beside the game list, instead of above the game panel. The column scrolls, so the whole description shows.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
