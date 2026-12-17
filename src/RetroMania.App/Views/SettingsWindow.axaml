@@ -291,6 +291,19 @@
                     </Border>
                 </StackPanel>
             </TabItem>
+            <TabItem Header="Administration">
+                <StackPanel Spacing="16" Margin="0,12,8,0">
+                    <Border Classes="card" BorderBrush="{StaticResource DangerBrush}">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="label" Foreground="{StaticResource DangerBrush}" Text="DESTRUCTIVE, USE WITH CAUTION" />
+                            <TextBlock Text="Reset Retro Mania" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Classes="hint"
+                                       Text="Puts Retro Mania back to how it was when first installed: the library is emptied and every setting goes back to its default. Your game files, downloaded artwork and videos, BIOS files and save states are not deleted. Retro Mania restarts and then lists what is still on your PC and where." />
+                            <Button Classes="danger" Content="Reset Retro Mania…" Click="Reset_Click" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </TabItem>
         </TabControl>
     </DockPanel>
 </Window>

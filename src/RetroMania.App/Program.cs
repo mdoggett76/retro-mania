@@ -26,12 +26,27 @@ sealed class Program
             return;
         Instance = instance;
         Services.Shortcuts.Repair();
+        ResetReport = Core.Library.LibraryReset.RunIfRequested(Core.Library.AppPaths.Load());
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
     /// <summary>The single-copy lock, so the app can listen for later launches.</summary>
     public static Services.SingleInstance? Instance { get; private set; }
+
+    /// <summary>Set when this start carried out a reset, so the window can say what was kept.</summary>
+    public static Core.Library.ResetReport? ResetReport { get; private set; }
+
+    /// <summary>Closes this copy and starts a new one. The single-copy lock is let go first so the new one can start.</summary>
+    public static void Restart()
+    {
+        Instance?.Dispose();
+        Instance = null;
+        if (Environment.ProcessPath is { } exe)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false });
+        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.Shutdown();
+    }
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()

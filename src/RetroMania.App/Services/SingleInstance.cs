@@ -57,8 +57,13 @@ public sealed class SingleInstance : IDisposable
         return new SingleInstance(mutex, wake);
     }
 
+    private bool _disposed;
+
     public void Dispose()
     {
+        if (_disposed)
+            return;
+        _disposed = true;
         _registration?.Unregister(null);
         _wake.Dispose();
         try

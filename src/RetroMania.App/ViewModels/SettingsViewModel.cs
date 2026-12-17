@@ -257,6 +257,13 @@ public partial class SettingsViewModel : ViewModelBase
 
     partial void OnStartInBigScreenChanged(bool value) => _services.StartInBigScreen = value;
 
+    /// <summary>Records the reset, then restarts Retro Mania so it is carried out before anything is opened.</summary>
+    public void ResetEverything()
+    {
+        RetroMania.Core.Library.LibraryReset.Request(_services.Paths, _services.Db);
+        Program.Restart();
+    }
+
     [RelayCommand]
     private void OpenDataFolder() =>
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{DataFolder}\"") { UseShellExecute = true });

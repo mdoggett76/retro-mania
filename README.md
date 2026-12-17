@@ -54,6 +54,10 @@ Version 1.2:
 
 - The library can live inside the install folder: if the install folder has a `Library` folder, Retro Mania keeps everything there (database, artwork, BIOS, save states, emulators it installed). Updates leave it alone, and uninstalling moves it out beside the install folder as `Retro Mania Library` rather than deleting it.
 
+Version 1.3:
+
+- Settings > Administration has a "Destructive, Use with Caution" section with **Reset Retro Mania**. After a confirmation it empties the library and puts every setting back to its default, then restarts and lists what is still on the PC and where: copied games, downloaded artwork and videos, BIOS files, save states, emulators Retro Mania installed, and the user's own game folders. None of those are deleted.
+
 Still to come: game videos (muted, half a second after a game is selected), once ScreenScraper approves the developer account they come from.
 
 ## Build and run

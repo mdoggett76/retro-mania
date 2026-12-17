@@ -23,6 +23,7 @@
     <SolidColorBrush x:Key="MagentaBrush" Color="#FF3EA5" />
     <SolidColorBrush x:Key="MagentaSoftBrush" Color="#FF7CC4" />
     <SolidColorBrush x:Key="CyanBrush" Color="#22E4F2" />
+    <SolidColorBrush x:Key="DangerBrush" Color="#FF5A5A" />
 
     <!-- Fluent 2 theme overrides -->
     <SolidColorBrush x:Key="ListViewItemSelectionIndicatorFill" Color="#FF3EA5" />
