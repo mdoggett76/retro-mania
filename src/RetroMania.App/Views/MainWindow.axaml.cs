@@ -123,6 +123,29 @@ public partial class MainWindow : Window
 
     private BigScreenWindow? _bigScreen;
 
+    /// <summary>
+    /// Another launch of Retro Mania asked this copy to show itself. While a game runs the emulator keeps
+    /// the screen; otherwise Big Screen or this window comes to the front.
+    /// </summary>
+    public void BringToFront()
+    {
+        if (Vm?.IsPlaying == true || (_bigScreen?.DataContext as BigScreenViewModel)?.IsPlaying == true)
+            return;
+        if (_bigScreen is { } big)
+        {
+            big.WindowState = WindowState.FullScreen;
+            big.Activate();
+            return;
+        }
+        Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Activate();
+        // Windows only lets a window take focus from another app this way: briefly topmost, then back.
+        Topmost = true;
+        Topmost = false;
+    }
+
     private void GameGrid_SizeChanged(object? sender, SizeChangedEventArgs e)
     {
         // Leave room for the scroll bar, then fit as many 160 px tiles as possible.

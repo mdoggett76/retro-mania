@@ -12,10 +12,23 @@ sealed class Program
     public static void Main(string[] args)
     {
         // Velopack must run first: it handles install, update and uninstall hooks and exits early when needed.
-        VelopackApp.Build().Run();
+        var velopack = VelopackApp.Build();
+        if (OperatingSystem.IsWindows())
+            velopack.OnBeforeUpdateFastCallback(_ => Services.Shortcuts.RememberBeforeUpdate());
+        velopack.Run();
+
+        // One copy at a time: a second launch brings the open copy to the front and closes.
+        using var instance = Services.SingleInstance.Claim();
+        if (instance is null)
+            return;
+        Instance = instance;
+        Services.Shortcuts.Repair();
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
+
+    /// <summary>The single-copy lock, so the app can listen for later launches.</summary>
+    public static Services.SingleInstance? Instance { get; private set; }
 
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()

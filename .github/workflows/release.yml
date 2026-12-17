@@ -49,8 +49,19 @@ jobs:
           --packDir publish --mainExe RetroMania.exe --packTitle "Retro Mania"
           --packAuthors "Mark" --icon src/RetroMania.App/Assets/retro-mania.ico
 
+      - name: Build the installer that asks for a folder
+        # Inno Setup wraps Velopack's Setup.exe and passes it the folder the user picks.
+        run: |
+          choco install innosetup --no-progress -y
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DAppVersion=${{ steps.ver.outputs.version }} "/DVeloSetup=$PWD\Releases\RetroMania-win-Setup.exe" "/O$PWD\Releases" build\installer\RetroMania.iss
+
       - name: Upload GitHub Release
         run: >
           vpk upload github --repoUrl https://github.com/${{ github.repository }}
           --publish --releaseName "Retro Mania ${{ steps.ver.outputs.version }}"
           --tag ${{ github.ref_name }} --token ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Attach the installer
+        run: gh release upload ${{ github.ref_name }} Releases/RetroMania-Install.exe --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

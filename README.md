@@ -44,6 +44,12 @@ Phase 5 (version 1.0):
 - Settings → Emulators has "Check for a new version" for MAME, so you can check again at any time as well as the daily check.
 - The published app is precompiled (ReadyToRun), so it opens about 40% faster.
 
+Version 1.1:
+
+- Only one copy of Retro Mania runs at a time: opening it again brings the open window to the front.
+- The Desktop and Start menu shortcuts are checked after every update, and put back or repaired if an update lost them.
+- `RetroMania-Install.exe` on each release asks where to install the app (built with Inno Setup from `build/installer/RetroMania.iss`, wrapping Velopack's Setup.exe). Program Files is refused because Velopack can't update there. `RetroMania-win-Setup.exe` still installs straight to the default folder.
+
 Still to come: game videos (muted, half a second after a game is selected), once ScreenScraper approves the developer account they come from.
 
 ## Build and run

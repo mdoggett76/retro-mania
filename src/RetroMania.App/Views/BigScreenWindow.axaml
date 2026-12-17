@@ -6,7 +6,7 @@
         Icon="/Assets/retro-mania.ico"
         Title="Retro Mania · Big Screen"
         Background="{StaticResource BackgroundBrush}"
-        SystemDecorations="None"
+        WindowDecorations="None"
         Width="1600" Height="900">
     <Window.Styles>
         <Style Selector="Button">

@@ -34,6 +34,8 @@ public partial class App : Application
                 await viewModel.CheckForUpdatesAsync();
             };
             desktop.MainWindow = window;
+            if (Program.Instance is { } instance)
+                instance.Woken += () => Avalonia.Threading.Dispatcher.UIThread.Post(window.BringToFront);
             services.Controllers.Start();
             desktop.ShutdownRequested += (_, _) =>
             {
