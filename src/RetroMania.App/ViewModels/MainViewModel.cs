@@ -317,13 +317,17 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>First load after the window shows: platform counts, then the first page of games.</summary>
-    public async Task InitialiseAsync()
+    public async Task InitialiseAsync(IProgress<string>? progress = null)
     {
         if (_services is null)
             return;
+        progress?.Report("Loading platforms…");
         await RefreshPlatformsAsync();
+        progress?.Report("Loading games…");
         await ReloadAsync();
+        progress?.Report("Sorting games into categories…");
         await Task.Run(_services.Db.EnsureCategoriesBuilt);
+        progress?.Report("Loading filters…");
         await RefreshFiltersAsync();
         _services.Metadata.Start();
     }
@@ -708,17 +712,6 @@ public partial class MainViewModel : ViewModelBase
             await Task.Run(() => services.CheckLatestMameAsync());
             if (await Task.Run(services.MameNotice) is { } notice)
                 Dispatcher.UIThread.Post(() => StatusText = notice);
-        }
-        if (_services?.Updates is not { IsInstalled: true } updates)
-            return;
-        try
-        {
-            var version = await updates.CheckAndDownloadAsync();
-            Dispatcher.UIThread.Post(() => UpdateVersion = version);
-        }
-        catch (Exception ex)
-        {
-            Dispatcher.UIThread.Post(() => StatusText = $"Update check failed: {ex.Message}");
         }
     }
 }

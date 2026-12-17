@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using RetroMania.App.Services;
@@ -21,36 +23,108 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            var services = new AppServices(AppPaths.Load(), new UpdateService());
-            var viewModel = new MainViewModel(services);
-            var window = new MainWindow { Services = services, DataContext = viewModel };
-            // Load the library and check for updates once the window is on screen, so start-up never waits.
-            window.Opened += async (_, _) =>
-            {
-                var args = desktop.Args ?? [];
-                if (services.StartInBigScreen || args.Contains("--bigscreen", StringComparer.OrdinalIgnoreCase))
-                    window.ShowBigScreen();
-                if (Program.ResetReport is { } report)
-                    await MessageWindow.ShowAsync(window, "Reset complete", "Retro Mania has been reset", DescribeReset(report));
-                if (Program.RestoreReport is { } restored)
-                    await MessageWindow.ShowAsync(window, "Restore complete",
-                        restored.Manifest is null ? "The backup could not be restored" : "Your library has been restored",
-                        DescribeRestore(restored));
-                await viewModel.InitialiseAsync();
-                await viewModel.CheckForUpdatesAsync();
-            };
-            desktop.MainWindow = window;
-            if (Program.Instance is { } instance)
-                instance.Woken += () => Avalonia.Threading.Dispatcher.UIThread.Post(window.BringToFront);
-            services.Controllers.Start();
-            desktop.ShutdownRequested += (_, _) =>
-            {
-                services.Metadata.Dispose();
-                services.Controllers.Dispose();
-            };
+            // The splash stays up while updates are checked and the library loads; the main window replaces it.
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var splash = new SplashWindow();
+            desktop.MainWindow = splash;
+            splash.Show();
+            _ = StartAsync(desktop, splash);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>Shortest time the splash shows, so its animation is seen rather than flashed.</summary>
+    private static readonly TimeSpan MinimumSplash = TimeSpan.FromSeconds(1.5);
+
+    private static async Task StartAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashWindow splash)
+    {
+        var shown = System.Diagnostics.Stopwatch.StartNew();
+        var updates = new UpdateService();
+        var current = $"Version {Program.Version}";
+        if (await CheckForAppUpdateAsync(updates, splash, current))
+            return; // restarting into the new version
+
+        splash.Status = "Loading library…";
+        var services = await Task.Run(() => new AppServices(AppPaths.Load(), updates));
+        var viewModel = new MainViewModel(services);
+        var window = new MainWindow { Services = services, DataContext = viewModel };
+        await viewModel.InitialiseAsync(new Progress<string>(s => splash.Status = s));
+        splash.Status = "Ready";
+        if (shown.Elapsed < MinimumSplash)
+            await Task.Delay(MinimumSplash - shown.Elapsed);
+
+        window.Opened += async (_, _) =>
+        {
+            var args = desktop.Args ?? [];
+            if (services.StartInBigScreen || args.Contains("--bigscreen", StringComparer.OrdinalIgnoreCase))
+                window.ShowBigScreen();
+            if (Program.ResetReport is { } report)
+                await MessageWindow.ShowAsync(window, "Reset complete", "Retro Mania has been reset", DescribeReset(report));
+            if (Program.RestoreReport is { } restored)
+                await MessageWindow.ShowAsync(window, "Restore complete",
+                    restored.Manifest is null ? "The backup could not be restored" : "Your library has been restored",
+                    DescribeRestore(restored));
+            await viewModel.CheckForUpdatesAsync();
+        };
+        desktop.MainWindow = window;
+        window.Show();
+        desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
+        splash.Close();
+
+        if (Program.Instance is { } instance)
+            instance.Woken += () => Avalonia.Threading.Dispatcher.UIThread.Post(window.BringToFront);
+        services.Controllers.Start();
+        desktop.ShutdownRequested += (_, _) =>
+        {
+            services.Metadata.Dispose();
+            services.Controllers.Dispose();
+        };
+    }
+
+    /// <summary>
+    /// Shows the version and checks GitHub for a newer one. Returns true when an update is downloaded
+    /// and Retro Mania is restarting into it. Never holds start-up for long: no answer within 10 seconds
+    /// (no internet, say) and loading carries on.
+    /// </summary>
+    private static async Task<bool> CheckForAppUpdateAsync(UpdateService updates, SplashWindow splash, string current)
+    {
+        if (!updates.IsInstalled)
+        {
+            splash.Status = $"{current} · Development copy, not checking for updates";
+            return false;
+        }
+        splash.Status = $"{current} · Checking for updates…";
+        try
+        {
+            var check = updates.CheckAsync();
+            if (await Task.WhenAny(check, Task.Delay(TimeSpan.FromSeconds(10))) != check)
+            {
+                splash.Status = $"{current} · No answer from the update server, carrying on";
+                await Task.Delay(800);
+                return false;
+            }
+            if (await check is not { } newer)
+            {
+                splash.Status = $"{current} · Latest version already installed";
+                await Task.Delay(600);
+                return false;
+            }
+            splash.Status = $"{current} · Updating to version {newer}…";
+            await updates.DownloadAsync(p => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                splash.Status = $"{current} · Updating to version {newer}… {p}%"));
+            splash.Status = $"{current} · Installing version {newer} and restarting…";
+            await Task.Delay(300);
+            Program.Instance?.Dispose(); // let the new version claim the single-copy lock
+            updates.ApplyAndRestart();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            splash.Status = $"{current} · Couldn't check for updates ({ex.Message})";
+            await Task.Delay(1200);
+            return false;
+        }
     }
 
     private static string DescribeReset(ResetReport report)

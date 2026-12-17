@@ -62,6 +62,10 @@ Version 1.4:
 
 - Settings > Administration has **Back up library** and **Restore library** for moving to a new PC. A backup is a small zip with the games list, favourites, play history, categories and settings (no passwords), plus "How to restore" instructions that list the game folders and library folders (artwork, BIOS, save states, emulators) to copy by hand. A restore asks first, restarts, fixes paths for the new PC, matches game folders to the new PC's drives (also for files copied later), and lists anything still missing.
 
+Version 1.5:
+
+- An animated splash screen (a small software 3D scene: neon grid, striped sun, starfield and a spinning lit cube) shows while Retro Mania starts. Its status line shows the version and the update check ("Latest version already installed", or "Updating to version x.y.z" with a percentage, after which it restarts into the new version), then each loading step. With no internet the check gives up after 10 seconds and loading carries on.
+
 Still to come: game videos (muted, half a second after a game is selected), once ScreenScraper approves the developer account they come from.
 
 ## Build and run

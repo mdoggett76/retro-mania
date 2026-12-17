@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media;
+
+namespace RetroMania.App.Views;
+
+/// <summary>
+/// The animated splash: a small software 3D renderer drawing a neon grid running to the horizon,
+/// a striped sun, a starfield flying past and a spinning, lit cube, with the Retro Mania name on top.
+/// Everything is projected by hand and drawn with Avalonia's own drawing calls, once per frame.
+/// </summary>
+public sealed class SplashScene : Control
+{
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly List<(double X, double Y, double Z)> _stars = [];
+    private bool _running;
+
+    private static readonly Color Background = Color.Parse("#0B0B14");
+    private static readonly Color Magenta = Color.Parse("#FF3EA5");
+    private static readonly Color Cyan = Color.Parse("#22E4F2");
+    private static readonly Color Purple = Color.Parse("#8A5CFF");
+    private static readonly Color Sun1 = Color.Parse("#FFD23E");
+
+    public SplashScene()
+    {
+        var rng = new Random(7);
+        for (var i = 0; i < 160; i++)
+            _stars.Add((rng.NextDouble() * 40 - 20, rng.NextDouble() * 14 - 2, rng.NextDouble() * 40 + 1));
+    }
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _running = true;
+        RequestFrame();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _running = false;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void RequestFrame() => TopLevel.GetTopLevel(this)?.RequestAnimationFrame(_ =>
+    {
+        if (!_running)
+            return;
+        InvalidateVisual();
+        RequestFrame();
+    });
+
+    public override void Render(DrawingContext dc)
+    {
+        var w = Bounds.Width;
+        var h = Bounds.Height;
+        if (w < 10 || h < 10)
+            return;
+        var t = _clock.Elapsed.TotalSeconds;
+        var focal = w * 0.9;
+        var horizon = h * 0.62;
+        var cx = w / 2;
+
+        // Sky
+        dc.FillRectangle(new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops = { new GradientStop(Color.Parse("#07070F"), 0), new GradientStop(Color.Parse("#1A0B2E"), 0.62), new GradientStop(Background, 0.621) },
+        }, new Rect(0, 0, w, h));
+
+        // Projection: camera at the origin looking down +z, y up.
+        Point Project(double x, double y, double z) => new(cx + focal * x / z, horizon - focal * (y - 0.0) / z);
+
+        // Stars fly towards the viewer and wrap round.
+        foreach (var (sx, sy, sz0) in _stars)
+        {
+            var z = sz0 - t * 6 % 40;
+            if (z < 1)
+                z += 40;
+            var p = Project(sx, sy + 0.6, z);
+            if (p.Y > horizon - 2)
+                continue;
+            var near = 1 - z / 41;
+            var size = 0.6 + near * 2.2;
+            dc.DrawEllipse(new SolidColorBrush(Colors.White, 0.25 + near * 0.7), null, p, size, size);
+        }
+
+        // Sun on the horizon, cut by stripes that drift down.
+        var sunR = h * 0.24;
+        var sunC = new Point(cx, horizon - sunR * 0.35);
+        dc.DrawEllipse(new RadialGradientBrush
+        {
+            GradientStops = { new GradientStop(Color.FromArgb(90, Magenta.R, Magenta.G, Magenta.B), 0.55), new GradientStop(Color.FromArgb(0, Magenta.R, Magenta.G, Magenta.B), 1) },
+        }, null, sunC, sunR * 1.7, sunR * 1.7);
+        using (dc.PushClip(new Rect(0, 0, w, horizon)))
+        {
+            dc.DrawEllipse(new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                GradientStops = { new GradientStop(Sun1, 0), new GradientStop(Magenta, 0.75) },
+            }, null, sunC, sunR, sunR);
+            var stripe = sunR / 7;
+            var drift = t * 10 % stripe;
+            for (var y = sunC.Y + drift; y < sunC.Y + sunR; y += stripe)
+            {
+                var gap = 1.5 + (y - sunC.Y) / sunR * stripe * 0.5;
+                dc.FillRectangle(new SolidColorBrush(Color.Parse("#1A0B2E")), new Rect(sunC.X - sunR, y, sunR * 2, gap));
+            }
+        }
+
+        // Floor grid at y = -1.2, rolling towards the viewer.
+        const double floor = -1.2;
+        const double spacing = 1.4;
+        var roll = t * 3.2 % spacing;
+        for (var z = 40.0 - roll; z > 1.2; z -= spacing)
+        {
+            var a = Project(-60, floor, z);
+            var b = Project(60, floor, z);
+            var fade = Math.Clamp(1 - z / 40, 0, 1);
+            dc.DrawLine(new Pen(new SolidColorBrush(Magenta, fade * 0.9), 1 + fade * 1.5), a, b);
+        }
+        for (var x = -30.0; x <= 30; x += spacing)
+        {
+            var a = Project(x, floor, 40);
+            var b = Project(x, floor, 1.2);
+            dc.DrawLine(new Pen(new LinearGradientBrush
+            {
+                StartPoint = new RelativePoint(a, RelativeUnit.Absolute),
+                EndPoint = new RelativePoint(b, RelativeUnit.Absolute),
+                GradientStops = { new GradientStop(Color.FromArgb(60, Magenta.R, Magenta.G, Magenta.B), 0), new GradientStop(Magenta, 1) },
+            }, 1.4), a, b);
+        }
+        dc.DrawLine(new Pen(new SolidColorBrush(Cyan, 0.8), 1.5), new Point(0, horizon), new Point(w, horizon));
+
+        DrawCube(dc, t, Project);
+        DrawTitle(dc, w, h, t);
+    }
+
+    private static void DrawCube(DrawingContext dc, double t, Func<double, double, double, Point> project)
+    {
+        double ay = t * 0.9, ax = -0.5 + Math.Sin(t * 0.7) * 0.2;
+        var centre = (X: 0.0, Y: -0.15 + Math.Sin(t * 1.6) * 0.06, Z: 6.4);
+        const double s = 0.5;
+        var corners = new (double X, double Y, double Z)[8];
+        for (var i = 0; i < 8; i++)
+        {
+            double x = (i & 1) == 0 ? -s : s, y = (i & 2) == 0 ? -s : s, z = (i & 4) == 0 ? -s : s;
+            // Rotate about y, then x.
+            double x1 = x * Math.Cos(ay) + z * Math.Sin(ay), z1 = -x * Math.Sin(ay) + z * Math.Cos(ay);
+            double y2 = y * Math.Cos(ax) - z1 * Math.Sin(ax), z2 = y * Math.Sin(ax) + z1 * Math.Cos(ax);
+            corners[i] = (x1, y2, z2);
+        }
+
+        int[][] faces = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
+        Color[] colours = [Magenta, Magenta, Cyan, Cyan, Purple, Purple];
+        var light = Normalise((-0.4, 0.7, -0.6));
+        var visible = new List<(double Depth, Point[] Pts, Color Colour, double Shade)>();
+        for (var f = 0; f < faces.Length; f++)
+        {
+            var q = faces[f];
+            var (a, b, c) = (corners[q[0]], corners[q[1]], corners[q[2]]);
+            var n = Normalise(Cross((b.X - a.X, b.Y - a.Y, b.Z - a.Z), (c.X - a.X, c.Y - a.Y, c.Z - a.Z)));
+            var centreOfFace = (X: 0.0, Y: 0.0, Z: 0.0);
+            foreach (var i in q)
+                centreOfFace = (centreOfFace.X + corners[i].X / 4, centreOfFace.Y + corners[i].Y / 4, centreOfFace.Z + corners[i].Z / 4);
+            // Outward normal: flip it if it points at the cube's middle.
+            if (Dot(n, centreOfFace) < 0)
+                n = (-n.X, -n.Y, -n.Z);
+            var world = (X: centreOfFace.X + centre.X, Y: centreOfFace.Y + centre.Y, Z: centreOfFace.Z + centre.Z);
+            if (Dot(n, world) >= 0)
+                continue; // facing away from the camera
+            var shade = 0.35 + 0.65 * Math.Max(0, Dot(n, light));
+            var pts = Array.ConvertAll(q, i => project(corners[i].X + centre.X, corners[i].Y + centre.Y, corners[i].Z + centre.Z));
+            visible.Add((world.Z, pts, colours[f], shade));
+        }
+        visible.Sort((p, q) => q.Depth.CompareTo(p.Depth));
+
+        // Glow underneath, then the faces, then bright edges.
+        var mid = project(centre.X, centre.Y, centre.Z);
+        dc.DrawEllipse(new RadialGradientBrush
+        {
+            GradientStops = { new GradientStop(Color.FromArgb(110, Cyan.R, Cyan.G, Cyan.B), 0), new GradientStop(Color.FromArgb(0, Cyan.R, Cyan.G, Cyan.B), 1) },
+        }, null, mid, 140, 140);
+        foreach (var (_, pts, colour, shade) in visible)
+        {
+            var geo = new StreamGeometry();
+            using (var g = geo.Open())
+            {
+                g.BeginFigure(pts[0], true);
+                for (var i = 1; i < pts.Length; i++)
+                    g.LineTo(pts[i]);
+                g.EndFigure(true);
+            }
+            var fill = Color.FromArgb(255, (byte)(colour.R * shade), (byte)(colour.G * shade), (byte)(colour.B * shade));
+            dc.DrawGeometry(new SolidColorBrush(fill), null, geo);
+            dc.DrawGeometry(null, new Pen(new SolidColorBrush(Colors.White, 0.25), 6, lineJoin: PenLineJoin.Round), geo);
+            dc.DrawGeometry(null, new Pen(new SolidColorBrush(Colors.White, 0.95), 1.6, lineJoin: PenLineJoin.Round), geo);
+        }
+    }
+
+    private void DrawTitle(DrawingContext dc, double w, double h, double t)
+    {
+        var font = this.TryFindResource("DisplayFont", out var f) && f is FontFamily ff ? ff : FontFamily.Default;
+        var face = new Typeface(font, FontStyle.Normal, FontWeight.Bold);
+        var pulse = 0.75 + Math.Sin(t * 3) * 0.25;
+        var size = h * 0.13;
+        var text = new FormattedText("RETRO MANIA", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, size, null) { TextAlignment = TextAlignment.Left };
+        var origin = new Point((w - text.Width) / 2, h * 0.06);
+        // A soft neon glow: the text drawn several times, offset and faint, then crisp on top.
+        for (var r = 6; r >= 2; r -= 2)
+            foreach (var (dx, dy) in new[] { (-r, 0), (r, 0), (0, -r), (0, r) })
+            {
+                text.SetForegroundBrush(new SolidColorBrush(Magenta, 0.10 * pulse));
+                dc.DrawText(text, origin + new Point(dx, dy));
+            }
+        text.SetForegroundBrush(new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops = { new GradientStop(Colors.White, 0), new GradientStop(Cyan, 1) },
+        });
+        dc.DrawText(text, origin);
+    }
+
+    private static (double X, double Y, double Z) Cross((double X, double Y, double Z) a, (double X, double Y, double Z) b) =>
+        (a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
+
+    private static double Dot((double X, double Y, double Z) a, (double X, double Y, double Z) b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+
+    private static (double X, double Y, double Z) Normalise((double X, double Y, double Z) v)
+    {
+        var l = Math.Sqrt(Dot(v, v));
+        return l == 0 ? v : (v.X / l, v.Y / l, v.Z / l);
+    }
+}

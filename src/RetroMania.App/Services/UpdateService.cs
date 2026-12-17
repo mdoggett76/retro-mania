@@ -6,8 +6,8 @@ using Velopack.Sources;
 namespace RetroMania.App.Services;
 
 /// <summary>
-/// Checks GitHub Releases for a newer Retro Mania build and downloads it in the background.
-/// Runs only after the main window is showing, so it never slows start-up.
+/// Checks GitHub Releases for a newer Retro Mania build, downloads and applies it. The splash screen
+/// does this at start-up.
 /// </summary>
 public sealed class UpdateService
 {
@@ -28,19 +28,18 @@ public sealed class UpdateService
 
     public string? CurrentVersion => _manager.CurrentVersion?.ToString();
 
-    /// <summary>Returns the new version number once it is downloaded and ready, or null.</summary>
-    public async Task<string?> CheckAndDownloadAsync()
+    /// <summary>Returns the newer version on GitHub, or null when this one is the latest.</summary>
+    public async Task<string?> CheckAsync()
     {
         if (!_manager.IsInstalled)
             return null;
-
         _pending = await _manager.CheckForUpdatesAsync().ConfigureAwait(false);
-        if (_pending is null)
-            return null;
-
-        await _manager.DownloadUpdatesAsync(_pending).ConfigureAwait(false);
-        return _pending.TargetFullRelease.Version.ToString();
+        return _pending?.TargetFullRelease.Version.ToString();
     }
+
+    /// <summary>Downloads the update found by <see cref="CheckAsync"/>, reporting 0-100.</summary>
+    public Task DownloadAsync(Action<int>? progress = null) =>
+        _pending is null ? Task.CompletedTask : _manager.DownloadUpdatesAsync(_pending, progress);
 
     public void ApplyAndRestart()
     {
