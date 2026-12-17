@@ -80,10 +80,12 @@ public partial class MainWindow : Window
         {
             _stateBeforeGame = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
             WindowState = WindowState.Minimized;
+            VideoSnap.Suspended = true;
         };
         vm.GameEnded += (_, _) =>
         {
             Services?.Controllers.Watch(null);
+            VideoSnap.Suspended = false;
             WindowState = _stateBeforeGame;
             Activate();
         };

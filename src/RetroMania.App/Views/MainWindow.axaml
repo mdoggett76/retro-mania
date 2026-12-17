@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:RetroMania.App.ViewModels"
+        xmlns:views="using:RetroMania.App.Views"
         xmlns:chrome="using:Avalonia.Controls.Chrome"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -236,6 +237,7 @@
                                 <!-- Screenshot, dimmed, with the box art in front; or the box art alone -->
                                 <Image Source="{Binding Screenshot}" Stretch="UniformToFill" IsVisible="{Binding HasScreenshot}"
                                        RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                <views:VideoSnap Source="{Binding VideoPath}" IsMuted="{Binding VideoMuted}" />
                                 <Border IsVisible="{Binding HasScreenshot}">
                                     <Border.Background>
                                         <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
@@ -342,9 +344,9 @@
                                         <Button Classes="link" Padding="0" FontSize="11" Content="Look up artwork and info again"
                                                 Foreground="{StaticResource CyanBrush}"
                                                 Command="{Binding #Root.((vm:MainViewModel)DataContext).RefreshInfoCommand}" />
-                                        <Button Classes="link" Padding="0" FontSize="11" Content="Watch video"
+                                        <Button Classes="link" Padding="0" FontSize="11" Content="{Binding VideoSoundText}"
                                                 Foreground="{StaticResource CyanBrush}" IsVisible="{Binding HasVideo}"
-                                                Command="{Binding WatchVideoCommand}" />
+                                                Command="{Binding ToggleVideoSoundCommand}" />
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>

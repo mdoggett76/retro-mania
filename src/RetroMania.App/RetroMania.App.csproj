@@ -9,10 +9,13 @@
     <AssemblyName>RetroMania</AssemblyName>
     <RootNamespace>RetroMania.App</RootNamespace>
     <Product>Retro Mania</Product>
-    <Version>1.10.0</Version>
+    <Version>1.11.0</Version>
     <!-- Precompiled code for the published app: starts about 40% faster for 19 MB more. -->
     <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- Only the 64-bit VLC engine, and only the parts that play MP4/MKV/AVI/FLV/WebM video snaps with sound. -->
+    <VlcWindowsX86Enabled>false</VlcWindowsX86Enabled>
+    <VlcWindowsArm64Enabled>false</VlcWindowsArm64Enabled>
   </PropertyGroup>
 
   <ItemGroup>
@@ -31,6 +34,13 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
     <PackageReference Include="Velopack" Version="1.2.161" />
+    <!-- Video snaps: the VLC engine, drawn into Retro Mania's own image so menus can sit on top. -->
+    <PackageReference Include="LibVLCSharp" Version="3.10.2" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <VlcWindowsX64IncludeFiles Include="libvlc.dll;libvlccore.dll;hrtfs\%2A%2A;plugins\access\libfilesystem_plugin.dll;plugins\codec\libavcodec_plugin.dll;plugins\codec\libd3d11va_plugin.dll;plugins\codec\libdxva2_plugin.dll;plugins\codec\libmpg123_plugin.dll;plugins\codec\libvorbis_plugin.dll;plugins\codec\libopus_plugin.dll;plugins\codec\libvpx_plugin.dll;plugins\demux\libmp4_plugin.dll;plugins\demux\libogg_plugin.dll;plugins\codec\libflac_plugin.dll;plugins\demux\libes_plugin.dll;plugins\demux\libmkv_plugin.dll;plugins\demux\libavi_plugin.dll;plugins\demux\libflacsys_plugin.dll;plugins\audio_output\libmmdevice_plugin.dll;plugins\audio_output\libdirectsound_plugin.dll;plugins\audio_output\libwasapi_plugin.dll;plugins\audio_filter\%2A;plugins\audio_mixer\%2A;plugins\video_chroma\%2A;plugins\packetizer\%2A;plugins\video_output\libvmem_plugin.dll;plugins\misc\libxml_plugin.dll" />
   </ItemGroup>
 
   <ItemGroup>

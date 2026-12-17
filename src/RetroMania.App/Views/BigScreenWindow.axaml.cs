@@ -44,10 +44,15 @@ public partial class BigScreenWindow : Window
             QuitRequested = quit;
             Close();
         };
-        vm.GameStarting += (_, _) => WindowState = WindowState.Minimized;
+        vm.GameStarting += (_, _) =>
+        {
+            VideoSnap.Suspended = true;
+            WindowState = WindowState.Minimized;
+        };
         vm.GameEnded += (_, _) =>
         {
             _services?.Controllers.Watch(null);
+            VideoSnap.Suspended = false;
             WindowState = WindowState.FullScreen;
             Activate();
         };

@@ -189,12 +189,20 @@ public sealed partial class GameDetailViewModel : ViewModelBase
 
     public bool HasVideo => VideoPath is not null;
 
-    /// <summary>Plays the video in the Windows video player until Retro Mania has its own.</summary>
+    /// <summary>Video snaps play muted unless the user turns the sound on; the choice carries to the next game.</summary>
+    private static bool _soundOn;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VideoSoundText))]
+    public partial bool VideoMuted { get; set; } = !_soundOn;
+
+    public string VideoSoundText => VideoMuted ? "Video sound on" : "Video sound off";
+
     [RelayCommand]
-    private void WatchVideo()
+    private void ToggleVideoSound()
     {
-        if (VideoPath is { } path)
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+        _soundOn = VideoMuted;
+        VideoMuted = !_soundOn;
     }
 
     [RelayCommand]

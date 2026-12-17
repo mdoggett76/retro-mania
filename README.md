@@ -88,7 +88,9 @@ Version 1.10:
 
 - ScreenScraper's developer access is built in. It adds descriptions, genres, box backs, logos, fan art and video snaps (MP4, kept in the library's `media` folder) for what your own folders and libretro-thumbnails don't have. Games looked up before now are queued again once for the kinds they're missing; ScreenScraper's daily quota spreads big libraries over several days.
 
-Still to come: a built-in video player, so video snaps play in the game panel (muted, half a second after a game is selected). Until then "Watch video" opens them in the Windows player.
+Version 1.11:
+
+- Video snaps play inside Retro Mania, in the game panel and in Big Screen: half a second after a game is picked, on a loop, muted until "Video sound on" is pressed. They stop while a game is being played. Playback uses the VLC engine (LibVLCSharp, LGPL), trimmed to the parts video snaps need.
 
 ## Build and run
 

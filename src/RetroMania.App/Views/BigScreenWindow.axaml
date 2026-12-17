@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:RetroMania.App.ViewModels"
+        xmlns:views="using:RetroMania.App.Views"
         x:Class="RetroMania.App.Views.BigScreenWindow"
         x:DataType="vm:BigScreenViewModel"
         Icon="/Assets/retro-mania.ico"
@@ -100,6 +101,7 @@
             <Panel Height="560" VerticalAlignment="Top" DataContext="{Binding Hero}" x:DataType="vm:GameDetailViewModel">
                 <Image Source="{Binding Screenshot}" Stretch="UniformToFill" HorizontalAlignment="Right" Width="1100"
                        IsVisible="{Binding HasScreenshot}" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                <views:VideoSnap Source="{Binding VideoPath}" IsMuted="{Binding VideoMuted}" HorizontalAlignment="Right" Width="1100" />
                 <Image Source="{Binding BoxArt}" Stretch="Uniform" HorizontalAlignment="Right" Margin="0,90,140,60"
                        IsVisible="{Binding ShowBoxAlone}" RenderOptions.BitmapInterpolationMode="HighQuality" />
                 <Border>
