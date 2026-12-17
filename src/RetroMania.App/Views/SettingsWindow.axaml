@@ -257,6 +257,55 @@
                         </Border>
                         <Border Classes="card">
                             <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="WHAT TO FETCH" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="Only these kinds of artwork and video are added to games, from your own folders and from the websites. Fewer kinds means fewer ScreenScraper downloads." />
+                                <ItemsControl ItemsSource="{Binding MediaTypes.Options}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel ItemSpacing="20" LineSpacing="4" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:MediaTypeOption">
+                                            <CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Name}" MinWidth="200" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="YOUR OWN ARTWORK AND VIDEOS" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="Retro Mania looks in these folders first and only goes online for what they don't have. Copy your collection into the media library folder, one folder per machine and per kind (for example SNES\Box - Front, SNES\Videos), or add the folders where it already is. A note in the media library folder explains the layout." />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Classes="outline" Content="Open" Command="{Binding OpenMediaLibraryCommand}" />
+                                    <StackPanel Spacing="2" Margin="0,0,12,0">
+                                        <TextBlock Text="Media library" FontSize="13" />
+                                        <TextBlock Classes="hint" Text="{Binding MediaLibraryFolder}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <ItemsControl ItemsSource="{Binding ExtraMediaFolders}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <DockPanel Margin="0,2">
+                                                <Button DockPanel.Dock="Right" Classes="link" Content="Remove" Padding="8,2"
+                                                        Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).RemoveMediaFolderCommand}"
+                                                        CommandParameter="{Binding}" />
+                                                <TextBlock Text="{Binding}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Left" Classes="outline" Content="Add a folder…" Click="AddMediaFolder_Click" />
+                                    <Button DockPanel.Dock="Right" Classes="outline" Content="Use my folders now" Command="{Binding UseLocalMediaCommand}"
+                                            ToolTip.Tip="Adds anything your folders have to the games already in your library" />
+                                    <TextBlock Classes="hint" Text="{Binding LocalMediaStatus}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
                                 <TextBlock Classes="label" Text="SCREENSCRAPER" />
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
                                            Text="Matches games by checksum and adds descriptions, genres, logos and box backs. Your own free ScreenScraper login raises the number of games it looks up each day." />

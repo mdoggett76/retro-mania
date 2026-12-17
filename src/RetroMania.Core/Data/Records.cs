@@ -91,6 +91,24 @@ public static class MediaType
     public const string Snap = "snap";
     public const string Logo = "logo";
     public const string Fanart = "fanart";
+
+    /// <summary>A video snap. Its File is the video itself, kept where it is; it has no thumbnail.</summary>
+    public const string Video = "video";
+
+    /// <summary>Every kind, in the order they are offered.</summary>
+    public static readonly IReadOnlyList<string> All = [BoxFront, BoxBack, Title, Snap, Logo, Fanart, Video];
+
+    public static string Describe(string type) => type switch
+    {
+        BoxFront => "Box art (front)",
+        BoxBack => "Box art (back)",
+        Title => "Title screens",
+        Snap => "Screenshots",
+        Logo => "Logos and marquees",
+        Fanart => "Fan art and backgrounds",
+        Video => "Video snaps",
+        _ => type,
+    };
 }
 
 public sealed class MediaRecord

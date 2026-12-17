@@ -53,7 +53,11 @@ public partial class ImportViewModel : ViewModelBase
             if (Directory.Exists(f))
                 Folders.Add(f);
         AssignablePlatforms = PlatformCatalog.All.Where(p => p.ImportSupported).ToList();
+        MediaTypes = new MediaTypeChoices(services);
     }
+
+    /// <summary>The kinds of artwork and video to fetch for the imported games.</summary>
+    public MediaTypeChoices MediaTypes { get; }
 
     public ObservableCollection<string> Folders { get; } = [];
     public ObservableCollection<PlatformSummary> Summary { get; } = [];

@@ -42,6 +42,10 @@ public partial class SettingsViewModel : ViewModelBase
         ScreenScraperUser = m.ScreenScraperUser ?? "";
         ScreenScraperPassword = m.ScreenScraperPassword ?? "";
         RefreshMetadataProgress();
+        MediaTypes = new MediaTypeChoices(services);
+        MediaLibraryFolder = services.MediaLibraryFolder;
+        foreach (var f in services.ExtraMediaFolders)
+            ExtraMediaFolders.Add(f);
 
         services.Controllers.PadsChanged += OnPadsChanged;
         RefreshPads();
@@ -321,6 +325,68 @@ public partial class SettingsViewModel : ViewModelBase
         ScreenScraperUser = ScreenScraperUser,
         ScreenScraperPassword = ScreenScraperPassword,
     };
+
+    // ---------- The user's own artwork and videos ----------
+
+    public MediaTypeChoices MediaTypes { get; }
+
+    public string MediaLibraryFolder { get; }
+
+    public ObservableCollection<string> ExtraMediaFolders { get; } = [];
+
+    [ObservableProperty]
+    public partial string LocalMediaStatus { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UseLocalMediaCommand))]
+    public partial bool LocalMediaBusy { get; set; }
+
+    public void AddMediaFolder(string path)
+    {
+        if (ExtraMediaFolders.Contains(path, StringComparer.OrdinalIgnoreCase)
+            || string.Equals(path.TrimEnd('\\'), MediaLibraryFolder, StringComparison.OrdinalIgnoreCase))
+            return;
+        ExtraMediaFolders.Add(path);
+        _services.ExtraMediaFolders = [.. ExtraMediaFolders];
+    }
+
+    [RelayCommand]
+    private void RemoveMediaFolder(string? path)
+    {
+        if (path is null)
+            return;
+        ExtraMediaFolders.Remove(path);
+        _services.ExtraMediaFolders = [.. ExtraMediaFolders];
+    }
+
+    [RelayCommand]
+    private void OpenMediaLibrary() =>
+        Process.Start(new ProcessStartInfo(MediaLibraryFolder) { UseShellExecute = true });
+
+    /// <summary>Goes through the whole library now and adds anything the user's folders have for it.</summary>
+    [RelayCommand(CanExecute = nameof(CanUseLocalMedia))]
+    private async Task UseLocalMediaAsync()
+    {
+        LocalMediaBusy = true;
+        try
+        {
+            var progress = new Progress<string>(s => LocalMediaStatus = s);
+            var n = await Task.Run(() => _services.Metadata.ApplyLocalMedia(progress, CancellationToken.None));
+            LocalMediaStatus = n == 0
+                ? "Nothing new found in your folders for the games in your library."
+                : string.Format(CultureInfo.CurrentCulture, "Added artwork or videos from your folders to {0:N0} games.", n);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            LocalMediaStatus = "Couldn't read your folders: " + e.Message;
+        }
+        finally
+        {
+            LocalMediaBusy = false;
+        }
+    }
+
+    private bool CanUseLocalMedia() => !LocalMediaBusy;
 
     [RelayCommand]
     private void RetryNotFound()

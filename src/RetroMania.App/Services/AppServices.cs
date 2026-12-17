@@ -54,6 +54,7 @@ public sealed class AppServices
         Launcher.ExtraRetroArchConfig = RetroArchControllerLines;
         Bezels = new BezelProject(Http, Path.Combine(paths.DataFolder, "bezels"));
         Machines = new Machines(Http, Path.Combine(paths.DataFolder, "machines"));
+        PrepareMediaLibrary();
         Launcher.GameRetroArchConfig = BezelLinesAsync;
         Launcher.MissingBios = platformId => Bios.MissingBlocking(platformId).Select(m => m.Group.Label).ToList();
         Images = new ImageCache(paths.DataFolder);
@@ -152,6 +153,8 @@ public sealed class AppServices
             Region = Db.GetSetting(MetaPrefix + "region") ?? "Europe",
             ScreenScraperUser = Db.GetSetting(MetaPrefix + "ss.user"),
             ScreenScraperPassword = SecretStore.Unprotect(Db.GetSetting(MetaPrefix + "ss.password")),
+            MediaTypes = MediaTypes,
+            LocalFolders = [MediaLibraryFolder, .. ExtraMediaFolders],
         };
         set
         {
@@ -168,6 +171,75 @@ public sealed class AppServices
             Metadata.Wake();
         }
     }
+
+    // ---------- The user's own artwork and videos ----------
+
+    /// <summary>The media library folder inside the library, searched before any website.</summary>
+    public string MediaLibraryFolder => Path.Combine(Paths.DataFolder, "Media Library");
+
+    /// <summary>Other folders that hold the user's artwork and videos, left where they are.</summary>
+    public IReadOnlyList<string> ExtraMediaFolders
+    {
+        get => (Db.GetSetting(MetaPrefix + "localFolders") ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries);
+        set
+        {
+            Db.SetSetting(MetaPrefix + "localFolders", value.Count == 0 ? null : string.Join('|', value));
+            _metadataSettings = null;
+            Metadata.Local.Refresh();
+        }
+    }
+
+    /// <summary>The kinds of artwork and video to fetch. All of them unless the user has chosen.</summary>
+    public IReadOnlySet<string> MediaTypes
+    {
+        get => Db.GetSetting(MetaPrefix + "mediaTypes") is { } saved
+            ? saved.Split(',', StringSplitOptions.RemoveEmptyEntries).Where(MediaType.All.Contains).ToHashSet(StringComparer.Ordinal)
+            : MediaType.All.ToHashSet(StringComparer.Ordinal);
+        set
+        {
+            Db.SetSetting(MetaPrefix + "mediaTypes", string.Join(',', MediaType.All.Where(value.Contains)));
+            _metadataSettings = null;
+        }
+    }
+
+    /// <summary>Makes the media library folder, with a note on how to lay it out.</summary>
+    private void PrepareMediaLibrary()
+    {
+        try
+        {
+            Directory.CreateDirectory(MediaLibraryFolder);
+            var note = Path.Combine(MediaLibraryFolder, "How to arrange this folder.txt");
+            if (!File.Exists(note))
+                File.WriteAllText(note, MediaLibraryNote);
+        }
+        catch (IOException)
+        {
+            // A read-only or missing drive: the folder is simply not searched.
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private const string MediaLibraryNote =
+        """
+        Retro Mania looks in this folder for artwork and videos before it goes online.
+        Copy your own collection in here, one folder per machine, with a folder per kind of picture:
+
+            Media Library\SNES\Box - Front\Super Metroid (Europe).png
+            Media Library\SNES\Screenshots\Super Metroid (Europe).png
+            Media Library\SNES\Videos\Super Metroid (Europe).mp4
+
+        Machine folders can be named the usual ways ("SNES", "Super Nintendo Entertainment System",
+        "Nintendo - Super Nintendo Entertainment System", "snes"), and the order can be swapped
+        ("Videos\SNES\..."). Kinds it understands: box art front and back, title screens, screenshots
+        or snaps, logos, wheels and marquees, fan art and backgrounds, and videos.
+
+        Files are matched by the game's No-Intro or Redump name, then by the ROM's file name, then by title.
+        Pictures are copied into Retro Mania's artwork; videos are played from here.
+
+        Collections kept somewhere else can be added in Settings > Artwork and info instead of copied.
+        """;
 
     private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 

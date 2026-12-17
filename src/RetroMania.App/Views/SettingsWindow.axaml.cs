@@ -32,6 +32,12 @@ public partial class SettingsWindow : Window
 
     private void Done_Click(object? sender, RoutedEventArgs e) => Close();
 
+    private async void AddMediaFolder_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is SettingsViewModel vm && await PickFolderAsync("Choose a folder that holds your artwork and videos") is { } path)
+            vm.AddMediaFolder(path);
+    }
+
     private async void Backup_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not SettingsViewModel vm)

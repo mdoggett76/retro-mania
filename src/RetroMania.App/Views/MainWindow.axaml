@@ -342,6 +342,9 @@
                                         <Button Classes="link" Padding="0" FontSize="11" Content="Look up artwork and info again"
                                                 Foreground="{StaticResource CyanBrush}"
                                                 Command="{Binding #Root.((vm:MainViewModel)DataContext).RefreshInfoCommand}" />
+                                        <Button Classes="link" Padding="0" FontSize="11" Content="Watch video"
+                                                Foreground="{StaticResource CyanBrush}" IsVisible="{Binding HasVideo}"
+                                                Command="{Binding WatchVideoCommand}" />
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>

@@ -77,6 +77,25 @@
                         </RadioButton>
                     </StackPanel>
                 </Border>
+
+                <Border Classes="card">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="label" Text="WHICH ARTWORK AND VIDEOS?" />
+                        <TextBlock Classes="hint" TextWrapping="Wrap" Text="Your own folders (Settings > Artwork and info) are searched first, then the websites. This choice is kept for later imports too." />
+                        <ItemsControl ItemsSource="{Binding MediaTypes.Options}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemSpacing="20" LineSpacing="4" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MediaTypeOption">
+                                    <CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Name}" MinWidth="200" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
             </StackPanel>
             </ScrollViewer>
 

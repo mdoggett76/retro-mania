@@ -25,6 +25,8 @@ public sealed class MetadataService : IDisposable
     private readonly LibretroThumbnails _libretro;
     private readonly ScreenScraperClient _screenScraper;
     private readonly IgdbClient _igdb;
+    private readonly AppPaths _paths;
+    private readonly LocalMedia _local = new();
     private readonly ConcurrentQueue<long> _priority = new();
     private readonly ConcurrentDictionary<string, Lazy<Dictionary<uint, RdbEntry>?>> _rdb = new();
     private readonly HashSet<long> _failedThisSession = [];
@@ -39,6 +41,7 @@ public sealed class MetadataService : IDisposable
     public MetadataService(LibraryDatabase db, AppPaths paths, Func<MetadataSettings> settings, Func<string?> rdbFolder, HttpClient? http = null)
     {
         _db = db;
+        _paths = paths;
         _images = new ImageStore(paths);
         _settings = settings;
         _rdbFolder = rdbFolder;
@@ -56,6 +59,9 @@ public sealed class MetadataService : IDisposable
 
     public string Status { get; private set; } = "";
     public IgdbClient Igdb => _igdb;
+
+    /// <summary>The user's own artwork and video folders.</summary>
+    public LocalMedia Local => _local;
     public ScreenScraperClient ScreenScraper => _screenScraper;
 
     /// <summary>Paused while a game is running, so downloads never compete with an emulator.</summary>
@@ -204,8 +210,17 @@ public sealed class MetadataService : IDisposable
         var have = _db.GetMedia(game.Id).Select(m => m.Type).ToHashSet(StringComparer.Ordinal);
         var candidates = new Dictionary<string, MediaCandidate>(StringComparer.Ordinal);
 
+        // The user's own collection first: it costs nothing and needs no internet.
+        foreach (var m in _local.Find(settings.LocalFolders, request, settings.Region))
+            if (settings.MediaTypes.Contains(m.Type))
+                candidates.TryAdd(m.Type, m);
+        var stillWanted = settings.MediaTypes.Where(t => !have.Contains(t) && !candidates.ContainsKey(t)).ToList();
+        var wantsInfo = game.Description is null || game.Genre is null || game.Series is null;
+
         FoundInfo? ss = null;
-        if (settings.HasScreenScraper && ScreenScraperAllowed(settings))
+        // ScreenScraper counts every lookup against a daily quota: skip it when nothing more is needed from it.
+        var needScreenScraper = stillWanted.Count > 0 || (wantsInfo && !settings.HasIgdb);
+        if (needScreenScraper && settings.HasScreenScraper && ScreenScraperAllowed(settings))
         {
             try
             {
@@ -218,14 +233,16 @@ public sealed class MetadataService : IDisposable
                 SetStatus(ex.Message);
             }
             foreach (var m in ss?.Media ?? [])
-                candidates.TryAdd(m.Type, m);
+                if (settings.MediaTypes.Contains(m.Type))
+                    candidates.TryAdd(m.Type, m);
         }
 
-        foreach (var m in await _libretro.FindAsync(request, settings.Region, ct).ConfigureAwait(false))
-            candidates.TryAdd(m.Type, m);
+        if (settings.MediaTypes.Any(t => t is MediaType.BoxFront or MediaType.Title or MediaType.Snap && !candidates.ContainsKey(t) && !have.Contains(t)))
+            foreach (var m in await _libretro.FindAsync(request, settings.Region, ct).ConfigureAwait(false))
+                if (settings.MediaTypes.Contains(m.Type))
+                    candidates.TryAdd(m.Type, m);
 
         FoundInfo? igdb = null;
-        var wantsInfo = game.Description is null || game.Genre is null || game.Series is null;
         if (wantsInfo && settings.HasIgdb && _igdbOffFor != Key(settings))
         {
             try
@@ -246,6 +263,14 @@ public sealed class MetadataService : IDisposable
         {
             if (have.Contains(candidate.Type))
                 continue;
+            if (candidate.Source == LocalMedia.SourceName)
+            {
+                if (LocalRecord(candidate, platform.Id) is { } local)
+                    media.Add(local);
+                continue;
+            }
+            if (candidate.Type == MediaType.Video)
+                continue; // Videos from websites come later, with the ScreenScraper developer details.
             var bytes = candidate.Source == ScreenScraperClient.SourceName
                 ? await _screenScraper.DownloadAsync(candidate.Url, ct).ConfigureAwait(false)
                 : await _libretro.DownloadAsync(candidate.Url, ct).ConfigureAwait(false);
@@ -257,6 +282,75 @@ public sealed class MetadataService : IDisposable
         game.MetaState = found ? MetadataState.Done : MetadataState.NotFound;
         _db.SaveMetadata(game, media);
         GameUpdated?.Invoke(game.Id);
+    }
+
+    /// <summary>
+    /// Fills in missing artwork and videos for the whole library from the user's own folders, without
+    /// going online. Returns how many games gained something.
+    /// </summary>
+    public int ApplyLocalMedia(IProgress<string>? progress, CancellationToken ct)
+    {
+        var settings = _settings();
+        _local.Refresh();
+        var have = _db.GetMediaTypesByGame();
+        var ids = _db.GetGameIds();
+        var updated = 0;
+        for (var i = 0; i < ids.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (i % 200 == 0)
+                progress?.Report(string.Format(CultureInfo.CurrentCulture, "Checking your folders · {0:N0} of {1:N0} games", i, ids.Count));
+            var (id, platformId) = ids[i];
+            var owned = have.GetValueOrDefault(id) ?? [];
+            if (settings.MediaTypes.All(owned.Contains) || PlatformCatalog.Find(platformId) is not { } platform || _db.GetGame(id) is not { } game)
+                continue;
+            var first = _db.GetFiles(id).FirstOrDefault();
+            var fileName = platform.Id == "arcade" && game.Serial is { } set ? set + ".zip"
+                : first is null ? null : Path.GetFileName(first.RelativePath);
+            var request = new LookupRequest(game, platform, fileName, null, null);
+            var media = _local.Find(settings.LocalFolders, request, settings.Region)
+                .Where(m => settings.MediaTypes.Contains(m.Type) && !owned.Contains(m.Type))
+                .Select(m => LocalRecord(m, platform.Id))
+                .OfType<MediaRecord>()
+                .ToList();
+            if (media.Count == 0)
+                continue;
+            _db.SaveMedia(id, media);
+            updated++;
+            GameUpdated?.Invoke(id);
+        }
+        return updated;
+    }
+
+    /// <summary>
+    /// A file from the user's own collection. Pictures are copied in like downloads (so the grid gets
+    /// its thumbnails); videos stay where they are and are played from there.
+    /// </summary>
+    private MediaRecord? LocalRecord(MediaCandidate candidate, string platformId)
+    {
+        try
+        {
+            if (candidate.Type == MediaType.Video)
+            {
+                var full = Path.GetFullPath(candidate.Url);
+                var underData = Path.GetRelativePath(_paths.DataFolder, full);
+                return new MediaRecord
+                {
+                    Type = MediaType.Video,
+                    File = underData.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(underData) ? full : underData,
+                    Source = LocalMedia.SourceName,
+                };
+            }
+            return _images.Save(File.ReadAllBytes(candidate.Url), platformId, candidate.Type, LocalMedia.SourceName);
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Fills gaps in a game's info. Library data from the libretro database is kept unless a source knows better.</summary>

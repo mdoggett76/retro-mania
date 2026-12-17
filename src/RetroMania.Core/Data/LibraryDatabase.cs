@@ -457,6 +457,46 @@ public sealed class LibraryDatabase
         tx.Commit();
     }
 
+    /// <summary>Every game's id and platform, for passes over the whole library.</summary>
+    public IReadOnlyList<(long Id, string PlatformId)> GetGameIds()
+    {
+        using var c = Open();
+        return c.Query<(long, string)>("SELECT Id, PlatformId FROM Game ORDER BY Id").ToList();
+    }
+
+    /// <summary>The media types each game already has.</summary>
+    public Dictionary<long, HashSet<string>> GetMediaTypesByGame()
+    {
+        using var c = Open();
+        var result = new Dictionary<long, HashSet<string>>();
+        foreach (var (gameId, type) in c.Query<(long, string)>("SELECT GameId, Type FROM Media"))
+        {
+            if (!result.TryGetValue(gameId, out var set))
+                result[gameId] = set = new HashSet<string>(StringComparer.Ordinal);
+            set.Add(type);
+        }
+        return result;
+    }
+
+    /// <summary>Adds or replaces media for a game without touching its other info.</summary>
+    public void SaveMedia(long gameId, IReadOnlyList<MediaRecord> media)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        foreach (var m in media)
+        {
+            m.GameId = gameId;
+            c.Execute(
+                """
+                INSERT INTO Media (GameId, Type, File, Thumb, Source, Width, Height)
+                VALUES (@GameId, @Type, @File, @Thumb, @Source, @Width, @Height)
+                ON CONFLICT (GameId, Type) DO UPDATE SET File = excluded.File, Thumb = excluded.Thumb,
+                    Source = excluded.Source, Width = excluded.Width, Height = excluded.Height
+                """, m, tx);
+        }
+        tx.Commit();
+    }
+
     /// <summary>Queues games for another metadata pass: one game, or every game nothing was found for.</summary>
     public int ResetMetadata(long? gameId = null)
     {

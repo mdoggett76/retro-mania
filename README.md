@@ -78,6 +78,12 @@ Version 1.8:
 
 - Pictures of each console and computer beside its name in the sidebar. Picking a machine shows a panel above its games with the years it was made, who created it, how many games were released, how many are in your library, and a short description, with a link to read more. The photos come from Wikimedia Commons (mostly Evan Amos's public-domain photos) and the descriptions from Wikipedia; both download once into the library's `machines` folder. "Hide machine info" folds the panel away.
 
+Version 1.9:
+
+- Your own artwork and video collection is used before any website. Copy it into the `Media Library` folder inside the library (one folder per machine, then one per kind, such as `SNES\Box - Front` or `Videos\SNES`), or add the folders where it already lives in Settings > Artwork and info. Files match games by No-Intro/Redump name, ROM file name, then title. Pictures are copied into Retro Mania's artwork; videos play from where they are ("Watch video" on a game). ScreenScraper is only asked for what is still missing, which saves its daily quota.
+- Choose which kinds of artwork and video to fetch (box art front and back, title screens, screenshots, logos, fan art, video snaps) when importing ROMs or in Settings.
+- "Use my folders now" fills in artwork and videos for games already in the library, without going online.
+
 Still to come: game videos (muted, half a second after a game is selected), once ScreenScraper approves the developer account they come from.
 
 ## Build and run

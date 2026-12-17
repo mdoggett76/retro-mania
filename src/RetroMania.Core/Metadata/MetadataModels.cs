@@ -27,6 +27,12 @@ public sealed record MetadataSettings
     public string? IgdbClientId { get; init; } = AppCredentials.IgdbClientId;
     public string? IgdbClientSecret { get; init; } = AppCredentials.IgdbClientSecret;
 
+    /// <summary>The kinds of media to fetch; others are skipped everywhere, the user's own folders included.</summary>
+    public IReadOnlySet<string> MediaTypes { get; init; } = new HashSet<string>(MediaType.All, StringComparer.Ordinal);
+
+    /// <summary>The user's own collections of artwork and videos, searched before any website.</summary>
+    public IReadOnlyList<string> LocalFolders { get; init; } = [];
+
     public bool HasScreenScraper =>
         !string.IsNullOrWhiteSpace(ScreenScraperDevId) && !string.IsNullOrWhiteSpace(ScreenScraperDevPassword);
 

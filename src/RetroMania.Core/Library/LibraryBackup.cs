@@ -40,6 +40,7 @@ public static class LibraryBackup
         ("thumbs", "Small copies of the artwork"),
         ("bezels", "Downloaded bezels (optional: they download again when needed)"),
         ("machines", "Machine pictures (optional: they download again when needed)"),
+        ("Media Library", "Your own artwork and videos (videos play from here)"),
         ("bios", "BIOS files"),
         ("states", "Save states"),
         ("emulators", "Emulators Retro Mania installed, with their own saves and settings"),

@@ -151,6 +151,8 @@ public sealed partial class GameDetailViewModel : ViewModelBase
     private async Task LoadArtAsync(AppServices services)
     {
         var media = await Task.Run(() => services.Db.GetMedia(Tile.Game.Id));
+        var video = media.FirstOrDefault(m => m.Type == MediaType.Video) is { } v ? Path.Combine(services.Paths.DataFolder, v.File) : null;
+        Dispatcher.UIThread.Post(() => VideoPath = video is not null && System.IO.File.Exists(video) ? video : null);
         var box = media.FirstOrDefault(m => m.Type == MediaType.BoxFront);
         var shot = media.FirstOrDefault(m => m.Type == MediaType.Snap) ?? media.FirstOrDefault(m => m.Type == MediaType.Title);
         var boxTask = box is null ? Task.FromResult<Bitmap?>(null) : services.Images.LoadAsync(box.File, 360);
@@ -179,6 +181,21 @@ public sealed partial class GameDetailViewModel : ViewModelBase
 
     /// <summary>Raised when the user adds or removes a category, so filter lists can refresh.</summary>
     public event EventHandler? CategoriesEdited;
+
+    /// <summary>The game's video snap from the user's own folders, if it has one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVideo))]
+    public partial string? VideoPath { get; set; }
+
+    public bool HasVideo => VideoPath is not null;
+
+    /// <summary>Plays the video in the Windows video player until Retro Mania has its own.</summary>
+    [RelayCommand]
+    private void WatchVideo()
+    {
+        if (VideoPath is { } path)
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+    }
 
     [RelayCommand]
     private void AddTag()
