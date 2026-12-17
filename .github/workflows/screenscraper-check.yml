@@ -1,0 +1,21 @@
+name: ScreenScraper check
+
+# Run by hand to check the ScreenScraper developer details in the repository secrets work.
+# It looks up one game and downloads its box art and video; the log shows what came back, never the details.
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Look up a game
+        env:
+          RETROMANIA_SS_DEVID: ${{ secrets.RETROMANIA_SS_DEVID }}
+          RETROMANIA_SS_DEVPASSWORD: ${{ secrets.RETROMANIA_SS_DEVPASSWORD }}
+          RM_SS_LIVE: "1"
+        run: dotnet test tests/RetroMania.Tests -c Release --filter "FullyQualifiedName~ScreenScraperLiveTests" --logger "console;verbosity=detailed"

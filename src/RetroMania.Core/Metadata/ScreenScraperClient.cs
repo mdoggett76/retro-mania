@@ -30,6 +30,9 @@ public sealed class ScreenScraperClient(HttpClient http)
         ["ss"] = MediaType.Snap,
         ["wheel"] = MediaType.Logo,
         ["fanart"] = MediaType.Fanart,
+        // The normalised video is smaller and has even sound levels; the plain capture is the fallback.
+        ["video-normalized"] = MediaType.Video,
+        ["video"] = MediaType.Video,
     };
 
     private RateGate _gate = new(1, TimeSpan.FromMilliseconds(1200));
@@ -153,6 +156,8 @@ public sealed class ScreenScraperClient(HttpClient http)
             var all = medias.EnumerateArray().ToList();
             foreach (var (ssType, ourType) in MediaTypes)
             {
+                if (info.Media.Any(m => m.Type == ourType))
+                    continue;
                 var pick = all.Where(m => Text(m, "type") == ssType)
                               .OrderBy(m => RegionRank(Text(m, "region"), regions))
                               .FirstOrDefault();

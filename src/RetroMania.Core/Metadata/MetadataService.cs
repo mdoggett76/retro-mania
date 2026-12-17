@@ -270,7 +270,13 @@ public sealed class MetadataService : IDisposable
                 continue;
             }
             if (candidate.Type == MediaType.Video)
-                continue; // Videos from websites come later, with the ScreenScraper developer details.
+            {
+                if (candidate.Source == ScreenScraperClient.SourceName
+                    && await _screenScraper.DownloadAsync(candidate.Url, ct).ConfigureAwait(false) is { } video
+                    && SaveVideo(video, platform.Id) is { } savedVideo)
+                    media.Add(savedVideo);
+                continue;
+            }
             var bytes = candidate.Source == ScreenScraperClient.SourceName
                 ? await _screenScraper.DownloadAsync(candidate.Url, ct).ConfigureAwait(false)
                 : await _libretro.DownloadAsync(candidate.Url, ct).ConfigureAwait(false);
@@ -320,6 +326,24 @@ public sealed class MetadataService : IDisposable
             GameUpdated?.Invoke(id);
         }
         return updated;
+    }
+
+    /// <summary>Keeps a downloaded video snap under media\&lt;platform&gt;\video\. Null when the bytes aren't a video.</summary>
+    private MediaRecord? SaveVideo(byte[] bytes, string platformId)
+    {
+        // MP4 files carry "ftyp" at byte 4; anything else is an error message.
+        if (bytes.Length < 1024 || bytes[4] != (byte)'f' || bytes[5] != (byte)'t' || bytes[6] != (byte)'y' || bytes[7] != (byte)'p')
+            return null;
+        var hash = Convert.ToHexStringLower(System.Security.Cryptography.SHA1.HashData(bytes))[..20];
+        var relative = Path.Combine("media", platformId, MediaType.Video, hash + ".mp4");
+        var full = Path.Combine(_paths.DataFolder, relative);
+        if (!File.Exists(full))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+            File.WriteAllBytes(full + ".part", bytes);
+            File.Move(full + ".part", full, overwrite: true);
+        }
+        return new MediaRecord { Type = MediaType.Video, File = relative, Source = ScreenScraperClient.SourceName };
     }
 
     /// <summary>
