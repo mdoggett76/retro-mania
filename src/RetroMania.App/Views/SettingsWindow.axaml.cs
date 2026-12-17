@@ -32,6 +32,70 @@ public partial class SettingsWindow : Window
 
     private void Done_Click(object? sender, RoutedEventArgs e) => Close();
 
+    private async void Backup_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SettingsViewModel vm)
+            return;
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "Back up the Retro Mania library",
+            SuggestedFileName = $"Retro Mania backup {System.DateTime.Now:yyyy-MM-dd}.zip",
+            DefaultExtension = "zip",
+            FileTypeChoices = [new FilePickerFileType("Retro Mania backup") { Patterns = ["*.zip"] }],
+        });
+        if (file?.TryGetLocalPath() is not { } path)
+            return;
+        try
+        {
+            var result = await System.Threading.Tasks.Task.Run(() => vm.Backup(path));
+            await MessageWindow.ShowAsync(this, "Backup saved", "Your library is backed up",
+                $"Saved to {result.ZipPath}\n\nThese instructions are also saved beside it as \"{System.IO.Path.GetFileName(result.InstructionsPath)}\", and inside the backup.\n\n{result.Instructions}");
+        }
+        catch (System.Exception ex) when (ex is System.IO.IOException or System.UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            await MessageWindow.ShowAsync(this, "Backup failed", "The backup could not be saved", ex.Message);
+        }
+    }
+
+    private async void Restore_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SettingsViewModel vm)
+            return;
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Restore a Retro Mania backup",
+            FileTypeFilter = [new FilePickerFileType("Retro Mania backup") { Patterns = ["*.zip"] }],
+        });
+        if (files.Select(f => f.TryGetLocalPath()).OfType<string>().FirstOrDefault() is not { } path)
+            return;
+        RetroMania.Core.Library.BackupManifest manifest;
+        try
+        {
+            manifest = RetroMania.Core.Library.LibraryBackup.ReadManifest(path);
+        }
+        catch (System.IO.InvalidDataException ex)
+        {
+            await MessageWindow.ShowAsync(this, "Restore", "This backup can't be restored", ex.Message);
+            return;
+        }
+        var sure = await MessageWindow.AskAsync(this, "Restore library",
+            "Replace your library with this backup?",
+            $"Backup made on {manifest.CreatedAt:d MMMM yyyy, HH:mm} on \"{manifest.Computer}\" by Retro Mania {manifest.AppVersion}, with {manifest.Games:N0} games.\n\n"
+            + "Your current games list, favourites, play history, categories and settings are replaced by the ones in the backup. No game files, artwork, BIOS files or save states are deleted.\n\n"
+            + "Retro Mania will restart and then list anything you still need to copy from the old PC.",
+            "Yes, restore this backup");
+        if (!sure)
+            return;
+        try
+        {
+            vm.Restore(path);
+        }
+        catch (System.Exception ex) when (ex is System.IO.IOException or System.UnauthorizedAccessException or System.IO.InvalidDataException)
+        {
+            await MessageWindow.ShowAsync(this, "Restore", "The backup could not be restored", ex.Message);
+        }
+    }
+
     private async void Reset_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not SettingsViewModel vm)

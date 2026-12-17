@@ -80,7 +80,7 @@ public static class LibraryReset
         return new ResetReport(paths.DataFolder, kept, gameFolders.Where(Directory.Exists).ToList(), problems);
     }
 
-    private static void Retry(Action action, string path, List<string> problems)
+    internal static void Retry(Action action, string path, List<string> problems)
     {
         for (var attempt = 1; ; attempt++)
         {

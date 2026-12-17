@@ -27,6 +27,7 @@ sealed class Program
         Instance = instance;
         Services.Shortcuts.Repair();
         ResetReport = Core.Library.LibraryReset.RunIfRequested(Core.Library.AppPaths.Load());
+        RestoreReport = Core.Library.LibraryBackup.RunIfRequested(Core.Library.AppPaths.Load());
 
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
@@ -36,6 +37,14 @@ sealed class Program
 
     /// <summary>Set when this start carried out a reset, so the window can say what was kept.</summary>
     public static Core.Library.ResetReport? ResetReport { get; private set; }
+
+    /// <summary>Set when this start restored a backup, so the window can say what is still to copy.</summary>
+    public static Core.Library.RestoreReport? RestoreReport { get; private set; }
+
+    /// <summary>This copy's version, such as 1.4.0.</summary>
+    public static string Version =>
+        (System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(Program).Assembly)?.InformationalVersion ?? "")
+        .Split('+')[0];
 
     /// <summary>Closes this copy and starts a new one. The single-copy lock is let go first so the new one can start.</summary>
     public static void Restart()

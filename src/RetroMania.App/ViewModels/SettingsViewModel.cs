@@ -264,6 +264,16 @@ public partial class SettingsViewModel : ViewModelBase
         Program.Restart();
     }
 
+    public RetroMania.Core.Library.BackupResult Backup(string zipPath) =>
+        RetroMania.Core.Library.LibraryBackup.Create(_services.Paths, _services.Db, zipPath, Program.Version);
+
+    /// <summary>Parks the backup, then restarts Retro Mania so it is restored before anything is opened.</summary>
+    public void Restore(string zipPath)
+    {
+        RetroMania.Core.Library.LibraryBackup.RequestRestore(_services.Paths, zipPath);
+        Program.Restart();
+    }
+
     [RelayCommand]
     private void OpenDataFolder() =>
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{DataFolder}\"") { UseShellExecute = true });

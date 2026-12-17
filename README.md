@@ -58,6 +58,10 @@ Version 1.3:
 
 - Settings > Administration has a "Destructive, Use with Caution" section with **Reset Retro Mania**. After a confirmation it empties the library and puts every setting back to its default, then restarts and lists what is still on the PC and where: copied games, downloaded artwork and videos, BIOS files, save states, emulators Retro Mania installed, and the user's own game folders. None of those are deleted.
 
+Version 1.4:
+
+- Settings > Administration has **Back up library** and **Restore library** for moving to a new PC. A backup is a small zip with the games list, favourites, play history, categories and settings (no passwords), plus "How to restore" instructions that list the game folders and library folders (artwork, BIOS, save states, emulators) to copy by hand. A restore asks first, restarts, fixes paths for the new PC, matches game folders to the new PC's drives (also for files copied later), and lists anything still missing.
+
 Still to come: game videos (muted, half a second after a game is selected), once ScreenScraper approves the developer account they come from.
 
 ## Build and run

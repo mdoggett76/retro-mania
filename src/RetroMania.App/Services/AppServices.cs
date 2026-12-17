@@ -35,6 +35,7 @@ public sealed class AppServices
         Paths = paths;
         Updates = updates;
         Db = new LibraryDatabase(paths.Database);
+        LibraryBackup.RelinkMovedFolders(Db);
         Roots = new RootResolver(Db);
         Http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
         Http.DefaultRequestHeaders.UserAgent.ParseAdd($"RetroMania/{AppVersion} (+https://github.com/mdoggett76/retro-mania)");

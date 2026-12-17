@@ -293,6 +293,17 @@
             </TabItem>
             <TabItem Header="Administration">
                 <StackPanel Spacing="16" Margin="0,12,8,0">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="label" Text="BACKUP AND RESTORE" />
+                            <TextBlock Classes="hint"
+                                       Text="Saves your games list, favourites, play history, categories and settings to one small file, for moving to a new PC. Game files, BIOS files, artwork, save states and emulators are not included: the backup comes with instructions saying which folders to copy yourself." />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="outline" Content="Back up library…" Click="Backup_Click" />
+                                <Button Classes="outline" Content="Restore library…" Click="Restore_Click" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                     <Border Classes="card" BorderBrush="{StaticResource DangerBrush}">
                         <StackPanel Spacing="10">
                             <TextBlock Classes="label" Foreground="{StaticResource DangerBrush}" Text="DESTRUCTIVE, USE WITH CAUTION" />
