@@ -394,6 +394,13 @@ public partial class MainViewModel : ViewModelBase
             return;
         progress?.Report("Loading platforms…");
         await RefreshPlatformsAsync();
+        // Open on the first machine, with its details beside the games.
+        if (Platforms.Count > 0 && SelectedPlatform is null)
+        {
+            _suppressReload = true;
+            SelectedPlatform = Platforms[0];
+            _suppressReload = false;
+        }
         progress?.Report("Loading games…");
         await ReloadAsync();
         progress?.Report("Sorting games into categories…");

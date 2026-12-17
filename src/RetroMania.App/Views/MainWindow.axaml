@@ -401,15 +401,15 @@
                 <Panel>
                 <!-- List view: a sortable table, virtualised so 40,000 MAME sets scroll smoothly -->
                 <DockPanel IsVisible="{Binding IsListView}">
-                    <Grid DockPanel.Dock="Top" ColumnDefinitions="3*,1.4*,0.6*,1.6*,1.4*,0.7*,0.8*,1.1*" Margin="12,0,24,6">
-                        <Button Grid.Column="0" Classes="colhead" Content="{Binding TitleHeader}" Command="{Binding SortListCommand}" CommandParameter="title" />
-                        <Button Grid.Column="1" Classes="colhead" Content="{Binding PlatformHeader}" Command="{Binding SortListCommand}" CommandParameter="platform" />
-                        <Button Grid.Column="2" Classes="colhead" Content="{Binding YearHeader}" Command="{Binding SortListCommand}" CommandParameter="year" />
-                        <Button Grid.Column="3" Classes="colhead" Content="{Binding PublisherHeader}" Command="{Binding SortListCommand}" CommandParameter="publisher" />
-                        <Button Grid.Column="4" Classes="colhead" Content="{Binding GenreHeader}" Command="{Binding SortListCommand}" CommandParameter="genre" />
-                        <Button Grid.Column="5" Classes="colhead" Content="{Binding PlayersHeader}" Command="{Binding SortListCommand}" CommandParameter="players" />
-                        <Button Grid.Column="6" Classes="colhead" Content="{Binding PlayTimeHeader}" Command="{Binding SortListCommand}" CommandParameter="played" />
-                        <Button Grid.Column="7" Classes="colhead" Content="{Binding LastPlayedHeader}" Command="{Binding SortListCommand}" CommandParameter="last" />
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="36,3*,1.4*,50,1.6*,1.4*,0.7*,0.8*,1.1*" Margin="12,0,24,6">
+                        <Button Grid.Column="1" Classes="colhead" Content="{Binding TitleHeader}" Command="{Binding SortListCommand}" CommandParameter="title" />
+                        <Button Grid.Column="2" Classes="colhead" Content="{Binding PlatformHeader}" Command="{Binding SortListCommand}" CommandParameter="platform" />
+                        <Button Grid.Column="3" Classes="colhead" Content="{Binding YearHeader}" Command="{Binding SortListCommand}" CommandParameter="year" />
+                        <Button Grid.Column="4" Classes="colhead" Content="{Binding PublisherHeader}" Command="{Binding SortListCommand}" CommandParameter="publisher" />
+                        <Button Grid.Column="5" Classes="colhead" Content="{Binding GenreHeader}" Command="{Binding SortListCommand}" CommandParameter="genre" />
+                        <Button Grid.Column="6" Classes="colhead" Content="{Binding PlayersHeader}" Command="{Binding SortListCommand}" CommandParameter="players" />
+                        <Button Grid.Column="7" Classes="colhead" Content="{Binding PlayTimeHeader}" Command="{Binding SortListCommand}" CommandParameter="played" />
+                        <Button Grid.Column="8" Classes="colhead" Content="{Binding LastPlayedHeader}" Command="{Binding SortListCommand}" CommandParameter="last" />
                     </Grid>
                     <ListBox x:Name="GameList" Classes="table" ItemsSource="{Binding ListTiles}">
                         <ListBox.ItemsPanel>
@@ -422,19 +422,24 @@
                                 <Button Classes="row" Classes.selected="{Binding IsSelected}" Classes.offline="{Binding !IsAvailable}"
                                         Command="{Binding #Root.((vm:MainViewModel)DataContext).SelectCommand}" CommandParameter="{Binding}"
                                         DoubleTapped="Tile_DoubleTapped" AutomationProperties.Name="{Binding Title}">
-                                    <Grid ColumnDefinitions="3*,1.4*,0.6*,1.6*,1.4*,0.7*,0.8*,1.1*">
-                                        <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" Margin="0,0,12,0">
-                                            <Path IsVisible="{Binding IsFavourite}" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"
+                                    <Grid ColumnDefinitions="36,3*,1.4*,50,1.6*,1.4*,0.7*,0.8*,1.1*">
+                                        <!-- A small cover, no taller than the row's text -->
+                                        <Image Source="{Binding Cover}" Width="26" Height="22" Stretch="Uniform" HorizontalAlignment="Left"
+                                               VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                        <DockPanel Grid.Column="1" Margin="0,0,12,0">
+                                            <Path DockPanel.Dock="Left" IsVisible="{Binding IsFavourite}" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"
+                                                  Margin="0,0,8,0"
                                                   Data="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" Fill="{StaticResource MagentaBrush}" />
-                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
-                                        </StackPanel>
-                                        <TextBlock Grid.Column="1" Classes="cell" Text="{Binding PlatformName}" />
-                                        <TextBlock Grid.Column="2" Classes="cell" Text="{Binding YearText}" />
-                                        <TextBlock Grid.Column="3" Classes="cell" Text="{Binding PublisherText}" />
-                                        <TextBlock Grid.Column="4" Classes="cell" Text="{Binding GenreText}" />
-                                        <TextBlock Grid.Column="5" Classes="cell" Text="{Binding PlayersText}" />
-                                        <TextBlock Grid.Column="6" Classes="cell" Text="{Binding PlayTimeText}" />
-                                        <TextBlock Grid.Column="7" Classes="cell" Text="{Binding LastPlayedText}" />
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}"
+                                                       VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <TextBlock Grid.Column="2" Classes="cell" Text="{Binding PlatformName}" />
+                                        <TextBlock Grid.Column="3" Classes="cell" Text="{Binding YearText}" />
+                                        <TextBlock Grid.Column="4" Classes="cell" Text="{Binding PublisherText}" />
+                                        <TextBlock Grid.Column="5" Classes="cell" Text="{Binding GenreText}" />
+                                        <TextBlock Grid.Column="6" Classes="cell" Text="{Binding PlayersText}" />
+                                        <TextBlock Grid.Column="7" Classes="cell" Text="{Binding PlayTimeText}" />
+                                        <TextBlock Grid.Column="8" Classes="cell" Text="{Binding LastPlayedText}" />
                                     </Grid>
                                 </Button>
                             </DataTemplate>

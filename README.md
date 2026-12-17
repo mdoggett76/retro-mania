@@ -104,6 +104,11 @@ Version 1.13.1:
 
 - The machine's picture and information sit in a column on the right, beside the game list, instead of above the game panel. The column scrolls, so the whole description shows.
 
+Version 1.13.2:
+
+- Retro Mania opens on the first machine in the library, with its details beside the games.
+- The list view has a small cover at the start of each row, no taller than the row. Long titles are cut short instead of running into the next column.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
