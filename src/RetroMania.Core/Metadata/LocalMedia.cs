@@ -19,9 +19,16 @@ public sealed class LocalMedia
     public static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp"];
     public static readonly string[] VideoExtensions = [".mp4", ".mkv", ".avi", ".webm", ".flv", ".mov", ".m4v", ".wmv"];
 
-    /// <summary>Folder names for each kind of media, as front ends and scrapers name them (compared without spaces, dashes or underscores).</summary>
+    /// <summary>
+    /// Folder names for each kind of media, as front ends and scrapers name them (compared without spaces,
+    /// dashes or underscores). Second-best sources of a kind come after "|" and are used only when nothing
+    /// better is found, such as LaunchBox's reconstructed boxes.
+    /// </summary>
     private static readonly (string Type, string[] Names)[] TypeFolders =
     [
+        (MediaType.BoxFront, ["|boxfrontreconstructed", "||fanartboxfront"]),
+        (MediaType.BoxBack, ["|boxbackreconstructed", "||fanartboxback"]),
+        (MediaType.Logo, ["||arcademarquee"]),
         (MediaType.BoxFront, ["box", "boxes", "boxart", "boxarts", "namedboxarts", "boxfront", "box2dfront", "box2d", "2dboxes", "2dbox", "covers", "cover", "front", "boxes2d"]),
         (MediaType.BoxBack, ["boxback", "box2dback", "back", "backcovers", "backcover"]),
         (MediaType.Title, ["title", "titles", "namedtitles", "titlescreen", "titlescreens", "screenshotgametitle", "sstitle", "wheeltitle"]),
@@ -66,14 +73,45 @@ public sealed class LocalMedia
         return new string(chars);
     }
 
-    internal static string? TypeOfFolder(string folderName)
+    internal static string? TypeOfFolder(string folderName) => KindOfFolder(folderName)?.Type;
+
+    /// <summary>The kind of media a folder holds, and how good a source of it it is (0 is best).</summary>
+    internal static (string Type, int Rank)? KindOfFolder(string folderName)
     {
         var key = Squash(folderName);
         foreach (var (type, names) in TypeFolders)
-            if (names.Contains(key))
-                return type;
+            foreach (var name in names)
+                if (name.TrimStart('|') == key)
+                    return (type, name.Length - name.TrimStart('|').Length);
         return null;
     }
+
+    /// <summary>LaunchBox keeps pictures in a folder per region: these become the "(Region)" of the file's name.</summary>
+    private static readonly Dictionary<string, string> RegionFolders = new(StringComparer.Ordinal)
+    {
+        ["europe"] = "Europe",
+        ["unitedkingdom"] = "UK",
+        ["northamerica"] = "USA",
+        ["unitedstates"] = "USA",
+        ["world"] = "World",
+        ["japan"] = "Japan",
+        ["germany"] = "Germany",
+        ["france"] = "France",
+        ["spain"] = "Spain",
+        ["italy"] = "Italy",
+        ["australia"] = "Australia",
+        ["korea"] = "Korea",
+        ["brazil"] = "Brazil",
+        ["asia"] = "Asia",
+        ["netherlands"] = "Netherlands",
+        ["sweden"] = "Sweden",
+        ["canada"] = "Canada",
+        ["china"] = "China",
+        ["taiwan"] = "Taiwan",
+        ["russia"] = "Russia",
+    };
+
+    private static readonly System.Text.RegularExpressions.Regex CopyNumber = new(@"-\d{2}$", System.Text.RegularExpressions.RegexOptions.Compiled);
 
     private static readonly Lazy<Dictionary<string, string>> PlatformKeys = new(() =>
     {
@@ -109,7 +147,7 @@ public sealed class LocalMedia
     /// <summary>One folder's files, by machine and type, then by exact and loose name.</summary>
     internal sealed class Index
     {
-        private readonly Dictionary<(string Platform, string Type), Dictionary<string, string>> _exact = [];
+        private readonly Dictionary<(string Platform, string Type), Dictionary<string, (string Path, int Rank)>> _exact = [];
         private readonly Dictionary<(string Platform, string Type), Dictionary<string, List<string>>> _loose = [];
 
         public Dictionary<string, int> Counts { get; } = new(StringComparer.Ordinal);
@@ -135,14 +173,17 @@ public sealed class LocalMedia
                 return;
 
             string? platform = null;
-            string? type = null;
+            (string Type, int Rank)? kind = null;
+            string? region = null;
             var relative = Path.GetRelativePath(root, Path.GetDirectoryName(path)!);
             if (relative != ".")
             {
                 foreach (var part in relative.Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
                 {
                     platform ??= PlatformOfFolder(part);
-                    type = TypeOfFolder(part) ?? type;
+                    kind = KindOfFolder(part) ?? kind;
+                    if (RegionFolders.TryGetValue(Squash(part), out var r))
+                        region = r;
                 }
             }
             platform ??= PlatformOfFolder(Path.GetFileName(root));
@@ -150,19 +191,29 @@ public sealed class LocalMedia
                 return;
             // A video in a "snaps" folder is a video snap; a picture in a "videos" folder is ignored.
             if (isVideo)
-                type = MediaType.Video;
-            else if (type is null or MediaType.Video)
+                kind = (MediaType.Video, 0);
+            else if (kind is null || kind.Value.Type == MediaType.Video)
                 return;
+            var (type, rank) = kind.Value;
 
-            var name = Path.GetFileNameWithoutExtension(path);
+            // LaunchBox names files "Title-01.png" and keeps the region in the folder above.
+            var name = CopyNumber.Replace(Path.GetFileNameWithoutExtension(path), "");
+            if (region is not null && !name.Contains('('))
+                name = $"{name} ({region})";
+
             var key = (platform, type);
             if (!_exact.TryGetValue(key, out var exact))
             {
-                _exact[key] = exact = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                _exact[key] = exact = new Dictionary<string, (string, int)>(StringComparer.OrdinalIgnoreCase);
                 _loose[key] = new Dictionary<string, List<string>>(StringComparer.Ordinal);
             }
-            if (!exact.TryAdd(name, path))
+            if (exact.TryGetValue(name, out var existing))
+            {
+                if (rank < existing.Rank)
+                    exact[name] = (path, rank);
                 return;
+            }
+            exact[name] = (path, rank);
             var loose = TitleMatch.Key(name);
             if (!_loose[key].TryGetValue(loose, out var list))
                 _loose[key][loose] = list = [];
@@ -180,22 +231,26 @@ public sealed class LocalMedia
                     continue;
                 string? hit = null;
                 foreach (var name in new[] { game.DbName, game.DbName is null ? null : LibretroThumbnails.SafeName(game.DbName), stem })
-                    if (name is not null && exact.TryGetValue(name, out hit))
+                    if (name is not null && exact.TryGetValue(name, out var e) && e.Rank == 0)
+                    {
+                        hit = e.Path;
                         break;
+                    }
                 if (hit is null)
                 {
                     var key = TitleMatch.Key(game.Title);
                     if (key.Length > 0 && _loose[(platform, type)].TryGetValue(key, out var candidates))
                     {
+                        // A real scan in another region beats a reconstructed one in the preferred region.
                         var best = candidates
                             .Select(c => (Name: c, Score: TitleMatch.Score(c, game.Region, preferredRegion, game.Tags)))
                             .Where(c => c.Score >= 0)
-                            .OrderByDescending(c => c.Score)
+                            .OrderByDescending(c => c.Score - exact[c.Name].Rank * 200)
                             .ThenBy(c => c.Name.Length)
                             .Select(c => c.Name)
                             .FirstOrDefault();
                         if (best is not null)
-                            hit = exact[best];
+                            hit = exact[best].Path;
                     }
                 }
                 if (hit is not null)

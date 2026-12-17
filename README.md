@@ -92,6 +92,10 @@ Version 1.11:
 
 - Video snaps play inside Retro Mania, in the game panel and in Big Screen: half a second after a game is picked, on a loop, muted until "Video sound on" is pressed. They stop while a game is being played. Playback uses the VLC engine (LibVLCSharp, LGPL), trimmed to the parts video snaps need.
 
+Version 1.12:
+
+- Reads LaunchBox's image folders as they are: `<Machine>\<Kind>\<Region>\Title-01.png`, with "Box - Front", "Box - Back", "Clear Logo", "Screenshot - Game Title", "Screenshot - Gameplay" and "Fanart - Background". The region folder counts towards the preferred region, and real box scans are preferred over LaunchBox's reconstructed ones.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
