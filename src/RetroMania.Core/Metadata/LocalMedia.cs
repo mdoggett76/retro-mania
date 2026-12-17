@@ -131,7 +131,7 @@ public sealed class LocalMedia
             ("dc", "dreamcast"), ("ps1", "psx"), ("playstation1", "psx"), ("sonyplaystation", "psx"), ("sonyplaystation2", "ps2"),
             ("tg16", "pce"), ("turbografx16", "pce"), ("turbografx", "pce"), ("pcengine", "pce"), ("necturbografx16", "pce"),
             ("necpcengine", "pce"), ("pcenginecd", "pce"), ("2600", "atari2600"), ("atarilynx", "lynx"), ("atarijaguar", "jaguar"),
-            ("commodoreamiga", "amiga"), ("amigacd32", "cd32"), ("commodoreamigacd32", "cd32"), ("commodore64", "c64"),
+            ("commodoreamiga", "amiga"), ("c64dreams", "c64"), ("amigacd32", "cd32"), ("commodoreamigacd32", "cd32"), ("commodore64", "c64"),
             ("mame", "arcade"), ("fbneo", "arcade"), ("fba", "arcade"), ("finalburnneo", "arcade"), ("nintendoentertainmentsystem", "nes"),
             ("famicom", "nes"), ("supernintendo", "snes"), ("superfamicom", "snes"), ("sfc", "snes"), ("nintendogameboy", "gb"),
             ("gameboy", "gb"), ("nintendogameboycolor", "gbc"), ("nintendogameboyadvance", "gba"), ("nintendods", "nds"),
@@ -149,6 +149,7 @@ public sealed class LocalMedia
     {
         private readonly Dictionary<(string Platform, string Type), Dictionary<string, (string Path, int Rank)>> _exact = [];
         private readonly Dictionary<(string Platform, string Type), Dictionary<string, List<string>>> _loose = [];
+        private readonly Dictionary<string, string> _baseNames = new(StringComparer.OrdinalIgnoreCase);
 
         public Dictionary<string, int> Counts { get; } = new(StringComparer.Ordinal);
 
@@ -198,6 +199,7 @@ public sealed class LocalMedia
 
             // LaunchBox names files "Title-01.png" and keeps the region in the folder above.
             var name = CopyNumber.Replace(Path.GetFileNameWithoutExtension(path), "");
+            var baseName = name;
             if (region is not null && !name.Contains('('))
                 name = $"{name} ({region})";
 
@@ -214,6 +216,7 @@ public sealed class LocalMedia
                 return;
             }
             exact[name] = (path, rank);
+            _baseNames[name] = baseName;
             var loose = TitleMatch.Key(name);
             if (!_loose[key].TryGetValue(loose, out var list))
                 _loose[key][loose] = list = [];
@@ -241,11 +244,14 @@ public sealed class LocalMedia
                     var key = TitleMatch.Key(game.Title);
                     if (key.Length > 0 && _loose[(platform, type)].TryGetValue(key, out var candidates))
                     {
-                        // A real scan in another region beats a reconstructed one in the preferred region.
+                        // The same name in a region folder comes first; then a real scan in another region beats a
+                        // reconstructed one in the preferred region.
                         var best = candidates
                             .Select(c => (Name: c, Score: TitleMatch.Score(c, game.Region, preferredRegion, game.Tags)))
                             .Where(c => c.Score >= 0)
-                            .OrderByDescending(c => c.Score - exact[c.Name].Rank * 200)
+                            .OrderByDescending(c => game.DbName is { } db && _baseNames.GetValueOrDefault(c.Name) is { } b
+                                && b.Equals(db, StringComparison.OrdinalIgnoreCase))
+                            .ThenByDescending(c => c.Score - exact[c.Name].Rank * 200)
                             .ThenBy(c => c.Name.Length)
                             .Select(c => c.Name)
                             .FirstOrDefault();

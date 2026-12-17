@@ -44,6 +44,7 @@ public static class LibraryBackup
         ("bios", "BIOS files"),
         ("states", "Save states"),
         ("emulators", "Emulators Retro Mania installed, with their own saves and settings"),
+        ("Collections", "Game collections such as C64 Dreams, with their own saves"),
     ];
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
@@ -196,9 +197,17 @@ public static class LibraryBackup
             }
         }
 
-        var managed = Volumes.Identify(paths.ManagedRoms);
-        foreach (var root in db.GetRoots().Where(r => r.IsManaged && managed is not null))
-            Rebind(c, root.Id, managed!, Path.GetRelativePath(managed!.DriveRoot, paths.ManagedRoms));
+        // Folders inside the library (copied games, and collections such as C64 Dreams) keep their place in it.
+        foreach (var root in db.GetRoots().Where(r => r.IsManaged))
+        {
+            var was = Path.Combine(root.LastDriveRoot, root.PathOnVolume).TrimEnd('\\');
+            var inside = Path.GetRelativePath(old, was);
+            var folder = inside.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(inside) || inside == "."
+                ? paths.ManagedRoms
+                : Path.Combine(paths.DataFolder, inside);
+            if (Volumes.Identify(folder) is { } vol)
+                Rebind(c, root.Id, vol, Path.GetRelativePath(vol.DriveRoot, folder));
+        }
         c.Execute("INSERT OR REPLACE INTO Setting (Key, Value) VALUES (@RelinkSetting, '1')", new { RelinkSetting });
         c.Close();
         RelinkMovedFolders(db);

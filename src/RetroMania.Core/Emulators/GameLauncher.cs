@@ -105,6 +105,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         EmulatorKind.Mame => "MAME",
         EmulatorKind.AmigaForever => "Amiga Forever",
         EmulatorKind.C64Forever => "C64 Forever",
+        EmulatorKind.C64Dreams => Collections.C64Dreams.EmulatorName,
         _ => kind.ToString(),
     };
 
@@ -132,6 +133,8 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
             case EmulatorKind.Pcsx2:
                 var pcsx2 = emulators.Pcsx2 ?? throw new LaunchException("PCSX2 is not set up. Install it or choose its folder in Settings → Emulators.");
                 return pcsx2.Plan(paths[0], state?.Path ?? ResumeState(pcsx2, game, paths[0]));
+            case EmulatorKind.C64Dreams:
+                return CollectionPlan(paths[0]);
             case EmulatorKind.Mame:
                 var mame = emulators.Mame ?? throw new LaunchException("MAME is not set up. Install it or choose its folder in Settings → Emulators.");
                 var set = game.Serial ?? Path.GetFileNameWithoutExtension(paths[0]);
@@ -139,6 +142,22 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
             default:
                 throw new LaunchException($"{platform.Name} games can't be launched yet.");
         }
+    }
+
+    /// <summary>A collection game: its own script, run hidden from the game's folder, as LaunchBox would.</summary>
+    private static LaunchPlan CollectionPlan(string script)
+    {
+        var start = new ProcessStartInfo("cmd.exe")
+        {
+            WorkingDirectory = Path.GetDirectoryName(script)!,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        // ".\" so the script is found even where Windows is set not to run programs from the current folder.
+        start.Environment.Remove("NoDefaultCurrentDirectoryInExePath");
+        start.ArgumentList.Add("/c");
+        start.ArgumentList.Add(".\\" + Path.GetFileName(script));
+        return new LaunchPlan(Collections.C64Dreams.EmulatorName, start, null, null, Collections.C64Dreams.CollectionFolderOf(script));
     }
 
     /// <summary>With auto-resume on, PCSX2 starts from the state it saved on exit.</summary>
@@ -171,6 +190,8 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
                 return emulators.Pcsx2 is { IsInstalled: true }
                     ? Pcsx2Adapter.Name
                     : throw new LaunchException("PCSX2 isn't installed. Install it from Settings → Emulators.");
+            case EmulatorKind.C64Dreams:
+                return "C64 Dreams · RetroArch VICE";
             case EmulatorKind.Mame:
                 return emulators.Mame is { IsInstalled: true }
                     ? MameAdapter.Name
@@ -234,13 +255,69 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         var clock = Stopwatch.StartNew();
         using var process = Process.Start(plan.StartInfo) ?? throw new LaunchException($"{plan.EmulatorName} did not start.");
         EmulatorStarted?.Invoke(this, process);
+        if (plan.HelpersFolder is { } folder)
+            _ = BringToFrontAsync(folder, process, ct);
         await process.WaitForExitAsync(ct);
         clock.Stop();
+        if (plan.HelpersFolder is { } helpers)
+            CloseHelpers(helpers);
 
         // Ignore instant exits (a crash or a missing BIOS) so they don't count as play.
         if (clock.Elapsed > TimeSpan.FromSeconds(5))
             db.RecordPlay(game.Id, started, (int)clock.Elapsed.TotalSeconds, plan.EmulatorName);
         return new PlayResult(clock.Elapsed, plan.EmulatorName);
+    }
+
+    /// <summary>
+    /// A collection's script starts the emulator hidden and LaunchBox then brings it forward; its RetroArch
+    /// pauses while in the background, so Retro Mania does the same once the game's window appears.
+    /// </summary>
+    private static async Task BringToFrontAsync(string folder, Process script, CancellationToken ct)
+    {
+        var prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        for (var i = 0; i < 60 && !script.HasExited && !ct.IsCancellationRequested; i++)
+        {
+            await Task.Delay(250, CancellationToken.None);
+            foreach (var p in Process.GetProcessesByName("retroarch"))
+            {
+                try
+                {
+                    if (p.MainWindowHandle != IntPtr.Zero && p.MainModule?.FileName is { } exe && exe.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        ForegroundWindow.Bring(p.MainWindowHandle);
+                        return;
+                    }
+                }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+                {
+                }
+                finally
+                {
+                    p.Dispose();
+                }
+            }
+        }
+    }
+
+    /// <summary>Closes programs a collection's script started that are still running once the game has ended.</summary>
+    private static void CloseHelpers(string folder)
+    {
+        var prefix = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar;
+        foreach (var p in Process.GetProcesses())
+        {
+            try
+            {
+                if (p.MainModule?.FileName is { } exe && exe.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    p.Kill(entireProcessTree: true);
+            }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+            {
+            }
+            finally
+            {
+                p.Dispose();
+            }
+        }
     }
 
     /// <summary>Stable, readable name for a multi-disc playlist, which also names its save states.</summary>
@@ -249,4 +326,24 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         var safe = new string(game.Title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c).ToArray()).Trim();
         return $"{safe} [{game.Id}]";
     }
+}
+
+internal static partial class ForegroundWindow
+{
+    public static void Bring(IntPtr window)
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+        // A tap of Alt lets a program that isn't in front hand the foreground to another window.
+        keybd_event(0x12, 0, 0, UIntPtr.Zero);
+        keybd_event(0x12, 0, 2, UIntPtr.Zero);
+        SetForegroundWindow(window);
+    }
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static partial bool SetForegroundWindow(IntPtr window);
+
+    [System.Runtime.InteropServices.LibraryImport("user32.dll")]
+    private static partial void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
 }

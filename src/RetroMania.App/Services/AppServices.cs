@@ -181,6 +181,9 @@ public sealed class AppServices
     /// <summary>The media library folder inside the library, searched before any website.</summary>
     public string MediaLibraryFolder => Path.Combine(Paths.DataFolder, "Media Library");
 
+    /// <summary>Where an imported game collection (C64 Dreams, eXoDOS) lives inside the library.</summary>
+    public string CollectionFolder(string name) => Path.Combine(Paths.DataFolder, "Collections", name);
+
     /// <summary>Other folders that hold the user's artwork and videos, left where they are.</summary>
     public IReadOnlyList<string> ExtraMediaFolders
     {

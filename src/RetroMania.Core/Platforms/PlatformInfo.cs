@@ -9,6 +9,9 @@ public enum EmulatorKind
     Mame,
     Dolphin,
     Pcsx2,
+
+    /// <summary>A C64 Dreams game, started with the collection's own script and RetroArch.</summary>
+    C64Dreams,
 }
 
 /// <summary>A system Retro Mania knows how to catalogue and launch.</summary>

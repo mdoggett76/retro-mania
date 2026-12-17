@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RetroMania.App.Services;
+using RetroMania.Core.Collections;
 using RetroMania.Core.Import;
 using RetroMania.Core.Platforms;
 
@@ -202,6 +203,61 @@ public partial class ImportViewModel : ViewModelBase
         {
             Imported = true;
             ResultText = "Import cancelled. Games added before you cancelled are in your library.";
+        }
+        Stage = ImportStage.Done;
+    }
+
+    /// <summary>Unpacks a downloaded game collection into the library and adds its games.</summary>
+    public async Task ImportCollectionAsync(string folder)
+    {
+        if (C64Dreams.Find(folder) is not { } source)
+        {
+            Stage = ImportStage.Done;
+            ResultText = "That folder doesn't hold C64 Dreams. Choose the folder with \"C64 Dreams v0.60.7z\" in it, or the unpacked C64 Dreams folder.";
+            return;
+        }
+        var sevenZip = SevenZip.Find(System.IO.Path.Combine(_services.Paths.Emulators, "7-Zip"));
+        if (source.Archive is not null && sevenZip is null)
+        {
+            Stage = ImportStage.Done;
+            ResultText = "C64 Dreams comes as .7z archives, and 7-Zip is needed to unpack them. Install 7-Zip (free, from 7-zip.org) and try again, or unpack the archive yourself and choose the unpacked folder.";
+            return;
+        }
+        Stage = ImportStage.Importing;
+        ProgressMax = 1;
+        ProgressValue = 0;
+        ProgressText = $"Preparing {source.Describe}";
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+        var progress = new Progress<CollectionProgress>(p =>
+        {
+            ProgressText = p.Text;
+            if (p.Fraction is { } f)
+                ProgressValue = f;
+        });
+        var destination = _services.CollectionFolder(C64Dreams.Name);
+        var mediaTypes = _services.MediaTypes;
+        try
+        {
+            var result = await Task.Run(async () =>
+            {
+                await C64Dreams.InstallAsync(source, destination, sevenZip, progress, ct);
+                return C64Dreams.Import(_services.Db, new RetroMania.Core.Metadata.ImageStore(_services.Paths), destination, mediaTypes, progress, ct);
+            });
+            Imported = result.Added > 0;
+            ResultText = $"Added {result.Added:N0} C64 Dreams games to your library"
+                + (result.AlreadyInLibrary > 0 ? $" ({result.AlreadyInLibrary:N0} were already there)" : "")
+                + $". {result.WithArtwork:N0} have the collection's artwork."
+                + (result.Problems.Count > 0 ? $" {result.Problems.Count} could not be added: {result.Problems[0]}." : "");
+        }
+        catch (OperationCanceledException)
+        {
+            Imported = true;
+            ResultText = "Import cancelled. Run it again to finish: games already added are kept.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Xml.XmlException)
+        {
+            ResultText = "C64 Dreams could not be imported: " + e.Message;
         }
         Stage = ImportStage.Done;
     }

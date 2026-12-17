@@ -23,6 +23,18 @@ public partial class ImportWindow : Window
             vm.CloseRequested += (_, _) => Close();
     }
 
+    private async void ImportCollection_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ImportViewModel vm)
+            return;
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Choose the folder you downloaded C64 Dreams to",
+        });
+        if (folders.Select(f => f.TryGetLocalPath()).OfType<string>().FirstOrDefault() is { } path)
+            await vm.ImportCollectionAsync(path);
+    }
+
     private async void AddFolder_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not ImportViewModel vm)
