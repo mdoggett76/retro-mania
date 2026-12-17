@@ -84,7 +84,11 @@ Version 1.9:
 - Choose which kinds of artwork and video to fetch (box art front and back, title screens, screenshots, logos, fan art, video snaps) when importing ROMs or in Settings.
 - "Use my folders now" fills in artwork and videos for games already in the library, without going online.
 
-Still to come: game videos (muted, half a second after a game is selected), once ScreenScraper approves the developer account they come from.
+Version 1.10:
+
+- ScreenScraper's developer access is built in. It adds descriptions, genres, box backs, logos, fan art and video snaps (MP4, kept in the library's `media` folder) for what your own folders and libretro-thumbnails don't have. Games looked up before now are queued again once for the kinds they're missing; ScreenScraper's daily quota spreads big libraries over several days.
+
+Still to come: a built-in video player, so video snaps play in the game panel (muted, half a second after a game is selected). Until then "Watch video" opens them in the Windows player.
 
 ## Build and run
 

@@ -58,4 +58,28 @@ public class DatabaseTests
     {
         Assert.Equal(expected, LibraryDatabase.ToFtsQuery(input));
     }
+
+    [Fact]
+    public void Games_missing_chosen_media_are_queued_again()
+    {
+        using var tmp = new TempDir();
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("ABCD1234", "ROMS", "games", "Z:\\", false);
+        var full = new GameRecord { PlatformId = "nes", Title = "Full", SortTitle = "full" };
+        var partial = new GameRecord { PlatformId = "nes", Title = "Partial", SortTitle = "partial" };
+        db.AddGames([(full, [new GameFileRecord { RootId = root.Id, RelativePath = "a.nes", Size = 1 }]),
+                     (partial, [new GameFileRecord { RootId = root.Id, RelativePath = "b.nes", Size = 1 }])]);
+        var ids = db.GetGameIds().Select(g => g.Id).ToList();
+        foreach (var id in ids)
+        {
+            var g = db.GetGame(id)!;
+            g.MetaState = MetadataState.Done;
+            db.SaveMetadata(g, [new MediaRecord { Type = MediaType.BoxFront, File = "x", Source = "t" }]);
+        }
+        db.SaveMedia(ids[0], [new MediaRecord { Type = MediaType.Video, File = "v", Source = "t" }]);
+
+        Assert.Equal(1, db.RequeueGamesMissingMedia([MediaType.BoxFront, MediaType.Video]));
+        Assert.Equal(MetadataState.Pending, db.GetGame(ids[1])!.MetaState);
+        Assert.Equal(MetadataState.Done, db.GetGame(ids[0])!.MetaState);
+    }
 }

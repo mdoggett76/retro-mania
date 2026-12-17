@@ -73,6 +73,10 @@ public sealed class AppServices
         if (sources.Length == 0 || Db.GetSetting(MetaPrefix + "sources") == sources)
             return;
         Db.RequeueGamesWithoutInfo();
+        // ScreenScraper has kinds the free sources don't (box backs, logos, fan art, videos).
+        // Your own folders are still searched first, so only what they lack is asked for.
+        if (BuildHasScreenScraper && !(Db.GetSetting(MetaPrefix + "sources") ?? "").Contains("ss", StringComparison.Ordinal))
+            Db.RequeueGamesMissingMedia([.. MediaTypes]);
         Db.SetSetting(MetaPrefix + "sources", sources);
     }
 

@@ -513,6 +513,20 @@ public sealed class LibraryDatabase
         return c.Execute("UPDATE Game SET MetaState = 0 WHERE MetaState <> 0 AND (Description IS NULL OR Description = '')");
     }
 
+    /// <summary>Queues every looked-up game that lacks one of these kinds of media. Returns how many.</summary>
+    public int RequeueGamesMissingMedia(IReadOnlyCollection<string> types)
+    {
+        if (types.Count == 0)
+            return 0;
+        using var c = Open();
+        return c.Execute(
+            """
+            UPDATE Game SET MetaState = 0
+            WHERE MetaState <> 0
+              AND (SELECT COUNT(DISTINCT m.Type) FROM Media m WHERE m.GameId = Game.Id AND m.Type IN @types) < @count
+            """, new { types, count = types.Count });
+    }
+
     // ---------- Categories ----------
 
     public IReadOnlyList<CategoryRecord> GetCategories(string kind, string? platformId = null)
