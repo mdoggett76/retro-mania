@@ -17,7 +17,7 @@ public static class LibraryReset
     private const string RequestFile = "reset-requested.json";
 
     /// <summary>Removed by a reset: the catalogue and settings, plus files Retro Mania rebuilds itself.</summary>
-    private static readonly string[] RemovedFolders = ["playlists", "cache", "logs", "temp", "downloads"];
+    private static readonly string[] RemovedFolders = ["playlists", "cache", "logs", "temp", "downloads", LibraryHealth.SafetyFolder];
 
     /// <summary>Kept by a reset, with what each folder holds, in the order they are reported.</summary>
     private static readonly (string Folder, string What)[] KeptFolders =

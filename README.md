@@ -66,6 +66,10 @@ Version 1.5:
 
 - An animated splash screen (a small software 3D scene: neon grid, striped sun, starfield and a spinning lit cube) shows while Retro Mania starts. Its status line shows the version and the update check ("Latest version already installed", or "Updating to version x.y.z" with a percentage, after which it restarts into the new version), then each loading step. With no internet the check gives up after 10 seconds and loading carries on.
 
+Version 1.6:
+
+- Start-up checks on the splash screen: the library database (SQLite integrity check, search index, leftover rows), Retro Mania's updater, an emulator and RetroArch core for every platform that has games, required BIOS files, game folder drives and free disk space. A damaged database offers the daily safety copy (or an empty library) and keeps the damaged file. Results are listed in Settings > Administration with "Run the checks again"; anything needing attention is flagged in the status bar.
+
 Still to come: game videos (muted, half a second after a game is selected), once ScreenScraper approves the developer account they come from.
 
 ## Build and run

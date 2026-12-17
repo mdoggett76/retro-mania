@@ -292,7 +292,25 @@
                 </StackPanel>
             </TabItem>
             <TabItem Header="Administration">
+                <ScrollViewer>
                 <StackPanel Spacing="16" Margin="0,12,8,0">
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="label" Text="START-UP CHECKS" />
+                            <TextBlock Classes="hint" Text="{Binding ChecksSummary}" />
+                            <ItemsControl ItemsSource="{Binding Checks}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:CheckRow">
+                                        <DockPanel Margin="0,3">
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" Foreground="{Binding Colour}" FontWeight="Bold" Width="22" FontSize="13" />
+                                            <TextBlock Text="{Binding Text}" FontSize="13" TextWrapping="Wrap" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Classes="outline" Content="Run the checks again" Command="{Binding RunChecksCommand}" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Border>
                     <Border Classes="card">
                         <StackPanel Spacing="10">
                             <TextBlock Classes="label" Text="BACKUP AND RESTORE" />
@@ -314,6 +332,7 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
     </DockPanel>

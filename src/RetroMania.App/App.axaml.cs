@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -45,11 +47,21 @@ public partial class App : Application
         if (await CheckForAppUpdateAsync(updates, splash, current))
             return; // restarting into the new version
 
+        var paths = AppPaths.Load();
+        var checks = new List<CheckItem>();
+        var databaseHealthy = await CheckDatabaseAsync(paths, splash, checks);
+
         splash.Status = "Loading library…";
-        var services = await Task.Run(() => new AppServices(AppPaths.Load(), updates));
+        var services = await Task.Run(() => new AppServices(paths, updates));
+        checks.AddRange(await Task.Run(() => StartupChecks.Components(services,
+            s => Avalonia.Threading.Dispatcher.UIThread.Post(() => splash.Status = s))));
+        StartupChecks.Save(services, checks);
         var viewModel = new MainViewModel(services);
         var window = new MainWindow { Services = services, DataContext = viewModel };
         await viewModel.InitialiseAsync(new Progress<string>(s => splash.Status = s));
+        var attention = checks.Count(c => c.Level == CheckLevel.Warning);
+        if (attention > 0)
+            viewModel.StatusText = $"Start-up checks: {attention} {(attention == 1 ? "thing needs" : "things need")} attention. See Settings > Administration.";
         splash.Status = "Ready";
         if (shown.Elapsed < MinimumSplash)
             await Task.Delay(MinimumSplash - shown.Elapsed);
@@ -66,6 +78,13 @@ public partial class App : Application
                     restored.Manifest is null ? "The backup could not be restored" : "Your library has been restored",
                     DescribeRestore(restored));
             await viewModel.CheckForUpdatesAsync();
+            // A daily safety copy of a library that passed its check, for putting right a damaged one.
+            if (databaseHealthy)
+                _ = Task.Run(() =>
+                {
+                    try { LibraryHealth.RefreshSafetyCopy(paths); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException) { }
+                });
         };
         desktop.MainWindow = window;
         window.Show();
@@ -80,6 +99,41 @@ public partial class App : Application
             services.Metadata.Dispose();
             services.Controllers.Dispose();
         };
+    }
+
+    /// <summary>
+    /// Checks the database before anything opens it. If it is damaged, offers the daily safety copy
+    /// (or an empty library); the damaged file is always kept, renamed, never deleted.
+    /// </summary>
+    private static async Task<bool> CheckDatabaseAsync(AppPaths paths, SplashWindow splash, List<CheckItem> checks)
+    {
+        splash.Status = "Checking the library database…";
+        var health = await Task.Run(() => LibraryHealth.Check(paths));
+        if (health.Healthy)
+        {
+            checks.Add(new(CheckLevel.Ok, "Database", "The library database passed its integrity check"));
+            checks.AddRange(health.Fixes.Select(f => new CheckItem(CheckLevel.Fixed, "Database", f)));
+            return true;
+        }
+
+        var safety = LibraryHealth.SafetyCopy(paths);
+        var hasSafety = File.Exists(safety);
+        var body = $"Retro Mania's check found a problem with the library database ({health.Detail}).\n\n"
+            + (hasSafety
+                ? $"A safety copy from {File.GetLastWriteTime(safety):d MMMM yyyy, HH:mm} passed its check. Using it brings back your library as it was then."
+                : "There is no safety copy yet, so the choice is an empty library (import your games again) or carrying on with the damaged one.")
+            + "\n\nThe damaged file is kept beside the library, renamed with today's date. Your game files, artwork and save states are not affected.";
+        var replace = await MessageWindow.AskAsync(splash, "Library database problem", "The library database is damaged", body,
+            hasSafety ? "Use the safety copy" : "Start an empty library", "Carry on with the damaged library");
+        if (!replace)
+        {
+            checks.Add(new(CheckLevel.Warning, "Database", $"The library database is damaged ({health.Detail}). Restart Retro Mania to be offered a repair."));
+            return false;
+        }
+        var aside = LibraryHealth.ReplaceDamaged(paths, hasSafety);
+        checks.Add(new(CheckLevel.Fixed, "Database",
+            (hasSafety ? "Replaced the damaged database with the safety copy" : "Started an empty library in place of the damaged database") + $"; the damaged file is kept as {aside}"));
+        return true;
     }
 
     /// <summary>

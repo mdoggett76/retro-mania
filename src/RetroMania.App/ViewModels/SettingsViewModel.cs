@@ -46,6 +46,46 @@ public partial class SettingsViewModel : ViewModelBase
         services.Controllers.PadsChanged += OnPadsChanged;
         RefreshPads();
         _ = LoadBiosAsync();
+        ShowChecks(StartupChecks.Load(services));
+    }
+
+    // ---------- Start-up checks ----------
+
+    public ObservableCollection<CheckRow> Checks { get; } = [];
+
+    [ObservableProperty]
+    public partial string ChecksSummary { get; set; } = "";
+
+    private void ShowChecks(SavedChecks? saved)
+    {
+        Checks.Clear();
+        if (saved is null)
+        {
+            ChecksSummary = "No checks have run yet.";
+            return;
+        }
+        var warnings = saved.Items.Count(i => i.Level == CheckLevel.Warning);
+        ChecksSummary = string.Format(CultureInfo.CurrentCulture, "Checked {0:d MMMM yyyy, HH:mm}. {1}", saved.At,
+            warnings == 0 ? "Everything is in order." : warnings == 1 ? "1 thing needs attention." : $"{warnings} things need attention.");
+        foreach (var i in saved.Items.OrderBy(i => i.Level switch { CheckLevel.Warning => 0, CheckLevel.Fixed => 1, _ => 2 }))
+            Checks.Add(new CheckRow(i));
+    }
+
+    [RelayCommand]
+    private async Task RunChecksAsync()
+    {
+        ChecksSummary = "Checking…";
+        var db = await Task.Run(() => RetroMania.Core.Library.LibraryHealth.Check(_services.Paths));
+        var items = new List<CheckItem>
+        {
+            db.Healthy
+                ? new(CheckLevel.Ok, "Database", "The library database passed its integrity check")
+                : new(CheckLevel.Warning, "Database", $"The library database is damaged ({db.Detail}). Restart Retro Mania to be offered a repair."),
+        };
+        items.AddRange(db.Fixes.Select(f => new CheckItem(CheckLevel.Fixed, "Database", f)));
+        items.AddRange(await Task.Run(() => StartupChecks.Components(_services, _ => { })));
+        StartupChecks.Save(_services, items);
+        ShowChecks(StartupChecks.Load(_services));
     }
 
     public ArcadeSettingsViewModel Arcade { get; }
