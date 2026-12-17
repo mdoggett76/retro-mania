@@ -37,24 +37,31 @@
                 <Border Classes="card" IsVisible="{Binding IsNotPackage}">
                     <StackPanel Spacing="12">
                         <TextBlock Classes="label" Text="PICTURE" />
-                        <TextBlock Classes="hint" Text="{Binding StandaloneHint}" IsVisible="{Binding !UsesRetroArch}" />
-                        <Grid ColumnDefinitions="180,*" RowDefinitions="Auto,12,Auto,12,Auto,12,Auto,12,Auto" IsEnabled="{Binding UsesRetroArch}">
+                        <TextBlock Classes="hint" Text="{Binding StandaloneHint}" IsVisible="{Binding !HasPicture}" />
+                        <Grid ColumnDefinitions="180,*" RowDefinitions="Auto,12,Auto,12,Auto,12,Auto,12,Auto,12,Auto" IsEnabled="{Binding HasPicture}">
                             <TextBlock Text="Look" VerticalAlignment="Center" />
                             <ComboBox Grid.Column="1" ItemsSource="{Binding Shaders}" SelectedItem="{Binding Shader}" HorizontalAlignment="Stretch" AutomationProperties.Name="Look" />
                             <TextBlock Grid.Row="2" Text="Shape" VerticalAlignment="Center" />
                             <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding Aspects}" SelectedItem="{Binding Aspect}" HorizontalAlignment="Stretch" AutomationProperties.Name="Shape" />
                             <TextBlock Grid.Row="4" Text="Rotate" VerticalAlignment="Center" />
                             <ComboBox Grid.Row="4" Grid.Column="1" ItemsSource="{Binding Rotations}" SelectedItem="{Binding Rotation}" HorizontalAlignment="Stretch" AutomationProperties.Name="Rotate" />
-                            <TextBlock Grid.Row="6" Text="Run-ahead" VerticalAlignment="Center" />
-                            <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding RunAheads}" SelectedItem="{Binding RunAhead}" HorizontalAlignment="Stretch" AutomationProperties.Name="Run-ahead" />
+                            <TextBlock Grid.Row="6" Text="Run-ahead" VerticalAlignment="Center" IsVisible="{Binding UsesRetroArch}" />
+                            <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{Binding RunAheads}" SelectedItem="{Binding RunAhead}" HorizontalAlignment="Stretch" AutomationProperties.Name="Run-ahead"
+                                      IsVisible="{Binding UsesRetroArch}" />
                             <CheckBox Grid.Row="8" Grid.ColumnSpan="2" IsChecked="{Binding IntegerScale}">
                                 <StackPanel>
                                     <TextBlock Text="Whole-number scaling" FontSize="14" />
                                     <TextBlock Classes="hint" Text="Every pixel the same size, with a border if the screen doesn't divide evenly." />
                                 </StackPanel>
                             </CheckBox>
+                            <CheckBox Grid.Row="10" Grid.ColumnSpan="2" IsChecked="{Binding Bezel}" IsVisible="{Binding UsesMame}">
+                                <StackPanel>
+                                    <TextBlock Text="Cabinet artwork" FontSize="14" />
+                                    <TextBlock Classes="hint" Text="Show the bezel and backdrop around the screen when MAME has artwork for this game." TextWrapping="Wrap" />
+                                </StackPanel>
+                            </CheckBox>
                         </Grid>
-                        <TextBlock Classes="hint" TextWrapping="Wrap"
+                        <TextBlock Classes="hint" TextWrapping="Wrap" IsVisible="{Binding UsesRetroArch}"
                                    Text="Run-ahead hides a frame or two of input lag. It needs a faster PC, so it's off for 3D systems." />
                     </StackPanel>
                 </Border>

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using RetroMania.Core.Data;
 using RetroMania.Core.Library;
+using RetroMania.Core.Mame;
 using RetroMania.Core.Platforms;
 
 namespace RetroMania.Core.Emulators;
@@ -9,8 +10,10 @@ namespace RetroMania.Core.Emulators;
 public sealed record PlayResult(TimeSpan Duration, string Emulator);
 
 /// <summary>The emulators Retro Mania can use right now. Each is null when it isn't set up.</summary>
-public sealed class EmulatorSet(Func<RetroArchAdapter?> retroArch, Func<DolphinAdapter?>? dolphin = null, Func<Pcsx2Adapter?>? pcsx2 = null)
+public sealed class EmulatorSet(
+    Func<RetroArchAdapter?> retroArch, Func<DolphinAdapter?>? dolphin = null, Func<Pcsx2Adapter?>? pcsx2 = null, Func<MameAdapter?>? mame = null)
 {
+    public MameAdapter? Mame => mame?.Invoke();
     public RetroArchAdapter? RetroArch => retroArch();
     public DolphinAdapter? Dolphin => dolphin?.Invoke();
     public Pcsx2Adapter? Pcsx2 => pcsx2?.Invoke();
@@ -31,6 +34,9 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
 
     /// <summary>Extra RetroArch config lines for every launch, such as controller assignments.</summary>
     public Func<IReadOnlyList<string>>? ExtraRetroArchConfig { get; set; }
+
+    /// <summary>The monitor Retro Mania is on, as Windows names it (\\.\DISPLAY1), for emulators that take one.</summary>
+    public Func<string?>? CurrentScreen { get; set; }
 
     /// <summary>Raised when an emulator process starts, so the app can watch for the quit combo.</summary>
     public event EventHandler<Process>? EmulatorStarted;
@@ -121,7 +127,9 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
                 var pcsx2 = emulators.Pcsx2 ?? throw new LaunchException("PCSX2 is not set up. Install it or choose its folder in Settings → Emulators.");
                 return pcsx2.Plan(paths[0], state?.Path ?? ResumeState(pcsx2, game, paths[0]));
             case EmulatorKind.Mame:
-                throw new LaunchException("Arcade games arrive with standalone MAME in Phase 4.");
+                var mame = emulators.Mame ?? throw new LaunchException("MAME is not set up. Install it or choose its folder in Settings → Emulators.");
+                var set = game.Serial ?? Path.GetFileNameWithoutExtension(paths[0]);
+                return mame.Plan(set, Path.GetDirectoryName(paths[0]), DisplaySettings.For(platform.Id, game.Display), state is { IsAuto: false } ms ? ms.Slot : null, CurrentScreen?.Invoke());
             default:
                 throw new LaunchException($"{platform.Name} games can't be launched yet.");
         }
@@ -158,7 +166,9 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
                     ? Pcsx2Adapter.Name
                     : throw new LaunchException("PCSX2 isn't installed. Install it from Settings → Emulators.");
             case EmulatorKind.Mame:
-                throw new LaunchException("Arcade games arrive with standalone MAME in Phase 4.");
+                return emulators.Mame is { IsInstalled: true }
+                    ? MameAdapter.Name
+                    : throw new LaunchException("MAME isn't set up. Install it or choose its folder in Settings → Emulators.");
             default:
                 throw new LaunchException($"{platform.Name} games can't be launched yet.");
         }
@@ -189,6 +199,8 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
                     return roots.Resolve(files[0]) is { } pp && File.Exists(pp)
                         ? Pcsx2Adapter.ListStates(pcsx2.StatesFolder, DiscId(pp, Pcsx2Adapter.Serial))
                         : [];
+                case EmulatorKind.Mame when emulators.Mame is { IsInstalled: true } mame:
+                    return MameAdapter.ListStates(mame.StatesFolder, game.Serial ?? Path.GetFileNameWithoutExtension(files[0].RelativePath));
                 default:
                     return [];
             }

@@ -9,7 +9,7 @@
     <AssemblyName>RetroMania</AssemblyName>
     <RootNamespace>RetroMania.App</RootNamespace>
     <Product>Retro Mania</Product>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 

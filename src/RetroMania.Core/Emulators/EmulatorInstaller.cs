@@ -25,10 +25,11 @@ public sealed partial class EmulatorInstaller(HttpClient http, string emulatorsF
         EmulatorKind.RetroArch => "RetroArch",
         EmulatorKind.Dolphin => "Dolphin",
         EmulatorKind.Pcsx2 => "PCSX2",
+        EmulatorKind.Mame => "MAME",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     });
 
-    public static bool CanInstall(EmulatorKind kind) => kind is EmulatorKind.RetroArch or EmulatorKind.Dolphin or EmulatorKind.Pcsx2;
+    public static bool CanInstall(EmulatorKind kind) => kind is EmulatorKind.RetroArch or EmulatorKind.Dolphin or EmulatorKind.Pcsx2 or EmulatorKind.Mame;
 
     /// <summary>Where the newest stable build is, and its version.</summary>
     public async Task<(string Url, string Version)> FindLatestAsync(EmulatorKind kind, CancellationToken ct)
@@ -73,10 +74,27 @@ public sealed partial class EmulatorInstaller(HttpClient http, string emulatorsF
                     }
                     throw new InstallException("PCSX2's latest release has no Windows download.");
                 }
+            case EmulatorKind.Mame:
+                {
+                    // mamedev publishes each release as a self-extracting 7z: mame0289b_x64.exe.
+                    using var doc = JsonDocument.Parse(await http.GetStringAsync("https://api.github.com/repos/mamedev/mame/releases/latest", ct));
+                    var tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
+                    foreach (var asset in doc.RootElement.GetProperty("assets").EnumerateArray())
+                    {
+                        var name = asset.GetProperty("name").GetString() ?? "";
+                        if (name.EndsWith("_x64.exe", StringComparison.OrdinalIgnoreCase))
+                            return (asset.GetProperty("browser_download_url").GetString()!, MameVersion(tag));
+                    }
+                    throw new InstallException("MAME's latest release has no Windows download.");
+                }
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind));
         }
     }
+
+    /// <summary>"mame0289" → "0.289".</summary>
+    public static string MameVersion(string tag) =>
+        tag.StartsWith("mame0", StringComparison.OrdinalIgnoreCase) && tag.Length > 5 ? "0." + tag[5..] : tag;
 
     [GeneratedRegex(@"^\d{4}[a-z]?$")]
     private static partial Regex DolphinRelease();
@@ -99,7 +117,26 @@ public sealed partial class EmulatorInstaller(HttpClient http, string emulatorsF
 
         progress?.Report(new InstallProgress($"Unpacking {name}…", 0.95));
         var target = FolderFor(kind);
-        await Task.Run(() => Extract7z(archive, target), ct);
+        await Task.Run(() =>
+        {
+            if (archive.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                // A self-extracting archive: unpack the 7z inside it rather than running it.
+                var inner = UnwrapSelfExtractor(archive);
+                try
+                {
+                    Extract7z(inner, target);
+                }
+                finally
+                {
+                    File.Delete(inner);
+                }
+            }
+            else
+            {
+                Extract7z(archive, target);
+            }
+        }, ct);
         File.Delete(archive);
 
         // Portable mode keeps each emulator's settings, saves and states beside it.
@@ -178,6 +215,34 @@ public sealed partial class EmulatorInstaller(HttpClient http, string emulatorsF
             }
         }
         File.Move(tmp, path, overwrite: true);
+    }
+
+    private static readonly byte[] SevenZipSignature = [(byte)'7', (byte)'z', 0xBC, 0xAF, 0x27, 0x1C];
+
+    /// <summary>Copies the 7z archive out of a 7-Zip self-extracting exe into a .7z file beside it.</summary>
+    public static string UnwrapSelfExtractor(string exe)
+    {
+        var output = Path.ChangeExtension(exe, ".7z");
+        using var input = File.OpenRead(exe);
+        // The archive starts after the extractor stub, on a 512-byte boundary in mamedev's builds,
+        // but search every byte in the first 4 MB to be safe.
+        var head = new byte[Math.Min(input.Length, 4 * 1024 * 1024)];
+        input.ReadExactly(head);
+        var at = -1;
+        for (var i = 1; i + SevenZipSignature.Length <= head.Length; i++)
+        {
+            if (head.AsSpan(i, SevenZipSignature.Length).SequenceEqual(SevenZipSignature) && head[i + 6] == 0)
+            {
+                at = i;
+                break;
+            }
+        }
+        if (at < 0)
+            throw new InstallException($"{Path.GetFileName(exe)} isn't a 7-Zip self-extracting archive.");
+        input.Position = at;
+        using (var file = File.Create(output))
+            input.CopyTo(file);
+        return output;
     }
 
     /// <summary>Unpacks a 7z, dropping a single top-level folder (RetroArch-Win64\, Dolphin-x64\, …).</summary>

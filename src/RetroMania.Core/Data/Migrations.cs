@@ -172,5 +172,26 @@ internal static class Migrations
             AddedAt TEXT NOT NULL
         );
         """,
+
+        // 4: arcade clones in a merged set share their parent's zip, so a file can belong to more than one game (Phase 4)
+        """
+        CREATE TABLE GameFile_new (
+            Id INTEGER PRIMARY KEY,
+            GameId INTEGER NOT NULL REFERENCES Game(Id) ON DELETE CASCADE,
+            RootId INTEGER NOT NULL REFERENCES LibraryRoot(Id),
+            RelativePath TEXT NOT NULL,
+            Size INTEGER NOT NULL,
+            Crc32 TEXT,
+            DiscNumber INTEGER
+        );
+        INSERT INTO GameFile_new (Id, GameId, RootId, RelativePath, Size, Crc32, DiscNumber)
+            SELECT Id, GameId, RootId, RelativePath, Size, Crc32, DiscNumber FROM GameFile;
+        DROP TABLE GameFile;
+        ALTER TABLE GameFile_new RENAME TO GameFile;
+        CREATE INDEX IX_GameFile_Game ON GameFile (GameId);
+        CREATE INDEX IX_GameFile_Crc ON GameFile (Crc32);
+        CREATE INDEX IX_GameFile_Path ON GameFile (RootId, RelativePath);
+        CREATE INDEX IX_Game_Serial ON Game (PlatformId, Serial);
+        """,
     ];
 }

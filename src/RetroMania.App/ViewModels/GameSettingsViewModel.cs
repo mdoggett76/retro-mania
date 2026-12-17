@@ -66,7 +66,7 @@ public sealed partial class GameSettingsViewModel : ViewModelBase
         new("Scanlines only", ShaderChoice.Scanlines),
         new("LCD grid (handhelds)", ShaderChoice.Lcd),
         new("Sharp pixels, no shader", ShaderChoice.Off),
-        new("Keep RetroArch's own setting", ShaderChoice.Unchanged),
+        new("Keep the emulator's own setting", ShaderChoice.Unchanged),
     ];
 
     public IReadOnlyList<Choice<AspectChoice>> Aspects { get; } =
@@ -93,8 +93,11 @@ public sealed partial class GameSettingsViewModel : ViewModelBase
     ];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UsesRetroArch))]
+    [NotifyPropertyChangedFor(nameof(UsesRetroArch), nameof(UsesMame), nameof(HasPicture))]
     public partial Choice<EmulatorKind?> Emulator { get; set; }
+
+    [ObservableProperty]
+    public partial bool Bezel { get; set; } = true;
 
     [ObservableProperty]
     public partial Choice<string?> Core { get; set; }
@@ -121,6 +124,11 @@ public sealed partial class GameSettingsViewModel : ViewModelBase
     /// <summary>Display settings apply to RetroArch; Dolphin and PCSX2 keep their own.</summary>
     public bool UsesRetroArch => !IsPackage && (Emulator.Value ?? _platform.Emulator) == EmulatorKind.RetroArch;
 
+    public bool UsesMame => !IsPackage && (Emulator.Value ?? _platform.Emulator) == EmulatorKind.Mame;
+
+    /// <summary>Retro Mania sets the picture for RetroArch and MAME launches.</summary>
+    public bool HasPicture => UsesRetroArch || UsesMame;
+
     public string StandaloneHint => "Dolphin and PCSX2 use their own graphics settings, which you can change in the emulator.";
 
     public bool Saved { get; private set; }
@@ -132,6 +140,7 @@ public sealed partial class GameSettingsViewModel : ViewModelBase
         Aspect = Aspects.FirstOrDefault(a => a.Value == d.Aspect) ?? Aspects[0];
         Rotation = Rotations.FirstOrDefault(r => r.Value == d.Rotation) ?? Rotations[0];
         RunAhead = RunAheads.FirstOrDefault(r => r.Value == d.RunAhead) ?? RunAheads[0];
+        Bezel = d.Bezel;
     }
 
     private DisplaySettings Current() => new()
@@ -140,7 +149,8 @@ public sealed partial class GameSettingsViewModel : ViewModelBase
         IntegerScale = IntegerScale,
         Aspect = Aspect.Value,
         Rotation = Rotation.Value,
-        RunAhead = RunAhead.Value,
+        RunAhead = UsesMame ? 0 : RunAhead.Value,
+        Bezel = Bezel,
     };
 
     [RelayCommand]

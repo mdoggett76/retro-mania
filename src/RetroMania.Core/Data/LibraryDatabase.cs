@@ -220,7 +220,12 @@ public sealed class LibraryDatabase
                 continue;
             if (sb.Length > 0)
                 sb.Append(' ');
-            sb.Append('"').Append(clean).Append("\"*");
+            // "Pac-Man" is indexed as "pac" and "man": match those as well as "pacman".
+            var parts = word.Split([.. word.Where(c => !char.IsLetterOrDigit(c)).Distinct()], StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length > 1)
+                sb.Append("(\"").Append(clean).Append("\"* OR (").Append(string.Join(" AND ", parts.Select(p => $"\"{p}\"*"))).Append("))");
+            else
+                sb.Append('"').Append(clean).Append("\"*");
         }
         return sb.Length == 0 ? null : sb.ToString();
     }
@@ -298,6 +303,49 @@ public sealed class LibraryDatabase
         }
         tx.Commit();
         return added;
+    }
+
+    /// <summary>A platform's games by serial (for arcade games, the MAME set name).</summary>
+    public Dictionary<string, GameRecord> GetGamesBySerial(string platformId)
+    {
+        using var c = Open();
+        return c.Query<GameRecord>("SELECT Id, Serial, PlayCount, IsFavourite, Title FROM Game WHERE PlatformId = @platformId AND Serial IS NOT NULL", new { platformId })
+            .GroupBy(g => g.Serial!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+    }
+
+    /// <summary>Updates what MAME's list says about arcade games, keeping anything looked up online.</summary>
+    public void UpdateArcadeInfo(IReadOnlyCollection<GameRecord> games)
+    {
+        if (games.Count == 0)
+            return;
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        foreach (var g in games)
+        {
+            c.Execute(
+                """
+                UPDATE Game SET Tags = @Tags, DbName = @DbName, Region = @Region,
+                    Year = COALESCE(Year, @Year), Publisher = COALESCE(Publisher, @Publisher),
+                    Genre = COALESCE(Genre, @Genre), Players = COALESCE(Players, @Players)
+                WHERE Id = @Id
+                """, g, tx);
+        }
+        tx.Commit();
+    }
+
+    /// <summary>Removes games with their files, artwork records, play history and categories.</summary>
+    public int DeleteGames(IReadOnlyCollection<long> ids)
+    {
+        if (ids.Count == 0)
+            return 0;
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        var removed = 0;
+        foreach (var chunk in ids.Chunk(500))
+            removed += c.Execute("DELETE FROM Game WHERE Id IN @chunk", new { chunk }, tx);
+        tx.Commit();
+        return removed;
     }
 
     public void SetFavourite(long gameId, bool favourite)

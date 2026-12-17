@@ -8,6 +8,7 @@ using RetroMania.Core.Bios;
 using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
 using RetroMania.Core.Library;
+using RetroMania.Core.Mame;
 using RetroMania.Core.Metadata;
 using RetroMania.Core.Platforms;
 using RetroMania.Core.Security;
@@ -25,6 +26,7 @@ public sealed class AppServices
     private RetroArchAdapter? _retroArch;
     private DolphinAdapter? _dolphin;
     private Pcsx2Adapter? _pcsx2;
+    private MameAdapter? _mame;
     private MetadataSettings? _metadataSettings;
 
     public AppServices(AppPaths paths, UpdateService? updates)
@@ -35,7 +37,8 @@ public sealed class AppServices
         Roots = new RootResolver(Db);
         Http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
         Http.DefaultRequestHeaders.UserAgent.ParseAdd($"RetroMania/{AppVersion} (+https://github.com/mdoggett76/retro-mania)");
-        Launcher = new GameLauncher(Db, Roots, new EmulatorSet(() => RetroArch, () => Dolphin, () => Pcsx2));
+        Launcher = new GameLauncher(Db, Roots, new EmulatorSet(() => RetroArch, () => Dolphin, () => Pcsx2, () => Mame));
+        Arcade = new MameLibrary(Db, paths, Http);
         Installer = new EmulatorInstaller(Http, paths.Emulators, paths.Downloads);
         Bios = new BiosService(Db, paths, Http)
         {
@@ -122,6 +125,7 @@ public sealed class AppServices
     }
     public EmulatorInstaller Installer { get; }
     public BiosService Bios { get; }
+    public MameLibrary Arcade { get; }
     public string Ps2BiosFolder => Path.Combine(Paths.Bios, "ps2");
 
     public AppPaths Paths { get; }
@@ -185,6 +189,7 @@ public sealed class AppServices
         _retroArch = null;
         _dolphin = null;
         _pcsx2 = null;
+        _mame = null;
     }
 
     /// <summary>The folder set for a standalone emulator, or null to detect it.</summary>
@@ -242,6 +247,73 @@ public sealed class AppServices
                 Managed = EmulatorDetection.IsInside(folder, Paths.Emulators),
                 AutoSaveAndResume = AutoResume,
             });
+        }
+    }
+
+    public MameAdapter? Mame
+    {
+        get
+        {
+            if (_mame is not null)
+                return _mame;
+            var folder = ResolveFolder(EmulatorKind.Mame, MameAdapter.ExeName, MameAdapter.Detect);
+            if (folder is null)
+                return null;
+            return _mame = new MameAdapter(folder) { RomFolders = MameRomFolders, AutoSaveAndResume = AutoResume };
+        }
+    }
+
+    /// <summary>The newest MAME release, checked at most once a day. Null until known.</summary>
+    public string? LatestMame => Db.GetSetting("mame.latest");
+
+    public async System.Threading.Tasks.Task<string?> CheckLatestMameAsync(System.Threading.CancellationToken ct = default)
+    {
+        if (Db.GetSetting("mame.latestcheckedat") is { } at &&
+            DateTime.TryParse(at, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var when) &&
+            when > DateTime.UtcNow.AddDays(-1))
+            return LatestMame;
+        try
+        {
+            var (_, version) = await Installer.FindLatestAsync(EmulatorKind.Mame, ct);
+            Db.SetSetting("mame.latest", version);
+            Db.SetSetting("mame.latestcheckedat", DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or System.Threading.Tasks.TaskCanceledException or InstallException)
+        {
+        }
+        return LatestMame;
+    }
+
+    /// <summary>
+    /// A line for the status bar when MAME needs attention: a newer release, or a MAME updated since
+    /// the arcade sets were last checked.
+    /// </summary>
+    public string? MameNotice()
+    {
+        if (Mame is not { } mame || mame.Version is not { } version)
+            return null;
+        if (Arcade.ImportedVersion is { } imported && MameAdapter.VersionNumber(version) > MameAdapter.VersionNumber(imported))
+            return $"MAME is now {version}. Check your arcade sets again in Settings → Arcade.";
+        if (LatestMame is { } latest && MameAdapter.VersionNumber(latest) > MameAdapter.VersionNumber(version))
+            return $"MAME {latest} is out (you have {version}).";
+        return null;
+    }
+
+    /// <summary>Folders of MAME sets besides MAME's own roms folder. Found on first use, then remembered.</summary>
+    public IReadOnlyList<string> MameRomFolders
+    {
+        get
+        {
+            if (Db.GetSetting("mame.romfolders") is { } saved)
+                return saved.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var found = MameLibrary.DetectRomFolders(GetEmulatorFolder(EmulatorKind.Mame));
+            Db.SetSetting("mame.romfolders", string.Join('\n', found));
+            return found;
+        }
+        set
+        {
+            Db.SetSetting("mame.romfolders", string.Join('\n', value));
+            _mame = null;
         }
     }
 

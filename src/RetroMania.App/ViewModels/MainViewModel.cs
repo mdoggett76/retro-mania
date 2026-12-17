@@ -592,6 +592,13 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Called once the window is visible; failures are non-fatal.</summary>
     public async Task CheckForUpdatesAsync()
     {
+        if (_services is { } services)
+        {
+            // A newer MAME, or a MAME updated since the arcade sets were checked, gets one line in the status bar.
+            await Task.Run(() => services.CheckLatestMameAsync());
+            if (await Task.Run(services.MameNotice) is { } notice)
+                Dispatcher.UIThread.Post(() => StatusText = notice);
+        }
         if (_services?.Updates is not { IsInstalled: true } updates)
             return;
         try

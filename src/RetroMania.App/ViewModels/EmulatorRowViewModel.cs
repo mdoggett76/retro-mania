@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RetroMania.App.Services;
 using RetroMania.Core.Emulators;
+using RetroMania.Core.Mame;
 using RetroMania.Core.Platforms;
 
 namespace RetroMania.App.ViewModels;
@@ -28,6 +29,8 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
             .Select(p => p.Name));
         if (kind == EmulatorKind.RetroArch)
             Platforms = "Most consoles, handhelds and computers, and the fallback for GameCube, Wii and PS2";
+        if (kind == EmulatorKind.Mame)
+            Platforms = "Arcade games";
         Refresh();
     }
 
@@ -74,6 +77,7 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
             EmulatorKind.RetroArch => _services.RetroArch?.InstallFolder,
             EmulatorKind.Dolphin => _services.Dolphin?.InstallFolder,
             EmulatorKind.Pcsx2 => _services.Pcsx2?.InstallFolder,
+            EmulatorKind.Mame => _services.Mame?.InstallFolder,
             _ => null,
         };
         IsInstalled = folder is not null;
@@ -92,8 +96,23 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
             {
                 EmulatorKind.RetroArch => CoreSummary(),
                 EmulatorKind.Pcsx2 when _services.Pcsx2 is { Managed: true } => "Installed by Retro Mania. Its BIOS and save states live in your library data folder.",
+                EmulatorKind.Mame => MameSummary(folder),
                 _ => EmulatorDetection.IsInside(folder, _services.Paths.Emulators) ? "Installed by Retro Mania." : "Found on this PC. Retro Mania only launches it and never changes its settings.",
             };
+    }
+
+    private string MameSummary(string folder)
+    {
+        var version = _services.Mame?.Version;
+        var own = EmulatorDetection.IsInside(folder, _services.Paths.Emulators)
+            ? "Installed by Retro Mania."
+            : "Found on this PC. Retro Mania only launches it and never changes its settings.";
+        var text = version is null ? own : $"MAME {version}. {own}";
+        if (_services.LatestMame is { } latest && MameAdapter.VersionNumber(latest) > MameAdapter.VersionNumber(version))
+            text += IsManaged
+                ? $" MAME {latest} is out: press Update, then check your arcade sets again."
+                : $" MAME {latest} is out. Update it from mamedev.org, then check your arcade sets again in the Arcade tab.";
+        return text;
     }
 
     private string CoreSummary()
@@ -116,6 +135,7 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
         {
             EmulatorKind.RetroArch => "retroarch.exe",
             EmulatorKind.Dolphin => DolphinAdapter.ExeName,
+            EmulatorKind.Mame => MameAdapter.ExeName,
             _ => Pcsx2Adapter.ExeName,
         };
         if (!File.Exists(Path.Combine(path, exe)))
@@ -134,6 +154,7 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
         {
             EmulatorKind.RetroArch => RetroArchAdapter.Detect(),
             EmulatorKind.Dolphin => DolphinAdapter.Detect(),
+            EmulatorKind.Mame => MameAdapter.Detect(),
             _ => Pcsx2Adapter.Detect(),
         };
         if (found is null)

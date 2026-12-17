@@ -8,7 +8,8 @@ public static class PlatformCatalog
     public static IReadOnlyList<PlatformInfo> All { get; } =
     [
         new() { Id = "arcade", Name = "Arcade", Maker = "Various", Year = 1978, Accent = "#FF3EA5",
-            Emulator = EmulatorKind.Mame, ImportSupported = false, FolderAliases = ["mame", "arcade", "fbneo"] },
+            Emulator = EmulatorKind.Mame, ImportSupported = false, FolderAliases = ["mame", "arcade", "fbneo"],
+            LibretroSystem = "MAME" },
 
         new() { Id = "nes", Name = "NES", Maker = "Nintendo", Year = 1983, Accent = "#E84A4A",
             LibretroSystem = "Nintendo - Nintendo Entertainment System",

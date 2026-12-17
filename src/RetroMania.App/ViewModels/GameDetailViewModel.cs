@@ -105,6 +105,7 @@ public sealed partial class GameDetailViewModel : ViewModelBase
                     "None yet. While playing, press F2 to save and F4 to load. Saves show here with a screenshot.",
                 "Dolphin" => "None yet. While playing, press Shift+F1 to save to slot 1 and F1 to load it. Saves show here.",
                 "PCSX2" => "None yet. While playing, press F1 to save and F3 to load. Saves show here.",
+                "MAME" => "None yet. While playing, press Shift+F7 then a number to save, and F7 then the number to load. Saves show here.",
                 _ => $"{emulator} keeps its own save states inside the game's package.",
             };
         Location = location ?? "Drive not connected";

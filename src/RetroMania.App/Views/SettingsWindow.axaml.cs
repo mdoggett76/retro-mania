@@ -21,6 +21,7 @@ public partial class SettingsWindow : Window
         vm.PickFolder = PickFolderAsync;
         foreach (var row in vm.Emulators)
             row.PickFolder = PickFolderAsync;
+        vm.Arcade.PickFolder = PickFolderAsync;
     }
 
     private async System.Threading.Tasks.Task<string?> PickFolderAsync(string title)

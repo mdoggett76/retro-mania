@@ -33,6 +33,8 @@ public partial class MainWindow : Window
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        if (Services is not null)
+            Services.Launcher.CurrentScreen = () => MonitorNames.For(this);
         if (Vm is not { } vm)
             return;
         vm.ImportRequested += async (_, _) =>

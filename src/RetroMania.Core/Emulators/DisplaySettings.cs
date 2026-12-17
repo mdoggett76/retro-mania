@@ -40,6 +40,9 @@ public sealed record DisplaySettings
     /// <summary>Frames of run-ahead to hide input lag, 0 to switch it off.</summary>
     public int RunAhead { get; init; }
 
+    /// <summary>MAME: show the cabinet's bezel and backdrop artwork when the game has some.</summary>
+    public bool Bezel { get; init; } = true;
+
     private static readonly JsonSerializerOptions Json = new()
     {
         Converters = { new JsonStringEnumConverter() },
@@ -89,6 +92,51 @@ public sealed record DisplaySettings
 
     /// <summary>The settings a game launches with: its own, or the platform's recommended preset.</summary>
     public static DisplaySettings For(string platformId, string? gameJson) => FromJson(gameJson) ?? Recommended(platformId);
+
+    /// <summary>
+    /// MAME command-line options for this look, for this launch only. Shaders use MAME's own BGFX
+    /// chains, so the video output switches to BGFX whenever a shader is chosen.
+    /// </summary>
+    public IEnumerable<string> MameArgs()
+    {
+        var chain = Shader switch
+        {
+            ShaderChoice.Crt => "crt-geom-deluxe",
+            ShaderChoice.CrtLight => "crt-geom",
+            ShaderChoice.Scanlines => "hlsl",
+            ShaderChoice.Lcd => "lcd-grid",
+            ShaderChoice.Off => "unfiltered",
+            _ => null,
+        };
+        if (chain is not null)
+        {
+            yield return "-video";
+            yield return "bgfx";
+            yield return "-bgfx_screen_chains";
+            yield return chain;
+        }
+        yield return IntegerScale ? "-nounevenstretch" : "-unevenstretch";
+        yield return Aspect == AspectChoice.Fill ? "-nokeepaspect" : "-keepaspect";
+        switch (Rotation & 3)
+        {
+            case 1:
+                yield return "-ror";
+                break;
+            case 2:
+                yield return "-flipx";
+                yield return "-flipy";
+                break;
+            case 3:
+                yield return "-rol";
+                break;
+        }
+        if (!Bezel)
+        {
+            // Every machine has built-in "Screen 0 ..." views; picking one hides the artwork.
+            yield return "-view";
+            yield return "Screen";
+        }
+    }
 
     /// <summary>Shader preset path relative to RetroArch's shaders folder, for slang (Vulkan, D3D) or GLSL (OpenGL).</summary>
     public static string? ShaderPreset(ShaderChoice shader, bool glsl) => shader switch

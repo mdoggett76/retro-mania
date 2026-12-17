@@ -197,7 +197,10 @@ public sealed class MetadataService : IDisposable
         if (game.DbName is null && first?.Crc32 is { } crcText && LookUpRdb(platform, crcText) is { } entry)
             game.DbName = entry.Name;
 
-        var request = new LookupRequest(game, platform, first is null ? null : Path.GetFileName(first.RelativePath), first?.Size, first?.Crc32);
+        // Arcade games are known by their MAME set name (a clone in a merged set lives in its parent's zip).
+        var fileName = platform.Id == "arcade" && game.Serial is { } set ? set + ".zip"
+            : first is null ? null : Path.GetFileName(first.RelativePath);
+        var request = new LookupRequest(game, platform, fileName, platform.Id == "arcade" ? null : first?.Size, first?.Crc32);
         var have = _db.GetMedia(game.Id).Select(m => m.Type).ToHashSet(StringComparer.Ordinal);
         var candidates = new Dictionary<string, MediaCandidate>(StringComparer.Ordinal);
 

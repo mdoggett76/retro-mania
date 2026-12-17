@@ -21,7 +21,7 @@ Phase 2 (metadata, artwork and search):
 - Descriptions, genres, series and ratings from ScreenScraper and IGDB using each user's own account details, entered in Settings and stored encrypted with Windows DPAPI.
 - Automatic categories (genre, series, decade, player count), filters above the grid, and your own tags on any game.
 
-Phase 3 (emulators, BIOS, display and controllers) complete:
+Phase 3 (emulators, BIOS, display and controllers):
 
 - Standalone Dolphin for GameCube and Wii and PCSX2 for PS2, with save states, falling back to RetroArch cores. Settings → Emulators finds installed copies or installs RetroArch, Dolphin and PCSX2 from their official download sites.
 - A BIOS checklist built from libretro-database's System.dat. Point it at a folder and files are matched by MD5, whatever they're called, then copied where each emulator looks. BIOS files are never downloaded.
@@ -30,7 +30,14 @@ Phase 3 (emulators, BIOS, display and controllers) complete:
 
 The app's own API credentials (IGDB, ScreenScraper developer) are compiled in at release time from GitHub Actions secrets (`RETROMANIA_IGDB_CLIENT_ID`, `RETROMANIA_IGDB_CLIENT_SECRET`, `RETROMANIA_SS_DEVID`, `RETROMANIA_SS_DEVPASSWORD`); see `build/AppCredentials.targets`. Local builds without them skip those sources.
 
-Next: Phase 4, MAME and CHDs.
+Phase 4 (MAME and CHDs) complete:
+
+- Arcade games run in standalone MAME on the monitor Retro Mania is on, with a CRT shader (MAME's BGFX chains), cabinet artwork, rotation and save states, all set per launch so `mame.ini` is never changed. Settings → Emulators can also install MAME from mamedev's GitHub releases.
+- Settings → Arcade finds folders of MAME sets, reads MAME's own machine list (`mame -listxml`) and catver.ini (from AntoPISA/MAME_SupportFiles), checks every set by CRC across parent, BIOS and device sets (merged, split and non-merged all work) and CHDs by folder, then adds the arcade games to the library.
+- Filters hide what isn't an arcade game (consoles, computers, devices), fruit machines, mechanical games, mahjong, adult games, games that don't work and incomplete sets, and show one version of each game, preferring a working World or US release.
+- When MAME is updated, or a newer MAME is out, the status bar and Settings say so, and checking the sets again refreshes the library. Retro Mania never downloads ROM sets or CHDs.
+
+Next: Phase 5, polish and a full-screen controller mode.
 
 ## Build and run
 
@@ -61,6 +68,7 @@ Installed copies check for updates in the background after the window opens.
   - `Library/`: data folder, library roots tracked by volume serial
   - `Emulators/`: RetroArch, Dolphin, PCSX2 and Amiga/C64 Forever launchers, display presets, emulator installer
   - `Bios/`: BIOS checklist and import by checksum
+  - `Mame/`: MAME launcher, machine list and catver.ini reader, set checker, arcade import
   - `Metadata/`: background scraper, libretro-thumbnails, ScreenScraper and IGDB clients, WebP image store
 - `tests/RetroMania.Tests`: xUnit tests
 - `.github/workflows`: CI on every push, Velopack release on version tags
