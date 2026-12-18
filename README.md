@@ -162,6 +162,11 @@ Version 1.19:
 - Optionally, duplicates are removed automatically after every import.
 - GoodTools names are read properly: "DuckTales (U) [Hack (2009)]" is DuckTales from the USA, not "DuckTales]" from "U". Games already in the library are fixed once when Retro Mania starts.
 
+Version 1.19.1:
+
+- Intelligent Game Lists with Claude: fixed "property 'maxItems' is not supported", which stopped every Claude list.
+- The AI is told which machines "8-bit", "16-bit" and "32-bit" mean.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

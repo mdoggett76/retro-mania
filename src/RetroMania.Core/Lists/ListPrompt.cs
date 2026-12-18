@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using JsonN = System.Text.Json.Nodes;
 
 namespace RetroMania.Core.Lists;
 
@@ -59,6 +60,32 @@ public static class ListPrompt
 
     public static JsonElement SchemaElement { get; } = JsonDocument.Parse(Schema).RootElement.Clone();
 
+    /// <summary>
+    /// The schema as Claude's structured output accepts it: without array length limits ("maxItems"),
+    /// which Claude refuses. Ollama keeps them, as they stop small models running on.
+    /// </summary>
+    public static Dictionary<string, JsonElement> ClaudeSchema()
+    {
+        var node = JsonN.JsonNode.Parse(Schema)!;
+        void Strip(JsonN.JsonNode? n)
+        {
+            if (n is JsonN.JsonObject o)
+            {
+                o.Remove("maxItems");
+                foreach (var child in o.Select(p => p.Value).ToList())
+                    Strip(child);
+            }
+            else if (n is JsonN.JsonArray a)
+            {
+                foreach (var child in a)
+                    Strip(child);
+            }
+        }
+        Strip(node);
+        using var doc = JsonDocument.Parse(node.ToJsonString());
+        return doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone());
+    }
+
     public static string System(ListContext context)
     {
         var sb = new StringBuilder();
@@ -87,6 +114,9 @@ public static class ListPrompt
             - favourites_only and played: leave false and "any" unless the request plainly mentions favourites or what
               the user has or hasn't played.
             - "90s" means year_from 1990 and year_to 1999. "two player" means min_players 2.
+            - Console generations are machines, not years: "8-bit" means nes, mastersystem, gb, gbc, gamegear, atari7800,
+              c64, zxspectrum, msx, amstradcpc; "16-bit" means snes, megadrive, pce, segacd, neogeo, amiga, atarist;
+              "32-bit" or "64-bit" means psx, saturn, n64, 32x, jaguar, 3do. Put them in platforms and set no years.
             - name: a short title for the list, 2 to 5 words. summary: one sentence saying what the list holds.
             Prefer genre groups when a genre from the list below fits; use "text" when the idea is about content, setting or story.
             """);

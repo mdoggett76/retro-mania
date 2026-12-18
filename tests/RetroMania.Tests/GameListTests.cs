@@ -96,6 +96,15 @@ public class GameListTests
     }
 
     [Fact]
+    public void Claude_gets_a_schema_without_array_limits()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(ListPrompt.ClaudeSchema());
+        Assert.DoesNotContain("maxItems", json);
+        Assert.Contains("\"groups\"", json);
+        Assert.Contains("maxItems", ListPrompt.Schema);
+    }
+
+    [Fact]
     public void Answers_from_the_ai_are_read_and_tidied()
     {
         var rules = ListPrompt.Parse("""

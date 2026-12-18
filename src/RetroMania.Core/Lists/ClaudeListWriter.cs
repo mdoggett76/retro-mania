@@ -16,9 +16,7 @@ public sealed class ClaudeListWriter(string? apiKey, string model = "claude-opus
     public async Task<GameListRules> WriteAsync(string prompt, ListContext context, CancellationToken ct)
     {
         var client = string.IsNullOrWhiteSpace(apiKey) ? new AnthropicClient() : new AnthropicClient { ApiKey = apiKey };
-        var schema = new Dictionary<string, JsonElement>();
-        foreach (var p in ListPrompt.SchemaElement.EnumerateObject())
-            schema[p.Name] = p.Value.Clone();
+        var schema = ListPrompt.ClaudeSchema();
         Message response;
         try
         {
