@@ -306,12 +306,24 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     private async Task<PlayResult> PlayStoreGameAsync(GameRecord game, IProgress<string>? status, CancellationToken ct)
     {
         var launch = Stores?.Launch(game) ?? throw new LaunchException($"{game.Title} can't be started: its store isn't known on this PC.");
+        if (game.PlatformId == Remakes.RemakeLibrary.PlatformId && !launch.Installed)
+            throw new LaunchException($"{game.Title} is no longer installed. Install it again from Retro Remakes.");
         var start = new ProcessStartInfo(launch.Target) { UseShellExecute = true };
         if (launch.Arguments is not null)
             start.Arguments = launch.Arguments;
+        // A game started by its own program (a remake) expects to run from its own folder, and is watched directly.
+        var ownProgram = File.Exists(launch.Target);
+        if (ownProgram)
+            start.WorkingDirectory = Path.GetDirectoryName(launch.Target)!;
+        Process? own;
         try
         {
-            Process.Start(start)?.Dispose();
+            own = Process.Start(start);
+            if (!ownProgram)
+            {
+                own?.Dispose();
+                own = null;
+            }
         }
         catch (System.ComponentModel.Win32Exception)
         {
@@ -323,6 +335,8 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         status?.Report($"Starting {game.Title} in {launch.StoreName}…");
         // The store may update the game or ask something first, so give the game a while to appear.
         var running = new List<Process>();
+        if (own is not null)
+            running.Add(own);
         for (var i = 0; i < 180 && running.Count == 0 && !ct.IsCancellationRequested; i++)
         {
             await Task.Delay(1000, CancellationToken.None);
@@ -358,7 +372,9 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         if (clock.Elapsed > TimeSpan.FromSeconds(5))
             db.RecordPlay(game.Id, started, (int)clock.Elapsed.TotalSeconds, launch.StoreName);
         return new PlayResult(clock.Elapsed, launch.StoreName,
-            clock.Elapsed > TimeSpan.FromSeconds(5) ? null : $"{game.Title} closed straight away. Try starting it from {launch.StoreName} to see why.");
+            clock.Elapsed > TimeSpan.FromSeconds(5) ? null
+                : ownProgram ? $"{game.Title} closed straight away. It may need files from the original game: see its project page."
+                : $"{game.Title} closed straight away. Try starting it from {launch.StoreName} to see why.");
     }
 
     /// <summary>

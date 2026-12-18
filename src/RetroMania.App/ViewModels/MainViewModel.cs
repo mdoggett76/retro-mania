@@ -68,7 +68,10 @@ public partial class MainViewModel : ViewModelBase
             new("Favourites", LibrarySection.Favourites),
             new("Recently played", LibrarySection.RecentlyPlayed),
             new("Intelligent Game Lists", LibrarySection.GameLists),
+            new("Retro Remakes", LibrarySection.Remakes),
         ];
+        if (services is not null)
+            Remakes = new RemakesViewModel(services, LibraryChangedAsync);
         SortOptions =
         [
             new("A–Z", GameSort.Name),
@@ -110,6 +113,11 @@ public partial class MainViewModel : ViewModelBase
     public bool HasSelectedGameList => SelectedGameList is not null;
 
     public bool IsListsPage => SelectedSection?.Section == LibrarySection.GameLists;
+
+    /// <summary>Retro Remakes: the catalogue to search and install from, shown above the remakes installed.</summary>
+    public RemakesViewModel? Remakes { get; }
+
+    public bool IsRemakesPage => SelectedSection?.Section == LibrarySection.Remakes;
 
     public bool HasGameLists => GameLists.Count > 0;
 
@@ -751,8 +759,11 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedSectionChanged(SectionItem? value)
     {
         OnPropertyChanged(nameof(IsListsPage));
+        OnPropertyChanged(nameof(IsRemakesPage));
         if (value is null)
             return;
+        if (value.Section == LibrarySection.Remakes)
+            _ = Remakes?.OpenAsync();
         if (value.Section == LibrarySection.GameLists && GameLists.Count == 0)
             LoadGameLists();
         var hadPlatform = ActivePlatform is not null;
@@ -951,7 +962,8 @@ public partial class MainViewModel : ViewModelBase
         Platforms.Clear();
         Stores.Clear();
         foreach (var p in PlatformCatalog.All)
-            if (byId.TryGetValue(p.Id, out var n) && n > 0 && (!p.IsStore || _services!.StoreEnabled(p.Id)))
+            if (byId.TryGetValue(p.Id, out var n) && n > 0 && p.Id != RetroMania.Core.Remakes.RemakeLibrary.PlatformId
+                && (!p.IsStore || _services!.StoreEnabled(p.Id)))
                 (p.IsStore ? Stores : Platforms).Add(new PlatformNavItem(p, n) { Icon = icons.GetValueOrDefault(p.Id) });
         HasStores = Stores.Count > 0;
         _ = LoadPlatformIconsAsync();

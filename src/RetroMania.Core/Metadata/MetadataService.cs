@@ -308,6 +308,11 @@ public sealed class MetadataService : IDisposable
                 if (settings.MediaTypes.Contains(m.Type))
                     candidates.TryAdd(m.Type, m);
 
+        // A remake IGDB has no picture for: the screenshot its catalogue entry gives stands in as its cover.
+        if (platform.Id == Remakes.RemakeLibrary.PlatformId && settings.MediaTypes.Contains(MediaType.BoxFront)
+            && RemakeImage?.Invoke(game) is { } screenshot)
+            candidates.TryAdd(MediaType.BoxFront, new MediaCandidate(MediaType.BoxFront, screenshot, "Open Source Game Clones"));
+
         var media = new List<MediaRecord>();
         foreach (var candidate in candidates.Values)
         {
@@ -339,6 +344,9 @@ public sealed class MetadataService : IDisposable
         _db.SaveMetadata(game, media);
         GameUpdated?.Invoke(game.Id);
     }
+
+    /// <summary>A screenshot's address for a remake, from the remakes catalogue when it has one.</summary>
+    public Func<GameRecord, string?>? RemakeImage { get; set; }
 
     /// <summary>Steam, for its own pictures of each game, which it keeps on this PC.</summary>
     public Stores.SteamStore? Steam { get; set; }

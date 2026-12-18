@@ -15,6 +15,7 @@ using RetroMania.Core.Lists;
 using RetroMania.Core.Mame;
 using RetroMania.Core.Metadata;
 using RetroMania.Core.Platforms;
+using RetroMania.Core.Remakes;
 using RetroMania.Core.Security;
 using RetroMania.Core.Stores;
 
@@ -72,11 +73,15 @@ public sealed class AppServices
         Launcher.MissingBios = platformId => Bios.MissingBlocking(platformId).Select(m => m.Group.Label).ToList();
         Images = new ImageCache(paths.DataFolder);
         Metadata = new MetadataService(Db, paths, () => MetadataSettings, () => RetroArch?.RdbFolder);
-        Stores = new StoreLibrary(Db, StoreLibrary.Default());
+        var remakesFolder = Path.Combine(paths.DataFolder, "Remakes");
+        Remakes = new RemakeLibrary(Db, Http, remakesFolder, paths.Downloads);
+        RemakeCatalog = new RemakeCatalog(Http, remakesFolder);
+        Stores = new StoreLibrary(Db, [.. StoreLibrary.Default(), Remakes]);
         RetroAchievements = new RaClient(Http, Path.Combine(paths.DataFolder, "retroachievements"));
         RaMatcher = new RaMatcher(Db, RetroAchievements);
         Launcher.Stores = Stores;
         Metadata.Steam = Stores.Steam;
+        Metadata.RemakeImage = game => game.Serial is { } id ? RemakeCatalog.ImageFor(id) : null;
         ForgetUserApiKeys();
         RequeueWhenSourcesChange();
     }
@@ -331,6 +336,12 @@ public sealed class AppServices
     }
 
     /// <summary>Whether a store's games are shown and kept up to date. Every store is on until switched off.</summary>
+    /// <summary>Free remakes of old games: the ones installed, and how to install more.</summary>
+    public RemakeLibrary Remakes { get; }
+
+    /// <summary>The list of remakes that can be found and installed.</summary>
+    public RemakeCatalog RemakeCatalog { get; }
+
     public bool StoreEnabled(string storeId) => Db.GetSetting($"stores.{storeId}.enabled") != "0";
 
     public void SetStoreEnabled(string storeId, bool enabled) => Db.SetSetting($"stores.{storeId}.enabled", enabled ? "1" : "0");

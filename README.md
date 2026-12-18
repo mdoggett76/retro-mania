@@ -167,6 +167,14 @@ Version 1.19.1:
 - Intelligent Game Lists with Claude: fixed "property 'maxItems' is not supported", which stopped every Claude list.
 - The AI is told which machines "8-bit", "16-bit" and "32-bit" mean.
 
+Version 1.20:
+
+- Retro Remakes, a new section under Intelligent Game Lists: search about 1,100 free remakes and clones of old games that run on Windows, by their own name or the game they remake ("Transport Tycoon" finds OpenTTD). The list comes from Open Source Game Clones (osgameclones.com, CC BY 4.0) and is fetched again each week.
+- Install: where a remake has a Windows download as a zip or 7z, Retro Mania says where it comes from, downloads it, checks it against its published fingerprint when there is one, and unpacks it into the library's Remakes folder. Install recipes come from the Scoop games collection, and otherwise from the project's own GitHub releases. Installers and scripts are never run.
+- Installed remakes are games like any other: they play, time their play, take favourites and tags, get artwork, and appear in searches and Intelligent Game Lists. Uninstall removes them again.
+- For remakes with no ready download, Project page opens the project's site, and "Add a remake I downloaded" takes a zip, a 7z or the game's own program.
+- Remakes that need files from the original game say so.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

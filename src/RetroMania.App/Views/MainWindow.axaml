@@ -169,6 +169,89 @@
                     <TextBlock FontSize="12" Foreground="{StaticResource TextLabelBrush}"
                                Text="{Binding MachineToggleText}" />
                 </Button>
+                <!-- Retro Remakes: find and install free remakes; the ones installed show as games below -->
+                <Border DockPanel.Dock="Top" IsVisible="{Binding IsRemakesPage}"
+                        Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
+                        BorderThickness="1" CornerRadius="18" Padding="20" Margin="0,0,0,20">
+                    <StackPanel Spacing="12" DataContext="{Binding Remakes}">
+                        <TextBlock Text="FIND A FREE REMAKE" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                                   Foreground="{StaticResource TextLabelBrush}" />
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
+                                <Button Classes="outline" Content="Add a remake I downloaded…" Click="AddRemake_Click" />
+                            </StackPanel>
+                            <TextBox Text="{Binding SearchText}" VerticalContentAlignment="Center" MinHeight="46"
+                                     PlaceholderText="Search by the remake or the original game, for example Transport Tycoon"
+                                     AutomationProperties.Name="Search remakes" />
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding Busy}">
+                            <ProgressBar IsIndeterminate="True" Width="80" Height="4" MinHeight="4" VerticalAlignment="Center"
+                                         Foreground="{StaticResource MagentaBrush}" />
+                            <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding Status}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding ShowStatus}"
+                                   Foreground="{StaticResource MagentaSoftBrush}" AutomationProperties.Name="Remakes status" />
+
+                        <ScrollViewer MaxHeight="215" IsVisible="{Binding HasResults}" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Results}" AutomationProperties.Name="Remakes found">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:RemakeRowViewModel">
+                                        <Border BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="0,0,0,1" Padding="0,10,12,10">
+                                            <DockPanel>
+                                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="14,0,0,0">
+                                                    <TextBlock Text="Installed" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding IsInstalled}"
+                                                               Foreground="{StaticResource CyanBrush}" />
+                                                    <Button Classes="primary" Content="Install" Command="{Binding InstallCommand}" IsVisible="{Binding ShowInstall}"
+                                                            AutomationProperties.Name="{Binding Name, StringFormat='Install {0}'}" />
+                                                    <Button Classes="primary" Content="Download and install" Command="{Binding ConfirmCommand}" IsVisible="{Binding Confirming}"
+                                                            AutomationProperties.Name="{Binding Name, StringFormat='Download and install {0}'}" />
+                                                    <Button Classes="outline" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding Confirming}" />
+                                                    <Button Classes="outline" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding Working}" />
+                                                    <Button Classes="outline" Content="Uninstall" Command="{Binding UninstallCommand}" IsVisible="{Binding IsInstalled}"
+                                                            AutomationProperties.Name="{Binding Name, StringFormat='Uninstall {0}'}" />
+                                                    <Button Classes="outline" Content="Project page" Command="{Binding OpenPageCommand}" IsVisible="{Binding HasPage}"
+                                                            AutomationProperties.Name="{Binding Name, StringFormat='Project page for {0}'}" />
+                                                </StackPanel>
+                                                <StackPanel Spacing="3">
+                                                    <StackPanel Orientation="Horizontal" Spacing="10">
+                                                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{Binding Original}" FontSize="12" VerticalAlignment="Center"
+                                                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                                                    </StackPanel>
+                                                    <TextBlock Text="{Binding Info}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasInfo}"
+                                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                                    <TextBlock Text="Needs files from the original game to play" FontSize="12" IsVisible="{Binding NeedsOriginal}"
+                                                               Foreground="{StaticResource MagentaSoftBrush}" />
+                                                    <TextBlock Text="{Binding Notes}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasNotes}"
+                                                               Foreground="{StaticResource TextMutedBrush}" />
+                                                    <TextBlock Text="{Binding Facts}" FontSize="11" IsVisible="{Binding HasFacts}"
+                                                               Foreground="{StaticResource TextMutedBrush}" />
+                                                    <ProgressBar Value="{Binding Progress}" Maximum="100" Height="4" MinHeight="4" HorizontalAlignment="Left" Width="260"
+                                                                 IsIndeterminate="{Binding !ProgressKnown}" IsVisible="{Binding Working}"
+                                                                 Foreground="{StaticResource MagentaBrush}" />
+                                                    <TextBlock Text="{Binding Status}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasStatus}"
+                                                               Foreground="{StaticResource CyanBrush}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="link" Padding="0" FontSize="12" Content="Fetch the list again"
+                                    Foreground="{StaticResource CyanBrush}" Command="{Binding RefreshCommand}" />
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding CatalogueNote}" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="· List from" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                                <Button Classes="link" Padding="0" FontSize="11" Content="Open Source Game Clones" Foreground="{StaticResource CyanBrush}"
+                                        Command="{Binding OpenCatalogueSiteCommand}" />
+                                <TextBlock Text="(CC BY 4.0) and the Scoop games collection" FontSize="11" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
                 <!-- Intelligent game lists: describe a list, then switch between the ones made -->
                 <Border DockPanel.Dock="Top" IsVisible="{Binding IsListsPage}"
                         Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}"

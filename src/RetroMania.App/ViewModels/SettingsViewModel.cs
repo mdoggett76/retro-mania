@@ -690,7 +690,7 @@ public partial class SettingsViewModel : ViewModelBase
     {
         var counts = _services.Db.GetPlatformCounts().ToDictionary(c => c.PlatformId, c => c.Games);
         StoreList.Clear();
-        foreach (var store in _services.Stores.Stores)
+        foreach (var store in _services.Stores.Apps)
         {
             StoreList.Add(new StoreRowViewModel(_services, store, counts.GetValueOrDefault(store.Id)));
         }

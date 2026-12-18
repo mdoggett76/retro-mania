@@ -109,6 +109,8 @@ public sealed partial class GameDetailViewModel : ViewModelBase
                 "Dolphin" => "None yet. While playing, press Shift+F1 to save to slot 1 and F1 to load it. Saves show here.",
                 "PCSX2" => "None yet. While playing, press F1 to save and F3 to load. Saves show here.",
                 "MAME" => "None yet. While playing, press Shift+F7 then a number to save, and F7 then the number to load. Saves show here.",
+                _ when tile.Platform is { Id: RetroMania.Core.Remakes.RemakeLibrary.PlatformId } =>
+                    "This game keeps its own saves, in its folder or your Windows profile.",
                 _ when tile.Platform is { IsStore: true } =>
                     $"This game saves in its own way, and {tile.Platform.Name} keeps cloud saves where the game supports them.",
                 _ => $"{emulator} keeps its own save states inside the game's package.",

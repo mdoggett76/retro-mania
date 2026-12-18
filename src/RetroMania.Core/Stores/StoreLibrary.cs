@@ -20,6 +20,9 @@ public sealed class StoreLibrary(LibraryDatabase db, IReadOnlyList<IGameStore> s
 
     public SteamStore? Steam => stores.OfType<SteamStore>().FirstOrDefault();
 
+    /// <summary>The stores with an app of their own, which Settings lists. Retro Remakes has its own section instead.</summary>
+    public IReadOnlyList<IGameStore> Apps => stores.Where(s => s.Id != Remakes.RemakeLibrary.PlatformId).ToList();
+
     public IGameStore? Find(string platformId) => stores.FirstOrDefault(s => s.Id == platformId);
 
     /// <summary>The stores on this PC, as they are by default.</summary>

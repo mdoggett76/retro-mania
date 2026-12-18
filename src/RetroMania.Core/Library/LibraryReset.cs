@@ -32,6 +32,7 @@ public static class LibraryReset
         ("states", "Save states"),
         ("emulators", "Emulators Retro Mania installed, with their own saves"),
         ("Collections", "Game collections such as C64 Dreams, with their own saves"),
+        ("Remakes", "Retro remakes you installed, with their own saves"),
     ];
 
     /// <summary>Records a reset for the next start, with the game folders the library used.</summary>
