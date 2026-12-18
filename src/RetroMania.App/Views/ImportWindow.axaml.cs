@@ -35,6 +35,18 @@ public partial class ImportWindow : Window
             await vm.ImportCollectionAsync(path);
     }
 
+    private async void ImportExoDos_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ImportViewModel vm)
+            return;
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Choose the folder you downloaded eXoDOS to (the one with Content and eXo in it)",
+        });
+        if (folders.Select(f => f.TryGetLocalPath()).OfType<string>().FirstOrDefault() is { } path)
+            await vm.ImportExoDosAsync(path);
+    }
+
     private async void AddFolder_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not ImportViewModel vm)

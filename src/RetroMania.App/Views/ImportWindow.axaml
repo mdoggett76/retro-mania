@@ -34,12 +34,20 @@
             <StackPanel Spacing="16" Margin="0,0,12,0">
                 <Border Classes="card">
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Classes="outline" Content="Import C64 Dreams…" VerticalAlignment="Center"
-                                Margin="16,0,0,0" Click="ImportCollection_Click" />
+                        <StackPanel DockPanel.Dock="Right" Spacing="8" Margin="16,0,0,0" VerticalAlignment="Center">
+                            <Button Classes="outline" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                    Content="Import C64 Dreams…" Click="ImportCollection_Click" />
+                            <Button Classes="outline" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                                    Content="Import eXoDOS…" Click="ImportExoDos_Click" />
+                        </StackPanel>
                         <StackPanel Spacing="6">
                             <TextBlock Classes="label" Text="GAME COLLECTIONS" />
                             <TextBlock Classes="hint" TextWrapping="Wrap"
-                                       Text="Already downloaded C64 Dreams? Choose its folder (the .7z files are fine). Retro Mania unpacks it into your library with its info, artwork and per-game settings, so the download can be deleted afterwards." />
+                                       Text="Already downloaded C64 Dreams or eXoDOS? Choose its folder (C64 Dreams' .7z files are fine). Retro Mania sets it up in your library with its info, artwork and per-game settings. With eXoDOS Lite, each game is downloaded the first time you play it." />
+                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
+                                <TextBlock Classes="hint" Text="eXoDOS game files:" VerticalAlignment="Center" />
+                                <ComboBox ItemsSource="{Binding ExoDosChoices}" SelectedIndex="{Binding ExoDosChoice}" MinWidth="280" />
+                            </StackPanel>
                         </StackPanel>
                     </DockPanel>
                 </Border>

@@ -711,7 +711,7 @@ public partial class MainViewModel : ViewModelBase
             _services.Metadata.IsPaused = true;
             StatusText = $"Playing {tile.Title}…";
             GameStarting?.Invoke(this, EventArgs.Empty);
-            var result = await _services.Launcher.PlayAsync(tile.Game, state);
+            var result = await _services.Launcher.PlayAsync(tile.Game, state, default, new Progress<string>(s => StatusText = s));
             StatusText = result.Duration.TotalSeconds > 5
                 ? $"Played {tile.Title} for {AppServices.FormatPlayTime((long)result.Duration.TotalSeconds)} in {result.Emulator}."
                 : $"{result.Emulator} closed straight away. Check the core and any BIOS files it needs.";

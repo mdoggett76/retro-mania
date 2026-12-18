@@ -262,6 +262,79 @@ public partial class ImportViewModel : ViewModelBase
         Stage = ImportStage.Done;
     }
 
+    /// <summary>What to do with eXoDOS's game zips, in <see cref="ExoDosGames"/> order.</summary>
+    public IReadOnlyList<string> ExoDosChoices { get; } =
+    [
+        "Copy into the library (keep the download)",
+        "Move into the library (empty the download)",
+        "Leave them in the download folder",
+    ];
+
+    [ObservableProperty]
+    private int _exoDosChoice;
+
+    /// <summary>Sets eXoDOS up (copying or moving its games into the library, or where it is) and adds its games.</summary>
+    public async Task ImportExoDosAsync(string folder)
+    {
+        if (ExoDos.Find(folder) is not { } source)
+        {
+            Stage = ImportStage.Done;
+            ResultText = "That folder doesn't hold eXoDOS. Choose the folder the torrent downloaded to, the one with the Content and eXo folders in it.";
+            return;
+        }
+        var games = (ExoDosGames)Math.Clamp(ExoDosChoice, 0, 2);
+        var destination = games == ExoDosGames.Leave ? source.Folder : _services.CollectionFolder(ExoDos.Name);
+        if (games != ExoDosGames.Leave)
+        {
+            var root = System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(destination))!;
+            var sameDrive = string.Equals(root, System.IO.Path.GetPathRoot(source.Folder), StringComparison.OrdinalIgnoreCase);
+            var needed = ExoDos.GamesSize(source) + (30L << 30);
+            var free = new System.IO.DriveInfo(root).AvailableFreeSpace;
+            if (!sameDrive && free < needed)
+            {
+                Stage = ImportStage.Done;
+                ResultText = $"There isn't room for eXoDOS on {root}: it needs about {needed / 1e9:N0} GB and {free / 1e9:N0} GB is free. Free some space, or choose \"Leave them in the download folder\".";
+                return;
+            }
+        }
+        Stage = ImportStage.Importing;
+        ProgressMax = 1;
+        ProgressValue = 0;
+        ProgressText = $"Preparing eXoDOS from {source.Folder}";
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+        var progress = new Progress<CollectionProgress>(p =>
+        {
+            ProgressText = p.Text;
+            if (p.Fraction is { } f)
+                ProgressValue = f;
+        });
+        var mediaTypes = _services.MediaTypes;
+        try
+        {
+            var result = await Task.Run(async () =>
+            {
+                await ExoDos.InstallAsync(source, destination, games, progress, ct);
+                return ExoDos.Import(_services.Db, new RetroMania.Core.Metadata.ImageStore(_services.Paths), destination, mediaTypes, progress, ct);
+            });
+            Imported = result.Added > 0;
+            ResultText = $"Added {result.Added:N0} eXoDOS games to your library under MS-DOS"
+                + (result.AlreadyInLibrary > 0 ? $" ({result.AlreadyInLibrary:N0} were already there)" : "")
+                + $". {result.WithArtwork:N0} have the collection's artwork or video. Each game is unpacked the first time you play it."
+                + (result.Problems.Count > 0 ? $" {result.Problems.Count} could not be added: {result.Problems[0]}." : "");
+        }
+        catch (OperationCanceledException)
+        {
+            Imported = true;
+            ResultText = "Import stopped. Run it again to carry on: what was already copied is kept.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Xml.XmlException or InvalidDataException)
+        {
+            ResultText = "eXoDOS could not be imported: " + e.Message;
+        }
+        Stage = ImportStage.Done;
+    }
+
     [RelayCommand]
     private void Cancel()
     {

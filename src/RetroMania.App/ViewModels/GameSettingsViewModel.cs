@@ -32,9 +32,11 @@ public sealed partial class GameSettingsViewModel : ViewModelBase
         _platform = PlatformCatalog.Find(game.PlatformId) ?? PlatformCatalog.All[0];
         Title = game.Title;
         var files = services.Db.GetFiles(game.Id);
-        var fromCollection = game.Emulator == nameof(EmulatorKind.C64Dreams);
+        var fromCollection = game.Emulator is nameof(EmulatorKind.C64Dreams) or nameof(EmulatorKind.ExoDos);
         IsPackage = fromCollection || (files.Count > 0 && files[0].RelativePath.EndsWith(".rp9", System.StringComparison.OrdinalIgnoreCase));
-        PackageHint = fromCollection
+        PackageHint = game.Emulator == nameof(EmulatorKind.ExoDos)
+            ? "This game comes from eXoDOS, so it runs in the DOSBox build and settings the collection chose for it. It is unzipped the first time you play it."
+            : fromCollection
             ? "This game comes from C64 Dreams, so it runs with the collection's own RetroArch and the settings its curator chose for it: joystick port, disk drive, cropping, manual and music."
             : $"This game is a {(_platform.Id == "c64" ? "C64" : "Amiga")} Forever package, so it runs in {(_platform.Id == "c64" ? "C64" : "Amiga")} Forever with the settings saved inside the package. Change them in that app.";
         PlatformName = _platform.Name;

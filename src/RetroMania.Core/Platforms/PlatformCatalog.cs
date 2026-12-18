@@ -162,6 +162,10 @@ public static class PlatformCatalog
             Extensions = [".d64", ".t64", ".tap", ".prg", ".crt", ".g64"], SharedExtensions = [".rp9"],
             FolderAliases = ["commodore 64", "c64"],
             Cores = ["vice_x64sc", "vice_x64"] },
+
+        // DOS games come from the eXoDOS collection, which brings its own DOSBox builds and settings for each game.
+        new() { Id = "dos", Name = "MS-DOS", Maker = "Microsoft", Year = 1981, Accent = "#7DD3FC",
+            Emulator = EmulatorKind.ExoDos, ImportSupported = false },
     ];
 
     private static readonly Dictionary<string, PlatformInfo> ById = All.ToDictionary(p => p.Id);

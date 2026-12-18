@@ -131,7 +131,7 @@ public sealed class LocalMedia
             ("dc", "dreamcast"), ("ps1", "psx"), ("playstation1", "psx"), ("sonyplaystation", "psx"), ("sonyplaystation2", "ps2"),
             ("tg16", "pce"), ("turbografx16", "pce"), ("turbografx", "pce"), ("pcengine", "pce"), ("necturbografx16", "pce"),
             ("necpcengine", "pce"), ("pcenginecd", "pce"), ("2600", "atari2600"), ("atarilynx", "lynx"), ("atarijaguar", "jaguar"),
-            ("commodoreamiga", "amiga"), ("c64dreams", "c64"), ("amigacd32", "cd32"), ("commodoreamigacd32", "cd32"), ("commodore64", "c64"),
+            ("commodoreamiga", "amiga"), ("c64dreams", "c64"), ("exodos", "dos"), ("ibmpc", "dos"), ("amigacd32", "cd32"), ("commodoreamigacd32", "cd32"), ("commodore64", "c64"),
             ("mame", "arcade"), ("fbneo", "arcade"), ("fba", "arcade"), ("finalburnneo", "arcade"), ("nintendoentertainmentsystem", "nes"),
             ("famicom", "nes"), ("supernintendo", "snes"), ("superfamicom", "snes"), ("sfc", "snes"), ("nintendogameboy", "gb"),
             ("gameboy", "gb"), ("nintendogameboycolor", "gbc"), ("nintendogameboyadvance", "gba"), ("nintendods", "nds"),

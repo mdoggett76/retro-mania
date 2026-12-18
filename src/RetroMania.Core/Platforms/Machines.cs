@@ -46,6 +46,7 @@ public sealed class Machines(HttpClient http, string cacheFolder)
         ["jaguar"] = new("1993 to 1996", "Atari, with Flare Technology", "About 60, cartridges and CDs", "Atari Jaguar", "Atari-Jaguar-Console-Set.png"),
         ["amiga"] = new("1985 to 1996", "Amiga Corporation (Jay Miner), then Commodore", "Thousands", "Amiga", "Amiga500 system.jpg"),
         ["cd32"] = new("1993 to 1994", "Commodore", "About 140", "Amiga CD32", "Amiga-CD32-wController-L-TRSP.png"),
+        ["dos"] = new("1981 to the early 2000s", "Microsoft, for the IBM PC and the many PCs compatible with it", "Thousands", "MS-DOS", "IBM_PC_5150.jpg"),
         ["c64"] = new("1982 to 1994", "Commodore", "Over 10,000", "Commodore 64", "Commodore-64-Computer-FL.jpg"),
     };
 

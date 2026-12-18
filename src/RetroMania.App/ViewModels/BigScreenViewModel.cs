@@ -453,7 +453,7 @@ public sealed partial class BigScreenViewModel : ViewModelBase
         GameStarting?.Invoke(this, EventArgs.Empty);
         try
         {
-            var result = await _services.Launcher.PlayAsync(tile.Game, state);
+            var result = await _services.Launcher.PlayAsync(tile.Game, state, default, new Progress<string>(s => Message = s));
             Message = result.Duration.TotalSeconds > 5
                 ? $"Played {tile.Title} for {AppServices.FormatPlayTime((long)result.Duration.TotalSeconds)}"
                 : $"{result.Emulator} closed straight away. Check its setup in the desktop view.";

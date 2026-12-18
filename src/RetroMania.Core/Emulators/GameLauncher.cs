@@ -106,6 +106,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         EmulatorKind.AmigaForever => "Amiga Forever",
         EmulatorKind.C64Forever => "C64 Forever",
         EmulatorKind.C64Dreams => Collections.C64Dreams.EmulatorName,
+        EmulatorKind.ExoDos => Collections.ExoDos.EmulatorName,
         _ => kind.ToString(),
     };
 
@@ -134,7 +135,10 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
                 var pcsx2 = emulators.Pcsx2 ?? throw new LaunchException("PCSX2 is not set up. Install it or choose its folder in Settings → Emulators.");
                 return pcsx2.Plan(paths[0], state?.Path ?? ResumeState(pcsx2, game, paths[0]));
             case EmulatorKind.C64Dreams:
-                return CollectionPlan(paths[0]);
+                return CollectionPlan(paths[0], Collections.C64Dreams.EmulatorName, Collections.C64Dreams.CollectionFolderOf(paths[0]), hidden: true);
+            case EmulatorKind.ExoDos:
+                // Shown, because a few games ask a question first (multiplayer games ask for an address); eXoDOS minimises it.
+                return CollectionPlan(paths[0], Collections.ExoDos.EmulatorName, Collections.ExoDos.ExoFolderOf(paths[0]), hidden: false);
             case EmulatorKind.Mame:
                 var mame = emulators.Mame ?? throw new LaunchException("MAME is not set up. Install it or choose its folder in Settings → Emulators.");
                 var set = game.Serial ?? Path.GetFileNameWithoutExtension(paths[0]);
@@ -145,19 +149,20 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     }
 
     /// <summary>A collection game: its own script, run hidden from the game's folder, as LaunchBox would.</summary>
-    private static LaunchPlan CollectionPlan(string script)
+    private static LaunchPlan CollectionPlan(string script, string emulatorName, string helpers, bool hidden)
     {
         var start = new ProcessStartInfo("cmd.exe")
         {
             WorkingDirectory = Path.GetDirectoryName(script)!,
             UseShellExecute = false,
-            CreateNoWindow = true,
+            CreateNoWindow = hidden,
+            WindowStyle = hidden ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Minimized,
         };
         // ".\" so the script is found even where Windows is set not to run programs from the current folder.
         start.Environment.Remove("NoDefaultCurrentDirectoryInExePath");
         start.ArgumentList.Add("/c");
         start.ArgumentList.Add(".\\" + Path.GetFileName(script));
-        return new LaunchPlan(Collections.C64Dreams.EmulatorName, start, null, null, Collections.C64Dreams.CollectionFolderOf(script));
+        return new LaunchPlan(emulatorName, start, null, null, helpers);
     }
 
     /// <summary>With auto-resume on, PCSX2 starts from the state it saved on exit.</summary>
@@ -192,6 +197,8 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
                     : throw new LaunchException("PCSX2 isn't installed. Install it from Settings → Emulators.");
             case EmulatorKind.C64Dreams:
                 return "C64 Dreams · RetroArch VICE";
+            case EmulatorKind.ExoDos:
+                return "eXoDOS · DOSBox";
             case EmulatorKind.Mame:
                 return emulators.Mame is { IsInstalled: true }
                     ? MameAdapter.Name
@@ -241,7 +248,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     private static string? DiscId(string path, Func<string, string?> read) => DiscIds.GetOrAdd(path, read);
 
     /// <summary>Starts the game and completes when the emulator exits.</summary>
-    public async Task<PlayResult> PlayAsync(GameRecord game, SaveState? state = null, CancellationToken ct = default)
+    public async Task<PlayResult> PlayAsync(GameRecord game, SaveState? state = null, CancellationToken ct = default, IProgress<string>? status = null)
     {
         IReadOnlyList<string>? gameLines = null;
         if (GameRetroArchConfig is { } extra && ChooseEmulator(game) == EmulatorKind.RetroArch)
@@ -249,6 +256,18 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
             var files = ResolveFiles(game);
             if (!IsRp9(files[0]))
                 gameLines = await extra(game, PlatformOf(game), Path.GetFileNameWithoutExtension(files[0]), ct);
+        }
+        if (ChooseEmulator(game) == EmulatorKind.ExoDos)
+        {
+            // eXoDOS games are unzipped the first time they are played.
+            try
+            {
+                await Collections.ExoDos.EnsureInstalledAsync(ResolveFiles(game)[0], ct, status);
+            }
+            catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                throw new LaunchException($"{game.Title} could not be unpacked: {e.Message}");
+            }
         }
         var plan = Plan(game, state, gameLines);
         var started = DateTime.UtcNow;
@@ -278,11 +297,12 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         for (var i = 0; i < 60 && !script.HasExited && !ct.IsCancellationRequested; i++)
         {
             await Task.Delay(250, CancellationToken.None);
-            foreach (var p in Process.GetProcessesByName("retroarch"))
+            foreach (var p in Process.GetProcesses())
             {
                 try
                 {
-                    if (p.MainWindowHandle != IntPtr.Zero && p.MainModule?.FileName is { } exe && exe.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    if (p.MainWindowHandle != IntPtr.Zero && !ConsoleTools.Contains(p.ProcessName)
+                        && p.MainModule?.FileName is { } exe && exe.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     {
                         ForegroundWindow.Bring(p.MainWindowHandle);
                         return;
@@ -298,6 +318,9 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
             }
         }
     }
+
+    /// <summary>A collection's own small console tools, which are never the game's window.</summary>
+    private static readonly HashSet<string> ConsoleTools = new(["setconsole", "choice", "ssr", "unzip", "cmd", "conhost"], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Closes programs a collection's script started that are still running once the game has ended.</summary>
     private static void CloseHelpers(string folder)

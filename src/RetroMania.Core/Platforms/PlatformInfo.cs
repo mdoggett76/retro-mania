@@ -12,6 +12,9 @@ public enum EmulatorKind
 
     /// <summary>A C64 Dreams game, started with the collection's own script and RetroArch.</summary>
     C64Dreams,
+
+    /// <summary>An eXoDOS game, started with the collection's own launcher and DOSBox build.</summary>
+    ExoDos,
 }
 
 /// <summary>A system Retro Mania knows how to catalogue and launch.</summary>

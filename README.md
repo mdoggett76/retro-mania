@@ -109,6 +109,12 @@ Version 1.13.2:
 - Retro Mania opens on the first machine in the library, with its details beside the games.
 - The list view has a small cover at the start of each row, no taller than the row. Long titles are cut short instead of running into the next column.
 
+Version 1.14:
+
+- eXoDOS import: Import ROMs > Import eXoDOS… sets up the eXo project's DOS collection (about 7,700 games) in the library under a new MS-DOS machine, with its info, artwork, videos and the DOSBox build and settings chosen for each game.
+- Works with the full download (the game files can be copied or moved into the library, or left where they are) and with eXoDOS Lite, where each game is downloaded from the eXoDOS torrent the first time it is played, with progress in the status line.
+- Games are unpacked the first time they are played, without eXoDOS's questions.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
