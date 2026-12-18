@@ -45,6 +45,11 @@ public partial class SettingsViewModel : ViewModelBase
         LoadScanScopes();
         SteamApiKey = services.SteamApiKey ?? "";
         RefreshStoreList();
+        ListAiOllama = services.ListAi == "ollama";
+        ListAiClaude = !ListAiOllama;
+        OllamaModel = services.OllamaModel;
+        ClaudeApiKey = services.ClaudeApiKey ?? "";
+        _ = CheckOllamaAsync();
         RaUser = services.RaUser ?? "";
         RaKey = services.RaKey ?? "";
         RaPassword = services.RaPassword ?? "";
@@ -322,7 +327,128 @@ public partial class SettingsViewModel : ViewModelBase
         _services.MetadataSettings = BuildSettings();
         SaveSteamKey();
         SaveRetroAchievements();
+        SaveListAi();
     }
+
+    // ---------- Intelligent game lists ----------
+
+    [ObservableProperty]
+    public partial bool ListAiOllama { get; set; }
+
+    [ObservableProperty]
+    public partial bool ListAiClaude { get; set; }
+
+    [ObservableProperty]
+    public partial string OllamaModel { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ClaudeApiKey { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string OllamaStatus { get; set; } = "Checking for Ollama…";
+
+    [ObservableProperty]
+    public partial bool OllamaReady { get; set; }
+
+    [ObservableProperty]
+    public partial bool OllamaMissingModel { get; set; }
+
+    [ObservableProperty]
+    public partial bool OllamaNotRunning { get; set; }
+
+    [ObservableProperty]
+    public partial double OllamaProgress { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DownloadOllamaModelCommand))]
+    public partial bool OllamaDownloading { get; set; }
+
+    private void SaveListAi()
+    {
+        _services.ListAi = ListAiClaude ? "claude" : "ollama";
+        _services.OllamaModel = OllamaModel;
+        var key = string.IsNullOrWhiteSpace(ClaudeApiKey) ? null : ClaudeApiKey.Trim();
+        if (key != _services.ClaudeApiKey)
+            _services.ClaudeApiKey = key;
+    }
+
+    partial void OnOllamaModelChanged(string value) => _ = CheckOllamaAsync();
+
+    /// <summary>Looks for Ollama on this PC and the model, and says what is missing.</summary>
+    [RelayCommand]
+    private async Task CheckOllamaAsync()
+    {
+        var model = string.IsNullOrWhiteSpace(OllamaModel) ? AppServices.DefaultOllamaModel : OllamaModel.Trim();
+        var models = await RetroMania.Core.Lists.OllamaListWriter.ModelsAsync(_services.Http, CancellationToken.None);
+        OllamaNotRunning = models is null;
+        var has = models is not null && models.Any(m => m == model || m == model + ":latest");
+        OllamaMissingModel = models is not null && !has;
+        OllamaReady = has;
+        OllamaStatus = models is null
+            ? "Ollama isn't running on this PC. Install it, or start it from the Start menu, then press Check again."
+            : has ? $"✓ Ollama is running and has {model}."
+            : $"Ollama is running but doesn't have {model} yet.";
+    }
+
+    [RelayCommand(CanExecute = nameof(CanDownloadOllamaModel))]
+    private async Task DownloadOllamaModel()
+    {
+        var model = string.IsNullOrWhiteSpace(OllamaModel) ? AppServices.DefaultOllamaModel : OllamaModel.Trim();
+        OllamaDownloading = true;
+        try
+        {
+            var progress = new Progress<(string Status, double Fraction)>(p =>
+            {
+                OllamaProgress = p.Fraction < 0 ? 0 : p.Fraction * 100;
+                OllamaStatus = p.Fraction >= 0 ? $"Downloading {model}: {p.Fraction:P0}" : $"{model}: {p.Status}";
+            });
+            await RetroMania.Core.Lists.OllamaListWriter.PullAsync(_services.Http, model, progress, CancellationToken.None);
+            await CheckOllamaAsync();
+        }
+        catch (RetroMania.Core.Lists.ListWriterException e)
+        {
+            OllamaStatus = e.Message;
+        }
+        finally
+        {
+            OllamaDownloading = false;
+        }
+    }
+
+    private bool CanDownloadOllamaModel() => !OllamaDownloading;
+
+    [RelayCommand]
+    private void OpenOllamaSite() =>
+        Process.Start(new ProcessStartInfo("https://ollama.com/download/windows") { UseShellExecute = true });
+
+    [ObservableProperty]
+    public partial string ClaudeSignInStatus { get; set; } = "";
+
+    /// <summary>
+    /// Signs in to a Claude Console account in the browser with Anthropic's ant tool, so no key is needed.
+    /// Without ant on this PC, opens the page that explains how to get it.
+    /// </summary>
+    [RelayCommand]
+    private void SignInToClaude()
+    {
+        var ant = FindOnPath("ant.exe");
+        if (ant is null)
+        {
+            ClaudeSignInStatus = "Anthropic's ant tool isn't on this PC. The page that opened shows how to install it; then press Sign in again.";
+            Process.Start(new ProcessStartInfo("https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart") { UseShellExecute = true });
+            return;
+        }
+        Process.Start(new ProcessStartInfo("cmd.exe", $"/k \"\"{ant}\" auth login\"") { UseShellExecute = true });
+        ClaudeSignInStatus = "Finish signing in in your browser. Leave the API key empty to use this sign-in.";
+    }
+
+    private static string? FindOnPath(string file) =>
+        (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Select(dir => Path.Combine(dir.Trim('"'), file)).FirstOrDefault(File.Exists);
+
+    [RelayCommand]
+    private void OpenClaudeKeyPage() =>
+        Process.Start(new ProcessStartInfo("https://platform.claude.com/settings/keys") { UseShellExecute = true });
 
     // ---------- RetroAchievements ----------
 

@@ -385,6 +385,63 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="Game lists">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="16" Margin="0,12,8,0">
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="WHICH AI MAKES YOUR LISTS" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Intelligent Game Lists turn a description such as &quot;driving games where I shoot people&quot; into rules. The AI is asked once, when you make or edit a list; after that Retro Mania checks the rules against your library itself, so lists stay up to date as you add games." />
+                                <RadioButton GroupName="listai" IsChecked="{Binding ListAiOllama}"
+                                             Content="Ollama on this PC: free, private and works offline" />
+                                <RadioButton GroupName="listai" IsChecked="{Binding ListAiClaude}"
+                                             Content="Claude, with your own API key: better with tricky requests; each list costs well under a penny" />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card" IsVisible="{Binding ListAiOllama}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="OLLAMA" />
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Classes="hint" Text="Model" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <TextBox Text="{Binding OllamaModel}" AutomationProperties.Name="Ollama model" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding OllamaStatus}" FontSize="13" TextWrapping="Wrap" Classes.ok="{Binding OllamaReady}" />
+                                <ProgressBar Value="{Binding OllamaProgress}" Maximum="100" Height="6" MinHeight="6" IsVisible="{Binding OllamaDownloading}"
+                                             Foreground="{StaticResource MagentaBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button Classes="outline" Content="Check again" Command="{Binding CheckOllamaCommand}" />
+                                    <Button Classes="outline" Content="Download the model" Command="{Binding DownloadOllamaModelCommand}"
+                                            IsVisible="{Binding OllamaMissingModel}" />
+                                    <Button Classes="outline" Content="Get Ollama…" Command="{Binding OpenOllamaSiteCommand}"
+                                            IsVisible="{Binding OllamaNotRunning}" />
+                                </StackPanel>
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="The model runs on your PC, so nothing you type leaves it. A model of about 5 GB needs around 8 GB of memory; lists take a few seconds to make." />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card" IsVisible="{Binding ListAiClaude}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="CLAUDE" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Claude for apps uses a Claude Console account, which is separate from a claude.ai chat account. Max, Ultra and Team plans include monthly Console credits you can claim on claude.ai." />
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button Classes="primary" Content="Sign in with your Console account…" Command="{Binding SignInToClaudeCommand}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding ClaudeSignInStatus}" FontSize="13" TextWrapping="Wrap"
+                                           IsVisible="{Binding ClaudeSignInStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="hint" Text="Or paste an API key instead:" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Classes="outline" Content="Get a key…" Margin="12,0,0,0" Command="{Binding OpenClaudeKeyPageCommand}" />
+                                    <TextBox Text="{Binding ClaudeApiKey}" PasswordChar="●" PlaceholderText="Your Claude API key" AutomationProperties.Name="Claude API key" />
+                                </DockPanel>
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Make a key in the Claude Console. Use is billed to that account. The key is stored encrypted for your Windows account and is never put in backups. Your request and the names of your machines and genres are sent to Claude; your games aren't." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
             <TabItem Header="Achievements">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="16" Margin="0,12,8,0">

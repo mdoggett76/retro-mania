@@ -149,6 +149,12 @@ Version 1.17:
 - When both are there, tabs switch the right-hand column between the game's achievements and the machine.
 - Optional: Retro Mania can sign RetroArch in to your account when it starts a game, so achievements pop up as you play, with or without hardcore mode.
 
+Version 1.18:
+
+- Intelligent Game Lists, under Recently played: describe the games you want, such as "driving games where I get to shoot people, but not on the Sega Genesis", and an AI turns it into a list. Make as many lists as you like and switch between them; each shows what it looks for (machines, genres, words, years, players) and can be edited or deleted.
+- Lists stay up to date: the AI is asked once, and Retro Mania checks the list's rules against your library itself, so games you add later appear in every list they match.
+- Choose the AI in Settings > Game lists: Ollama, free and running on your own PC (Settings can download its model), or Claude, signing in with a Claude Console account or using an API key.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

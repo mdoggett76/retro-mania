@@ -199,5 +199,17 @@ internal static class Migrations
         ALTER TABLE Game ADD COLUMN RaGameId INTEGER;
         ALTER TABLE Game ADD COLUMN RaMatch TEXT;
         """,
+
+        // 6: intelligent game lists (V2.0 Task 18)
+        """
+        CREATE TABLE GameList (
+            Id INTEGER PRIMARY KEY,
+            Name TEXT NOT NULL,
+            Prompt TEXT NOT NULL,
+            Rules TEXT NOT NULL,
+            CreatedAt TEXT NOT NULL,
+            SortOrder INTEGER NOT NULL DEFAULT 0
+        );
+        """,
     ];
 }

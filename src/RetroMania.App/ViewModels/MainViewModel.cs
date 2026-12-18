@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 using RetroMania.App.Services;
 using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
+using RetroMania.Core.Lists;
 using RetroMania.Core.Platforms;
 
 namespace RetroMania.App.ViewModels;
@@ -66,6 +67,7 @@ public partial class MainViewModel : ViewModelBase
             new("All", LibrarySection.All),
             new("Favourites", LibrarySection.Favourites),
             new("Recently played", LibrarySection.RecentlyPlayed),
+            new("Intelligent Game Lists", LibrarySection.GameLists),
         ];
         SortOptions =
         [
@@ -95,6 +97,159 @@ public partial class MainViewModel : ViewModelBase
     }
 
     public ObservableCollection<SectionItem> Sections { get; }
+
+    // ---------- Intelligent game lists ----------
+
+    /// <summary>The lists the user has made, as tabs above the games.</summary>
+    public ObservableCollection<GameListViewModel> GameLists { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedGameList))]
+    public partial GameListViewModel? SelectedGameList { get; set; }
+
+    public bool HasSelectedGameList => SelectedGameList is not null;
+
+    public bool IsListsPage => SelectedSection?.Section == LibrarySection.GameLists;
+
+    public bool HasGameLists => GameLists.Count > 0;
+
+    /// <summary>What the user types to describe a list.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(MakeGameListCommand))]
+    public partial string ListPrompt { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(MakeGameListCommand))]
+    public partial bool ListBusy { get; set; }
+
+    [ObservableProperty]
+    public partial string ListStatus { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool ListStatusIsError { get; set; }
+
+    /// <summary>The list being changed, when the prompt box is editing one rather than making a new one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MakeListText), nameof(IsEditingList))]
+    public partial GameListViewModel? EditingList { get; set; }
+
+    public bool IsEditingList => EditingList is not null;
+
+    public string MakeListText => EditingList is null ? "Make list" : "Update list";
+
+    private CancellationTokenSource? _listCts;
+
+    private void LoadGameLists(long? select = null)
+    {
+        if (_services is null)
+            return;
+        var wanted = select ?? SelectedGameList?.Id
+            ?? (long.TryParse(_services.Db.GetSetting("ui.gameList"), out var saved) ? saved : null);
+        GameLists.Clear();
+        foreach (var r in _services.Db.GetGameLists())
+            GameLists.Add(new GameListViewModel(r));
+        OnPropertyChanged(nameof(HasGameLists));
+        _suppressListReload = true;
+        SelectedGameList = GameLists.FirstOrDefault(l => l.Id == wanted) ?? GameLists.FirstOrDefault();
+        _suppressListReload = false;
+    }
+
+    private bool _suppressListReload;
+
+    partial void OnSelectedGameListChanged(GameListViewModel? value)
+    {
+        if (value is not null)
+            _services?.Db.SetSetting("ui.gameList", value.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (!_suppressListReload && IsListsPage)
+            _ = ReloadAsync();
+    }
+
+    private bool CanMakeGameList() => !ListBusy && !string.IsNullOrWhiteSpace(ListPrompt);
+
+    /// <summary>Asks the AI to turn the prompt into rules, saves the list and shows its games.</summary>
+    [RelayCommand(CanExecute = nameof(CanMakeGameList))]
+    private async Task MakeGameList()
+    {
+        if (_services is null)
+            return;
+        var prompt = ListPrompt.Trim();
+        var editing = EditingList;
+        ListBusy = true;
+        ListStatusIsError = false;
+        _listCts?.Cancel();
+        var cts = _listCts = new CancellationTokenSource();
+        try
+        {
+            var writer = _services.ListWriter();
+            ListStatus = $"Asking {writer.Name} to make the list…";
+            var services = _services;
+            var rules = await Task.Run(() => writer.WriteAsync(prompt, services.ListContext(), cts.Token), cts.Token);
+            var name = rules.Name.Length > 0 ? rules.Name : prompt.Length > 40 ? prompt[..40] + "…" : prompt;
+            long id;
+            if (editing is not null)
+            {
+                _services.Db.UpdateGameList(editing.Id, name, prompt, rules.ToJson());
+                id = editing.Id;
+            }
+            else
+            {
+                id = _services.Db.AddGameList(name, prompt, rules.ToJson());
+            }
+            ListPrompt = "";
+            EditingList = null;
+            ListStatus = "";
+            LoadGameLists(id);
+            await ReloadAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            ListStatus = "";
+        }
+        catch (ListWriterException e)
+        {
+            ListStatus = e.Message;
+            ListStatusIsError = true;
+        }
+        finally
+        {
+            ListBusy = false;
+        }
+    }
+
+    /// <summary>Puts a list's prompt back in the box so it can be reworded and made again.</summary>
+    [RelayCommand]
+    private void EditGameList(GameListViewModel? list)
+    {
+        list ??= SelectedGameList;
+        if (list is null)
+            return;
+        EditingList = list;
+        ListPrompt = list.Prompt;
+        ListStatus = "";
+    }
+
+    [RelayCommand]
+    private void CancelEditGameList()
+    {
+        _listCts?.Cancel();
+        EditingList = null;
+        ListPrompt = "";
+        ListStatus = "";
+    }
+
+    [RelayCommand]
+    private async Task DeleteGameList(GameListViewModel? list)
+    {
+        list ??= SelectedGameList;
+        if (_services is null || list is null)
+            return;
+        _services.Db.DeleteGameList(list.Id);
+        if (EditingList?.Id == list.Id)
+            CancelEditGameList();
+        SelectedGameList = null;
+        LoadGameLists();
+        await ReloadAsync();
+    }
 
     // ---------- The sidebar list ----------
 
@@ -595,8 +750,11 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnSelectedSectionChanged(SectionItem? value)
     {
+        OnPropertyChanged(nameof(IsListsPage));
         if (value is null)
             return;
+        if (value.Section == LibrarySection.GameLists && GameLists.Count == 0)
+            LoadGameLists();
         var hadPlatform = ActivePlatform is not null;
         _suppressReload = true;
         SelectedPlatform = null;
@@ -826,10 +984,11 @@ public partial class MainViewModel : ViewModelBase
                 Limit: 200_000,
                 Sort: SelectedSort?.Sort ?? GameSort.Name,
                 CategoryIds: new[] { SelectedGenre, SelectedDecade, SelectedPlayers }
-                    .Select(f => f?.CategoryId).OfType<long>().ToList());
+                    .Select(f => f?.CategoryId).OfType<long>().ToList(),
+                Rules: SelectedSection?.Section == LibrarySection.GameLists ? SelectedGameList?.Rules : null);
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
-                ? ActivePlatform?.Name ?? SelectedSection?.Name ?? "Library"
+                ? ActivePlatform?.Name ?? (IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"
                 : "Search results";
             IsLoading = true;
             var services = _services;

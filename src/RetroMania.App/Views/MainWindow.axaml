@@ -169,6 +169,84 @@
                     <TextBlock FontSize="12" Foreground="{StaticResource TextLabelBrush}"
                                Text="{Binding MachineToggleText}" />
                 </Button>
+                <!-- Intelligent game lists: describe a list, then switch between the ones made -->
+                <Border DockPanel.Dock="Top" IsVisible="{Binding IsListsPage}"
+                        Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
+                        BorderThickness="1" CornerRadius="18" Padding="20" Margin="0,0,0,20">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="DESCRIBE THE GAMES YOU WANT" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                                   Foreground="{StaticResource TextLabelBrush}" />
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
+                                <Button Classes="primary" Content="{Binding MakeListText}" Command="{Binding MakeGameListCommand}" />
+                                <Button Classes="outline" Content="Cancel" Command="{Binding CancelEditGameListCommand}"
+                                        IsVisible="{Binding IsEditingList}" />
+                            </StackPanel>
+                            <TextBox Text="{Binding ListPrompt}" VerticalContentAlignment="Center" MinHeight="46"
+                                     PlaceholderText="For example: driving games where I get to shoot people, but not on the Sega Genesis"
+                                     AutomationProperties.Name="Describe a game list">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding MakeGameListCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ListBusy}">
+                            <ProgressBar IsIndeterminate="True" Width="80" Height="4" MinHeight="4" VerticalAlignment="Center"
+                                         Foreground="{StaticResource MagentaBrush}" />
+                            <TextBlock Text="{Binding ListStatus}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ListStatus}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource MagentaSoftBrush}"
+                                   IsVisible="{Binding ListStatusIsError}" />
+                        <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}" IsVisible="{Binding !HasGameLists}"
+                                   Text="Describe the games you'd like and an AI turns it into a list. Lists stay up to date: games you add later appear in them when they match." />
+
+                        <!-- The lists made so far -->
+                        <ListBox Classes="chips" ItemsSource="{Binding GameLists}" SelectedItem="{Binding SelectedGameList}"
+                                 IsVisible="{Binding HasGameLists}" AutomationProperties.Name="Your game lists">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:GameListViewModel">
+                                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Prompt}" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <!-- What the picked list looks for -->
+                        <DockPanel IsVisible="{Binding HasSelectedGameList}">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Top" Margin="12,0,0,0">
+                                <Button Classes="link" Padding="0" FontSize="12" Content="Edit" Foreground="{StaticResource CyanBrush}"
+                                        Command="{Binding EditGameListCommand}" AutomationProperties.Name="Edit this list" />
+                                <Button Classes="link" Padding="0" FontSize="12" Content="Delete" Foreground="{StaticResource MagentaSoftBrush}"
+                                        Command="{Binding DeleteGameListCommand}" AutomationProperties.Name="Delete this list" />
+                            </StackPanel>
+                            <StackPanel Spacing="4" DataContext="{Binding SelectedGameList}" x:DataType="vm:GameListViewModel">
+                                <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}">
+                                    <Run Text="“" /><Run Text="{Binding Prompt}" /><Run Text="”" />
+                                </TextBlock>
+                                <TextBlock Text="{Binding Summary}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextNavBrush}" />
+                                <ItemsControl ItemsSource="{Binding RuleLines}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Border Classes="tag" Margin="0,4,6,0">
+                                                <TextBlock Text="{Binding}" FontSize="11" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- Featured / selected game -->
                 <Border DockPanel.Dock="Top" IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}"
                         Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}"

@@ -11,6 +11,9 @@ public enum LibrarySection
     All,
     Favourites,
     RecentlyPlayed,
+
+    /// <summary>An intelligent list: the games its rules find. With no list picked, nothing.</summary>
+    GameLists,
 }
 
 public enum GameSort
@@ -31,7 +34,8 @@ public sealed record GameQuery(
     int Offset = 0,
     int Limit = 200,
     GameSort Sort = GameSort.Name,
-    IReadOnlyList<long>? CategoryIds = null);
+    IReadOnlyList<long>? CategoryIds = null,
+    RetroMania.Core.Lists.GameListRules? Rules = null);
 
 /// <summary>The SQLite catalogue (library.db). Safe to call from any thread; each call opens a pooled connection.</summary>
 public sealed class LibraryDatabase
@@ -208,7 +212,110 @@ public sealed class LibraryDatabase
             clauses.Add("g.Id IN (SELECT rowid FROM GameSearch WHERE GameSearch MATCH @fts)");
             args.Add("fts", fts);
         }
+        if (q.Rules is { } rules)
+            AddRuleClauses(rules, clauses, args);
+        else if (q.Section == LibrarySection.GameLists)
+            clauses.Add("0");
         return (clauses.Count == 0 ? "" : "WHERE " + string.Join(" AND ", clauses), args);
+    }
+
+    /// <summary>A column lower-cased, with punctuation turned to spaces and a space at each end, so "% word" finds the start of a word.</summary>
+    private static string Words(string column)
+    {
+        var e = $"lower(COALESCE({column}, ''))";
+        foreach (var ch in new[] { ",", ".", ";", ":", "!", "?", "(", ")", "-", "/", "'", "\"", "&" })
+            e = $"replace({e}, '{(ch == "'" ? "''" : ch)}', ' ')";
+        return $"(' ' || {e} || ' ')";
+    }
+
+    private static readonly string GenreWords = Words("g.Genre");
+    private static readonly string TitleWords = Words("g.Title || ' ' || COALESCE(g.Series, '')");
+    private static readonly string AllWords = Words("g.Title || ' ' || COALESCE(g.Series, '') || ' ' || COALESCE(g.Genre, '') || ' ' || COALESCE(g.Description, '')");
+
+    /// <summary>An intelligent list's rules as SQL. Every group must be met by one of its words; excluded words rule a game out.</summary>
+    private static void AddRuleClauses(RetroMania.Core.Lists.GameListRules rules, List<string> clauses, DynamicParameters args)
+    {
+        var n = 0;
+        string Param(object value)
+        {
+            var name = "r" + n++.ToString(CultureInfo.InvariantCulture);
+            args.Add(name, value);
+            return "@" + name;
+        }
+        string Like(string words, string term) =>
+            "(" + string.Join(" OR ", RetroMania.Core.Lists.GameListRules.WordForms(term).Select(f => $"{words} LIKE {Param("% " + f + " %")}")) + ")";
+
+        if (rules.Platforms.Count > 0)
+            clauses.Add($"g.PlatformId IN {Param(rules.Platforms)}");
+        if (rules.ExcludePlatforms.Count > 0)
+            clauses.Add($"g.PlatformId NOT IN {Param(rules.ExcludePlatforms)}");
+        foreach (var group in rules.Groups)
+        {
+            var words = group.Field switch
+            {
+                RetroMania.Core.Lists.RuleField.Genre => GenreWords,
+                RetroMania.Core.Lists.RuleField.Title => TitleWords,
+                _ => AllWords,
+            };
+            clauses.Add("(" + string.Join(" OR ", group.Terms.Select(t => Like(words, t))) + ")");
+        }
+        foreach (var term in rules.ExcludeTerms)
+            clauses.Add($"NOT ({Like(AllWords, term)})");
+        if (rules.YearFrom is { } from)
+            clauses.Add($"g.Year >= {Param(from)}");
+        if (rules.YearTo is { } to)
+            clauses.Add($"g.Year <= {Param(to)}");
+        if (rules.MinPlayers is { } players)
+            clauses.Add($"g.Players >= {Param(players)}");
+        if (rules.FavouritesOnly)
+            clauses.Add("g.IsFavourite = 1");
+        if (rules.Played == "played")
+            clauses.Add("g.LastPlayed IS NOT NULL");
+        else if (rules.Played == "not_played")
+            clauses.Add("g.LastPlayed IS NULL");
+    }
+
+    // ---------- Intelligent lists ----------
+
+    public IReadOnlyList<RetroMania.Core.Lists.GameListRecord> GetGameLists()
+    {
+        using var c = Open();
+        return c.Query<RetroMania.Core.Lists.GameListRecord>("SELECT * FROM GameList ORDER BY SortOrder, Id").AsList();
+    }
+
+    public long AddGameList(string name, string prompt, string rules)
+    {
+        using var c = Open();
+        return c.ExecuteScalar<long>(
+            """
+            INSERT INTO GameList (Name, Prompt, Rules, CreatedAt, SortOrder)
+            VALUES (@name, @prompt, @rules, @now, COALESCE((SELECT MAX(SortOrder) + 1 FROM GameList), 0));
+            SELECT last_insert_rowid();
+            """, new { name, prompt, rules, now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture) });
+    }
+
+    public void UpdateGameList(long id, string name, string prompt, string rules)
+    {
+        using var c = Open();
+        c.Execute("UPDATE GameList SET Name = @name, Prompt = @prompt, Rules = @rules WHERE Id = @id", new { id, name, prompt, rules });
+    }
+
+    public void DeleteGameList(long id)
+    {
+        using var c = Open();
+        c.Execute("DELETE FROM GameList WHERE Id = @id", new { id });
+    }
+
+    /// <summary>The genres in the library and how many games have each, most common first, for the AI to choose from.</summary>
+    public IReadOnlyList<(string Genre, int Games)> GetGenreCounts(int limit = 120)
+    {
+        using var c = Open();
+        return c.Query<(string, int)>(
+            """
+            SELECT cat.Name, COUNT(*) FROM GameCategory gc JOIN Category cat ON cat.Id = gc.CategoryId
+            WHERE cat.Kind = 'genre' AND gc.IsHidden = 0
+            GROUP BY cat.Id ORDER BY COUNT(*) DESC LIMIT @limit
+            """, new { limit }).AsList();
     }
 
     /// <summary>Turns "sonic hedge" into a prefix query: "sonic"* "hedge"*.</summary>

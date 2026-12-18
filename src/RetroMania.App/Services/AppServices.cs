@@ -11,6 +11,7 @@ using RetroMania.Core.Bios;
 using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
 using RetroMania.Core.Library;
+using RetroMania.Core.Lists;
 using RetroMania.Core.Mame;
 using RetroMania.Core.Metadata;
 using RetroMania.Core.Platforms;
@@ -201,6 +202,48 @@ public sealed class AppServices
     {
         get => SecretStore.Unprotect(Db.GetSetting("stores.steam.key"));
         set => Db.SetSetting("stores.steam.key", SecretStore.Protect(Blank(value)));
+    }
+
+    // ---------- Intelligent game lists ----------
+
+    /// <summary>Which AI writes intelligent lists: "ollama" (on this PC, free) or "claude" (the user's own API key).</summary>
+    public string ListAi
+    {
+        get => Db.GetSetting("lists.ai") == "claude" ? "claude" : "ollama";
+        set => Db.SetSetting("lists.ai", value);
+    }
+
+    public const string DefaultOllamaModel = "qwen3:8b";
+
+    /// <summary>The Ollama model that writes lists.</summary>
+    public string OllamaModel
+    {
+        get => Blank(Db.GetSetting("lists.ollama.model")) ?? DefaultOllamaModel;
+        set => Db.SetSetting("lists.ollama.model", Blank(value));
+    }
+
+    /// <summary>The user's own Anthropic API key, stored encrypted for this Windows user.</summary>
+    public string? ClaudeApiKey
+    {
+        get => SecretStore.Unprotect(Db.GetSetting("lists.claude.key"));
+        set => Db.SetSetting("lists.claude.key", SecretStore.Protect(Blank(value)));
+    }
+
+    /// <summary>The AI chosen in Settings, or why it can't be used yet.</summary>
+    public IListWriter ListWriter() => ListAi == "claude"
+        ? new ClaudeListWriter(ClaudeApiKey)
+        : new OllamaListWriter(Http, OllamaModel);
+
+    /// <summary>What the AI is told about the library: its machines and the genres its games use.</summary>
+    public ListContext ListContext()
+    {
+        var platforms = Db.GetPlatformCounts()
+            .Select(c => (Count: c, Info: PlatformCatalog.Find(c.PlatformId)))
+            .Where(x => x.Info is not null)
+            .Select(x => new ListPlatform(x.Info!.Id, x.Info.Name, x.Info.Maker, x.Count.Games))
+            .ToList();
+        var genres = Db.GetGenreCounts().Select(g => g.Genre).ToList();
+        return new ListContext(platforms, genres);
     }
 
     // ---------- RetroAchievements ----------
