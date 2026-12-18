@@ -120,6 +120,14 @@ Version 1.14.1:
 - Ctrl+Shift+Q closes the running game from the keyboard in any emulator, as holding Select and Start does on a controller.
 - C64 Dreams: the collection's Antimicro folder is now unpacked too, so games no longer show a Controller.exe error. Importing C64 Dreams again adds it to an existing install.
 
+Version 1.15:
+
+- PC game stores: games from Steam, the Xbox app (PC Game Pass included), Epic Games, the EA app and Ubisoft Connect appear in their own Stores section in the sidebar, below the machines. A store shows once it has a game.
+- Retro Mania looks at the stores each time it starts, and from Settings > Stores. Games are never removed: one that is uninstalled is tagged "Not installed", and Play then opens the store to install it.
+- Play starts a game through its store's app, so sign-in, updates and cloud saves work as usual. Play time is recorded and Ctrl+Shift+Q closes the game.
+- Steam: with your own free Steam Web API key (Settings > Stores) every game you own is listed, with Steam's play time, using Steam's published Web API. Details and artwork come from Steam itself.
+- Xbox, Epic, EA and Ubisoft publish no way to read an account's games, so the games installed on the PC are listed. Their details and artwork come from IGDB.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

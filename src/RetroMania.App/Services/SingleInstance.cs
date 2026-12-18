@@ -9,8 +9,14 @@ namespace RetroMania.App.Services;
 /// </summary>
 public sealed class SingleInstance : IDisposable
 {
+#if DEBUG
+    // A development build can run beside the installed copy; it has its own library.
+    private const string MutexName = @"Local\RetroMania.Dev.SingleInstance";
+    private const string WakeName = @"Local\RetroMania.Dev.Wake";
+#else
     private const string MutexName = @"Local\RetroMania.SingleInstance";
     private const string WakeName = @"Local\RetroMania.Wake";
+#endif
 
     private readonly Mutex _mutex;
     private readonly EventWaitHandle _wake;

@@ -78,6 +78,28 @@
 
                     <TextBlock DockPanel.Dock="Top" Text="PLATFORMS" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
                                Foreground="{StaticResource TextLabelBrush}" Margin="12,20,12,8" />
+                    <!-- PC game stores, below the machines -->
+                    <ListBox DockPanel.Dock="Bottom" Classes="nav" ItemsSource="{Binding Stores}" SelectedItem="{Binding SelectedStore}"
+                             IsVisible="{Binding HasStores}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PlatformNavItem">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="12" Margin="10,0,4,0"
+                                               Foreground="{StaticResource TextLabelBrush}" VerticalAlignment="Center" />
+                                    <DockPanel>
+                                        <Panel DockPanel.Dock="Left" Width="30" Height="22" VerticalAlignment="Center" Margin="0,0,10,0">
+                                            <Border Width="8" Height="8" CornerRadius="2" Background="{Binding Accent}"
+                                                    HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasIcon}" />
+                                            <Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                        </Panel>
+                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                    </DockPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock DockPanel.Dock="Bottom" Text="STORES" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                               Foreground="{StaticResource TextLabelBrush}" Margin="12,20,12,8" IsVisible="{Binding HasStores}" />
                     <ListBox Classes="nav" ItemsSource="{Binding Platforms}" SelectedItem="{Binding SelectedPlatform}">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:PlatformNavItem">

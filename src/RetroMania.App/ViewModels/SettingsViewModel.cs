@@ -42,6 +42,8 @@ public partial class SettingsViewModel : ViewModelBase
         ScreenScraperUser = m.ScreenScraperUser ?? "";
         ScreenScraperPassword = m.ScreenScraperPassword ?? "";
         RefreshMetadataProgress();
+        SteamApiKey = services.SteamApiKey ?? "";
+        RefreshStoreList();
         MediaTypes = new MediaTypeChoices(services);
         MediaLibraryFolder = services.MediaLibraryFolder;
         foreach (var f in services.ExtraMediaFolders)
@@ -316,7 +318,70 @@ public partial class SettingsViewModel : ViewModelBase
     public void SaveMetadataSettings()
     {
         _services.MetadataSettings = BuildSettings();
+        SaveSteamKey();
     }
+
+    // ---------- PC game stores ----------
+
+    /// <summary>Each store: whether its app is on this PC and how many of its games are in the library.</summary>
+    public ObservableCollection<string> StoreList { get; } = [];
+
+    [ObservableProperty]
+    public partial string SteamApiKey { get; set; }
+
+    [ObservableProperty]
+    public partial string StoreStatus { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RefreshStoresCommand))]
+    public partial bool StoresBusy { get; set; }
+
+    private void RefreshStoreList()
+    {
+        var counts = _services.Db.GetPlatformCounts().ToDictionary(c => c.PlatformId, c => c.Games);
+        StoreList.Clear();
+        foreach (var store in _services.Stores.Stores)
+        {
+            var name = PlatformCatalog.Find(store.Id)?.Name ?? store.Name;
+            var games = counts.GetValueOrDefault(store.Id);
+            StoreList.Add(store.IsPresent
+                ? $"{name}  ·  found on this PC  ·  {games:N0} {(games == 1 ? "game" : "games")} in your library"
+                : $"{name}  ·  not found on this PC");
+        }
+    }
+
+    private void SaveSteamKey()
+    {
+        var key = string.IsNullOrWhiteSpace(SteamApiKey) ? null : SteamApiKey.Trim();
+        if (key != _services.SteamApiKey)
+            _services.SteamApiKey = key;
+    }
+
+    [RelayCommand]
+    private void OpenSteamKeyPage() =>
+        Process.Start(new ProcessStartInfo("https://steamcommunity.com/dev/apikey") { UseShellExecute = true });
+
+    [RelayCommand(CanExecute = nameof(CanRefreshStores))]
+    private async Task RefreshStores()
+    {
+        StoresBusy = true;
+        StoreStatus = "Looking at your stores…";
+        try
+        {
+            SaveSteamKey();
+            var result = await _services.SyncStoresAsync();
+            RefreshStoreList();
+            StoreStatus = (result.Added > 0 ? $"Added {result.Added:N0} games. " : result.Changed > 0 ? $"Updated {result.Changed:N0} games. " : "Everything is up to date. ")
+                + string.Join(" ", result.Notes);
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            StoreStatus = "The stores could not be read: " + e.Message;
+        }
+        StoresBusy = false;
+    }
+
+    private bool CanRefreshStores() => !StoresBusy;
 
     private MetadataSettings BuildSettings() => new()
     {

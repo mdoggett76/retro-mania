@@ -116,7 +116,8 @@ public sealed class LocalMedia
     private static readonly Lazy<Dictionary<string, string>> PlatformKeys = new(() =>
     {
         var keys = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var p in PlatformCatalog.All)
+        // Stores are left out: a folder called "Xbox" in an artwork collection means the console, not the PC app.
+        foreach (var p in PlatformCatalog.All.Where(p => !p.IsStore))
         {
             IEnumerable<string> names = [p.Id, p.Name, .. p.FolderAliases, p.LibretroSystem ?? "", p.Maker + " " + p.Name];
             foreach (var n in names.Where(n => n.Length > 0))

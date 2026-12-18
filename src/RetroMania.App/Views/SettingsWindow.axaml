@@ -326,6 +326,50 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="Stores">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="16" Margin="0,12,8,0">
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="PC GAME STORES" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Games from Steam, the Xbox app (PC Game Pass included), Epic Games, the EA app and Ubisoft Connect appear under Stores in the sidebar. Retro Mania looks at the stores each time it starts. Playing a game starts it through its store, so sign-in, updates and cloud saves work as usual." />
+                                <ItemsControl ItemsSource="{Binding StoreList}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{Binding}" FontSize="13" Margin="0,3" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Left" Classes="outline" Content="Refresh stores now" Command="{Binding RefreshStoresCommand}" />
+                                    <TextBlock Classes="hint" Text="{Binding StoreStatus}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="12,0" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="STEAM: EVERY GAME YOU OWN" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Without a key, Retro Mania lists the Steam games installed on this PC. With your own free Steam Web API key it lists every game you own, with Steam's play time, and Play installs a game that isn't on this PC yet. Steam only shares the list when Game details is set to Public in your Steam profile's privacy settings." />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Classes="outline" Content="Get a key from Steam…" Margin="12,0,0,0" Command="{Binding OpenSteamKeyPageCommand}" />
+                                    <TextBox Text="{Binding SteamApiKey}" PasswordChar="●" PlaceholderText="Your Steam Web API key" AutomationProperties.Name="Steam Web API key" />
+                                </DockPanel>
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Steam asks for a domain name when you register a key: any name will do, such as localhost. The key is stored encrypted for your Windows account and is never put in backups." />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="label" Text="THE OTHER STORES" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Xbox, Epic, EA and Ubisoft don't publish a way for an app like this to read the games on your account, so Retro Mania lists the games you have installed from them. Install a game in its store and it appears here the next time Retro Mania starts." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
             <TabItem Header="Bezels">
                 <ScrollViewer>
                     <StackPanel Spacing="16" Margin="0,12,8,0">

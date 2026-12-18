@@ -122,6 +122,19 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial PlatformNavItem? SelectedPlatform { get; set; }
 
+    /// <summary>The store picked under Stores in the sidebar. Only one of section, platform and store is picked at a time.</summary>
+    [ObservableProperty]
+    public partial PlatformNavItem? SelectedStore { get; set; }
+
+    /// <summary>The machine or store whose games are showing, if one is picked.</summary>
+    private PlatformNavItem? ActivePlatform => SelectedStore ?? SelectedPlatform;
+
+    /// <summary>PC game stores with games in the library.</summary>
+    public ObservableCollection<PlatformNavItem> Stores { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasStores { get; set; }
+
     [ObservableProperty]
     public partial SortItem? SelectedSort { get; set; }
 
@@ -188,7 +201,7 @@ public partial class MainViewModel : ViewModelBase
     {
         if (_services is null)
             return;
-        foreach (var item in Platforms.ToList())
+        foreach (var item in Platforms.Concat(Stores).ToList())
         {
             if (item.Icon is not null || Machines.For(item.Info.Id) is null)
                 continue;
@@ -348,21 +361,41 @@ public partial class MainViewModel : ViewModelBase
     {
         if (value is null)
             return;
-        var hadPlatform = SelectedPlatform is not null;
+        var hadPlatform = ActivePlatform is not null;
         _suppressReload = true;
         SelectedPlatform = null;
+        SelectedStore = null;
         _suppressReload = false;
         _ = hadPlatform ? RefreshFiltersThenReloadAsync() : ReloadAsync();
     }
 
     partial void OnSelectedPlatformChanged(PlatformNavItem? value)
     {
+        if (value is null && SelectedStore is not null)
+            return;
         _ = ShowMachineAsync(value);
         if (value is null)
             return;
+        var wasSuppressed = _suppressReload;
         _suppressReload = true;
         SelectedSection = null;
-        _suppressReload = false;
+        SelectedStore = null;
+        _suppressReload = wasSuppressed;
+        _ = RefreshFiltersThenReloadAsync();
+    }
+
+    partial void OnSelectedStoreChanged(PlatformNavItem? value)
+    {
+        if (value is null && SelectedPlatform is not null)
+            return;
+        _ = ShowMachineAsync(value);
+        if (value is null)
+            return;
+        var wasSuppressed = _suppressReload;
+        _suppressReload = true;
+        SelectedSection = null;
+        SelectedPlatform = null;
+        _suppressReload = wasSuppressed;
         _ = RefreshFiltersThenReloadAsync();
     }
 
@@ -401,6 +434,12 @@ public partial class MainViewModel : ViewModelBase
             SelectedPlatform = Platforms[0];
             _suppressReload = false;
         }
+        else if (Platforms.Count == 0 && Stores.Count > 0)
+        {
+            _suppressReload = true;
+            SelectedStore = Stores[0];
+            _suppressReload = false;
+        }
         progress?.Report("Loading games…");
         await ReloadAsync();
         progress?.Report("Sorting games into categories…");
@@ -408,6 +447,31 @@ public partial class MainViewModel : ViewModelBase
         progress?.Report("Loading filters…");
         await RefreshFiltersAsync();
         _services.Metadata.Start();
+        _ = SyncStoresAsync();
+    }
+
+    /// <summary>Looks at the PC game stores in the background and shows what changed.</summary>
+    public async Task SyncStoresAsync()
+    {
+        if (_services is null)
+            return;
+        try
+        {
+            var result = await _services.SyncStoresAsync();
+            if (result.Added > 0 || result.Changed > 0)
+            {
+                await RefreshPlatformsAsync();
+                await ReloadAsync();
+            }
+            if (result.Added > 0)
+                StatusText = $"Added {result.Added:N0} store games to your library.";
+            else if (result.Notes.Count > 0)
+                StatusText = result.Notes[0];
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            StatusText = "The game stores could not be read: " + e.Message;
+        }
     }
 
     /// <summary>Fills the genre, decade and player drop-downs for the current platform, keeping the selections.</summary>
@@ -415,7 +479,7 @@ public partial class MainViewModel : ViewModelBase
     {
         if (_services is null)
             return;
-        var platform = SelectedPlatform?.Info.Id;
+        var platform = ActivePlatform?.Info.Id;
         var db = _services.Db;
         var (genres, decades, players) = await Task.Run(() => (
             db.GetCategories(CategoryKind.Genre, platform),
@@ -483,19 +547,24 @@ public partial class MainViewModel : ViewModelBase
         });
         var byId = counts.ToDictionary(c => c.PlatformId, c => c.Games);
         var selectedId = SelectedPlatform?.Info.Id;
+        var selectedStoreId = SelectedStore?.Info.Id;
 
         _suppressReload = true;
-        var icons = Platforms.Where(p => p.Icon is not null).ToDictionary(p => p.Info.Id, p => p.Icon);
+        var icons = Platforms.Concat(Stores).Where(p => p.Icon is not null).ToDictionary(p => p.Info.Id, p => p.Icon);
         Platforms.Clear();
+        Stores.Clear();
         foreach (var p in PlatformCatalog.All)
             if (byId.TryGetValue(p.Id, out var n) && n > 0)
-                Platforms.Add(new PlatformNavItem(p, n) { Icon = icons.GetValueOrDefault(p.Id) });
+                (p.IsStore ? Stores : Platforms).Add(new PlatformNavItem(p, n) { Icon = icons.GetValueOrDefault(p.Id) });
+        HasStores = Stores.Count > 0;
         _ = LoadPlatformIconsAsync();
         if (selectedId is not null)
             SelectedPlatform = Platforms.FirstOrDefault(p => p.Info.Id == selectedId);
+        if (selectedStoreId is not null)
+            SelectedStore = Stores.FirstOrDefault(p => p.Info.Id == selectedStoreId);
         _suppressReload = false;
 
-        IsLibraryEmpty = Platforms.Count == 0;
+        IsLibraryEmpty = Platforms.Count == 0 && Stores.Count == 0;
     }
 
     private async Task ReloadAsync(bool debounce = false)
@@ -511,7 +580,7 @@ public partial class MainViewModel : ViewModelBase
                 await Task.Delay(150, cts.Token);
 
             var query = new GameQuery(
-                PlatformId: SelectedPlatform?.Info.Id,
+                PlatformId: ActivePlatform?.Info.Id,
                 Section: SelectedSection?.Section ?? LibrarySection.All,
                 Search: SearchText,
                 Limit: 200_000,
@@ -520,7 +589,7 @@ public partial class MainViewModel : ViewModelBase
                     .Select(f => f?.CategoryId).OfType<long>().ToList());
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
-                ? SelectedPlatform?.Name ?? SelectedSection?.Name ?? "Library"
+                ? ActivePlatform?.Name ?? SelectedSection?.Name ?? "Library"
                 : "Search results";
             IsLoading = true;
             var services = _services;
@@ -537,7 +606,7 @@ public partial class MainViewModel : ViewModelBase
                 return;
 
             var previous = Detail?.Tile.Game.Id;
-            _tiles = games.Select(g => new GameTileViewModel(g, PlatformCatalog.Find(g.PlatformId), services.Roots.IsAvailable(g.PrimaryRootId))
+            _tiles = games.Select(g => new GameTileViewModel(g, PlatformCatalog.Find(g.PlatformId), services.IsAvailable(g))
             {
                 IsFavourite = g.IsFavourite,
             }).ToList();
@@ -628,12 +697,15 @@ public partial class MainViewModel : ViewModelBase
             case Services.PadButton.RightShoulder:
                 var list = new List<PlatformNavItem?> { null };
                 list.AddRange(Platforms);
-                var i = list.IndexOf(SelectedPlatform);
+                list.AddRange(Stores);
+                var i = list.IndexOf(ActivePlatform);
                 var j = Math.Clamp(i + (button == Services.PadButton.RightShoulder ? 1 : -1), 0, list.Count - 1);
                 if (j != i)
                 {
                     if (list[j] is null)
                         SelectedSection = Sections[0];
+                    else if (list[j]!.Info.IsStore)
+                        SelectedStore = list[j];
                     else
                         SelectedPlatform = list[j];
                 }
@@ -659,7 +731,9 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             emulator = _services.Launcher.Describe(tile.Game);
-            if (tile.IsAvailable)
+            if (tile.Platform is { IsStore: true })
+                location = tile.Game.Tags == RetroMania.Core.Stores.StoreLibrary.NotInstalled ? "Play opens the store to install it" : "Installed";
+            else if (tile.IsAvailable)
                 location = string.Join(", ", _services.Launcher.ResolveFiles(tile.Game).Select(System.IO.Path.GetFileName));
         }
         catch (LaunchException ex)
@@ -712,9 +786,9 @@ public partial class MainViewModel : ViewModelBase
             StatusText = $"Playing {tile.Title}…";
             GameStarting?.Invoke(this, EventArgs.Empty);
             var result = await _services.Launcher.PlayAsync(tile.Game, state, default, new Progress<string>(s => StatusText = s));
-            StatusText = result.Duration.TotalSeconds > 5
+            StatusText = result.Note ?? (result.Duration.TotalSeconds > 5
                 ? $"Played {tile.Title} for {AppServices.FormatPlayTime((long)result.Duration.TotalSeconds)} in {result.Emulator}."
-                : $"{result.Emulator} closed straight away. Check the core and any BIOS files it needs.";
+                : $"{result.Emulator} closed straight away. Check the core and any BIOS files it needs.");
         }
         catch (LaunchException ex)
         {

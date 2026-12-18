@@ -313,9 +313,32 @@ public sealed class LibraryDatabase
     public Dictionary<string, GameRecord> GetGamesBySerial(string platformId)
     {
         using var c = Open();
-        return c.Query<GameRecord>("SELECT Id, Serial, PlayCount, IsFavourite, Title FROM Game WHERE PlatformId = @platformId AND Serial IS NOT NULL", new { platformId })
+        return c.Query<GameRecord>("SELECT Id, Serial, PlayCount, IsFavourite, Title, Tags, PlaySeconds, LastPlayed FROM Game WHERE PlatformId = @platformId AND Serial IS NOT NULL", new { platformId })
             .GroupBy(g => g.Serial!, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// Keeps a store game in step with its store: its name, whether it is installed (kept in Tags), and the
+    /// store's own play time when that is more than Retro Mania has counted.
+    /// </summary>
+    public void UpdateStoreGames(IReadOnlyCollection<GameRecord> games)
+    {
+        if (games.Count == 0)
+            return;
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        foreach (var g in games)
+        {
+            c.Execute(
+                """
+                UPDATE Game SET Title = @Title, SortTitle = @SortTitle, Tags = @Tags,
+                    PlaySeconds = MAX(PlaySeconds, @PlaySeconds),
+                    LastPlayed = CASE WHEN @LastPlayed IS NOT NULL AND (LastPlayed IS NULL OR LastPlayed < @LastPlayed) THEN @LastPlayed ELSE LastPlayed END
+                WHERE Id = @Id
+                """, g, tx);
+        }
+        tx.Commit();
     }
 
     /// <summary>Updates what MAME's list says about arcade games, keeping anything looked up online.</summary>

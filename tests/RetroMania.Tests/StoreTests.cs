@@ -1,0 +1,193 @@
+using System.Text.Json;
+using RetroMania.Core.Data;
+using RetroMania.Core.Stores;
+
+namespace RetroMania.Tests;
+
+public class StoreTests : IDisposable
+{
+    private readonly string _root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "rm-stores-" + Guid.NewGuid().ToString("N"))).FullName;
+
+    public void Dispose()
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        try
+        {
+            Directory.Delete(_root, true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+
+    private string Write(string relative, string text)
+    {
+        var path = Path.Combine(_root, relative);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, text);
+        return path;
+    }
+
+    [Fact]
+    public void Vdf_reads_nested_keys_escapes_and_comments()
+    {
+        var vdf = Vdf.Parse("""
+            // a comment
+            "libraryfolders"
+            {
+                "0"
+                {
+                    "path"		"D:\\Steam"
+                    "apps" { "220" "123" }
+                }
+            }
+            """);
+        var first = vdf.Child("libraryfolders")!.Child("0")!;
+        Assert.Equal(@"D:\Steam", first["path"]);
+        Assert.Equal("123", first.Child("apps")!["220"]);
+    }
+
+    [Fact]
+    public void Steam_lists_installed_games_and_skips_tools()
+    {
+        var steam = Path.Combine(_root, "Steam");
+        var folder = steam.Replace(@"\", @"\\");
+        Write(@"Steam\steamapps\libraryfolders.vdf", $$"""
+            "libraryfolders" { "0" { "path" "{{folder}}" } }
+            """);
+        Write(@"Steam\steamapps\appmanifest_220.acf", """
+            "AppState" { "appid" "220" "name" "Half-Life 2" "installdir" "Half-Life 2" "LastPlayed" "1700000000" }
+            """);
+        Write(@"Steam\steamapps\appmanifest_228980.acf", """
+            "AppState" { "appid" "228980" "name" "Steamworks Common Redistributables" "installdir" "Steamworks Shared" }
+            """);
+        Write(@"Steam\steamapps\appmanifest_400.acf", """
+            "AppState" { "appid" "400" "name" "Portal" "installdir" "Portal" }
+            """);
+        Directory.CreateDirectory(Path.Combine(steam, "steamapps", "common", "Half-Life 2"));
+        Directory.CreateDirectory(Path.Combine(steam, "steamapps", "common", "Steamworks Shared"));
+        Write(@"Steam\config\loginusers.vdf", """
+            "users" { "76561190000000001" { "MostRecent" "0" "timestamp" "5" } "76561190000000002" { "MostRecent" "1" "timestamp" "1" } }
+            """);
+
+        var store = new SteamStore(steam);
+        var game = Assert.Single(store.Installed());
+        Assert.Equal(("220", "Half-Life 2"), (game.Id, game.Title));
+        Assert.True(game.Installed);
+        Assert.Equal(2023, game.LastPlayed!.Value.Year);
+        Assert.Equal("76561190000000002", store.SignedInAccount());
+        Assert.Equal("steam://rungameid/220", store.Launch("220", game.InstallFolder).Target);
+        Assert.Equal("steam://install/400", store.Launch("400", null).Target);
+    }
+
+    [Fact]
+    public void Steam_reads_owned_games_and_store_details()
+    {
+        using var owned = JsonDocument.Parse("""
+            {"response":{"game_count":2,"games":[
+              {"appid":220,"name":"Half-Life 2","playtime_forever":90,"rtime_last_played":1700000000},
+              {"appid":400,"name":"Portal","playtime_forever":0,"rtime_last_played":0}]}}
+            """);
+        var games = SteamStore.ParseOwned(owned.RootElement);
+        Assert.Equal(2, games.Count);
+        Assert.Equal(5400, games[0].PlaySeconds);
+        Assert.False(games[0].Installed);
+        Assert.Null(games[1].LastPlayed);
+
+        using var details = JsonDocument.Parse("""
+            {"220":{"success":true,"data":{"type":"game","name":"Half-Life 2",
+              "short_description":"Gordon &amp; friends.","developers":["Valve"],"publishers":["Valve"],
+              "genres":[{"id":"1","description":"Action"}],"release_date":{"date":"16 Nov, 2004"},
+              "metacritic":{"score":96},"header_image":"https://example.com/h.jpg",
+              "screenshots":[{"id":0,"path_full":"https://example.com/s.jpg"}]}}}
+            """);
+        var d = SteamStore.ParseDetails(details.RootElement, "220")!;
+        Assert.Equal("Gordon & friends.", d.Description);
+        Assert.Equal(("Valve", "Action", 2004, 96), (d.Developer, d.Genre, d.Year, d.Rating));
+        Assert.Equal("https://example.com/s.jpg", Assert.Single(d.Screenshots));
+
+        using var none = JsonDocument.Parse("""{"999":{"success":false}}""");
+        Assert.Null(SteamStore.ParseDetails(none.RootElement, "999"));
+    }
+
+    [Fact]
+    public void Epic_lists_finished_games_only()
+    {
+        var game = Directory.CreateDirectory(Path.Combine(_root, "Games", "Fortnite")).FullName.Replace(@"\", @"\\");
+        Write(@"Manifests\a.item", $$"""
+            {"AppName":"Fortnite","DisplayName":"Fortnite","InstallLocation":"{{game}}","CatalogNamespace":"fn","CatalogItemId":"abc","AppCategories":["public","games"],"bIsIncompleteInstall":false}
+            """);
+        Write(@"Manifests\b.item", $$"""
+            {"AppName":"FortniteDlc","DisplayName":"Add-on","InstallLocation":"{{game}}","MainGameAppName":"Fortnite","AppCategories":["games"]}
+            """);
+        Write(@"Manifests\c.item", $$"""
+            {"AppName":"Half","DisplayName":"Half done","InstallLocation":"{{game}}","AppCategories":["games"],"bIsIncompleteInstall":true}
+            """);
+        Write(@"Manifests\d.item", "not json");
+
+        var store = new EpicStore(Path.Combine(_root, "Manifests"));
+        var found = Assert.Single(store.Installed());
+        Assert.Equal("fn:abc:Fortnite", found.Id);
+        Assert.Contains("fn%3Aabc%3AFortnite?action=launch", store.Launch(found.Id, found.InstallFolder).Target, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Xbox_works_out_the_app_id_from_a_games_config()
+    {
+        // Microsoft's own publisher name gives the id every Microsoft app carries.
+        Assert.Equal("8wekyb3d8bbwe", XboxStore.PublisherId("CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US"));
+
+        Write(@"XboxGames\Halo\Content\MicrosoftGame.config", """
+            <?xml version="1.0" encoding="utf-8"?>
+            <Game configVersion="1">
+              <Identity Name="Microsoft.Halo" Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" Version="1.0.0.0" />
+              <ExecutableList><Executable Name="halo.exe" Id="HaloApp" /></ExecutableList>
+              <ShellVisuals DefaultDisplayName="Halo Infinite" />
+            </Game>
+            """);
+        Directory.CreateDirectory(Path.Combine(_root, "XboxGames", "GameSave"));
+        var store = new XboxStore([Path.Combine(_root, "XboxGames")]);
+        var game = Assert.Single(store.Installed());
+        Assert.Equal(("Microsoft.Halo_8wekyb3d8bbwe!HaloApp", "Halo Infinite"), (game.Id, game.Title));
+        var launch = store.Launch(game.Id, game.InstallFolder);
+        Assert.Equal(("explorer.exe", @"shell:AppsFolder\Microsoft.Halo_8wekyb3d8bbwe!HaloApp"), (launch.Target, launch.Arguments));
+    }
+
+    [Fact]
+    public void Ea_reads_a_games_id_and_name()
+    {
+        Write(@"Game\__Installer\installerdata.xml", """
+            <DiPManifest><contentIDs><contentID>Origin.OFR.50.0001</contentID></contentIDs>
+            <gameTitles><gameTitle locale="fr_FR">Jeu</gameTitle><gameTitle locale="en_US">The Game</gameTitle></gameTitles></DiPManifest>
+            """);
+        Assert.Equal(("Origin.OFR.50.0001", "The Game"), EaStore.ReadInstaller(Path.Combine(_root, "Game")));
+        Assert.Null(EaStore.ReadInstaller(_root));
+    }
+
+    [Fact]
+    public void Sync_adds_owned_games_marks_what_is_installed_and_never_removes()
+    {
+        var db = new LibraryDatabase(Path.Combine(_root, "library.db"));
+        var library = new StoreLibrary(db, []);
+        var played = new DateTime(2024, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        StoreGame[] owned = [new("steam", "220", "Half-Life 2", null, 5400, played), new("steam", "400", "Portal", null, 0, null)];
+        StoreGame[] installed = [new("steam", "220", "Half-Life 2", @"D:\Steam\steamapps\common\Half-Life 2")];
+
+        Assert.Equal((2, 0), library.Apply("steam", installed, owned, true));
+        var games = db.GetGamesBySerial("steam");
+        Assert.Null(games["220"].Tags);
+        Assert.Equal(5400, games["220"].PlaySeconds);
+        Assert.StartsWith("2024-05-01", games["220"].LastPlayed, StringComparison.Ordinal);
+        Assert.Equal(StoreLibrary.NotInstalled, games["400"].Tags);
+
+        // Nothing new the second time.
+        Assert.Equal((0, 0), library.Apply("steam", installed, owned, true));
+
+        // Uninstalled, and the owned list could not be read: the game stays, marked as not installed.
+        Assert.Equal((0, 1), library.Apply("steam", [], [], false));
+        games = db.GetGamesBySerial("steam");
+        Assert.Equal(2, games.Count);
+        Assert.Equal(StoreLibrary.NotInstalled, games["220"].Tags);
+        Assert.Equal(5400, games["220"].PlaySeconds);
+    }
+}

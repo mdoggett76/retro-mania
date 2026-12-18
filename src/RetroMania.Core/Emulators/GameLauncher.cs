@@ -7,7 +7,8 @@ using RetroMania.Core.Platforms;
 
 namespace RetroMania.Core.Emulators;
 
-public sealed record PlayResult(TimeSpan Duration, string Emulator);
+/// <param name="Note">What to tell the player instead of the play time, when a store was only asked to start or install the game.</param>
+public sealed record PlayResult(TimeSpan Duration, string Emulator, string? Note = null);
 
 /// <summary>The emulators Retro Mania can use right now. Each is null when it isn't set up.</summary>
 public sealed class EmulatorSet(
@@ -40,6 +41,9 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     /// download). Given the game, its platform and its first file's name without extension.
     /// </summary>
     public Func<GameRecord, PlatformInfo, string, CancellationToken, Task<IReadOnlyList<string>>>? GameRetroArchConfig { get; set; }
+
+    /// <summary>The PC game stores, for games that are started through a store's app.</summary>
+    public Stores.StoreLibrary? Stores { get; set; }
 
     /// <summary>The monitor Retro Mania is on, as Windows names it (\\.\DISPLAY1), for emulators that take one.</summary>
     public Func<string?>? CurrentScreen { get; set; }
@@ -107,6 +111,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         EmulatorKind.C64Forever => "C64 Forever",
         EmulatorKind.C64Dreams => Collections.C64Dreams.EmulatorName,
         EmulatorKind.ExoDos => Collections.ExoDos.EmulatorName,
+        EmulatorKind.Store => "The store's app",
         _ => kind.ToString(),
     };
 
@@ -177,6 +182,11 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     public string Describe(GameRecord game)
     {
         var platform = PlatformOf(game);
+        if (platform.Emulator == EmulatorKind.Store)
+        {
+            var launch = Stores?.Launch(game) ?? throw new LaunchException($"{platform.Name} games can't be started on this PC.");
+            return launch.Installed ? launch.StoreName : $"{launch.StoreName} · not installed";
+        }
         var files = db.GetFiles(game.Id);
         if (files.Count > 0 && IsRp9(files[0].RelativePath))
             return platform.Id == "c64" ? "C64 Forever" : "Amiga Forever";
@@ -250,6 +260,8 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     /// <summary>Starts the game and completes when the emulator exits.</summary>
     public async Task<PlayResult> PlayAsync(GameRecord game, SaveState? state = null, CancellationToken ct = default, IProgress<string>? status = null)
     {
+        if (PlatformOf(game).Emulator == EmulatorKind.Store)
+            return await PlayStoreGameAsync(game, status, ct);
         IReadOnlyList<string>? gameLines = null;
         if (GameRetroArchConfig is { } extra && ChooseEmulator(game) == EmulatorKind.RetroArch)
         {
@@ -285,6 +297,68 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         if (clock.Elapsed > TimeSpan.FromSeconds(5))
             db.RecordPlay(game.Id, started, (int)clock.Elapsed.TotalSeconds, plan.EmulatorName);
         return new PlayResult(clock.Elapsed, plan.EmulatorName);
+    }
+
+    /// <summary>
+    /// Asks the store's app to start the game (or to install it), then watches for the game's own program so
+    /// the play can be timed and the quit keys work. The store handles sign-in, updates and cloud saves.
+    /// </summary>
+    private async Task<PlayResult> PlayStoreGameAsync(GameRecord game, IProgress<string>? status, CancellationToken ct)
+    {
+        var launch = Stores?.Launch(game) ?? throw new LaunchException($"{game.Title} can't be started: its store isn't known on this PC.");
+        var start = new ProcessStartInfo(launch.Target) { UseShellExecute = true };
+        if (launch.Arguments is not null)
+            start.Arguments = launch.Arguments;
+        try
+        {
+            Process.Start(start)?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            throw new LaunchException($"{launch.StoreName} didn't answer. Check that it is installed, then try again.");
+        }
+        if (launch.InstallFolder is not { } folder)
+            return new PlayResult(TimeSpan.Zero, launch.StoreName, $"{game.Title} isn't installed, so {launch.StoreName} was opened to install it.");
+
+        status?.Report($"Starting {game.Title} in {launch.StoreName}…");
+        // The store may update the game or ask something first, so give the game a while to appear.
+        var running = new List<Process>();
+        for (var i = 0; i < 180 && running.Count == 0 && !ct.IsCancellationRequested; i++)
+        {
+            await Task.Delay(1000, CancellationToken.None);
+            running = RetroMania.Core.Stores.RunningGames.Under(folder);
+        }
+        if (running.Count == 0)
+            return new PlayResult(TimeSpan.Zero, launch.StoreName, $"{launch.StoreName} was asked to start {game.Title}, but the game didn't appear. Look at {launch.StoreName}'s window.");
+
+        var started = DateTime.UtcNow;
+        var clock = Stopwatch.StartNew();
+        status?.Report($"Playing {game.Title}…");
+        EmulatorStarted?.Invoke(this, running[0]);
+        // Some games start through a small launcher that hands over to the game, so look again when everything seen has closed.
+        while (running.Count > 0)
+        {
+            foreach (var p in running)
+            {
+                try
+                {
+                    await p.WaitForExitAsync(ct);
+                }
+                catch (InvalidOperationException)
+                {
+                }
+                p.Dispose();
+            }
+            await Task.Delay(1500, CancellationToken.None);
+            running = RetroMania.Core.Stores.RunningGames.Under(folder);
+            if (running.Count > 0)
+                EmulatorStarted?.Invoke(this, running[0]);
+        }
+        clock.Stop();
+        if (clock.Elapsed > TimeSpan.FromSeconds(5))
+            db.RecordPlay(game.Id, started, (int)clock.Elapsed.TotalSeconds, launch.StoreName);
+        return new PlayResult(clock.Elapsed, launch.StoreName,
+            clock.Elapsed > TimeSpan.FromSeconds(5) ? null : $"{game.Title} closed straight away. Try starting it from {launch.StoreName} to see why.");
     }
 
     /// <summary>

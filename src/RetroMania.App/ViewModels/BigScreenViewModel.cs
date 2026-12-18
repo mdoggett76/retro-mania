@@ -151,7 +151,7 @@ public sealed partial class BigScreenViewModel : ViewModelBase
         Shelves.Clear();
         foreach (var (title, games) in specs)
         {
-            var tiles = games.Select(g => new GameTileViewModel(g, PlatformCatalog.Find(g.PlatformId), _services.Roots.IsAvailable(g.PrimaryRootId))
+            var tiles = games.Select(g => new GameTileViewModel(g, PlatformCatalog.Find(g.PlatformId), _services.IsAvailable(g))
             {
                 IsFavourite = g.IsFavourite,
             }).ToList();
@@ -454,9 +454,9 @@ public sealed partial class BigScreenViewModel : ViewModelBase
         try
         {
             var result = await _services.Launcher.PlayAsync(tile.Game, state, default, new Progress<string>(s => Message = s));
-            Message = result.Duration.TotalSeconds > 5
+            Message = result.Note ?? (result.Duration.TotalSeconds > 5
                 ? $"Played {tile.Title} for {AppServices.FormatPlayTime((long)result.Duration.TotalSeconds)}"
-                : $"{result.Emulator} closed straight away. Check its setup in the desktop view.";
+                : $"{result.Emulator} closed straight away. Check its setup in the desktop view.");
         }
         catch (LaunchException ex)
         {

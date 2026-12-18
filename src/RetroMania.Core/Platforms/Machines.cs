@@ -47,6 +47,11 @@ public sealed class Machines(HttpClient http, string cacheFolder)
         ["amiga"] = new("1985 to 1996", "Amiga Corporation (Jay Miner), then Commodore", "Thousands", "Amiga", "Amiga500 system.jpg"),
         ["cd32"] = new("1993 to 1994", "Commodore", "About 140", "Amiga CD32", "Amiga-CD32-wController-L-TRSP.png"),
         ["dos"] = new("1981 to the early 2000s", "Microsoft, for the IBM PC and the many PCs compatible with it", "Thousands", "MS-DOS", "IBM_PC_5150.jpg"),
+        ["steam"] = new("2003 to today", "Valve", "Over 100,000", "Steam (service)", "Steam_icon_logo.svg"),
+        ["xbox"] = new("2019 to today (PC Game Pass and the Xbox app)", "Microsoft", "Hundreds on PC Game Pass, more to buy", "Xbox (app)", "Xbox_app_logo.svg"),
+        ["epic"] = new("2018 to today", "Epic Games", "Thousands", "Epic Games Store", "Epic_games_store_logo.svg"),
+        ["ea"] = new("2022 to today (Origin from 2011)", "Electronic Arts", "Hundreds", "EA App", "Electronic-Arts-Logo.svg"),
+        ["ubisoft"] = new("2020 to today (Uplay from 2009)", "Ubisoft", "Hundreds", "Ubisoft Connect", "Ubisoft_Connect_logo.svg"),
         ["c64"] = new("1982 to 1994", "Commodore", "Over 10,000", "Commodore 64", "Commodore-64-Computer-FL.jpg"),
     };
 

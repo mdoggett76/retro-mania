@@ -166,6 +166,18 @@ public static class PlatformCatalog
         // DOS games come from the eXoDOS collection, which brings its own DOSBox builds and settings for each game.
         new() { Id = "dos", Name = "MS-DOS", Maker = "Microsoft", Year = 1981, Accent = "#7DD3FC",
             Emulator = EmulatorKind.ExoDos, ImportSupported = false },
+
+        // PC game stores: games are read from each store's app and started through it.
+        new() { Id = "steam", Name = "Steam", Maker = "Valve", Year = 2003, Accent = "#66C0F4",
+            Emulator = EmulatorKind.Store, ImportSupported = false, IsStore = true },
+        new() { Id = "xbox", Name = "Xbox", Maker = "Microsoft", Year = 2019, Accent = "#107C10",
+            Emulator = EmulatorKind.Store, ImportSupported = false, IsStore = true },
+        new() { Id = "epic", Name = "Epic Games", Maker = "Epic Games", Year = 2018, Accent = "#E5E5E5",
+            Emulator = EmulatorKind.Store, ImportSupported = false, IsStore = true },
+        new() { Id = "ea", Name = "EA app", Maker = "Electronic Arts", Year = 2022, Accent = "#FF4747",
+            Emulator = EmulatorKind.Store, ImportSupported = false, IsStore = true },
+        new() { Id = "ubisoft", Name = "Ubisoft Connect", Maker = "Ubisoft", Year = 2020, Accent = "#0070FF",
+            Emulator = EmulatorKind.Store, ImportSupported = false, IsStore = true },
     ];
 
     private static readonly Dictionary<string, PlatformInfo> ById = All.ToDictionary(p => p.Id);

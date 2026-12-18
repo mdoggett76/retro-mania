@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using RetroMania.Core.Data;
 
 namespace RetroMania.Core.Metadata;
 
@@ -31,7 +32,7 @@ public sealed class IgdbClient(HttpClient http)
             search "{{title}}";
             fields name,summary,first_release_date,total_rating,aggregated_rating,genres.name,franchises.name,collections.name,
                    game_modes.name,multiplayer_modes.offlinemax,involved_companies.company.name,involved_companies.publisher,
-                   involved_companies.developer;
+                   involved_companies.developer,cover.image_id,screenshots.image_id,artworks.image_id;
             where platforms = ({{platformId.ToString(CultureInfo.InvariantCulture)}});
             limit 10;
             """;
@@ -77,6 +78,14 @@ public sealed class IgdbClient(HttpClient http)
         }
     }
 
+
+    private static string ImageUrl(string size, string imageId) => $"https://images.igdb.com/igdb/image/upload/{size}/{imageId}.jpg";
+
+    private static string? FirstImage(JsonElement g, string name) =>
+        g.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array
+            ? list.EnumerateArray().Select(i => i.TryGetProperty("image_id", out var id) ? id.GetString() : null).FirstOrDefault(i => i is not null)
+            : null;
+
     private static FoundInfo Parse(JsonElement g)
     {
         var info = new FoundInfo();
@@ -102,6 +111,14 @@ public sealed class IgdbClient(HttpClient http)
             info.Players = offline;
         else if (modes.Count == 1 && modes[0] == "Single player")
             info.Players = 1;
+
+        // Pictures, used for store games (retro games get theirs from ScreenScraper and libretro).
+        if (g.TryGetProperty("cover", out var cover) && cover.TryGetProperty("image_id", out var coverId))
+            info.Media.Add(new MediaCandidate(MediaType.BoxFront, ImageUrl("t_cover_big_2x", coverId.GetString()!), SourceName));
+        if (FirstImage(g, "screenshots") is { } shot)
+            info.Media.Add(new MediaCandidate(MediaType.Snap, ImageUrl("t_screenshot_big", shot), SourceName));
+        if (FirstImage(g, "artworks") is { } art)
+            info.Media.Add(new MediaCandidate(MediaType.Fanart, ImageUrl("t_1080p", art), SourceName));
 
         if (g.TryGetProperty("involved_companies", out var companies) && companies.ValueKind == JsonValueKind.Array)
         {

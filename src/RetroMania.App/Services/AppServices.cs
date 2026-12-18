@@ -14,6 +14,7 @@ using RetroMania.Core.Mame;
 using RetroMania.Core.Metadata;
 using RetroMania.Core.Platforms;
 using RetroMania.Core.Security;
+using RetroMania.Core.Stores;
 
 namespace RetroMania.App.Services;
 
@@ -64,6 +65,9 @@ public sealed class AppServices
         Launcher.MissingBios = platformId => Bios.MissingBlocking(platformId).Select(m => m.Group.Label).ToList();
         Images = new ImageCache(paths.DataFolder);
         Metadata = new MetadataService(Db, paths, () => MetadataSettings, () => RetroArch?.RdbFolder);
+        Stores = new StoreLibrary(Db, StoreLibrary.Default());
+        Launcher.Stores = Stores;
+        Metadata.Steam = Stores.Steam;
         ForgetUserApiKeys();
         RequeueWhenSourcesChange();
     }
@@ -183,6 +187,31 @@ public sealed class AppServices
             Metadata.Wake();
         }
     }
+
+    // ---------- PC game stores ----------
+
+    /// <summary>Steam, the Xbox app, Epic, the EA app and Ubisoft Connect.</summary>
+    public StoreLibrary Stores { get; }
+
+    /// <summary>The user's own Steam Web API key, stored encrypted for this Windows user. Lists every game they own.</summary>
+    public string? SteamApiKey
+    {
+        get => SecretStore.Unprotect(Db.GetSetting("stores.steam.key"));
+        set => Db.SetSetting("stores.steam.key", SecretStore.Protect(Blank(value)));
+    }
+
+    /// <summary>Reads every store and updates the library, then lets the info lookups run for anything new.</summary>
+    public async Task<StoreSyncResult> SyncStoresAsync(CancellationToken ct = default)
+    {
+        var result = await Stores.SyncAsync(Http, SteamApiKey, null, ct);
+        if (result.Added > 0)
+            Metadata.Wake();
+        return result;
+    }
+
+    /// <summary>A store game is always there to play or install; other games need the drive their files are on.</summary>
+    public bool IsAvailable(GameRecord game) =>
+        PlatformCatalog.Find(game.PlatformId) is { IsStore: true } || Roots.IsAvailable(game.PrimaryRootId);
 
     // ---------- The user's own artwork and videos ----------
 

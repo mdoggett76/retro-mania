@@ -198,6 +198,11 @@ public sealed class MetadataService : IDisposable
     {
         if (PlatformCatalog.Find(game.PlatformId) is not { } platform)
             return;
+        if (platform.Id == Stores.SteamStore.StoreId)
+        {
+            await ProcessSteamAsync(game, settings, ct).ConfigureAwait(false);
+            return;
+        }
         var files = _db.GetFiles(game.Id);
         var first = files.FirstOrDefault();
         if (game.DbName is null && first?.Crc32 is { } crcText && LookUpRdb(platform, crcText) is { } entry)
@@ -257,6 +262,11 @@ public sealed class MetadataService : IDisposable
         }
 
         Merge(game, ss, igdb);
+        // IGDB's pictures are for store games, which the retro sources don't cover.
+        if (platform.IsStore)
+            foreach (var m in igdb?.Media ?? [])
+                if (settings.MediaTypes.Contains(m.Type))
+                    candidates.TryAdd(m.Type, m);
 
         var media = new List<MediaRecord>();
         foreach (var candidate in candidates.Values)
@@ -286,6 +296,96 @@ public sealed class MetadataService : IDisposable
 
         var found = media.Count > 0 || have.Count > 0 || ss is not null || igdb is not null;
         game.MetaState = found ? MetadataState.Done : MetadataState.NotFound;
+        _db.SaveMetadata(game, media);
+        GameUpdated?.Invoke(game.Id);
+    }
+
+    /// <summary>Steam, for its own pictures of each game, which it keeps on this PC.</summary>
+    public Stores.SteamStore? Steam { get; set; }
+
+    private DateTime _steamNext = DateTime.MinValue;
+    private readonly SemaphoreSlim _steamGate = new(1, 1);
+
+    /// <summary>
+    /// A Steam game: its details from the store page and Steam's own artwork, from Steam's cache on this PC
+    /// first and Steam's servers otherwise. The store page allows about 200 lookups in five minutes, so they are spaced out.
+    /// </summary>
+    private async Task ProcessSteamAsync(GameRecord game, MetadataSettings settings, CancellationToken ct)
+    {
+        if (game.Serial is not { } id)
+            return;
+        Stores.SteamDetails? details;
+        await _steamGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var wait = _steamNext - DateTime.UtcNow;
+            if (wait > TimeSpan.Zero)
+                await Task.Delay(wait, ct).ConfigureAwait(false);
+            _steamNext = DateTime.UtcNow.AddSeconds(1.6);
+            details = await Stores.SteamStore.DetailsAsync(_http, id, ct).ConfigureAwait(false);
+        }
+        catch (HttpRequestException e) when (e.StatusCode is System.Net.HttpStatusCode.TooManyRequests or System.Net.HttpStatusCode.Forbidden)
+        {
+            // Asked too often: leave the game waiting and ease off for a few minutes.
+            _steamNext = DateTime.UtcNow.AddMinutes(5);
+            throw;
+        }
+        finally
+        {
+            _steamGate.Release();
+        }
+        if (details is not null)
+        {
+            game.Description ??= details.Description;
+            game.Developer ??= details.Developer;
+            game.Publisher ??= details.Publisher;
+            game.Genre ??= details.Genre;
+            game.Year ??= details.Year;
+            game.Rating ??= details.Rating;
+        }
+
+        var have = _db.GetMedia(game.Id).Select(m => m.Type).ToHashSet(StringComparer.Ordinal);
+        var cached = Steam?.CachedArtwork(id) ?? new Dictionary<string, string>();
+        var urls = Stores.SteamStore.ArtworkUrls(id);
+        var media = new List<MediaRecord>();
+        async Task AddAsync(string type, string? file, string? url, string? fallbackUrl = null)
+        {
+            if (have.Contains(type) || !settings.MediaTypes.Contains(type))
+                return;
+            byte[]? bytes = null;
+            try
+            {
+                if (file is not null)
+                    bytes = await File.ReadAllBytesAsync(file, ct).ConfigureAwait(false);
+            }
+            catch (IOException)
+            {
+            }
+            foreach (var address in new[] { url, fallbackUrl })
+            {
+                if (bytes is not null || address is null)
+                    continue;
+                try
+                {
+                    bytes = await _libretro.DownloadAsync(address, ct).ConfigureAwait(false);
+                }
+                catch (HttpRequestException)
+                {
+                }
+            }
+            if (bytes is not null && _images.Save(bytes, game.PlatformId, type, "Steam") is { } saved)
+            {
+                media.Add(saved);
+                have.Add(type);
+            }
+        }
+        // Older games have no tall cover, so the store page's banner stands in for it.
+        await AddAsync(MediaType.BoxFront, cached.GetValueOrDefault(MediaType.BoxFront), urls[MediaType.BoxFront], details?.HeaderImage).ConfigureAwait(false);
+        await AddAsync(MediaType.Fanart, cached.GetValueOrDefault(MediaType.Fanart), urls[MediaType.Fanart]).ConfigureAwait(false);
+        await AddAsync(MediaType.Logo, cached.GetValueOrDefault(MediaType.Logo), urls[MediaType.Logo]).ConfigureAwait(false);
+        await AddAsync(MediaType.Snap, null, details?.Screenshots.FirstOrDefault()).ConfigureAwait(false);
+
+        game.MetaState = details is not null || have.Count > 0 ? MetadataState.Done : MetadataState.NotFound;
         _db.SaveMetadata(game, media);
         GameUpdated?.Invoke(game.Id);
     }

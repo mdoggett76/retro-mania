@@ -33,8 +33,10 @@ public sealed partial class GameSettingsViewModel : ViewModelBase
         Title = game.Title;
         var files = services.Db.GetFiles(game.Id);
         var fromCollection = game.Emulator is nameof(EmulatorKind.C64Dreams) or nameof(EmulatorKind.ExoDos);
-        IsPackage = fromCollection || (files.Count > 0 && files[0].RelativePath.EndsWith(".rp9", System.StringComparison.OrdinalIgnoreCase));
-        PackageHint = game.Emulator == nameof(EmulatorKind.ExoDos)
+        IsPackage = _platform.IsStore || fromCollection || (files.Count > 0 && files[0].RelativePath.EndsWith(".rp9", System.StringComparison.OrdinalIgnoreCase));
+        PackageHint = _platform.IsStore
+            ? $"This game belongs to {_platform.Name}, which starts it, updates it and keeps its saves. Change its settings in the game or in {_platform.Name}."
+            : game.Emulator == nameof(EmulatorKind.ExoDos)
             ? "This game comes from eXoDOS, so it runs in the DOSBox build and settings the collection chose for it. It is unzipped the first time you play it."
             : fromCollection
             ? "This game comes from C64 Dreams, so it runs with the collection's own RetroArch and the settings its curator chose for it: joystick port, disk drive, cropping, manual and music."

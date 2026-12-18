@@ -15,6 +15,9 @@ public enum EmulatorKind
 
     /// <summary>An eXoDOS game, started with the collection's own launcher and DOSBox build.</summary>
     ExoDos,
+
+    /// <summary>A PC game from a store (Steam, Xbox, Epic, EA, Ubisoft), started through the store's own app.</summary>
+    Store,
 }
 
 /// <summary>A system Retro Mania knows how to catalogue and launch.</summary>
@@ -54,6 +57,9 @@ public sealed record PlatformInfo
     public bool ImportSupported { get; init; } = true;
 
     public int SortOrder { get; init; }
+
+    /// <summary>True for a PC game store, listed under Stores in the sidebar and kept in step with the store's app.</summary>
+    public bool IsStore { get; init; }
 
     public bool Claims(string extension) =>
         Extensions.Contains(extension) || SharedExtensions.Contains(extension);

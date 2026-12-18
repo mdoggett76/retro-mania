@@ -35,5 +35,9 @@ public static class SourcePlatformIds
 
     public static int? ScreenScraper(string platformId) => Ids.TryGetValue(platformId, out var v) ? v.ScreenScraper : null;
 
-    public static int? Igdb(string platformId) => Ids.TryGetValue(platformId, out var v) ? v.Igdb : null;
+    /// <summary>IGDB's id for "PC (Microsoft Windows)", used for every store's games.</summary>
+    private const int IgdbWindows = 6;
+
+    public static int? Igdb(string platformId) => Ids.TryGetValue(platformId, out var v) ? v.Igdb
+        : Platforms.PlatformCatalog.Find(platformId) is { IsStore: true } ? IgdbWindows : null;
 }
