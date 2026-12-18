@@ -9,7 +9,7 @@
     <AssemblyName>RetroMania</AssemblyName>
     <RootNamespace>RetroMania.App</RootNamespace>
     <Product>Retro Mania</Product>
-    <Version>1.18.0</Version>
+    <Version>1.19.0</Version>
     <!-- Precompiled code for the published app: starts about 40% faster for 19 MB more. -->
     <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>

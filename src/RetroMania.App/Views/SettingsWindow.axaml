@@ -545,6 +545,7 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="Library">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="16" Margin="0,12,8,0">
                     <Border Classes="card">
                         <StackPanel Spacing="8">
@@ -556,7 +557,44 @@
                             <TextBlock Classes="hint" Text="The catalogue, save states and copied games live here. Back up this one folder to back up your library." />
                         </StackPanel>
                     </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="label" Text="DUPLICATE GAMES" />
+                            <TextBlock Classes="hint" TextWrapping="Wrap"
+                                       Text="Finds copies of the same game on the same machine (other regions, revisions, alternate or bad dumps, betas, hacks) and keeps the best one: a verified dump, in your preferred region. Removed copies leave your library but stay on your drive, later imports skip them, and you can bring them back. Arcade, DOS, PC store and C64 Dreams games are left alone." />
+                            <RadioButton GroupName="dupes" IsChecked="{Binding DupesKeepRegions}" Content="Keep one copy for each region (USA, Europe, Japan…)" />
+                            <RadioButton GroupName="dupes" IsChecked="{Binding DupesOneCopy}" Content="Keep only one copy of each game, whatever its region" />
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <TextBlock Classes="hint" Text="Preferred region" VerticalAlignment="Center" />
+                                <ComboBox ItemsSource="{Binding DupesRegions}" SelectedItem="{Binding DupesRegion}" MinWidth="140" />
+                            </StackPanel>
+                            <CheckBox IsChecked="{Binding DupesOnImport}" Content="Remove duplicates automatically after importing games" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Classes="outline" Content="Find duplicates" Command="{Binding FindDuplicatesCommand}" Margin="8,0,0,0" />
+                                <ComboBox ItemsSource="{Binding DupesScopes}" SelectedItem="{Binding DupesScope}" MinWidth="220" MaxDropDownHeight="420"
+                                          AutomationProperties.Name="Look for duplicates in" />
+                            </DockPanel>
+                            <TextBlock Text="{Binding DupesStatus}" FontSize="13" TextWrapping="Wrap"
+                                       IsVisible="{Binding DupesStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <Border IsVisible="{Binding HasDupesFound}" MaxHeight="260" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6">
+                                <ScrollViewer>
+                                    <ItemsControl ItemsSource="{Binding DupesPreview}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,3" Foreground="{StaticResource TextSecondaryBrush}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="primary" Content="Remove these duplicates" Command="{Binding RemoveDuplicatesCommand}" IsVisible="{Binding HasDupesFound}" />
+                                <Button Classes="outline" Content="{Binding RestoreText}" Command="{Binding RestoreDuplicatesCommand}" IsVisible="{Binding HasRemoved}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
+                </ScrollViewer>
             </TabItem>
             <TabItem Header="Administration">
                 <ScrollViewer>

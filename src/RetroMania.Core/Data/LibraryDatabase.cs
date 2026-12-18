@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Dapper;
 using Microsoft.Data.Sqlite;
+using RetroMania.Core.Library;
 using RetroMania.Core.Platforms;
 
 namespace RetroMania.Core.Data;
@@ -368,7 +369,7 @@ public sealed class LibraryDatabase
     public HashSet<string> GetKnownFileKeys()
     {
         using var c = Open();
-        return c.Query<(long RootId, string RelativePath)>("SELECT RootId, RelativePath FROM GameFile")
+        return c.Query<(long RootId, string RelativePath)>("SELECT RootId, RelativePath FROM GameFile UNION ALL SELECT RootId, RelativePath FROM RemovedFile")
                 .Select(r => FileKey(r.RootId, r.RelativePath))
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
@@ -466,6 +467,129 @@ public sealed class LibraryDatabase
                 """, g, tx);
         }
         tx.Commit();
+    }
+
+    // ---------- Duplicates ----------
+
+    /// <summary>
+    /// Reads the names of games imported before nested brackets and short region codes were understood again:
+    /// "DuckTales]" becomes "DuckTales" and region "U" becomes "USA". Returns how many games changed.
+    /// </summary>
+    public int RepairNames()
+    {
+        using var c = Open();
+        var rows = c.Query<(long Id, string Title, string? Region, string? Tags, string RelativePath)>(
+            """
+            SELECT g.Id, g.Title, g.Region, g.Tags, MIN(f.RelativePath) FROM Game g JOIN GameFile f ON f.GameId = g.Id
+            WHERE g.DbName IS NULL AND g.Emulator IS NULL AND g.PlatformId NOT IN ('arcade', 'dos')
+              AND (g.Title LIKE '%]%' OR g.Title LIKE '%)%' OR length(g.Region) <= 3)
+            GROUP BY g.Id
+            """).AsList();
+        using var tx = c.BeginTransaction();
+        var changed = 0;
+        foreach (var r in rows)
+        {
+            var name = RetroMania.Core.Import.GameName.Parse(Path.GetFileNameWithoutExtension(r.RelativePath));
+            var title = r.Title.Contains(']') || r.Title.Contains(')') ? name.Title : r.Title;
+            var region = name.Region ?? RetroMania.Core.Import.GameName.NormalizeRegion(r.Region);
+            var tags = r.Title.Contains(']') || r.Title.Contains(')') ? name.Tags : r.Tags;
+            if (title == r.Title && region == r.Region && tags == r.Tags)
+                continue;
+            changed += c.Execute("UPDATE Game SET Title = @title, SortTitle = @sort, Region = @region, Tags = @tags WHERE Id = @Id",
+                new { r.Id, title, sort = RetroMania.Core.Import.GameName.MakeSortTitle(title), region, tags }, tx);
+        }
+        tx.Commit();
+        return changed;
+    }
+
+    /// <summary>Every game (or one machine's), with its first file's name, for finding duplicates.</summary>
+    public IReadOnlyList<RetroMania.Core.Library.DuplicateCandidate> GetGamesForDuplicates(string? platformId)
+    {
+        using var c = Open();
+        var games = c.Query<GameRecord>(
+            "SELECT * FROM Game WHERE @platformId IS NULL OR PlatformId = @platformId", new { platformId }).AsList();
+        var first = c.Query<(long GameId, string RelativePath)>(
+                "SELECT GameId, MIN(RelativePath) FROM GameFile GROUP BY GameId")
+            .ToDictionary(f => f.GameId, f => f.RelativePath);
+        return games.Select(g => new RetroMania.Core.Library.DuplicateCandidate(g,
+            first.TryGetValue(g.Id, out var path) ? Path.GetFileName(path) : null)).ToList();
+    }
+
+    /// <summary>Takes games out as duplicates, keeping each one's record and files so it can be brought back.</summary>
+    public int RemoveDuplicates(IReadOnlyList<(GameRecord Game, string KeptTitle)> games)
+    {
+        if (games.Count == 0)
+            return 0;
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        var now = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        foreach (var (game, kept) in games)
+        {
+            var files = c.Query<GameFileRecord>("SELECT * FROM GameFile WHERE GameId = @Id", game, tx).AsList();
+            var id = c.ExecuteScalar<long>(
+                """
+                INSERT INTO RemovedGame (PlatformId, Title, Region, KeptTitle, RemovedAt, Game, Files)
+                VALUES (@PlatformId, @Title, @Region, @kept, @now, @json, @files);
+                SELECT last_insert_rowid();
+                """,
+                new
+                {
+                    game.PlatformId,
+                    game.Title,
+                    game.Region,
+                    kept,
+                    now,
+                    json = System.Text.Json.JsonSerializer.Serialize(game),
+                    files = RetroMania.Core.Library.Duplicates.FilesJson(files)
+                }, tx);
+            foreach (var f in files)
+                c.Execute("INSERT INTO RemovedFile (RemovedId, RootId, RelativePath) VALUES (@id, @RootId, @RelativePath)",
+                    new { id, f.RootId, f.RelativePath }, tx);
+            c.Execute("DELETE FROM Game WHERE Id = @Id", game, tx);
+        }
+        tx.Commit();
+        return games.Count;
+    }
+
+    public IReadOnlyList<RemovedGameRecord> GetRemovedGames(string? platformId = null)
+    {
+        using var c = Open();
+        return c.Query<RemovedGameRecord>(
+            "SELECT * FROM RemovedGame WHERE @platformId IS NULL OR PlatformId = @platformId ORDER BY PlatformId, Title",
+            new { platformId }).AsList();
+    }
+
+    public int CountRemovedGames()
+    {
+        using var c = Open();
+        return c.ExecuteScalar<int>("SELECT COUNT(*) FROM RemovedGame");
+    }
+
+    /// <summary>Puts removed duplicates back in the library, as new games whose artwork and info are looked up again.</summary>
+    public int RestoreRemovedGames(string? platformId = null)
+    {
+        var removed = GetRemovedGames(platformId);
+        var games = new List<(GameRecord, IReadOnlyList<GameFileRecord>)>();
+        foreach (var r in removed)
+        {
+            if (System.Text.Json.JsonSerializer.Deserialize<GameRecord>(r.Game) is not { } game)
+                continue;
+            game.Id = 0;
+            game.MetaState = 0;
+            var files = RetroMania.Core.Library.Duplicates.ParseFiles(r.Files);
+            foreach (var f in files)
+                f.Id = 0;
+            games.Add((game, files));
+        }
+        using (var c = Open())
+        {
+            foreach (var chunk in removed.Select(r => r.Id).Chunk(500))
+            {
+                c.Execute("DELETE FROM RemovedFile WHERE RemovedId IN @chunk", new { chunk });
+                c.Execute("DELETE FROM RemovedGame WHERE Id IN @chunk", new { chunk });
+            }
+        }
+        return AddGames(games);
     }
 
     /// <summary>Removes games with their files, artwork records, play history and categories.</summary>

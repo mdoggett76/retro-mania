@@ -41,6 +41,11 @@ public sealed class AppServices
         Updates = updates;
         Db = new LibraryDatabase(paths.Database);
         LibraryBackup.RelinkMovedFolders(Db);
+        if (Db.GetSetting("repair.names") != "1")
+        {
+            Db.RepairNames();
+            Db.SetSetting("repair.names", "1");
+        }
         Roots = new RootResolver(Db);
         Http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
         Http.DefaultRequestHeaders.UserAgent.ParseAdd($"RetroMania/{AppVersion} (+https://github.com/mdoggett76/retro-mania)");
@@ -202,6 +207,26 @@ public sealed class AppServices
     {
         get => SecretStore.Unprotect(Db.GetSetting("stores.steam.key"));
         set => Db.SetSetting("stores.steam.key", SecretStore.Protect(Blank(value)));
+    }
+
+    // ---------- Duplicate games ----------
+
+    /// <summary>How duplicates are found, as chosen in Settings > Library.</summary>
+    public DuplicateOptions DuplicateOptions
+    {
+        get => new(Db.GetSetting("dupes.keepRegions") != "0", Blank(Db.GetSetting("dupes.region")) ?? "Europe");
+        set
+        {
+            Db.SetSetting("dupes.keepRegions", value.KeepRegions ? "1" : "0");
+            Db.SetSetting("dupes.region", value.PreferredRegion);
+        }
+    }
+
+    /// <summary>Whether duplicates are taken out after every import.</summary>
+    public bool RemoveDuplicatesOnImport
+    {
+        get => Db.GetSetting("dupes.auto") == "1";
+        set => Db.SetSetting("dupes.auto", value ? "1" : "0");
     }
 
     // ---------- Intelligent game lists ----------

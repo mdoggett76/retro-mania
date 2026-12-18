@@ -198,6 +198,15 @@ public partial class ImportViewModel : ViewModelBase
             Imported = result.Added > 0;
             ResultText = $"Added {result.Added:N0} games to your library."
                 + (result.Errors.Count > 0 ? $" {result.Errors.Count} could not be imported: {result.Errors[0]}" : "");
+            if (result.Added > 0 && _services.RemoveDuplicatesOnImport)
+            {
+                ProgressText = "Looking for duplicates";
+                var options = _services.DuplicateOptions;
+                var platforms = games.Select(g => g.Platform?.Id).OfType<string>().Distinct().ToList();
+                var removed = await Task.Run(() => platforms.Sum(p => RetroMania.Core.Library.Duplicates.Run(_services.Db, options, p)));
+                if (removed > 0)
+                    ResultText += $" Removed {removed:N0} {(removed == 1 ? "duplicate" : "duplicates")}, keeping the best copy of each game (Settings > Library).";
+            }
         }
         catch (OperationCanceledException)
         {

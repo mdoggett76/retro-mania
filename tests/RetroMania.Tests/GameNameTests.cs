@@ -28,6 +28,20 @@ public class GameNameTests
         Assert.Equal("Buzz", n.Publisher);
     }
 
+    [Theory]
+    [InlineData("DuckTales (E) [Hack angrylion (06.09.2009)] (POGOv1)", "DuckTales", "Europe")]
+    [InlineData("DuckTales (U) (Beta-1989.05.25) [Hack Evgeny (19.11.2010)] (MUSIC,POGOv2)", "DuckTales", "USA")]
+    [InlineData("Super Mario Bros. (JU) [!]", "Super Mario Bros.", "Japan, USA")]
+    [InlineData("Tetris (UE) [b1]", "Tetris", "USA, Europe")]
+    [InlineData("Sonic (W) [o2]", "Sonic", "World")]
+    public void Parses_goodtools_names_with_nested_brackets(string raw, string title, string region)
+    {
+        var n = GameName.Parse(raw);
+
+        Assert.Equal(title, n.Title);
+        Assert.Equal(region, n.Region);
+    }
+
     [Fact]
     public void Sort_title_drops_leading_article()
     {

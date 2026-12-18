@@ -155,6 +155,13 @@ Version 1.18:
 - Lists stay up to date: the AI is asked once, and Retro Mania checks the list's rules against your library itself, so games you add later appear in every list they match.
 - Choose the AI in Settings > Game lists: Ollama, free and running on your own PC (Settings can download its model), or Claude, signing in with a Claude Console account or using an API key.
 
+Version 1.19:
+
+- Duplicate games, in Settings > Library: finds copies of the same game on the same machine (other regions, revisions, alternate and bad dumps, betas, hacks) and keeps the best one, a verified dump in your preferred region. Choose to keep one copy per region or one in total, look across the whole library or one machine, and see what would go before removing anything. Favourites and games you've played always stay.
+- Removed copies leave the library but stay on your drive; later imports skip them, and one button brings them all back.
+- Optionally, duplicates are removed automatically after every import.
+- GoodTools names are read properly: "DuckTales (U) [Hack (2009)]" is DuckTales from the USA, not "DuckTales]" from "U". Games already in the library are fixed once when Retro Mania starts.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

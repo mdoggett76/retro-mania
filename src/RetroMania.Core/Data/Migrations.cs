@@ -211,5 +211,25 @@ internal static class Migrations
             SortOrder INTEGER NOT NULL DEFAULT 0
         );
         """,
+
+        // 7: games taken out as duplicates, kept so imports skip their files and they can be brought back (V2.0 Task 19)
+        """
+        CREATE TABLE RemovedGame (
+            Id INTEGER PRIMARY KEY,
+            PlatformId TEXT NOT NULL,
+            Title TEXT NOT NULL,
+            Region TEXT,
+            KeptTitle TEXT NOT NULL,
+            RemovedAt TEXT NOT NULL,
+            Game TEXT NOT NULL,
+            Files TEXT NOT NULL
+        );
+        CREATE TABLE RemovedFile (
+            RemovedId INTEGER NOT NULL REFERENCES RemovedGame (Id) ON DELETE CASCADE,
+            RootId INTEGER NOT NULL,
+            RelativePath TEXT NOT NULL
+        );
+        CREATE INDEX IX_RemovedFile ON RemovedFile (RemovedId);
+        """,
     ];
 }

@@ -1,0 +1,93 @@
+using RetroMania.Core.Data;
+using RetroMania.Core.Library;
+
+namespace RetroMania.Tests;
+
+public class DuplicateTests
+{
+    private static (LibraryDatabase Db, long Root) Library(TempDir tmp, params (string Platform, string File, string Title, string? Region, bool Favourite)[] games)
+    {
+        var db = new LibraryDatabase(new AppPaths(tmp.Path).Database);
+        var root = db.GetOrCreateRoot("ABCD1234", "ROMS", "Games", tmp.Path + Path.DirectorySeparatorChar, false);
+        foreach (var (platform, file, title, region, favourite) in games)
+        {
+            var g = new GameRecord { PlatformId = platform, Title = title, SortTitle = title.ToLowerInvariant(), Region = region };
+            db.AddGames([(g, [new GameFileRecord { RootId = root.Id, RelativePath = file, Size = 1 }])]);
+            if (favourite)
+                db.SetFavourite(g.Id, true);
+        }
+        return (db, root.Id);
+    }
+
+    private static readonly (string, string, string, string?, bool)[] DuckTales =
+    [
+        ("nes", "DuckTales (U) [!].nes", "DuckTales", "USA", false),
+        ("nes", "DuckTales (E) [!].nes", "DuckTales", "Europe", false),
+        ("nes", "DuckTales (U) (Beta-1989.05.25) [!].nes", "DuckTales", "USA", false),
+        ("nes", "DuckTales (U) [Hack angrylion (06.11.2008)] (POGOv1).nes", "DuckTales]", "U", false),
+        ("nes", "DuckTales (E) [Hack angrylion (06.09.2009)] (POGOv1).nes", "DuckTales]", "E", false),
+        ("snes", "DuckTales (U).sfc", "DuckTales", "USA", false),
+        ("nes", "Contra (U) [!].nes", "Contra", "USA", false),
+    ];
+
+    [Fact]
+    public void Keeps_the_best_copy_for_each_region()
+    {
+        using var tmp = new TempDir();
+        var (db, _) = Library(tmp, DuckTales);
+        var groups = Duplicates.Find(db, new DuplicateOptions(KeepRegions: true));
+
+        Assert.Equal(2, groups.Count);
+        var usa = Assert.Single(groups, g => g.Keep.Region == "USA");
+        Assert.Equal(2, usa.Remove.Count); // the beta and the hack
+        var europe = Assert.Single(groups, g => g.Keep.Region == "Europe");
+        Assert.Equal("E", Assert.Single(europe.Remove).Region);
+    }
+
+    [Fact]
+    public void Keeps_one_copy_in_the_preferred_region_and_never_a_favourite()
+    {
+        using var tmp = new TempDir();
+        var (db, _) = Library(tmp, DuckTales);
+        var group = Assert.Single(Duplicates.Find(db, new DuplicateOptions(KeepRegions: false, PreferredRegion: "USA")));
+        Assert.Equal("USA", group.Keep.Region);
+        Assert.Equal(4, group.Remove.Count);
+        Assert.Equal("Europe", Assert.Single(Duplicates.Find(db, new DuplicateOptions(false, "Europe"))).Keep.Region);
+
+        // A favourite hack stays, beside the best copy.
+        var hack = db.GetGamesForDuplicates("nes").First(g => g.FirstFile!.Contains("Hack angrylion (06.11"));
+        db.SetFavourite(hack.Game.Id, true);
+        var withFavourite = Assert.Single(Duplicates.Find(db, new DuplicateOptions(false, "USA")));
+        Assert.DoesNotContain(withFavourite.Remove, r => r.Id == hack.Game.Id);
+    }
+
+    [Fact]
+    public void Removed_copies_are_skipped_by_imports_and_can_come_back()
+    {
+        using var tmp = new TempDir();
+        var (db, root) = Library(tmp, DuckTales);
+        Assert.Equal(3, Duplicates.Run(db, new DuplicateOptions(KeepRegions: true)));
+        Assert.Equal(4, db.CountGames(new GameQuery()));
+        Assert.Equal(3, db.CountRemovedGames());
+        Assert.Contains(LibraryDatabase.FileKey(root, "DuckTales (U) (Beta-1989.05.25) [!].nes"), db.GetKnownFileKeys());
+        Assert.Empty(Duplicates.Find(db, new DuplicateOptions(true)));
+
+        Assert.Equal(3, db.RestoreRemovedGames());
+        Assert.Equal(7, db.CountGames(new GameQuery()));
+        Assert.Equal(0, db.CountRemovedGames());
+    }
+
+    [Fact]
+    public void Disks_and_different_games_with_one_title_are_not_duplicates()
+    {
+        using var tmp = new TempDir();
+        var (db, _) = Library(tmp,
+            ("amiga", "King's Quest V (Europe) (Game Disk 1).ipf", "King's Quest V", "Europe", false),
+            ("amiga", "King's Quest V (Europe) (Game Disk 2).ipf", "King's Quest V", "Europe", false),
+            ("c64", "Pac-Mania (Grandslam, 1988, C64).rp9", "Pac-Mania", null, false),
+            ("c64", "Pacmania (Mr. Chip, 1983, C64).rp9", "Pacmania", null, false),
+            ("arcade", "sf2.zip", "Street Fighter II", null, false),
+            ("arcade", "sf2ua.zip", "Street Fighter II", null, false));
+        Assert.Empty(Duplicates.Find(db, new DuplicateOptions(false)));
+    }
+}

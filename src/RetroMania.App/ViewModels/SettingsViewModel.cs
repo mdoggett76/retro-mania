@@ -43,6 +43,13 @@ public partial class SettingsViewModel : ViewModelBase
         ScreenScraperPassword = m.ScreenScraperPassword ?? "";
         RefreshMetadataProgress();
         LoadScanScopes();
+        var dupes = services.DuplicateOptions;
+        DupesKeepRegions = dupes.KeepRegions;
+        DupesOneCopy = !dupes.KeepRegions;
+        DupesRegion = DupesRegions.Contains(dupes.PreferredRegion) ? dupes.PreferredRegion : "Europe";
+        DupesOnImport = services.RemoveDuplicatesOnImport;
+        DupesScope = ScanScopes.FirstOrDefault(s => s.PlatformId is null || RetroMania.Core.Library.Duplicates.Applies(s.PlatformId));
+        RemovedCount = services.Db.CountRemovedGames();
         SteamApiKey = services.SteamApiKey ?? "";
         RefreshStoreList();
         ListAiOllama = services.ListAi == "ollama";
@@ -328,6 +335,7 @@ public partial class SettingsViewModel : ViewModelBase
         SaveSteamKey();
         SaveRetroAchievements();
         SaveListAi();
+        SaveDuplicates();
     }
 
     // ---------- Intelligent game lists ----------
@@ -423,6 +431,149 @@ public partial class SettingsViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string ClaudeSignInStatus { get; set; } = "";
+
+    // ---------- Duplicate games ----------
+
+    public string[] DupesRegions { get; } = ["Europe", "USA", "Japan", "World"];
+
+    [ObservableProperty]
+    public partial bool DupesKeepRegions { get; set; }
+
+    [ObservableProperty]
+    public partial bool DupesOneCopy { get; set; }
+
+    [ObservableProperty]
+    public partial string DupesRegion { get; set; } = "Europe";
+
+    [ObservableProperty]
+    public partial bool DupesOnImport { get; set; }
+
+    /// <summary>The machines duplicates can be looked for on: the whole library, or one ROM machine.</summary>
+    public IEnumerable<ScanScope> DupesScopes => ScanScopes.Where(s => s.PlatformId is null || RetroMania.Core.Library.Duplicates.Applies(s.PlatformId));
+
+    [ObservableProperty]
+    public partial ScanScope? DupesScope { get; set; }
+
+    [ObservableProperty]
+    public partial string DupesStatus { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDupesFound))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveDuplicatesCommand))]
+    public partial IReadOnlyList<RetroMania.Core.Library.DuplicateGroup> DupesFound { get; set; } = [];
+
+    public bool HasDupesFound => DupesFound.Count > 0;
+
+    /// <summary>The first games found, in words, so the user can see what would go before removing anything.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> DupesPreview { get; set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RestoreText), nameof(HasRemoved))]
+    [NotifyCanExecuteChangedFor(nameof(RestoreDuplicatesCommand))]
+    public partial int RemovedCount { get; set; }
+
+    public bool HasRemoved => RemovedCount > 0;
+
+    public string RestoreText => RemovedCount == 1 ? "Bring back 1 removed duplicate" : $"Bring back {RemovedCount:N0} removed duplicates";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(FindDuplicatesCommand), nameof(RemoveDuplicatesCommand), nameof(RestoreDuplicatesCommand))]
+    public partial bool DupesBusy { get; set; }
+
+    private RetroMania.Core.Library.DuplicateOptions DupesOptions => new(DupesKeepRegions, DupesRegion);
+
+    private void SaveDuplicates()
+    {
+        _services.DuplicateOptions = DupesOptions;
+        _services.RemoveDuplicatesOnImport = DupesOnImport;
+    }
+
+    partial void OnDupesKeepRegionsChanged(bool value) => ClearDupes();
+    partial void OnDupesRegionChanged(string value) => ClearDupes();
+    partial void OnDupesScopeChanged(ScanScope? value) => ClearDupes();
+    partial void OnDupesOnImportChanged(bool value) => _services.RemoveDuplicatesOnImport = value;
+
+    private void ClearDupes()
+    {
+        DupesFound = [];
+        DupesPreview = [];
+        DupesStatus = "";
+    }
+
+    private bool CanUseDupes() => !DupesBusy;
+
+    /// <summary>Looks for duplicates and shows what would be removed, without removing anything yet.</summary>
+    [RelayCommand(CanExecute = nameof(CanUseDupes))]
+    private async Task FindDuplicates()
+    {
+        DupesBusy = true;
+        try
+        {
+            SaveDuplicates();
+            var options = DupesOptions;
+            var platform = DupesScope?.PlatformId;
+            var found = await Task.Run(() => RetroMania.Core.Library.Duplicates.Find(_services.Db, options, platform));
+            DupesFound = found;
+            var copies = found.Sum(g => g.Remove.Count);
+            DupesStatus = copies == 0
+                ? "No duplicates found."
+                : $"Found {copies:N0} {(copies == 1 ? "copy" : "copies")} to remove, from {found.Count:N0} {(found.Count == 1 ? "game" : "games")}. The best copy of each stays. Favourites and games you've played always stay.";
+            DupesPreview = found.Take(300).Select(g =>
+                $"{g.Title} ({PlatformCatalog.Find(g.PlatformId)?.Name ?? g.PlatformId}): keeping {Describe(g.Keep)}; removing {g.Remove.Count}: "
+                + string.Join("; ", g.Remove.Take(4).Select(Describe)) + (g.Remove.Count > 4 ? "…" : "")).ToList();
+        }
+        finally
+        {
+            DupesBusy = false;
+        }
+    }
+
+    private string Describe(RetroMania.Core.Data.GameRecord g)
+    {
+        var file = _services.Db.GetFiles(g.Id).FirstOrDefault()?.RelativePath;
+        return file is null ? g.Title : Path.GetFileNameWithoutExtension(file);
+    }
+
+    private bool CanRemoveDuplicates() => !DupesBusy && DupesFound.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(CanRemoveDuplicates))]
+    private async Task RemoveDuplicates()
+    {
+        DupesBusy = true;
+        try
+        {
+            var found = DupesFound;
+            var removed = await Task.Run(() => RetroMania.Core.Library.Duplicates.Remove(_services.Db, found));
+            ClearDupes();
+            DupesStatus = $"Removed {removed:N0} {(removed == 1 ? "duplicate" : "duplicates")} from your library. The files are still on your drive.";
+            RemovedCount = _services.Db.CountRemovedGames();
+        }
+        finally
+        {
+            DupesBusy = false;
+        }
+    }
+
+    private bool CanRestoreDuplicates() => !DupesBusy && RemovedCount > 0;
+
+    [RelayCommand(CanExecute = nameof(CanRestoreDuplicates))]
+    private async Task RestoreDuplicates()
+    {
+        DupesBusy = true;
+        try
+        {
+            var restored = await Task.Run(() => _services.Db.RestoreRemovedGames());
+            ClearDupes();
+            DupesStatus = $"Brought back {restored:N0} {(restored == 1 ? "game" : "games")}. Their artwork and info will be looked up again.";
+            RemovedCount = _services.Db.CountRemovedGames();
+            _services.Metadata.Start();
+        }
+        finally
+        {
+            DupesBusy = false;
+        }
+    }
 
     /// <summary>
     /// Signs in to a Claude Console account in the browser with Anthropic's ant tool, so no key is needed.
