@@ -86,6 +86,7 @@ public sealed partial class GameDetailViewModel : ViewModelBase
 
         Description = !string.IsNullOrWhiteSpace(g.Description) ? g.Description!.ReplaceLineEndings(" ")
             : g.MetaState == MetadataState.Pending && fetching ? "Looking up artwork and game info…"
+            : g.MetaState == MetadataState.Skipped ? "Artwork downloads were cancelled before this game was looked up. Press \"Look up artwork and info again\" below to fetch it."
             : g.MetaState == MetadataState.NotFound ? "Retro Mania couldn't find this game online. Add your own tags with the + button."
             : g.MetaState == MetadataState.Pending ? "Artwork and game info will be fetched when \"Fetch artwork and game info\" is on in Settings."
             : services is { MetadataSettings.HasIgdb: false, MetadataSettings.HasScreenScraper: false }
@@ -248,6 +249,8 @@ public sealed partial class GameDetailViewModel : ViewModelBase
             return "JUST NOW";
         if (d.TotalHours < 1)
             return $"{(int)d.TotalMinutes} MINUTES AGO";
+        if (d.TotalHours < 2)
+            return "AN HOUR AGO";
         if (d.TotalDays < 1)
             return $"{(int)d.TotalHours} HOURS AGO";
         if (d.TotalDays < 2)

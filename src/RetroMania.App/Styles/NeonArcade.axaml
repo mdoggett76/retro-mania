@@ -33,6 +33,46 @@
         <Setter Property="Background" Value="{StaticResource SelectedNavBrush}" />
     </Style>
 
+    <!-- Sidebar headings (Platforms, Stores, and each maker): press to fold the group away -->
+    <Style Selector="ListBox.nav ListBoxItem.heading">
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Focusable" Value="False" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem.heading:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem.heading:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.navheading">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Padding" Value="12,7" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Foreground" Value="{StaticResource TextNavBrush}" />
+    </Style>
+    <Style Selector="Button.navheading TextBlock.headingtext">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.navheading.category TextBlock.headingtext">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="LetterSpacing" Value="1.6" />
+        <Setter Property="Foreground" Value="{StaticResource TextLabelBrush}" />
+    </Style>
+    <Style Selector="Button.navheading:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    </Style>
+    <Style Selector="Button.navheading:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    </Style>
+    <Style Selector="TextBlock.ok">
+        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+    </Style>
+
     <!-- Filter chips -->
     <Style Selector="ListBox.chips">
         <Setter Property="Background" Value="Transparent" />

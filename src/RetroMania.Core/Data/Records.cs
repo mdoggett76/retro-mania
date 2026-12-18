@@ -80,6 +80,9 @@ public static class MetadataState
     public const int Pending = 0;
     public const int Done = 1;
     public const int NotFound = 2;
+
+    /// <summary>The user cancelled the downloads before this game was looked up; it waits until they ask again.</summary>
+    public const int Skipped = 3;
 }
 
 /// <summary>Kinds of artwork, named the same whatever source they came from.</summary>

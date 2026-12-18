@@ -15,6 +15,10 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // Sidebar headings look and behave differently from the rows you pick.
+        SideNav.ContainerPrepared += (_, e) => e.Container.Classes.Set("heading", e.Container.DataContext is NavHeading);
+        SidebarSplitter.DragCompleted += (_, _) =>
+            Services?.Db.SetSetting(SidebarWidthKey, ((int)Layout.ColumnDefinitions[0].ActualWidth).ToString(System.Globalization.CultureInfo.InvariantCulture));
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.F11)
@@ -31,6 +35,10 @@ public partial class MainWindow : Window
         };
     }
 
+    private const string SidebarWidthKey = "ui.sidebarWidth";
+    private const int SidebarMin = 200;
+    private const int SidebarMax = 520;
+
     public AppServices? Services { get; init; }
 
     private MainViewModel? Vm => DataContext as MainViewModel;
@@ -39,7 +47,11 @@ public partial class MainWindow : Window
     {
         base.OnDataContextChanged(e);
         if (Services is not null)
+        {
             Services.Launcher.CurrentScreen = () => MonitorNames.For(this);
+            if (int.TryParse(Services.Db.GetSetting(SidebarWidthKey), out var width))
+                Layout.ColumnDefinitions[0].Width = new GridLength(Math.Clamp(width, SidebarMin, SidebarMax));
+        }
         if (Vm is not { } vm)
             return;
         vm.ImportRequested += async (_, _) =>

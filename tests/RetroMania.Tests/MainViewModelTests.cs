@@ -5,11 +5,11 @@ namespace RetroMania.Tests;
 public class MainViewModelTests
 {
     [Fact]
-    public void Starts_on_home_sorted_by_name()
+    public void Starts_on_all_sorted_by_name()
     {
         var vm = new MainViewModel();
 
-        Assert.Equal("Home", vm.SelectedSection?.Name);
+        Assert.Equal("All", vm.SelectedSection?.Name);
         Assert.Equal("A–Z", vm.SelectedSort?.Name);
         Assert.Null(vm.SelectedPlatform);
         Assert.Equal("dev build", vm.VersionText);

@@ -440,10 +440,36 @@ public sealed class LibraryDatabase
 
     public (int Pending, int Done, int NotFound) GetMetadataCounts()
     {
+        var (pending, done, notFound, _) = GetMetadataCountsWithSkipped();
+        return (pending, done, notFound);
+    }
+
+    public (int Pending, int Done, int NotFound, int Skipped) GetMetadataCountsWithSkipped()
+    {
         using var c = Open();
         var rows = c.Query<(long State, long Count)>("SELECT MetaState, COUNT(*) FROM Game GROUP BY MetaState").ToList();
         int Of(int state) => (int)rows.Where(r => r.State == state).Sum(r => r.Count);
-        return (Of(MetadataState.Pending), Of(MetadataState.Done), Of(MetadataState.NotFound));
+        return (Of(MetadataState.Pending), Of(MetadataState.Done), Of(MetadataState.NotFound), Of(MetadataState.Skipped));
+    }
+
+    /// <summary>Stops every game still waiting for artwork from being looked up, until the user asks again. Returns how many.</summary>
+    public int SkipPendingMetadata()
+    {
+        using var c = Open();
+        return c.Execute("UPDATE Game SET MetaState = 3 WHERE MetaState = 0");
+    }
+
+    /// <summary>
+    /// Queues one platform's games (or every game) for a look-up: those cancelled before they were looked up, those
+    /// nothing was found for, and with <paramref name="everything"/> those already done too, to fill in what is missing.
+    /// </summary>
+    public int QueueMetadata(string? platformId, bool everything)
+    {
+        using var c = Open();
+        var states = everything ? "MetaState <> 0" : "MetaState IN (2, 3)";
+        return platformId is null
+            ? c.Execute($"UPDATE Game SET MetaState = 0 WHERE {states}")
+            : c.Execute($"UPDATE Game SET MetaState = 0 WHERE {states} AND PlatformId = @platformId", new { platformId });
     }
 
     public IReadOnlyList<MediaRecord> GetMedia(long gameId)
@@ -533,7 +559,7 @@ public sealed class LibraryDatabase
     public int RequeueGamesWithoutInfo()
     {
         using var c = Open();
-        return c.Execute("UPDATE Game SET MetaState = 0 WHERE MetaState <> 0 AND (Description IS NULL OR Description = '')");
+        return c.Execute("UPDATE Game SET MetaState = 0 WHERE MetaState IN (1, 2) AND (Description IS NULL OR Description = '')");
     }
 
     /// <summary>Queues every looked-up game that lacks one of these kinds of media. Returns how many.</summary>
@@ -545,7 +571,7 @@ public sealed class LibraryDatabase
         return c.Execute(
             """
             UPDATE Game SET MetaState = 0
-            WHERE MetaState <> 0
+            WHERE MetaState IN (1, 2)
               AND (SELECT COUNT(DISTINCT m.Type) FROM Media m WHERE m.GameId = Game.Id AND m.Type IN @types) < @count
             """, new { types, count = types.Count });
     }

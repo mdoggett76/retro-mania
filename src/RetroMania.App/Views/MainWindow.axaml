@@ -25,7 +25,11 @@
         <KeyBinding Gesture="Enter" Command="{Binding PlayCommand}" />
     </Window.KeyBindings>
 
-    <Grid ColumnDefinitions="248,*" RowDefinitions="36,*">
+    <Grid x:Name="Layout" RowDefinitions="36,*">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="248" MinWidth="200" MaxWidth="520" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
         <!-- ============ Sidebar ============ -->
         <Border Grid.Column="0" Grid.RowSpan="2" Background="{StaticResource SidebarBrush}"
@@ -66,61 +70,53 @@
                             ToolTip.Tip="Full-screen view for playing with a controller (F11, or the View button on a pad)" />
                 </StackPanel>
 
-                <DockPanel>
-                    <ListBox DockPanel.Dock="Top" Classes="nav" ItemsSource="{Binding Sections}"
-                             SelectedItem="{Binding SelectedSection}">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:SectionItem">
-                                <TextBlock Text="{Binding Name}" />
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-
-                    <TextBlock DockPanel.Dock="Top" Text="PLATFORMS" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
-                               Foreground="{StaticResource TextLabelBrush}" Margin="12,20,12,8" />
-                    <!-- PC game stores, below the machines -->
-                    <ListBox DockPanel.Dock="Bottom" Classes="nav" ItemsSource="{Binding Stores}" SelectedItem="{Binding SelectedStore}"
-                             IsVisible="{Binding HasStores}">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:PlatformNavItem">
+                <!-- One list: favourites, then Platforms (All and each maker's machines), then Stores. Headings fold their group away. -->
+                <ListBox x:Name="SideNav" Classes="nav" ItemsSource="{Binding Nav}" SelectedItem="{Binding SelectedNav}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.DataTemplates>
+                        <DataTemplate DataType="vm:SectionItem">
+                            <TextBlock Text="{Binding Name}" Margin="{Binding Indent}" />
+                        </DataTemplate>
+                        <DataTemplate DataType="vm:PlatformNavItem">
+                            <DockPanel Margin="{Binding Indent}">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="12" Margin="10,0,4,0"
+                                           Foreground="{StaticResource TextLabelBrush}" VerticalAlignment="Center" />
+                                <Panel DockPanel.Dock="Left" Width="30" Height="22" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <Border Width="8" Height="8" CornerRadius="2" Background="{Binding Accent}"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasIcon}" />
+                                    <Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                </Panel>
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Name}" />
+                            </DockPanel>
+                        </DataTemplate>
+                        <DataTemplate DataType="vm:NavHeading">
+                            <Button Classes="navheading" Classes.category="{Binding IsCategory}" Margin="{Binding Indent}"
+                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleGroupCommand}" CommandParameter="{Binding}"
+                                    AutomationProperties.Name="{Binding ToggleName}" ToolTip.Tip="{Binding ToggleName}">
                                 <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="12" Margin="10,0,4,0"
-                                               Foreground="{StaticResource TextLabelBrush}" VerticalAlignment="Center" />
-                                    <DockPanel>
-                                        <Panel DockPanel.Dock="Left" Width="30" Height="22" VerticalAlignment="Center" Margin="0,0,10,0">
-                                            <Border Width="8" Height="8" CornerRadius="2" Background="{Binding Accent}"
-                                                    HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasIcon}" />
-                                            <Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                        </Panel>
-                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                    </DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="11" Margin="10,0,4,0"
+                                               IsVisible="{Binding IsMaker}" Foreground="{StaticResource TextLabelBrush}" VerticalAlignment="Center" />
+                                    <Path DockPanel.Dock="Right" Width="9" Height="9" Stretch="Uniform" Margin="8,0,0,0" VerticalAlignment="Center"
+                                          Data="M0 0L5 6L10 0" Stroke="{StaticResource TextLabelBrush}" StrokeThickness="1.6"
+                                          StrokeLineCap="Round" StrokeJoin="Round">
+                                        <Path.RenderTransform>
+                                            <RotateTransform Angle="{Binding ArrowAngle}" />
+                                        </Path.RenderTransform>
+                                    </Path>
+                                    <TextBlock Classes="headingtext" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                 </DockPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                    <TextBlock DockPanel.Dock="Bottom" Text="STORES" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
-                               Foreground="{StaticResource TextLabelBrush}" Margin="12,20,12,8" IsVisible="{Binding HasStores}" />
-                    <ListBox Classes="nav" ItemsSource="{Binding Platforms}" SelectedItem="{Binding SelectedPlatform}">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:PlatformNavItem">
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="12" Margin="10,0,4,0"
-                                               Foreground="{StaticResource TextLabelBrush}" VerticalAlignment="Center" />
-                                    <DockPanel>
-                                        <Panel DockPanel.Dock="Left" Width="30" Height="22" VerticalAlignment="Center" Margin="0,0,10,0">
-                                            <Border Width="8" Height="8" CornerRadius="2" Background="{Binding Accent}"
-                                                    HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasIcon}" />
-                                            <Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                        </Panel>
-                                        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                    </DockPanel>
-                                </DockPanel>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
-                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ListBox.DataTemplates>
+                </ListBox>
             </DockPanel>
         </Border>
+
+        <!-- Drag the sidebar's edge to make it wider or narrower -->
+        <GridSplitter x:Name="SidebarSplitter" Grid.Column="0" Grid.RowSpan="2" HorizontalAlignment="Right" Width="6"
+                      Background="Transparent" ResizeDirection="Columns" ToolTip.Tip="Drag to resize"
+                      AutomationProperties.Name="Resize the sidebar" />
 
         <!-- ============ Main area ============ -->
         <DockPanel Grid.Column="1" Grid.Row="1">
@@ -152,33 +148,6 @@
                         <TextBlock Text="{Binding CountText}" FontSize="13" Foreground="{StaticResource TextSecondaryBrush}"
                                    VerticalAlignment="Center" Margin="0,6,0,0" />
                     </StackPanel>
-                    <!-- Grid or list -->
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="12,0,0,0">
-                        <Button Classes="viewtoggle" Classes.on="{Binding IsGridView}" Command="{Binding ShowGridCommand}"
-                                ToolTip.Tip="Covers" AutomationProperties.Name="Show covers">
-                            <Path Width="16" Height="16" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
-                                  Data="M0 0h7v7H0zM9 0h7v7H9zM0 9h7v7H0zM9 9h7v7H9z" />
-                        </Button>
-                        <Button Classes="viewtoggle" Classes.on="{Binding IsListView}" Command="{Binding ShowListCommand}"
-                                ToolTip.Tip="List with sortable columns" AutomationProperties.Name="Show list">
-                            <Path Width="16" Height="16" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
-                                  Data="M0 1h16v2.5H0zM0 6.75h16v2.5H0zM0 12.5h16v2.5H0z" />
-                        </Button>
-                    </StackPanel>
-                    <ListBox Classes="chips" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"
-                             IsVisible="{Binding IsGridView}"
-                             HorizontalAlignment="Right" VerticalAlignment="Center">
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:SortItem">
-                                <TextBlock Text="{Binding Name}" />
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
                 </DockPanel>
 
                 <!-- Empty library -->
@@ -407,18 +376,46 @@
                     </ScrollViewer>
                 </Border>
 
-                <!-- Filters -->
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,16"
-                            IsVisible="{Binding !IsLibraryEmpty}">
-                    <ComboBox Classes="filter" ItemsSource="{Binding Genres}" SelectedItem="{Binding SelectedGenre}"
-                              AutomationProperties.Name="Genre" MaxDropDownHeight="420" />
-                    <ComboBox Classes="filter" ItemsSource="{Binding Decades}" SelectedItem="{Binding SelectedDecade}"
-                              AutomationProperties.Name="Decade" />
-                    <ComboBox Classes="filter" ItemsSource="{Binding PlayerCounts}" SelectedItem="{Binding SelectedPlayers}"
-                              AutomationProperties.Name="Players" />
-                    <Button Classes="link" Content="Clear filters" Command="{Binding ClearFiltersCommand}"
-                            IsVisible="{Binding HasActiveFilter}" VerticalAlignment="Center" Foreground="{StaticResource CyanBrush}" />
-                </StackPanel>
+                <!-- Filters, with the sort order and the covers or list choice on the right -->
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16" IsVisible="{Binding !IsLibraryEmpty}">
+                    <!-- Grid or list -->
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <Button Classes="viewtoggle" Classes.on="{Binding IsGridView}" Command="{Binding ShowGridCommand}"
+                                ToolTip.Tip="Covers" AutomationProperties.Name="Show covers">
+                            <Path Width="16" Height="16" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
+                                  Data="M0 0h7v7H0zM9 0h7v7H9zM0 9h7v7H0zM9 9h7v7H9z" />
+                        </Button>
+                        <Button Classes="viewtoggle" Classes.on="{Binding IsListView}" Command="{Binding ShowListCommand}"
+                                ToolTip.Tip="List with sortable columns" AutomationProperties.Name="Show list">
+                            <Path Width="16" Height="16" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
+                                  Data="M0 1h16v2.5H0zM0 6.75h16v2.5H0zM0 12.5h16v2.5H0z" />
+                        </Button>
+                    </StackPanel>
+                    <ListBox Classes="chips" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"
+                             IsVisible="{Binding IsGridView}" DockPanel.Dock="Right"
+                             HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SortItem">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                        <ComboBox Classes="filter" ItemsSource="{Binding Genres}" SelectedItem="{Binding SelectedGenre}"
+                                  AutomationProperties.Name="Genre" MaxDropDownHeight="420" />
+                        <ComboBox Classes="filter" ItemsSource="{Binding Decades}" SelectedItem="{Binding SelectedDecade}"
+                                  AutomationProperties.Name="Decade" />
+                        <ComboBox Classes="filter" ItemsSource="{Binding PlayerCounts}" SelectedItem="{Binding SelectedPlayers}"
+                                  AutomationProperties.Name="Players" />
+                        <Button Classes="link" Content="Clear filters" Command="{Binding ClearFiltersCommand}"
+                                IsVisible="{Binding HasActiveFilter}" VerticalAlignment="Center" Foreground="{StaticResource CyanBrush}" />
+                    </StackPanel>
+                </DockPanel>
 
                 <Panel>
                 <!-- List view: a sortable table, virtualised so 40,000 MAME sets scroll smoothly -->

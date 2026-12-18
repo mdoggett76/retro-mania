@@ -88,6 +88,30 @@ public sealed class MetadataService : IDisposable
             _wake.Release();
     }
 
+    private CancellationTokenSource? _batchCts;
+
+    /// <summary>
+    /// Stops the downloads: every game still waiting is set aside, and the games being looked up now are stopped.
+    /// Nothing more is fetched until a game is asked for again, a platform is scanned, or new games are imported.
+    /// Returns how many games were set aside.
+    /// </summary>
+    public int CancelAll()
+    {
+        while (_priority.TryDequeue(out _))
+        {
+        }
+        var n = _db.SkipPendingMetadata();
+        try
+        {
+            _batchCts?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+        }
+        SetStatus("");
+        return n;
+    }
+
     /// <summary>Fetch this game next, for example because the user selected it.</summary>
     public void Prioritise(long gameId)
     {
@@ -135,23 +159,39 @@ public sealed class MetadataService : IDisposable
                 SetStatus(string.Format(CultureInfo.CurrentCulture, "Fetching artwork and game info · {0:N0} to go", pending));
 
                 var networkFailures = 0;
-                await Parallel.ForEachAsync(batch, new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = ct },
-                    async (game, token) =>
-                    {
-                        if (_paused)
-                            return;
-                        try
+                using var batchCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                _batchCts = batchCts;
+                try
+                {
+                    await Parallel.ForEachAsync(batch, new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = batchCts.Token },
+                        async (game, token) =>
                         {
-                            await ProcessAsync(game, settings, token).ConfigureAwait(false);
-                        }
-                        catch (Exception ex) when (ex is HttpRequestException or IOException ||
-                                                   (ex is TaskCanceledException && !token.IsCancellationRequested))
-                        {
-                            Interlocked.Increment(ref networkFailures);
-                            lock (_failedThisSession)
-                                _failedThisSession.Add(game.Id);
-                        }
-                    }).ConfigureAwait(false);
+                            if (_paused)
+                                return;
+                            try
+                            {
+                                await ProcessAsync(game, settings, token).ConfigureAwait(false);
+                            }
+                            catch (Exception ex) when (ex is HttpRequestException or IOException ||
+                                                       (ex is TaskCanceledException && !token.IsCancellationRequested))
+                            {
+                                Interlocked.Increment(ref networkFailures);
+                                lock (_failedThisSession)
+                                    _failedThisSession.Add(game.Id);
+                            }
+                        }).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+                {
+                    // Cancelled by the user: the games that were being looked up are set aside with the rest.
+                    _db.SkipPendingMetadata();
+                    SetStatus("");
+                    continue;
+                }
+                finally
+                {
+                    _batchCts = null;
+                }
 
                 if (networkFailures == batch.Count)
                 {

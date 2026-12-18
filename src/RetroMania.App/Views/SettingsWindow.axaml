@@ -249,10 +249,17 @@
                                     <TextBlock Text="Preferred region for names and box art" FontSize="13" VerticalAlignment="Center" Width="300" />
                                     <ComboBox ItemsSource="{Binding Regions}" SelectedItem="{Binding Region}" MinWidth="180" />
                                 </DockPanel>
+                                <TextBlock Classes="hint" Text="{Binding MetadataProgress}" TextWrapping="Wrap" />
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Right" Classes="outline" Content="Look again for missing games" Command="{Binding RetryNotFoundCommand}" />
-                                    <TextBlock Classes="hint" Text="{Binding MetadataProgress}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
+                                    <Button DockPanel.Dock="Right" Classes="outline" Content="Cancel downloads" Command="{Binding CancelDownloadsCommand}" Margin="8,0,0,0"
+                                            ToolTip.Tip="Stops looking up artwork and info. Nothing more is downloaded until you scan, look up a game again, or import new games." />
+                                    <Button DockPanel.Dock="Right" Classes="outline" Content="Scan for artwork" Command="{Binding ScanForArtworkCommand}" Margin="8,0,0,0" />
+                                    <ComboBox ItemsSource="{Binding ScanScopes}" SelectedItem="{Binding SelectedScanScope}" MinWidth="220" MaxDropDownHeight="420"
+                                              AutomationProperties.Name="What to scan" />
                                 </DockPanel>
+                                <CheckBox IsChecked="{Binding ScanEverything}">
+                                    <TextBlock Text="Also look again at games that already have artwork, to add kinds they're missing" FontSize="13" />
+                                </CheckBox>
                             </StackPanel>
                         </Border>
                         <Border Classes="card">
@@ -313,14 +320,13 @@
                                     <TextBox Grid.Column="0" Text="{Binding ScreenScraperUser}" PlaceholderText="Your username" AutomationProperties.Name="ScreenScraper username" />
                                     <TextBox Grid.Column="2" Text="{Binding ScreenScraperPassword}" PasswordChar="●" PlaceholderText="Your password" AutomationProperties.Name="ScreenScraper password" />
                                 </Grid>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Left" Classes="outline" Content="Test login" Command="{Binding TestScreenScraperCommand}" Margin="0,0,12,0" />
+                                    <TextBlock Text="{Binding ScreenScraperTestResult}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
+                                               Classes.ok="{Binding ScreenScraperTestOk}" />
+                                </DockPanel>
                                 <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding ScreenScraperStatus}" />
                                 <TextBlock Classes="hint" Text="Your password is stored encrypted for your Windows account." />
-                            </StackPanel>
-                        </Border>
-                        <Border Classes="card">
-                            <StackPanel Spacing="8">
-                                <TextBlock Classes="label" Text="IGDB" />
-                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding IgdbStatus}" />
                             </StackPanel>
                         </Border>
                     </StackPanel>

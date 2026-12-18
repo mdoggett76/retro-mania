@@ -15,9 +15,7 @@ using RetroMania.Core.Platforms;
 
 namespace RetroMania.App.ViewModels;
 
-public sealed record SectionItem(string Name, LibrarySection Section);
-
-public sealed partial class PlatformNavItem(PlatformInfo info, int count) : ObservableObject
+public sealed partial class PlatformNavItem(PlatformInfo info, int count) : NavRow
 {
     public PlatformInfo Info { get; } = info;
     public int Count { get; } = count;
@@ -64,7 +62,7 @@ public partial class MainViewModel : ViewModelBase
 
         Sections =
         [
-            new("Home", LibrarySection.All),
+            new("All", LibrarySection.All),
             new("Favourites", LibrarySection.Favourites),
             new("Recently played", LibrarySection.RecentlyPlayed),
         ];
@@ -75,6 +73,8 @@ public partial class MainViewModel : ViewModelBase
             new("Recently added", GameSort.RecentlyAdded),
             new("Most played", GameSort.MostPlayed),
         ];
+        _collapsed = [.. (services?.Db.GetSetting(CollapsedKey) ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries)];
+        RebuildNav();
         _suppressReload = true;
         SelectedSection = Sections[0];
         SelectedSort = SortOptions[0];
@@ -94,6 +94,185 @@ public partial class MainViewModel : ViewModelBase
     }
 
     public ObservableCollection<SectionItem> Sections { get; }
+
+    // ---------- The sidebar list ----------
+
+    private const string CollapsedKey = "ui.sidebarCollapsed";
+    private readonly HashSet<string> _collapsed;
+    private readonly Dictionary<string, NavHeading> _headings = [];
+    private bool _syncingNav;
+
+    /// <summary>
+    /// Everything in the sidebar as one list: favourites and recently played, then the Platforms heading with All
+    /// and each maker's machines, then the Stores heading with the stores. Folded groups leave their rows out.
+    /// </summary>
+    public ObservableCollection<NavRow> Nav { get; } = [];
+
+    /// <summary>The row picked in the sidebar; kept in step with the section, platform and store picked.</summary>
+    [ObservableProperty]
+    public partial NavRow? SelectedNav { get; set; }
+
+    private NavHeading Heading(string key, string name, bool isCategory)
+    {
+        if (!_headings.TryGetValue(key, out var h))
+        {
+            h = new NavHeading(key, name, isCategory)
+            {
+                IsExpanded = !_collapsed.Contains(key),
+                Indent = isCategory ? new Avalonia.Thickness(0, 14, 0, 0) : new Avalonia.Thickness(6, 0, 0, 0),
+            };
+            _headings[key] = h;
+        }
+        return h;
+    }
+
+    /// <summary>Works out the rows the sidebar should show and brings the list in step without rebuilding it.</summary>
+    private void RebuildNav()
+    {
+        var rows = new List<NavRow>();
+        foreach (var s in Sections.Skip(1))
+            rows.Add(s);
+
+        if (Platforms.Count > 0)
+        {
+            var platforms = Heading("cat:platforms", "PLATFORMS", true);
+            rows.Add(platforms);
+            if (platforms.IsExpanded)
+            {
+                Sections[0].Indent = new Avalonia.Thickness(6, 0, 0, 0);
+                rows.Add(Sections[0]);
+                // Makers in the order their first machine comes in the catalogue.
+                foreach (var group in Platforms.GroupBy(p => p.Info.Maker))
+                {
+                    // Arcade machines come from many makers, so Arcade sits on its own beside All.
+                    if (group.Key == "Various")
+                    {
+                        foreach (var p in group)
+                        {
+                            p.Indent = new Avalonia.Thickness(6, 0, 0, 0);
+                            rows.Add(p);
+                        }
+                        continue;
+                    }
+                    var maker = Heading("maker:" + group.Key, group.Key, false);
+                    maker.CountText = group.Sum(p => p.Count).ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
+                    rows.Add(maker);
+                    if (!maker.IsExpanded)
+                        continue;
+                    foreach (var p in group)
+                    {
+                        p.Indent = new Avalonia.Thickness(14, 0, 0, 0);
+                        rows.Add(p);
+                    }
+                }
+            }
+        }
+        else
+        {
+            rows.Add(Sections[0]);
+        }
+
+        if (Stores.Count > 0)
+        {
+            var stores = Heading("cat:stores", "STORES", true);
+            rows.Add(stores);
+            if (stores.IsExpanded)
+                foreach (var s in Stores)
+                {
+                    s.Indent = new Avalonia.Thickness(6, 0, 0, 0);
+                    rows.Add(s);
+                }
+        }
+
+        _syncingNav = true;
+        try
+        {
+            // Remove what has gone, then put each row in place, so the list keeps its scroll position.
+            var wanted = rows.ToHashSet();
+            for (var i = Nav.Count - 1; i >= 0; i--)
+                if (!wanted.Contains(Nav[i]))
+                    Nav.RemoveAt(i);
+            for (var i = 0; i < rows.Count; i++)
+            {
+                if (i < Nav.Count && ReferenceEquals(Nav[i], rows[i]))
+                    continue;
+                var at = Nav.IndexOf(rows[i]);
+                if (at >= 0)
+                    Nav.Move(at, i);
+                else
+                    Nav.Insert(i, rows[i]);
+            }
+        }
+        finally
+        {
+            _syncingNav = false;
+        }
+        SyncNavSelection();
+    }
+
+    /// <summary>Highlights the row for what is picked, when that row is showing.</summary>
+    private void SyncNavSelection()
+    {
+        NavRow? active = (NavRow?)SelectedSection ?? SelectedPlatform ?? SelectedStore;
+        var row = active is not null && Nav.Contains(active) ? active : null;
+        if (ReferenceEquals(SelectedNav, row))
+            return;
+        _syncingNav = true;
+        SelectedNav = row;
+        _syncingNav = false;
+    }
+
+    partial void OnSelectedNavChanged(NavRow? oldValue, NavRow? newValue)
+    {
+        if (_syncingNav || newValue is null)
+            return;
+        if (newValue.IsHeading)
+        {
+            // Reached with the arrow keys: step over the heading to the next row in the same direction.
+            var from = oldValue is null ? -1 : Nav.IndexOf(oldValue);
+            var at = Nav.IndexOf(newValue);
+            var step = at >= from ? 1 : -1;
+            var next = at + step;
+            while (next >= 0 && next < Nav.Count && Nav[next].IsHeading)
+                next += step;
+            var target = next >= 0 && next < Nav.Count ? Nav[next] : oldValue;
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (target is not null)
+                    SelectedNav = target;
+                else
+                    SyncNavSelection();
+            });
+            return;
+        }
+        switch (newValue)
+        {
+            case SectionItem s:
+                SelectedSection = s;
+                break;
+            case PlatformNavItem { Info.IsStore: true } store:
+                SelectedStore = store;
+                break;
+            case PlatformNavItem platform:
+                SelectedPlatform = platform;
+                break;
+        }
+    }
+
+    /// <summary>Folds a group in the sidebar away, or opens it again, and remembers that.</summary>
+    [RelayCommand]
+    private void ToggleGroup(NavHeading? heading)
+    {
+        if (heading is null)
+            return;
+        heading.IsExpanded = !heading.IsExpanded;
+        if (heading.IsExpanded)
+            _collapsed.Remove(heading.Key);
+        else
+            _collapsed.Add(heading.Key);
+        _services?.Db.SetSetting(CollapsedKey, string.Join('|', _collapsed));
+        RebuildNav();
+    }
     public ObservableCollection<PlatformNavItem> Platforms { get; } = [];
     public ObservableCollection<SortItem> SortOptions { get; }
     public ObservableCollection<GameRowViewModel> Rows { get; } = [];
@@ -367,6 +546,7 @@ public partial class MainViewModel : ViewModelBase
         SelectedStore = null;
         _suppressReload = false;
         _ = hadPlatform ? RefreshFiltersThenReloadAsync() : ReloadAsync();
+        SyncNavSelection();
     }
 
     partial void OnSelectedPlatformChanged(PlatformNavItem? value)
@@ -382,6 +562,7 @@ public partial class MainViewModel : ViewModelBase
         SelectedStore = null;
         _suppressReload = wasSuppressed;
         _ = RefreshFiltersThenReloadAsync();
+        SyncNavSelection();
     }
 
     partial void OnSelectedStoreChanged(PlatformNavItem? value)
@@ -397,6 +578,7 @@ public partial class MainViewModel : ViewModelBase
         SelectedPlatform = null;
         _suppressReload = wasSuppressed;
         _ = RefreshFiltersThenReloadAsync();
+        SyncNavSelection();
     }
 
     private async Task RefreshFiltersThenReloadAsync()
@@ -563,6 +745,7 @@ public partial class MainViewModel : ViewModelBase
         if (selectedStoreId is not null)
             SelectedStore = Stores.FirstOrDefault(p => p.Info.Id == selectedStoreId);
         _suppressReload = false;
+        RebuildNav();
 
         IsLibraryEmpty = Platforms.Count == 0 && Stores.Count == 0;
     }

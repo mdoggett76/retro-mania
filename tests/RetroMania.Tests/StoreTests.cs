@@ -165,6 +165,23 @@ public class StoreTests : IDisposable
     }
 
     [Fact]
+    public void Cancelled_lookups_wait_until_a_scan_asks_for_them()
+    {
+        var db = new LibraryDatabase(Path.Combine(_root, "library.db"));
+        var library = new StoreLibrary(db, []);
+        library.Apply("steam", [], [new("steam", "1", "One", null), new("steam", "2", "Two", null)], true);
+        library.Apply("epic", [new("epic", "e", "Epic game", @"C:\Games\E")], [], false);
+
+        Assert.Equal(3, db.SkipPendingMetadata());
+        Assert.Empty(db.GetMetadataQueue(10));
+        // A requeue because sources changed leaves cancelled games alone.
+        Assert.Equal(0, db.RequeueGamesWithoutInfo());
+        Assert.Equal(2, db.QueueMetadata("steam", everything: false));
+        Assert.All(db.GetMetadataQueue(10), g => Assert.Equal("steam", g.PlatformId));
+        Assert.Equal(1, db.QueueMetadata(null, everything: false));
+    }
+
+    [Fact]
     public void Sync_adds_owned_games_marks_what_is_installed_and_never_removes()
     {
         var db = new LibraryDatabase(Path.Combine(_root, "library.db"));

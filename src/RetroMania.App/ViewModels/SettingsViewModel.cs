@@ -42,6 +42,7 @@ public partial class SettingsViewModel : ViewModelBase
         ScreenScraperUser = m.ScreenScraperUser ?? "";
         ScreenScraperPassword = m.ScreenScraperPassword ?? "";
         RefreshMetadataProgress();
+        LoadScanScopes();
         SteamApiKey = services.SteamApiKey ?? "";
         RefreshStoreList();
         MediaTypes = new MediaTypeChoices(services);
@@ -303,10 +304,6 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     public partial string ScreenScraperPassword { get; set; }
 
-    public string IgdbStatus { get; } = AppServices.BuildHasIgdb
-        ? "Built in. Descriptions, series and ratings come from IGDB."
-        : "Not included in this build, so IGDB isn't used. Release builds include it.";
-
     public string ScreenScraperStatus { get; } = AppServices.BuildHasScreenScraper
         ? "Retro Mania's ScreenScraper developer access is built in."
         : "Retro Mania's ScreenScraper developer access isn't in this build yet, so ScreenScraper isn't used. Your login is kept for when it is.";
@@ -449,21 +446,100 @@ public partial class SettingsViewModel : ViewModelBase
 
     private bool CanUseLocalMedia() => !LocalMediaBusy;
 
-    [RelayCommand]
-    private void RetryNotFound()
+    // ---------- Scanning for artwork, and stopping it ----------
+
+    /// <summary>What a scan covers: the whole library, or one machine or store.</summary>
+    public sealed record ScanScope(string Name, string? PlatformId)
     {
-        var n = _services.Db.ResetMetadata();
+        public override string ToString() => Name;
+    }
+
+    public ObservableCollection<ScanScope> ScanScopes { get; } = [];
+
+    [ObservableProperty]
+    public partial ScanScope? SelectedScanScope { get; set; }
+
+    /// <summary>Also look again at games that already have artwork, to fill in kinds they're missing.</summary>
+    [ObservableProperty]
+    public partial bool ScanEverything { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelDownloadsCommand))]
+    public partial bool HasPendingDownloads { get; set; }
+
+    private void LoadScanScopes()
+    {
+        var counts = _services.Db.GetPlatformCounts().Where(c => c.Games > 0).ToDictionary(c => c.PlatformId, c => c.Games);
+        ScanScopes.Add(new ScanScope("Whole library", null));
+        foreach (var p in PlatformCatalog.All.Where(p => counts.ContainsKey(p.Id)).OrderBy(p => p.IsStore))
+            ScanScopes.Add(new ScanScope(p.IsStore ? $"{p.Name} (store)" : p.Name, p.Id));
+        SelectedScanScope = ScanScopes[0];
+    }
+
+    [RelayCommand]
+    private void ScanForArtwork()
+    {
+        var scope = SelectedScanScope ?? ScanScopes[0];
+        var n = _services.Db.QueueMetadata(scope.PlatformId, ScanEverything);
         _services.Metadata.Wake();
         RefreshMetadataProgress();
-        MetadataProgress += n > 0 ? string.Format(CultureInfo.CurrentCulture, " Looking again for {0:N0} games.", n) : "";
+        var where = scope.PlatformId is null ? "" : $" for {scope.Name}";
+        MetadataProgress += n > 0
+            ? string.Format(CultureInfo.CurrentCulture, " Looking up {0:N0} games{1}.", n, where)
+            : $" Nothing to look up{where}.";
+        if (n > 0 && !MetadataEnabled)
+            MetadataProgress += " Switch on \"Fetch artwork and game info automatically\" above for this to run.";
+    }
+
+    [RelayCommand(CanExecute = nameof(HasPendingDownloads))]
+    private void CancelDownloads()
+    {
+        var n = _services.Metadata.CancelAll();
+        RefreshMetadataProgress();
+        MetadataProgress += string.Format(CultureInfo.CurrentCulture,
+            " Cancelled: {0:N0} games set aside. Nothing more is downloaded until you scan, look up a game again, or import new games.", n);
     }
 
     private void RefreshMetadataProgress()
     {
-        var (pending, done, notFound) = _services.Db.GetMetadataCounts();
+        var (pending, done, notFound, skipped) = _services.Db.GetMetadataCountsWithSkipped();
+        HasPendingDownloads = pending > 0;
         MetadataProgress = string.Format(CultureInfo.CurrentCulture,
-            "{0:N0} games have artwork or info, {1:N0} still to look up, {2:N0} not found.", done, pending, notFound);
+            "{0:N0} games have artwork or info, {1:N0} still to look up, {2:N0} not found", done, pending, notFound)
+            + (skipped > 0 ? string.Format(CultureInfo.CurrentCulture, ", {0:N0} set aside.", skipped) : ".");
     }
+
+    // ---------- Checking the ScreenScraper login ----------
+
+    [ObservableProperty]
+    public partial string ScreenScraperTestResult { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool ScreenScraperTestOk { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(TestScreenScraperCommand))]
+    public partial bool ScreenScraperTesting { get; set; }
+
+    [RelayCommand(CanExecute = nameof(CanTestScreenScraper))]
+    private async Task TestScreenScraper()
+    {
+        ScreenScraperTesting = true;
+        ScreenScraperTestOk = false;
+        ScreenScraperTestResult = "Checking with ScreenScraper…";
+        try
+        {
+            var (ok, message) = await _services.Metadata.ScreenScraper.TestAsync(BuildSettings(), CancellationToken.None);
+            ScreenScraperTestOk = ok;
+            ScreenScraperTestResult = (ok ? "✓ " : "✗ ") + message;
+        }
+        finally
+        {
+            ScreenScraperTesting = false;
+        }
+    }
+
+    private bool CanTestScreenScraper() => !ScreenScraperTesting;
 
     [ObservableProperty]
     public partial bool AutoResume { get; set; }

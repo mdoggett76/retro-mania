@@ -132,6 +132,16 @@ Version 1.15.1:
 
 - Settings > Stores has a row for each store with a switch to use it or not. A store that isn't installed says so and has a button that opens its download page.
 
+Version 1.16:
+
+- The sidebar can be made wider or narrower by dragging its right-hand edge, and remembers its width.
+- Platforms and Stores fold away with the arrow beside their heading. Under Platforms, machines are grouped by maker (Nintendo, Sega, Sony, Atari, Commodore, Microsoft and so on), and each maker folds away too. Only makers with games show. Folded groups stay folded.
+- Home is now called All, and sits first under Platforms, beside Arcade.
+- The sort order and the covers or list choice sit at the right of the filters row, above the games.
+- Settings > Artwork and info: a Test login button for ScreenScraper; the IGDB card is gone.
+- Cancel downloads stops looking up artwork and info. Nothing more is downloaded until you scan, press "Look up artwork and info again" on a game, or import new games (only those are looked up).
+- Scan for artwork covers the whole library or one machine or store, such as Steam or Nintendo 64, and can also look again at games that already have artwork.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

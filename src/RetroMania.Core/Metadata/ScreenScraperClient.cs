@@ -41,6 +41,59 @@ public sealed class ScreenScraperClient(HttpClient http)
     /// <summary>Daily requests used and allowed, from the last answer.</summary>
     public (int Today, int Max)? Quota { get; private set; }
 
+    /// <summary>
+    /// Checks the user's login with ScreenScraper. Returns what ScreenScraper says about the account on success,
+    /// or why it failed. The password is sent only to ScreenScraper.
+    /// </summary>
+    public async Task<(bool Ok, string Message)> TestAsync(MetadataSettings settings, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(settings.ScreenScraperDevId))
+            return (false, "This copy of Retro Mania doesn't include ScreenScraper's developer access, so the login can't be checked.");
+        if (string.IsNullOrWhiteSpace(settings.ScreenScraperUser) || string.IsNullOrEmpty(settings.ScreenScraperPassword))
+            return (false, "Enter your ScreenScraper username and password first.");
+        var query = new List<(string, string?)>
+        {
+            ("devid", settings.ScreenScraperDevId),
+            ("devpassword", settings.ScreenScraperDevPassword),
+            ("softname", SoftName),
+            ("output", "json"),
+            ("ssid", settings.ScreenScraperUser.Trim()),
+            ("sspassword", settings.ScreenScraperPassword),
+        };
+        var url = "https://api.screenscraper.fr/api2/ssuserInfos.php?" + string.Join('&',
+            query.Where(q => !string.IsNullOrEmpty(q.Item2)).Select(q => q.Item1 + "=" + Uri.EscapeDataString(q.Item2!)));
+        try
+        {
+            using var response = await http.GetAsync(url, ct).ConfigureAwait(false);
+            var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            if ((int)response.StatusCode is 401 or 403)
+                return (false, "ScreenScraper refused the username or password.");
+            if ((int)response.StatusCode >= 500)
+                return (false, $"ScreenScraper isn't answering at the moment ({(int)response.StatusCode}). Try again later.");
+            try
+            {
+                using var doc = JsonDocument.Parse(body);
+                var user = doc.RootElement.GetProperty("response").GetProperty("ssuser");
+                string Field(string name) => user.TryGetProperty(name, out var v) ? v.ToString() : "?";
+                return (true, $"Signed in as {Field("id")}. Up to {Field("maxthreads")} downloads at once, {Field("requeststoday")} of {Field("maxrequestsperday")} look-ups used today.");
+            }
+            catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
+            {
+                return body.Contains("identifiants", StringComparison.OrdinalIgnoreCase) || body.Contains("login", StringComparison.OrdinalIgnoreCase)
+                    ? (false, "ScreenScraper refused the username or password.")
+                    : (false, "ScreenScraper's answer wasn't understood: " + (body.Length > 120 ? body[..120] : body).Trim());
+            }
+        }
+        catch (HttpRequestException e)
+        {
+            return (false, "Couldn't reach ScreenScraper: " + e.Message);
+        }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return (false, "ScreenScraper took too long to answer. Try again later.");
+        }
+    }
+
     public async Task<FoundInfo?> LookUpAsync(LookupRequest request, MetadataSettings settings, CancellationToken ct)
     {
         if (SourcePlatformIds.ScreenScraper(request.Platform.Id) is not { } systemId)
