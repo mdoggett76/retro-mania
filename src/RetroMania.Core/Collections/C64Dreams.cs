@@ -36,7 +36,8 @@ public static partial class C64Dreams
         ["Box - Front", "Box - Front - Reconstructed", "Fanart - Box - Front", "Box - Back", "Box - Back - Reconstructed",
          "Screenshot - Gameplay", "Screenshot - Game Title", "Clear Logo", "Fanart - Background"];
 
-    private static readonly string[] Parts = ["Games", "Retroarch", "Utilities"];
+    /// <summary>The collection's folders the games use. Antimicro maps a controller's right stick to keys for some games.</summary>
+    private static readonly string[] Parts = ["Games", "Retroarch", "Utilities", "Antimicro"];
 
     /// <summary>Recognises a C64 Dreams download in a folder (or the folder above or below it).</summary>
     public static Source? Find(string folder)
@@ -79,13 +80,27 @@ public static partial class C64Dreams
             var marker = Path.Combine(destination, ".unpacked-from.txt");
             var stamp = string.Join(Environment.NewLine, new[] { archive }.Concat(source.Hotfixes)
                 .Select(a => $"{Path.GetFileName(a)}|{new FileInfo(a).Length}"));
-            if (File.Exists(marker) && File.ReadAllText(marker) == stamp && File.Exists(Path.Combine(destination, "Games.xml")))
+            var unpackedBefore = File.Exists(marker) && File.ReadAllText(marker) == stamp && File.Exists(Path.Combine(destination, "Games.xml"));
+            var missing = Parts.Where(p => !Directory.Exists(Path.Combine(destination, p))).ToList();
+            if (unpackedBefore && missing.Count == 0)
             {
                 progress.Report(new CollectionProgress($"{Name} is already unpacked in your library", 0.9));
                 return;
             }
             if (sevenZip is null)
                 throw new IOException("7-Zip is needed to unpack C64 Dreams.");
+            if (unpackedBefore)
+            {
+                // Unpacked by an earlier version that left a folder out: add just that, keeping everything else.
+                var add = Path.Combine(destination, ".unpack");
+                if (Directory.Exists(add))
+                    Directory.Delete(add, true);
+                await SevenZip.ExtractAsync(sevenZip, archive, add, [.. missing.Select(p => $@"C64 Dreams\C64 Dreams\{p}\*")], [],
+                    new Progress<double>(f => progress.Report(new CollectionProgress($"Adding {string.Join(", ", missing)} to {Name} · {f:P0}", f * 0.9))), ct);
+                Place(Path.Combine(add, Name), destination, move: true, ct);
+                Directory.Delete(add, true);
+                return;
+            }
             var work = Path.Combine(destination, ".unpack");
             if (Directory.Exists(work))
                 Directory.Delete(work, true);

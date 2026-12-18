@@ -137,15 +137,15 @@ public sealed unsafe class ControllerService : IDisposable
     }
 
     /// <summary>Asks the emulator to close as if its window's close button was pressed, so it saves on exit; ends it if it won't.</summary>
-    private void Close(Process process)
+    public void Close(Process process)
     {
         try
         {
             if (process.HasExited)
                 return;
             QuitRequested?.Invoke(this, EventArgs.Empty);
-            process.CloseMainWindow();
-            if (!process.WaitForExit(8000))
+            // A collection's script has no window of its own: end it and the game it started straight away.
+            if (!process.CloseMainWindow() || !process.WaitForExit(8000))
                 process.Kill(entireProcessTree: true);
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)

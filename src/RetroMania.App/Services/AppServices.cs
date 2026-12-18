@@ -50,7 +50,12 @@ public sealed class AppServices
             Ps2BiosFolder = () => Pcsx2 is { Managed: true } ? Ps2BiosFolder : null,
         };
         Controllers = new ControllerService();
-        Launcher.EmulatorStarted += (_, process) => Controllers.Watch(process);
+        QuitKey = new QuitKey(Controllers.Close);
+        Launcher.EmulatorStarted += (_, process) =>
+        {
+            Controllers.Watch(process);
+            QuitKey.Watch(process);
+        };
         Launcher.ExtraRetroArchConfig = RetroArchControllerLines;
         Bezels = new BezelProject(Http, Path.Combine(paths.DataFolder, "bezels"));
         Machines = new Machines(Http, Path.Combine(paths.DataFolder, "machines"));
@@ -104,6 +109,9 @@ public sealed class AppServices
 
     public HttpClient Http { get; }
     public ControllerService Controllers { get; }
+
+    /// <summary>Ctrl+Shift+Q closes the running game from the keyboard.</summary>
+    public QuitKey QuitKey { get; }
 
     private const string PlayersKey = "controllers.players";
 

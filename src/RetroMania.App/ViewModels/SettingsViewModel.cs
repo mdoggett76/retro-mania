@@ -251,7 +251,7 @@ public partial class SettingsViewModel : ViewModelBase
             ? "Controller support couldn't start on this PC."
             : pads.Count == 0
                 ? "No controllers connected. Plug one in or turn it on and it appears here."
-                : "In Retro Mania: the d-pad moves, A plays, Y adds a favourite, the shoulder buttons change platform. In any game: hold Select and Start for a second to quit back here.";
+                : "In Retro Mania: the d-pad moves, A plays, Y adds a favourite, the shoulder buttons change platform. In any game: hold Select and Start for a second, or press Ctrl+Shift+Q on the keyboard, to quit back here.";
 
         var auto = new PadChoice("", "First available");
         var choices = new List<PadChoice> { auto };

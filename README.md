@@ -115,6 +115,11 @@ Version 1.14:
 - Works with the full download (the game files can be copied or moved into the library, or left where they are) and with eXoDOS Lite, where each game is downloaded from the eXoDOS torrent the first time it is played, with progress in the status line.
 - Games are unpacked the first time they are played, without eXoDOS's questions.
 
+Version 1.14.1:
+
+- Ctrl+Shift+Q closes the running game from the keyboard in any emulator, as holding Select and Start does on a controller.
+- C64 Dreams: the collection's Antimicro folder is now unpacked too, so games no longer show a Controller.exe error. Importing C64 Dreams again adds it to an existing install.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
