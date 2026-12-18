@@ -385,6 +385,53 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="Achievements">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Spacing="16" Margin="0,12,8,0">
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="RETROACHIEVEMENTS" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="RetroAchievements adds achievements to thousands of classic games. With your account, a game that has them shows a RetroAchievements box beside the games: the achievements, what you've earned, how many people play it, and details such as the developer and release date. Details your library is missing are filled in from it." />
+                                <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,6,Auto">
+                                    <TextBlock Grid.Column="0" Classes="hint" Text="Username" />
+                                    <TextBlock Grid.Column="2" Classes="hint" Text="Web API key" />
+                                    <TextBox Grid.Row="2" Grid.Column="0" Text="{Binding RaUser}" PlaceholderText="Your username"
+                                             AutomationProperties.Name="RetroAchievements username" />
+                                    <TextBox Grid.Row="2" Grid.Column="2" Text="{Binding RaKey}" PasswordChar="●" PlaceholderText="Your web API key"
+                                             AutomationProperties.Name="RetroAchievements web API key" />
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <Button Classes="outline" Content="Test" Command="{Binding TestRetroAchievementsCommand}"
+                                            AutomationProperties.Name="Test RetroAchievements" />
+                                    <Button Classes="outline" Content="Find my key…" Command="{Binding OpenRaKeyPageCommand}"
+                                            ToolTip.Tip="Opens your RetroAchievements settings. The web API key is under Authentication." />
+                                    <Button Classes="outline" Content="Make an account…" Command="{Binding OpenRaSignUpCommand}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding RaTestResult}" FontSize="13" TextWrapping="Wrap"
+                                           Classes.ok="{Binding RaTestOk}" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Your web API key is on the RetroAchievements website under Settings, Authentication. It is stored encrypted for your Windows account and is never put in backups." />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="EARN ACHIEVEMENTS IN RETROARCH" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Switch this on and Retro Mania signs RetroArch in to your account each time it starts a game, so achievements pop up as you earn them. RetroArch needs your password once; after that it keeps a sign-in token of its own." />
+                                <ToggleSwitch IsChecked="{Binding RaInRetroArch}" OnContent="Sign RetroArch in when a game starts" OffContent="Off" />
+                                <TextBox Text="{Binding RaPassword}" PasswordChar="●" PlaceholderText="Your RetroAchievements password"
+                                         AutomationProperties.Name="RetroAchievements password" IsEnabled="{Binding RaInRetroArch}" />
+                                <ToggleSwitch IsChecked="{Binding RaHardcore}" IsEnabled="{Binding RaInRetroArch}"
+                                              OnContent="Hardcore: no save states, rewind or slow motion, and achievements are worth more"
+                                              OffContent="Hardcore off: save states work as usual" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="The password is stored encrypted and never put in backups. RetroArch may write it to its own settings file until it has signed in." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
             <TabItem Header="Bezels">
                 <ScrollViewer>
                     <StackPanel Spacing="16" Margin="0,12,8,0">

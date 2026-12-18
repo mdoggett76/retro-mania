@@ -336,11 +336,113 @@
                     </Grid>
                 </Border>
 
-                <!-- The machine picked in the sidebar, beside the games -->
-                <Border DockPanel.Dock="Right" IsVisible="{Binding ShowMachine}" Width="300"
+                <!-- Beside the games: the selected game's achievements, or the machine picked in the sidebar -->
+                <Border DockPanel.Dock="Right" IsVisible="{Binding ShowSidePanel}" Width="320"
                         Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
                         BorderThickness="1" CornerRadius="18" Margin="24,0,0,24">
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="20">
+                  <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="14,12,14,0" IsVisible="{Binding ShowSideTabs}">
+                        <Button Classes="sidetab" Classes.on="{Binding ShowAchievementsTab}" Content="Achievements"
+                                Command="{Binding ShowSideCommand}" CommandParameter="achievements" />
+                        <Button Classes="sidetab" Classes.on="{Binding ShowMachineTab}" Content="Machine"
+                                Command="{Binding ShowSideCommand}" CommandParameter="machine" />
+                    </StackPanel>
+                    <Panel>
+                    <!-- RetroAchievements -->
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="20" IsVisible="{Binding ShowAchievementsTab}">
+                        <StackPanel Spacing="14">
+                            <TextBlock Text="{Binding Detail.AchievementsError}" FontSize="13" TextWrapping="Wrap"
+                                       Foreground="{StaticResource MagentaSoftBrush}"
+                                       IsVisible="{Binding Detail.AchievementsError, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                            <StackPanel Spacing="14" DataContext="{Binding Detail.Achievements}" x:DataType="vm:AchievementsViewModel"
+                                        IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Left" Width="56" Height="56" CornerRadius="10" ClipToBounds="True"
+                                            Background="#0FFFFFFF" Margin="0,0,12,0">
+                                        <Image Source="{Binding Icon}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                                        <TextBlock Text="RETROACHIEVEMENTS" FontSize="10" FontWeight="SemiBold" LetterSpacing="1.4"
+                                                   Foreground="{StaticResource CyanBrush}" />
+                                        <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="17" FontWeight="SemiBold"
+                                                   TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding SetLine}" FontSize="12" Foreground="{StaticResource TextNavBrush}" />
+                                    </StackPanel>
+                                </DockPanel>
+
+                                <!-- The user's progress -->
+                                <StackPanel Spacing="6" IsVisible="{Binding HasAchievements}">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" Classes="tag" IsVisible="{Binding HasAward}">
+                                            <TextBlock Text="{Binding AwardText}" FontSize="11" />
+                                        </Border>
+                                        <TextBlock Text="YOUR PROGRESS" FontSize="10" FontWeight="SemiBold" LetterSpacing="1.4"
+                                                   Foreground="{StaticResource TextLabelBrush}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <ProgressBar Value="{Binding Percent}" Maximum="100" Height="6" MinHeight="6"
+                                                 Foreground="{StaticResource MagentaBrush}" Background="#1FFFFFFF" CornerRadius="3" />
+                                    <TextBlock Text="{Binding ProgressText}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextSecondaryBrush}" />
+                                </StackPanel>
+
+                                <!-- What RetroAchievements knows about the game -->
+                                <ItemsControl ItemsSource="{Binding Facts}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="2" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:RaFact">
+                                            <StackPanel Spacing="2" Margin="0,0,10,10">
+                                                <TextBlock Text="{Binding Label}" FontSize="10" FontWeight="SemiBold" LetterSpacing="1.2"
+                                                           Foreground="{StaticResource TextLabelBrush}" />
+                                                <TextBlock Text="{Binding Value}" FontSize="13" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding MatchNote}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextLabelBrush}" />
+
+                                <!-- The achievements -->
+                                <TextBlock Text="ACHIEVEMENTS" FontSize="10" FontWeight="SemiBold" LetterSpacing="1.4"
+                                           Foreground="{StaticResource TextLabelBrush}" IsVisible="{Binding HasAchievements}" />
+                                <TextBlock Text="This game has no achievements yet." FontSize="12" Foreground="{StaticResource TextMutedBrush}"
+                                           IsVisible="{Binding !HasAchievements}" />
+                                <ItemsControl ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:AchievementRowViewModel">
+                                            <DockPanel Margin="0,0,0,12" Opacity="{Binding Fade}">
+                                                <Border DockPanel.Dock="Left" Width="44" Height="44" CornerRadius="6" ClipToBounds="True"
+                                                        Background="#1B0F3A" Margin="0,2,10,0" VerticalAlignment="Top">
+                                                    <Image Source="{Binding Badge}" Stretch="UniformToFill" />
+                                                </Border>
+                                                <StackPanel Spacing="2">
+                                                    <DockPanel>
+                                                        <TextBlock DockPanel.Dock="Right" Text="{Binding PointsText}" FontSize="11" Margin="8,1,0,0"
+                                                                   Foreground="{StaticResource CyanBrush}" />
+                                                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    </DockPanel>
+                                                    <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap"
+                                                               Foreground="{StaticResource TextSecondaryBrush}" />
+                                                    <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextLabelBrush}">
+                                                        <Run Text="{Binding EarnedText}" />
+                                                        <Run Text=" · " />
+                                                        <Run Text="{Binding RarityText}" />
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Type}" FontSize="11" IsVisible="{Binding HasType}"
+                                                               Foreground="{StaticResource MagentaSoftBrush}" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Classes="link" Padding="0" Content="Open on RetroAchievements" FontSize="12" HorizontalAlignment="Left"
+                                        Command="{Binding OpenPageCommand}" />
+                            </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="20" IsVisible="{Binding ShowMachineTab}">
                         <StackPanel Spacing="16" DataContext="{Binding Machine}" x:DataType="vm:MachineViewModel">
                             <Border Height="170" CornerRadius="12" Background="#0FFFFFFF" ClipToBounds="True">
                                 <Image Source="{Binding Picture}" Stretch="Uniform" Margin="10"
@@ -374,6 +476,8 @@
                             <TextBlock Text="{Binding Credit}" FontSize="11" TextWrapping="Wrap" Foreground="{StaticResource TextLabelBrush}" />
                         </StackPanel>
                     </ScrollViewer>
+                    </Panel>
+                  </DockPanel>
                 </Border>
 
                 <!-- Filters, with the sort order and the covers or list choice on the right -->

@@ -58,6 +58,7 @@ public partial class MainViewModel : ViewModelBase
     {
         _services = services;
         MachineInfoHidden = services?.Db.GetSetting("ui.machineInfoHidden") == "1";
+        SideTab = services?.Db.GetSetting("ui.sideTab") == "machine" ? "machine" : "achievements";
         VersionText = services?.Updates?.CurrentVersion is { } v ? $"v{v}" : "dev build";
 
         Sections =
@@ -328,6 +329,62 @@ public partial class MainViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial GameDetailViewModel? Detail { get; set; }
+
+    partial void OnDetailChanged(GameDetailViewModel? oldValue, GameDetailViewModel? newValue)
+    {
+        if (oldValue is not null)
+        {
+            oldValue.Leave();
+            oldValue.PropertyChanged -= DetailPropertyChanged;
+        }
+        if (newValue is not null)
+            newValue.PropertyChanged += DetailPropertyChanged;
+        SidePanelChanged();
+    }
+
+    private void DetailPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(GameDetailViewModel.Achievements) or nameof(GameDetailViewModel.AchievementsError))
+            SidePanelChanged();
+    }
+
+    // ---------- The right-hand column: the game's achievements, or the machine ----------
+
+    /// <summary>"achievements" or "machine": the tab the user last picked when both are there.</summary>
+    [ObservableProperty]
+    public partial string SideTab { get; set; } = "achievements";
+
+    partial void OnSideTabChanged(string value)
+    {
+        _services?.Db.SetSetting("ui.sideTab", value);
+        SidePanelChanged();
+    }
+
+    public bool HasAchievements => Detail is { Achievements: not null } or { AchievementsError: not null };
+
+    public bool ShowAchievementsTab => HasAchievements && (SideTab == "achievements" || !ShowMachine);
+
+    public bool ShowMachineTab => ShowMachine && !ShowAchievementsTab;
+
+    public bool ShowSidePanel => ShowAchievementsTab || ShowMachineTab;
+
+    public bool ShowSideTabs => HasAchievements && ShowMachine;
+
+    [RelayCommand]
+    private void ShowSide(string tab) => SideTab = tab;
+
+    private void SidePanelChanged()
+    {
+        OnPropertyChanged(nameof(HasAchievements));
+        OnPropertyChanged(nameof(ShowAchievementsTab));
+        OnPropertyChanged(nameof(ShowMachineTab));
+        OnPropertyChanged(nameof(ShowSidePanel));
+        OnPropertyChanged(nameof(ShowSideTabs));
+    }
+
+    partial void OnMachineChanged(MachineViewModel? value) => SidePanelChanged();
+
+    partial void OnMachineInfoHiddenChanged(bool value) => SidePanelChanged();
 
     /// <summary>The console or computer picked in the sidebar, shown above its games.</summary>
     [ObservableProperty]

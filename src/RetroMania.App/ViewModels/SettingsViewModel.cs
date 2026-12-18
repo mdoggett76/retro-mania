@@ -45,6 +45,11 @@ public partial class SettingsViewModel : ViewModelBase
         LoadScanScopes();
         SteamApiKey = services.SteamApiKey ?? "";
         RefreshStoreList();
+        RaUser = services.RaUser ?? "";
+        RaKey = services.RaKey ?? "";
+        RaPassword = services.RaPassword ?? "";
+        RaInRetroArch = services.RaInRetroArch;
+        RaHardcore = services.RaHardcore;
         MediaTypes = new MediaTypeChoices(services);
         MediaLibraryFolder = services.MediaLibraryFolder;
         foreach (var f in services.ExtraMediaFolders)
@@ -316,7 +321,78 @@ public partial class SettingsViewModel : ViewModelBase
     {
         _services.MetadataSettings = BuildSettings();
         SaveSteamKey();
+        SaveRetroAchievements();
     }
+
+    // ---------- RetroAchievements ----------
+
+    [ObservableProperty]
+    public partial string RaUser { get; set; }
+
+    [ObservableProperty]
+    public partial string RaKey { get; set; }
+
+    [ObservableProperty]
+    public partial string RaPassword { get; set; }
+
+    [ObservableProperty]
+    public partial bool RaInRetroArch { get; set; }
+
+    [ObservableProperty]
+    public partial bool RaHardcore { get; set; }
+
+    [ObservableProperty]
+    public partial string RaTestResult { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool RaTestOk { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(TestRetroAchievementsCommand))]
+    public partial bool RaTesting { get; set; }
+
+    private void SaveRetroAchievements()
+    {
+        static string? Clean(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+        if (Clean(RaUser) != _services.RaUser)
+            _services.RaUser = RaUser;
+        if (Clean(RaKey) != _services.RaKey)
+            _services.RaKey = RaKey;
+        if (Clean(RaPassword) != _services.RaPassword)
+            _services.RaPassword = RaPassword;
+        _services.RaInRetroArch = RaInRetroArch;
+        _services.RaHardcore = RaHardcore;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanTestRetroAchievements))]
+    private async Task TestRetroAchievements()
+    {
+        RaTesting = true;
+        RaTestOk = false;
+        RaTestResult = "Checking with RetroAchievements…";
+        try
+        {
+            var (ok, message) = await _services.RetroAchievements.TestAsync(RaUser, RaKey, CancellationToken.None);
+            if (ok)
+                SaveRetroAchievements();
+            RaTestOk = ok;
+            RaTestResult = (ok ? "✓ " : "✗ ") + message;
+        }
+        finally
+        {
+            RaTesting = false;
+        }
+    }
+
+    private bool CanTestRetroAchievements() => !RaTesting;
+
+    [RelayCommand]
+    private void OpenRaKeyPage() =>
+        Process.Start(new ProcessStartInfo("https://retroachievements.org/settings") { UseShellExecute = true });
+
+    [RelayCommand]
+    private void OpenRaSignUp() =>
+        Process.Start(new ProcessStartInfo("https://retroachievements.org/createaccount.php") { UseShellExecute = true });
 
     // ---------- PC game stores ----------
 

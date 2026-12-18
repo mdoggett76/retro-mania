@@ -452,6 +452,25 @@ public sealed class LibraryDatabase
         return (Of(MetadataState.Pending), Of(MetadataState.Done), Of(MetadataState.NotFound), Of(MetadataState.Skipped));
     }
 
+    /// <summary>Remembers which RetroAchievements game this is (0 for none) and how it was found.</summary>
+    public void SetRaMatch(long gameId, long raGameId, string match)
+    {
+        using var c = Open();
+        c.Execute("UPDATE Game SET RaGameId = @raGameId, RaMatch = @match WHERE Id = @gameId", new { gameId, raGameId, match });
+    }
+
+    /// <summary>Fills in details the game doesn't have yet, leaving anything it has alone.</summary>
+    public void FillMissingInfo(long gameId, string? developer, string? publisher, string? genre, int? year)
+    {
+        using var c = Open();
+        c.Execute(
+            """
+            UPDATE Game SET Developer = COALESCE(NULLIF(Developer, ''), @developer), Publisher = COALESCE(NULLIF(Publisher, ''), @publisher),
+                Genre = COALESCE(NULLIF(Genre, ''), @genre), Year = COALESCE(Year, @year)
+            WHERE Id = @gameId
+            """, new { gameId, developer, publisher, genre, year });
+    }
+
     /// <summary>Stops every game still waiting for artwork from being looked up, until the user asks again. Returns how many.</summary>
     public int SkipPendingMetadata()
     {

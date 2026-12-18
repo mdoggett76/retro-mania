@@ -142,6 +142,13 @@ Version 1.16:
 - Cancel downloads stops looking up artwork and info. Nothing more is downloaded until you scan, press "Look up artwork and info again" on a game, or import new games (only those are looked up).
 - Scan for artwork covers the whole library or one machine or store, such as Steam or Nintendo 64, and can also look again at games that already have artwork.
 
+Version 1.17:
+
+- RetroAchievements: add your RetroAchievements username and web API key in Settings > Achievements and press Test. A game that has achievements then shows a RetroAchievements box beside the games, with the achievements and their badges, which ones you've earned and when, your progress and award (beaten, mastered), how many people play it and how rare each achievement is, and the game's developer, publisher, genre and release date. Details your library is missing are filled in.
+- Games are found on RetroAchievements by the same file fingerprint RetroArch uses (copier headers left out, Nintendo 64 byte orders evened out), so the box says whether your copy is a version that unlocks achievements. Disc games and computers are found by name.
+- When both are there, tabs switch the right-hand column between the game's achievements and the machine.
+- Optional: Retro Mania can sign RetroArch in to your account when it starts a game, so achievements pop up as you play, with or without hardcore mode.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

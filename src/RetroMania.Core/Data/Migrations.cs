@@ -193,5 +193,11 @@ internal static class Migrations
         CREATE INDEX IX_GameFile_Path ON GameFile (RootId, RelativePath);
         CREATE INDEX IX_Game_Serial ON Game (PlatformId, Serial);
         """,
+
+        // 5: the game's RetroAchievements id, once looked for (V2.0 Task 17)
+        """
+        ALTER TABLE Game ADD COLUMN RaGameId INTEGER;
+        ALTER TABLE Game ADD COLUMN RaMatch TEXT;
+        """,
     ];
 }

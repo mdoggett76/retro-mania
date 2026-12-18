@@ -4,12 +4,14 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RetroMania.App.Services;
+using RetroMania.Core.Achievements;
 using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
 
@@ -116,8 +118,87 @@ public sealed partial class GameDetailViewModel : ViewModelBase
         SaveStates = new ObservableCollection<SaveStateViewModel>(states.ConvertAll(s => new SaveStateViewModel(s)));
         LoadCategories();
         if (services is not null)
+        {
             _ = LoadArtAsync(services);
+            if (services.HasRetroAchievements && RaConsoles.Id(g.PlatformId) is not null)
+                _ = LoadAchievementsAsync(services, _cancel.Token);
+        }
     }
+
+    // ---------- RetroAchievements ----------
+
+    private readonly CancellationTokenSource _cancel = new();
+    private static readonly Dictionary<int, (DateTime At, RaGameInfo Info)> RaCache = [];
+
+    /// <summary>The RetroAchievements box, once the game is found there.</summary>
+    [ObservableProperty]
+    public partial AchievementsViewModel? Achievements { get; set; }
+
+    /// <summary>Stops loading anything more for this game; called when another game is picked.</summary>
+    public void Leave() => _cancel.Cancel();
+
+    private async Task LoadAchievementsAsync(AppServices services, CancellationToken ct)
+    {
+        try
+        {
+            // Wait a moment so running through the list doesn't ask RetroAchievements about every game passed.
+            await Task.Delay(400, ct);
+            var game = Tile.Game;
+            var files = await Task.Run(() =>
+            {
+                try
+                {
+                    return services.Launcher.ResolveFiles(game);
+                }
+                catch (LaunchException)
+                {
+                    return (IReadOnlyList<string>)[];
+                }
+            }, ct);
+            var key = services.RaKey!;
+            var match = await Task.Run(() => services.RaMatcher.MatchAsync(game, files, key, ct), ct);
+            if (match is null)
+                return;
+            RaGameInfo? info;
+            lock (RaCache)
+                info = RaCache.TryGetValue(match.GameId, out var hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(10) ? hit.Info : null;
+            info ??= await services.RetroAchievements.GameAsync(match.GameId, services.RaUser!, key, ct);
+            if (info is null)
+                return;
+            lock (RaCache)
+                RaCache[match.GameId] = (DateTime.UtcNow, info);
+
+            // Fill in details the library doesn't have yet.
+            var year = AchievementsViewModel.Year(info.Released);
+            if (string.IsNullOrEmpty(game.Developer) || string.IsNullOrEmpty(game.Publisher) || string.IsNullOrEmpty(game.Genre) || game.Year is null)
+            {
+                services.Db.FillMissingInfo(game.Id, info.Developer, info.Publisher, info.Genre, year);
+                game.Developer = string.IsNullOrEmpty(game.Developer) ? info.Developer : game.Developer;
+                game.Publisher = string.IsNullOrEmpty(game.Publisher) ? info.Publisher : game.Publisher;
+                game.Genre = string.IsNullOrEmpty(game.Genre) ? info.Genre : game.Genre;
+                game.Year ??= year;
+            }
+
+            var panel = new AchievementsViewModel(info, match.ByFile, RaConsoles.HashesByFile(game.PlatformId), services.RetroAchievements);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!ct.IsCancellationRequested)
+                    Achievements = panel;
+            });
+            await panel.LoadPicturesAsync(ct);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception e) when (e is RaUnavailableException or System.Net.Http.HttpRequestException or IOException or System.Text.Json.JsonException)
+        {
+            Dispatcher.UIThread.Post(() => AchievementsError = e.Message);
+        }
+    }
+
+    /// <summary>Why RetroAchievements couldn't be asked, such as a wrong key. Shown in the box.</summary>
+    [ObservableProperty]
+    public partial string? AchievementsError { get; set; }
 
     public ObservableCollection<CategoryChip> Categories { get; } = [];
 

@@ -51,6 +51,12 @@ public sealed class GameRecord
     public long? IgdbId { get; set; }
     public long? ScreenScraperId { get; set; }
 
+    /// <summary>The game's RetroAchievements id: null until looked for, 0 when RetroAchievements has no set for it.</summary>
+    public long? RaGameId { get; set; }
+
+    /// <summary>How the RetroAchievements game was found: "file" (its fingerprint) or "name"; for none, the date of the list checked.</summary>
+    public string? RaMatch { get; set; }
+
     /// <summary>Filled by queries: the grid thumbnail of the box art, relative to the data folder.</summary>
     public string? BoxThumb { get; set; }
 

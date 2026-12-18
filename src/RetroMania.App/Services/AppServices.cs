@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using RetroMania.Core.Achievements;
 using RetroMania.Core.Bios;
 using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
@@ -57,7 +58,7 @@ public sealed class AppServices
             Controllers.Watch(process);
             QuitKey.Watch(process);
         };
-        Launcher.ExtraRetroArchConfig = RetroArchControllerLines;
+        Launcher.ExtraRetroArchConfig = () => [.. RetroArchControllerLines(), .. RetroAchievementsLines()];
         Bezels = new BezelProject(Http, Path.Combine(paths.DataFolder, "bezels"));
         Machines = new Machines(Http, Path.Combine(paths.DataFolder, "machines"));
         PrepareMediaLibrary();
@@ -66,6 +67,8 @@ public sealed class AppServices
         Images = new ImageCache(paths.DataFolder);
         Metadata = new MetadataService(Db, paths, () => MetadataSettings, () => RetroArch?.RdbFolder);
         Stores = new StoreLibrary(Db, StoreLibrary.Default());
+        RetroAchievements = new RaClient(Http, Path.Combine(paths.DataFolder, "retroachievements"));
+        RaMatcher = new RaMatcher(Db, RetroAchievements);
         Launcher.Stores = Stores;
         Metadata.Steam = Stores.Steam;
         ForgetUserApiKeys();
@@ -198,6 +201,65 @@ public sealed class AppServices
     {
         get => SecretStore.Unprotect(Db.GetSetting("stores.steam.key"));
         set => Db.SetSetting("stores.steam.key", SecretStore.Protect(Blank(value)));
+    }
+
+    // ---------- RetroAchievements ----------
+
+    public RaClient RetroAchievements { get; }
+    public RaMatcher RaMatcher { get; }
+
+    /// <summary>The user's RetroAchievements username.</summary>
+    public string? RaUser
+    {
+        get => Blank(Db.GetSetting("ra.user"));
+        set => Db.SetSetting("ra.user", Blank(value));
+    }
+
+    /// <summary>The user's own RetroAchievements web API key, stored encrypted for this Windows user.</summary>
+    public string? RaKey
+    {
+        get => SecretStore.Unprotect(Db.GetSetting("ra.key"));
+        set => Db.SetSetting("ra.key", SecretStore.Protect(Blank(value)));
+    }
+
+    /// <summary>The user's RetroAchievements password, only for signing RetroArch in. Stored encrypted.</summary>
+    public string? RaPassword
+    {
+        get => SecretStore.Unprotect(Db.GetSetting("ra.password"));
+        set => Db.SetSetting("ra.password", SecretStore.Protect(Blank(value)));
+    }
+
+    /// <summary>Whether RetroArch is signed in to RetroAchievements when Retro Mania starts a game.</summary>
+    public bool RaInRetroArch
+    {
+        get => Db.GetSetting("ra.retroarch") == "1";
+        set => Db.SetSetting("ra.retroarch", value ? "1" : "0");
+    }
+
+    /// <summary>Hardcore mode: no save states or slow motion, and achievements count double on the site.</summary>
+    public bool RaHardcore
+    {
+        get => Db.GetSetting("ra.hardcore") == "1";
+        set => Db.SetSetting("ra.hardcore", value ? "1" : "0");
+    }
+
+    public bool HasRetroAchievements => RaUser is not null && RaKey is not null;
+
+    /// <summary>RetroArch's own achievement settings for this game, so the user earns achievements as they play.</summary>
+    private IReadOnlyList<string> RetroAchievementsLines()
+    {
+        if (!RaInRetroArch || RaUser is not { } user || user.Contains('"', StringComparison.Ordinal))
+            return [];
+        var lines = new List<string>
+        {
+            "cheevos_enable = \"true\"",
+            $"cheevos_username = \"{user}\"",
+            $"cheevos_hardcore_mode_enable = \"{(RaHardcore ? "true" : "false")}\"",
+        };
+        // RetroArch swaps the password for a token after its first sign-in, and keeps the token itself.
+        if (RaPassword is { } password && !password.Contains('"', StringComparison.Ordinal))
+            lines.Add($"cheevos_password = \"{password}\"");
+        return lines;
     }
 
     /// <summary>Whether a store's games are shown and kept up to date. Every store is on until switched off.</summary>
