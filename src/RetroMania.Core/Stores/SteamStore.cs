@@ -27,6 +27,8 @@ public sealed class SteamStore(string? folder = null) : IGameStore
 
     public string Name => "Steam";
 
+    public string DownloadUrl => "https://store.steampowered.com/about/";
+
     /// <summary>Steam's folder: the one given, or the one Steam recorded when it was installed.</summary>
     public string? Folder { get; } = folder ?? FindFolder();
 

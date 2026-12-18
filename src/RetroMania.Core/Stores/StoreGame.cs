@@ -28,6 +28,9 @@ public interface IGameStore
     /// <summary>True when the store's app is on this PC.</summary>
     bool IsPresent { get; }
 
+    /// <summary>The store's own page for downloading its app.</summary>
+    string DownloadUrl { get; }
+
     /// <summary>Games installed on this PC, read from the files the store's app keeps.</summary>
     IReadOnlyList<StoreGame> Installed();
 

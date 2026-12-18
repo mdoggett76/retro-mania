@@ -19,6 +19,8 @@ public sealed class EaStore : IGameStore
 
     public string Name => "EA app";
 
+    public string DownloadUrl => "https://www.ea.com/ea-app";
+
     public bool IsPresent => OperatingSystem.IsWindows() && HasApp();
 
     [SupportedOSPlatform("windows")]

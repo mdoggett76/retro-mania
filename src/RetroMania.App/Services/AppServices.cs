@@ -200,10 +200,15 @@ public sealed class AppServices
         set => Db.SetSetting("stores.steam.key", SecretStore.Protect(Blank(value)));
     }
 
+    /// <summary>Whether a store's games are shown and kept up to date. Every store is on until switched off.</summary>
+    public bool StoreEnabled(string storeId) => Db.GetSetting($"stores.{storeId}.enabled") != "0";
+
+    public void SetStoreEnabled(string storeId, bool enabled) => Db.SetSetting($"stores.{storeId}.enabled", enabled ? "1" : "0");
+
     /// <summary>Reads every store and updates the library, then lets the info lookups run for anything new.</summary>
     public async Task<StoreSyncResult> SyncStoresAsync(CancellationToken ct = default)
     {
-        var result = await Stores.SyncAsync(Http, SteamApiKey, null, ct);
+        var result = await Stores.SyncAsync(Http, SteamApiKey, null, ct, StoreEnabled);
         if (result.Added > 0)
             Metadata.Wake();
         return result;

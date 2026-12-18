@@ -554,7 +554,7 @@ public partial class MainViewModel : ViewModelBase
         Platforms.Clear();
         Stores.Clear();
         foreach (var p in PlatformCatalog.All)
-            if (byId.TryGetValue(p.Id, out var n) && n > 0)
+            if (byId.TryGetValue(p.Id, out var n) && n > 0 && (!p.IsStore || _services!.StoreEnabled(p.Id)))
                 (p.IsStore ? Stores : Platforms).Add(new PlatformNavItem(p, n) { Icon = icons.GetValueOrDefault(p.Id) });
         HasStores = Stores.Count > 0;
         _ = LoadPlatformIconsAsync();

@@ -18,6 +18,8 @@ public sealed class UbisoftStore : IGameStore
 
     public string Name => "Ubisoft Connect";
 
+    public string DownloadUrl => "https://www.ubisoft.com/ubisoft-connect/download";
+
     public bool IsPresent => OperatingSystem.IsWindows() && HasKey();
 
     [SupportedOSPlatform("windows")]

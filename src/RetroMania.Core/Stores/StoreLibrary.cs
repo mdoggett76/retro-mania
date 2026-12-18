@@ -38,13 +38,16 @@ public sealed class StoreLibrary(LibraryDatabase db, IReadOnlyList<IGameStore> s
     /// Reads every store and updates the library. Steam's owned games are asked for when a key and account id
     /// are given; a failure there is reported in the notes and the installed games are still read.
     /// </summary>
-    public async Task<StoreSyncResult> SyncAsync(HttpClient? http, string? steamKey, string? steamId, CancellationToken ct)
+    public async Task<StoreSyncResult> SyncAsync(HttpClient? http, string? steamKey, string? steamId, CancellationToken ct, Func<string, bool>? enabled = null)
     {
         var notes = new List<string>();
         int added = 0, changed = 0;
         foreach (var store in stores)
         {
             ct.ThrowIfCancellationRequested();
+            // A store the user has switched off is left alone: its games stay in the library but aren't updated.
+            if (enabled is not null && !enabled(store.Id))
+                continue;
             var installed = await Task.Run(store.Installed, ct).ConfigureAwait(false);
             IReadOnlyList<StoreGame> owned = [];
             var ownedKnown = false;

@@ -15,6 +15,8 @@ public sealed class EpicStore(string? manifests = null) : IGameStore
 
     public string Name => "Epic Games";
 
+    public string DownloadUrl => "https://store.epicgames.com/download";
+
     public string Manifests { get; } = manifests
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic", "EpicGamesLauncher", "Data", "Manifests");
 

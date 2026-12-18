@@ -333,11 +333,20 @@
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="label" Text="PC GAME STORES" />
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
-                                           Text="Games from Steam, the Xbox app (PC Game Pass included), Epic Games, the EA app and Ubisoft Connect appear under Stores in the sidebar. Retro Mania looks at the stores each time it starts. Playing a game starts it through its store, so sign-in, updates and cloud saves work as usual." />
+                                           Text="Switch on the stores you want in Retro Mania. Their games appear under Stores in the sidebar, and Retro Mania looks at each store when it starts. Playing a game starts it through its store, so sign-in, updates and cloud saves work as usual. A store that isn't on this PC has a link to download it: install it and a game, then press Refresh stores now." />
                                 <ItemsControl ItemsSource="{Binding StoreList}">
                                     <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <TextBlock Text="{Binding}" FontSize="13" Margin="0,3" />
+                                        <DataTemplate x:DataType="vm:StoreRowViewModel">
+                                            <Grid ColumnDefinitions="64,150,*,Auto" Margin="0,4">
+                                                <ToggleSwitch Grid.Column="0" IsChecked="{Binding Enabled}" OnContent="" OffContent="" MinWidth="0" Margin="0,0,8,0"
+                                                              VerticalAlignment="Center" AutomationProperties.Name="{Binding SwitchName}" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Status}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap"
+                                                           Foreground="{StaticResource TextLabelBrush}" />
+                                                <Button Grid.Column="3" Classes="outline" Content="{Binding DownloadText}" Command="{Binding DownloadCommand}"
+                                                        IsVisible="{Binding IsMissing}" Margin="12,0,0,0"
+                                                        ToolTip.Tip="Opens the store's download page. Install it and a game, then press Refresh stores now." />
+                                            </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>

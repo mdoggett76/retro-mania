@@ -128,6 +128,10 @@ Version 1.15:
 - Steam: with your own free Steam Web API key (Settings > Stores) every game you own is listed, with Steam's play time, using Steam's published Web API. Details and artwork come from Steam itself.
 - Xbox, Epic, EA and Ubisoft publish no way to read an account's games, so the games installed on the PC are listed. Their details and artwork come from IGDB.
 
+Version 1.15.1:
+
+- Settings > Stores has a row for each store with a switch to use it or not. A store that isn't installed says so and has a button that opens its download page.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

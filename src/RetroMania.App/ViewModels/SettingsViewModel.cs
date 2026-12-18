@@ -323,8 +323,8 @@ public partial class SettingsViewModel : ViewModelBase
 
     // ---------- PC game stores ----------
 
-    /// <summary>Each store: whether its app is on this PC and how many of its games are in the library.</summary>
-    public ObservableCollection<string> StoreList { get; } = [];
+    /// <summary>Each store: a switch, whether its app is on this PC, and a download link when it isn't.</summary>
+    public ObservableCollection<StoreRowViewModel> StoreList { get; } = [];
 
     [ObservableProperty]
     public partial string SteamApiKey { get; set; }
@@ -342,11 +342,7 @@ public partial class SettingsViewModel : ViewModelBase
         StoreList.Clear();
         foreach (var store in _services.Stores.Stores)
         {
-            var name = PlatformCatalog.Find(store.Id)?.Name ?? store.Name;
-            var games = counts.GetValueOrDefault(store.Id);
-            StoreList.Add(store.IsPresent
-                ? $"{name}  ·  found on this PC  ·  {games:N0} {(games == 1 ? "game" : "games")} in your library"
-                : $"{name}  ·  not found on this PC");
+            StoreList.Add(new StoreRowViewModel(_services, store, counts.GetValueOrDefault(store.Id)));
         }
     }
 

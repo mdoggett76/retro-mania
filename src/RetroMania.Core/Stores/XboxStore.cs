@@ -18,7 +18,18 @@ public sealed class XboxStore(IReadOnlyList<string>? gameFolders = null) : IGame
 
     public string Name => "Xbox";
 
-    public bool IsPresent => GameFolders().Count > 0;
+    public string DownloadUrl => "https://apps.microsoft.com/detail/9mv0b5hzvk9z";
+
+    public bool IsPresent => GameFolders().Count > 0 || (OperatingSystem.IsWindows() && HasApp());
+
+    /// <summary>True when the Xbox app's package is registered for this Windows user.</summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static bool HasApp()
+    {
+        using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+            @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages");
+        return key?.GetSubKeyNames().Any(n => n.StartsWith("Microsoft.GamingApp_", StringComparison.OrdinalIgnoreCase)) == true;
+    }
 
     /// <summary>Each drive's Xbox games folder.</summary>
     public IReadOnlyList<string> GameFolders()
