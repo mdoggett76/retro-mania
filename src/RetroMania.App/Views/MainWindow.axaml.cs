@@ -101,13 +101,18 @@ public partial class MainWindow : Window
     private void BuildLayout()
     {
         var theme = ThemeService.Current;
+        if (theme.Placed is { } placed)
+        {
+            BuildPlacedLayout(placed);
+            return;
+        }
         var docks = theme.Layout.Where(d => d.Visible).ToList();
         var navigationLeads = docks.Count > 0 && docks[0].Pane == PaneId.Navigation && !docks[0].IsHorizontal;
         _canUnpin = navigationLeads && docks[0].Edge == PaneEdge.Left;
         var floating = IsSidebarFloating;
 
         _hideSidebar.Stop();
-        Host.Children.Clear();
+        ClearHost();
         Floating.Children.Clear();
         SidebarHandle.IsVisible = _canUnpin;
         SidebarEdge.IsVisible = floating;
@@ -192,7 +197,82 @@ public partial class MainWindow : Window
             }
         }
         _games.Margin = new Thickness(SideMargin, beside[PaneEdge.Top] == Beside.WindowEdge ? CaptionHeight + 4 : 0, SideMargin, 0);
+        _games.Width = double.NaN;
+        _games.Height = double.NaN;
         Host.Children.Add(_games);
+    }
+
+    /// <summary>Takes every pane out of the window, including out of a free layout's grid, ready to be laid out again.</summary>
+    private void ClearHost()
+    {
+        foreach (var canvas in Host.Children.OfType<PaneCanvas>())
+            canvas.Children.Clear();
+        Host.Children.Clear();
+    }
+
+    /// <summary>
+    /// Lays the window out from a theme's free layout: the status line along the bottom, and above it each pane
+    /// in its own rectangle of the grid. Content panes keep half a gap inside their rectangle, so two that
+    /// touch are one gap apart; a pane against the top of the window leaves the title strip clear.
+    /// </summary>
+    private void BuildPlacedLayout(IReadOnlyList<PaneRect> placed)
+    {
+        _canUnpin = false;
+        _hideSidebar.Stop();
+        ClearHost();
+        Floating.Children.Clear();
+        SidebarHandle.IsVisible = false;
+        SidebarEdge.IsVisible = false;
+        DockPanel.SetDock(_status, Dock.Bottom);
+        Host.Children.Add(_status);
+
+        var canvas = new PaneCanvas();
+        foreach (var rect in placed.Where(r => r.Visible))
+        {
+            var reachesTop = rect.Y <= 0;
+            var reachesRight = rect.Right >= PaneRect.Columns;
+            Control pane;
+            switch (rect.Pane)
+            {
+                case PaneId.Navigation:
+                    // The border line goes on the side with more of the window beyond it.
+                    var edge = rect.IsHorizontal
+                        ? rect.Y + rect.H / 2 <= PaneRect.Rows / 2 ? PaneEdge.Top : PaneEdge.Bottom
+                        : rect.X + rect.W / 2 <= PaneRect.Columns / 2 ? PaneEdge.Left : PaneEdge.Right;
+                    _navigation.SetEdge(edge, reachesTop, resizable: false);
+                    _navigation.RenderTransform = null;
+                    _navigation.ZIndex = 0;
+                    _navigation.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+                    _navigation.Margin = default;
+                    pane = _navigation;
+                    break;
+                case PaneId.TitleBar:
+                    _titleBar.SetBesideWindowButtons(reachesTop && reachesRight);
+                    _titleBar.Margin = default;
+                    pane = _titleBar;
+                    break;
+                default:
+                    pane = rect.Pane switch
+                    {
+                        PaneId.Featured => _featured,
+                        PaneId.Info => _info,
+                        _ => _games,
+                    };
+                    var half = Gap / 2;
+                    pane.Margin = new Thickness(
+                        rect.X <= 0 ? SideMargin : half,
+                        reachesTop ? CaptionHeight + 4 : half,
+                        reachesRight ? SideMargin : half,
+                        // The games run down to the status line, as they always have.
+                        rect.Pane == PaneId.Games && rect.Bottom >= PaneRect.Rows ? 0 : rect.Bottom >= PaneRect.Rows ? Gap : half);
+                    break;
+            }
+            pane.Width = double.NaN;
+            pane.Height = double.NaN;
+            PaneCanvas.SetCells(pane, new Rect(rect.X, rect.Y, rect.W, rect.H));
+            canvas.Children.Add(pane);
+        }
+        Host.Children.Add(canvas);
     }
 
     /// <summary>

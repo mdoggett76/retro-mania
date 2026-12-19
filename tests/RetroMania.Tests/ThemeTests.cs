@@ -62,6 +62,40 @@ public class ThemeTests
     }
 
     [Fact]
+    public void A_free_layout_keeps_every_pane_inside_the_grid_and_reports_overlaps()
+    {
+        Assert.Null(BuiltInThemes.NeonArcade().Placed);
+        var start = new Theme { Placed = Theme.DefaultPlacement() }.Normalise();
+        Assert.Empty(start.Overlaps());
+        Assert.Equal(48 * 27, start.Placed!.Sum(r => r.W * r.H));
+        Assert.Equal((false, true), (start.Rect(PaneId.Navigation)!.IsHorizontal, start.Rect(PaneId.TitleBar)!.IsHorizontal));
+
+        var theme = new Theme
+        {
+            Placed =
+            [
+                new() { Pane = PaneId.Info, X = 45, Y = -3, W = 20.26, H = 1 },
+                new() { Pane = PaneId.Info, X = 0, Y = 0, W = 10, H = 10 },
+                new() { Pane = PaneId.Games, X = 40, Y = 20, W = 30, H = 14, Visible = false },
+                new() { Pane = PaneId.Featured, X = double.NaN, Y = 0, W = 10, H = 10 },
+            ],
+        }.Normalise();
+        Assert.Equal([PaneId.Info, PaneId.Games, PaneId.Navigation, PaneId.TitleBar, PaneId.Featured], theme.Placed!.Select(r => r.Pane));
+        var info = theme.Rect(PaneId.Info)!;
+        Assert.Equal((27.5, 0d, 20.5, 5d), (info.X, info.Y, info.W, info.H));
+        var games = theme.Rect(PaneId.Games)!;
+        Assert.Equal((18d, 13d, 30d, 14d, true), (games.X, games.Y, games.W, games.H, games.Visible));
+        Assert.Contains((PaneId.Info, PaneId.TitleBar), theme.Overlaps());
+
+        using var tmp = new TempDir();
+        var store = new ThemeStore(Path.Combine(tmp.Path, "Themes"));
+        var saved = store.Copy(start, "Free");
+        saved.Rect(PaneId.Navigation)!.X = 40;
+        store.Save(saved);
+        Assert.Equal(40, store.Load(saved.Id).Rect(PaneId.Navigation)!.X);
+    }
+
+    [Fact]
     public void Themes_are_saved_copied_listed_and_deleted()
     {
         using var tmp = new TempDir();

@@ -32,7 +32,8 @@
         <Border x:Name="Caption" Height="36" VerticalAlignment="Top" Background="Transparent"
                 chrome:WindowDecorationProperties.ElementRole="TitleBar" />
 
-        <!-- The panes, docked in the theme's order; the games fill what is left -->
+        <!-- The panes, docked in the theme's order; the games fill what is left. A theme with a free layout
+             docks only the status line here and places the panes on the grid inside. -->
         <DockPanel x:Name="Host" />
 
         <!-- The navigation pane while unpinned: it slides over the other panes -->
