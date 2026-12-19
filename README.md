@@ -196,6 +196,14 @@ Version 1.22.1:
 - Settings, the import screens and the other windows have a dark title bar that matches the app, instead of the Windows accent colour.
 - The Import Games button no longer has a plus sign.
 
+Version 1.23:
+
+- The Import Games drop-down menu is in the app's colours.
+- Search Retro Remakes can browse itch.io: free Windows games tagged remake, demake, fan game or retro, by popular, top rated or newest. itch.io doesn't let other apps search it or download from it, so a game opens on its own page; download it there and add it with Import ROMs.
+- An installed remake has a Check for update button. A newer version is put over the one installed, so saves kept in the game's folder stay.
+- Import C64 Dreams and Import eXoDOS can also import the magazines and books that come with them (C64 Dreams' Magazine Module; eXoDOS's catalogue and manual, and its Media Pack if you have it). They appear in a new Magazines & Books section above Stores.
+- Scanned magazines (.cbz) open in Retro Mania's own reader, which remembers the page you were on. PDFs open in your PC's PDF reader.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

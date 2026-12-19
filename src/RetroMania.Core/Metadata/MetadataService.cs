@@ -238,6 +238,13 @@ public sealed class MetadataService : IDisposable
     {
         if (PlatformCatalog.Find(game.PlatformId) is not { } platform)
             return;
+        if (platform.IsReading)
+        {
+            // A magazine or book: the websites have nothing on it, and its cover came from its own first page.
+            game.MetaState = MetadataState.Done;
+            _db.SaveMetadata(game, []);
+            return;
+        }
         if (platform.Id == Stores.SteamStore.StoreId)
         {
             await ProcessSteamAsync(game, settings, ct).ConfigureAwait(false);

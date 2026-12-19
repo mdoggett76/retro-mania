@@ -37,7 +37,7 @@ public static partial class Duplicates
 
     /// <summary>Machines whose games aren't ROM sets: arcade parents and clones, PC stores and DOS collections.</summary>
     public static bool Applies(string platformId) =>
-        platformId is not ("arcade" or "dos") && PlatformCatalog.Find(platformId) is { IsStore: false };
+        platformId is not ("arcade" or "dos") && PlatformCatalog.Find(platformId) is { IsStore: false, IsReading: false };
 
     public static IReadOnlyList<DuplicateGroup> Find(LibraryDatabase db, DuplicateOptions options, string? platformId = null)
     {

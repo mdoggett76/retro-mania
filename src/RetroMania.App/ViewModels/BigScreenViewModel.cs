@@ -450,7 +450,10 @@ public sealed partial class BigScreenViewModel : ViewModelBase
         }
         IsPlaying = true;
         _services.Metadata.IsPaused = true;
-        GameStarting?.Invoke(this, EventArgs.Empty);
+        // A magazine or book opens in a window over this one.
+        var reading = tile.Platform is { IsReading: true };
+        if (!reading)
+            GameStarting?.Invoke(this, EventArgs.Empty);
         try
         {
             var result = await _services.Launcher.PlayAsync(tile.Game, state, default, new Progress<string>(s => Message = s));
@@ -470,7 +473,8 @@ public sealed partial class BigScreenViewModel : ViewModelBase
         {
             IsPlaying = false;
             _services.Metadata.IsPaused = false;
-            GameEnded?.Invoke(this, EventArgs.Empty);
+            if (!reading)
+                GameEnded?.Invoke(this, EventArgs.Empty);
         }
         if (_services.Db.GetGame(tile.Game.Id) is { } updated)
             tile.Refresh(updated);

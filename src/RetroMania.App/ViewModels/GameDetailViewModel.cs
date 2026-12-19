@@ -96,10 +96,12 @@ public sealed partial class GameDetailViewModel : ViewModelBase
                 : "No description found for this game.";
 
         Kicker = g.LastPlayed is { } lp && DateTime.TryParse(lp, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var when)
-            ? $"LAST PLAYED {Ago(when)} · {AppServices.FormatPlayTime(g.PlaySeconds).ToUpperInvariant()} IN TOTAL"
-            : "NOT PLAYED YET";
+            ? tile.Platform is { IsReading: true } ? $"LAST READ {Ago(when)}"
+                : $"LAST PLAYED {Ago(when)} · {AppServices.FormatPlayTime(g.PlaySeconds).ToUpperInvariant()} IN TOTAL"
+            : tile.Platform is { IsReading: true } ? "NOT READ YET" : "NOT PLAYED YET";
 
         EmulatorSummary = emulator ?? "No emulator set up";
+        PlayLabel = tile.Platform is { IsReading: true } ? "Read" : "Play";
         SaveStateHint = emulator is null
             ? "Set up an emulator in Settings to play this game."
             : emulator switch
@@ -111,6 +113,8 @@ public sealed partial class GameDetailViewModel : ViewModelBase
                 "MAME" => "None yet. While playing, press Shift+F7 then a number to save, and F7 then the number to load. Saves show here.",
                 _ when tile.Platform is { Id: RetroMania.Core.Remakes.RemakeLibrary.PlatformId } =>
                     "This game keeps its own saves, in its folder or your Windows profile.",
+                _ when tile.Platform is { IsReading: true } =>
+                    "Nothing to save here. Retro Mania's reader opens at the page you were on.",
                 _ when tile.Platform is { IsStore: true } =>
                     $"This game saves in its own way, and {tile.Platform.Name} keeps cloud saves where the game supports them.",
                 _ => $"{emulator} keeps its own save states inside the game's package.",
@@ -319,6 +323,9 @@ public sealed partial class GameDetailViewModel : ViewModelBase
     public string Tags { get; }
     public string Description { get; }
     public string EmulatorSummary { get; }
+
+    /// <summary>What the main button says: Play, or Read for a magazine or book.</summary>
+    public string PlayLabel { get; }
     public string SaveStateHint { get; }
     public string Location { get; }
     public bool IsAvailable { get; }

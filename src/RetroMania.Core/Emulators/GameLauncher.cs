@@ -112,6 +112,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         EmulatorKind.C64Dreams => Collections.C64Dreams.EmulatorName,
         EmulatorKind.ExoDos => Collections.ExoDos.EmulatorName,
         EmulatorKind.Store => "The store's app",
+        EmulatorKind.Reader => "Retro Mania's reader",
         _ => kind.ToString(),
     };
 
@@ -182,6 +183,8 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     public string Describe(GameRecord game)
     {
         var platform = PlatformOf(game);
+        if (platform.Emulator == EmulatorKind.Reader)
+            return ReaderName(ResolveFiles(game)[0]);
         if (platform.Emulator == EmulatorKind.Store)
         {
             var launch = Stores?.Launch(game) ?? throw new LaunchException($"{platform.Name} games can't be started on this PC.");
@@ -260,6 +263,8 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     /// <summary>Starts the game and completes when the emulator exits.</summary>
     public async Task<PlayResult> PlayAsync(GameRecord game, SaveState? state = null, CancellationToken ct = default, IProgress<string>? status = null)
     {
+        if (PlatformOf(game).Emulator == EmulatorKind.Reader)
+            return await ReadAsync(game);
         if (PlatformOf(game).Emulator == EmulatorKind.Store)
             return await PlayStoreGameAsync(game, status, ct);
         IReadOnlyList<string>? gameLines = null;
@@ -297,6 +302,38 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         if (clock.Elapsed > TimeSpan.FromSeconds(5))
             db.RecordPlay(game.Id, started, (int)clock.Elapsed.TotalSeconds, plan.EmulatorName);
         return new PlayResult(clock.Elapsed, plan.EmulatorName);
+    }
+
+    /// <summary>Shows a comic-book archive (a scanned magazine or book) and completes when the reader is closed. Set by the app.</summary>
+    public Func<GameRecord, string, Task>? ReadDocument { get; set; }
+
+    private static string ReaderName(string path) =>
+        Collections.ComicBook.IsComicBook(path) ? "Retro Mania's reader" : "Your PC's PDF reader";
+
+    /// <summary>Opens a magazine or book: a comic-book archive in Retro Mania's reader, anything else in the PC's own app for it.</summary>
+    private async Task<PlayResult> ReadAsync(GameRecord game)
+    {
+        var path = ResolveFiles(game)[0];
+        var name = ReaderName(path);
+        var started = DateTime.UtcNow;
+        if (ReadDocument is { } read && Collections.ComicBook.IsComicBook(path))
+        {
+            var clock = Stopwatch.StartNew();
+            await read(game, path);
+            clock.Stop();
+            db.RecordPlay(game.Id, started, (int)clock.Elapsed.TotalSeconds, name);
+            return new PlayResult(clock.Elapsed, name, $"Closed {game.Title}.");
+        }
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            throw new LaunchException($"Windows has no app set to open {Path.GetExtension(path)} files. Install a reader for them, then try again.");
+        }
+        db.RecordPlay(game.Id, started, 0, name);
+        return new PlayResult(TimeSpan.Zero, name, $"Opened {game.Title} in your PC's reader.");
     }
 
     /// <summary>

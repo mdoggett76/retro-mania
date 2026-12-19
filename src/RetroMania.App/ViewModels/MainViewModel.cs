@@ -131,6 +131,9 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>The installed remakes, as one row under their own sidebar heading. Null while there are none.</summary>
     private PlatformNavItem? _remakesItem;
 
+    /// <summary>The shelves of things to read (magazines, books) that have something on them.</summary>
+    private readonly List<PlatformNavItem> _reading = [];
+
     /// <summary>Pinned, the sidebar stays in view. Unpinned, it slides away until the pointer reaches the left edge.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PinTip))]
@@ -331,7 +334,7 @@ public partial class MainViewModel : ViewModelBase
             {
                 Sections[0].Indent = new Avalonia.Thickness(6, 0, 0, 0);
                 // All lists every game, the stores' and the remakes too, so its count is all of them.
-                Sections[0].CountText = (Platforms.Concat(Stores).Sum(p => p.Count) + (_remakesItem?.Count ?? 0))
+                Sections[0].CountText = (Platforms.Concat(Stores).Concat(_reading).Sum(p => p.Count) + (_remakesItem?.Count ?? 0))
                     .ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
                 rows.Add(Sections[0]);
                 // Makers in the order their first machine comes in the catalogue.
@@ -374,6 +377,18 @@ public partial class MainViewModel : ViewModelBase
                 _remakesItem.Indent = new Avalonia.Thickness(6, 0, 0, 0);
                 rows.Add(_remakesItem);
             }
+        }
+
+        if (_reading.Count > 0)
+        {
+            var reading = Heading("cat:reading", "MAGAZINES & BOOKS", true);
+            rows.Add(reading);
+            if (reading.IsExpanded)
+                foreach (var r in _reading)
+                {
+                    r.Indent = new Avalonia.Thickness(6, 0, 0, 0);
+                    rows.Add(r);
+                }
         }
 
         if (Stores.Count > 0)
@@ -456,6 +471,9 @@ public partial class MainViewModel : ViewModelBase
                 break;
             case PlatformNavItem { Info.IsStore: true } store:
                 SelectedStore = store;
+                break;
+            case PlatformNavItem { Info.IsReading: true } shelf:
+                SelectedStore = shelf;
                 break;
             case PlatformNavItem platform:
                 SelectedPlatform = platform;
@@ -647,7 +665,7 @@ public partial class MainViewModel : ViewModelBase
             if (await _services.Machines.EnsureLogoAsync(maker))
                 heading.Icon = await MachineViewModel.LoadPictureAsync(_services.Machines.LogoPath(maker), 160);
         }
-        foreach (var item in Platforms.Concat(Stores).ToList())
+        foreach (var item in Platforms.Concat(Stores).Concat(_reading).ToList())
         {
             if (item.Icon is not null || Machines.For(item.Info.Id) is null)
                 continue;
@@ -1007,9 +1025,10 @@ public partial class MainViewModel : ViewModelBase
         var selectedStoreId = SelectedStore?.Info.Id;
 
         _suppressReload = true;
-        var icons = Platforms.Concat(Stores).Where(p => p.Icon is not null).ToDictionary(p => p.Info.Id, p => p.Icon);
+        var icons = Platforms.Concat(Stores).Concat(_reading).Where(p => p.Icon is not null).ToDictionary(p => p.Info.Id, p => p.Icon);
         Platforms.Clear();
         Stores.Clear();
+        _reading.Clear();
         const string remakesId = RetroMania.Core.Remakes.RemakeLibrary.PlatformId;
         _remakesItem = byId.TryGetValue(remakesId, out var remakeCount) && remakeCount > 0
             ? new PlatformNavItem(PlatformCatalog.Get(remakesId), remakeCount) { Label = "Installed remakes" }
@@ -1017,12 +1036,18 @@ public partial class MainViewModel : ViewModelBase
         foreach (var p in PlatformCatalog.All)
             if (byId.TryGetValue(p.Id, out var n) && n > 0 && p.Id != RetroMania.Core.Remakes.RemakeLibrary.PlatformId
                 && (!p.IsStore || _services!.StoreEnabled(p.Id)))
-                (p.IsStore ? Stores : Platforms).Add(new PlatformNavItem(p, n) { Icon = icons.GetValueOrDefault(p.Id) });
+            {
+                var item = new PlatformNavItem(p, n) { Icon = icons.GetValueOrDefault(p.Id) };
+                if (p.IsReading)
+                    _reading.Add(item);
+                else
+                    (p.IsStore ? Stores : Platforms).Add(item);
+            }
         HasStores = Stores.Count > 0;
         if (selectedId is not null)
             SelectedPlatform = Platforms.FirstOrDefault(p => p.Info.Id == selectedId);
         if (selectedStoreId is not null)
-            SelectedStore = selectedStoreId == remakesId ? _remakesItem : Stores.FirstOrDefault(p => p.Info.Id == selectedStoreId);
+            SelectedStore = selectedStoreId == remakesId ? _remakesItem : Stores.Concat(_reading).FirstOrDefault(p => p.Info.Id == selectedStoreId);
         // The last remake was removed while its row was open: fall back to the whole library.
         if (selectedStoreId is not null && SelectedStore is null && SelectedPlatform is null && SelectedSection is null)
             SelectedSection = Sections[0];
@@ -1031,7 +1056,7 @@ public partial class MainViewModel : ViewModelBase
         // After the list is built, so the maker headings exist to take their logos.
         _ = LoadPlatformIconsAsync();
 
-        IsLibraryEmpty = Platforms.Count == 0 && Stores.Count == 0 && _remakesItem is null;
+        IsLibraryEmpty = Platforms.Count == 0 && Stores.Count == 0 && _remakesItem is null && _reading.Count == 0;
         OnPropertyChanged(nameof(ShowFilters));
     }
 
@@ -1081,7 +1106,9 @@ public partial class MainViewModel : ViewModelBase
             }).ToList();
             _tileById = _tiles.ToDictionary(t => t.Game.Id);
             BuildRows();
-            CountText = IsRemakesPage ? "" : _tiles.Count == 1 ? "1 game" : $"{_tiles.Count:N0} games";
+            CountText = IsRemakesPage ? ""
+                : ActivePlatform is { Info.IsReading: true } ? (_tiles.Count == 1 ? "1 to read" : $"{_tiles.Count:N0} to read")
+                : _tiles.Count == 1 ? "1 game" : $"{_tiles.Count:N0} games";
 
             var select = _tiles.FirstOrDefault(t => t.Game.Id == previous)
                 ?? (featured is not null ? _tiles.FirstOrDefault(t => t.Game.Id == featured.Id) : null)
@@ -1168,6 +1195,7 @@ public partial class MainViewModel : ViewModelBase
                 list.AddRange(Platforms);
                 if (_remakesItem is not null)
                     list.Add(_remakesItem);
+                list.AddRange(_reading);
                 list.AddRange(Stores);
                 var i = list.IndexOf(ActivePlatform);
                 var j = Math.Clamp(i + (button == Services.PadButton.RightShoulder ? 1 : -1), 0, list.Count - 1);
@@ -1175,7 +1203,7 @@ public partial class MainViewModel : ViewModelBase
                 {
                     if (list[j] is null)
                         SelectedSection = Sections[0];
-                    else if (list[j]!.Info.IsStore)
+                    else if (list[j]!.Info.IsStore || list[j]!.Info.IsReading)
                         SelectedStore = list[j];
                     else
                         SelectedPlatform = list[j];
@@ -1254,8 +1282,11 @@ public partial class MainViewModel : ViewModelBase
         {
             IsPlaying = true;
             _services.Metadata.IsPaused = true;
-            StatusText = $"Playing {tile.Title}…";
-            GameStarting?.Invoke(this, EventArgs.Empty);
+            // A magazine or book opens in a window over this one, so the library stays where it is.
+            var reading = tile.Platform is { IsReading: true };
+            StatusText = reading ? $"Reading {tile.Title}…" : $"Playing {tile.Title}…";
+            if (!reading)
+                GameStarting?.Invoke(this, EventArgs.Empty);
             var result = await _services.Launcher.PlayAsync(tile.Game, state, default, new Progress<string>(s => StatusText = s));
             StatusText = result.Note ?? (result.Duration.TotalSeconds > 5
                 ? $"Played {tile.Title} for {AppServices.FormatPlayTime((long)result.Duration.TotalSeconds)} in {result.Emulator}."
@@ -1273,7 +1304,8 @@ public partial class MainViewModel : ViewModelBase
         {
             IsPlaying = false;
             _services.Metadata.IsPaused = false;
-            GameEnded?.Invoke(this, EventArgs.Empty);
+            if (tile.Platform is not { IsReading: true })
+                GameEnded?.Invoke(this, EventArgs.Empty);
         }
 
         if (_services.Db.GetGame(tile.Game.Id) is { } updated)

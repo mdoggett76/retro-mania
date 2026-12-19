@@ -167,6 +167,12 @@ public static class PlatformCatalog
         new() { Id = "dos", Name = "MS-DOS", Maker = "Microsoft", Year = 1981, Accent = "#7DD3FC",
             Emulator = EmulatorKind.ExoDos, ImportSupported = false },
 
+        // The magazines and books that come with game collections, opened in Retro Mania's reader or the PC's PDF reader.
+        new() { Id = "magazines", Name = "Magazines", Maker = "Reading", Year = 1981, Accent = "#FBBF24",
+            Emulator = EmulatorKind.Reader, ImportSupported = false, IsReading = true },
+        new() { Id = "books", Name = "Books", Maker = "Reading", Year = 1981, Accent = "#A78BFA",
+            Emulator = EmulatorKind.Reader, ImportSupported = false, IsReading = true },
+
         // PC game stores: games are read from each store's app and started through it.
         new() { Id = "steam", Name = "Steam", Maker = "Valve", Year = 2003, Accent = "#66C0F4",
             Emulator = EmulatorKind.Store, ImportSupported = false, IsStore = true },

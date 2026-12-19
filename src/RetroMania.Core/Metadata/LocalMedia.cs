@@ -117,7 +117,7 @@ public sealed class LocalMedia
     {
         var keys = new Dictionary<string, string>(StringComparer.Ordinal);
         // Stores are left out: a folder called "Xbox" in an artwork collection means the console, not the PC app.
-        foreach (var p in PlatformCatalog.All.Where(p => !p.IsStore))
+        foreach (var p in PlatformCatalog.All.Where(p => !p.IsStore && !p.IsReading))
         {
             IEnumerable<string> names = [p.Id, p.Name, .. p.FolderAliases, p.LibretroSystem ?? "", p.Maker + " " + p.Name];
             foreach (var n in names.Where(n => n.Length > 0))

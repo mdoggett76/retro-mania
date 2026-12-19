@@ -42,6 +42,132 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
             ShowResults();
     }
 
+    // ---------- Where to look: the remakes catalogue, or itch.io ----------
+
+    public IReadOnlyList<string> Sources { get; } = ["Remakes catalogue", "itch.io"];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCatalogue), nameof(IsItch), nameof(SearchHint))]
+    public partial string SelectedSource { get; set; } = "Remakes catalogue";
+
+    public bool IsItch => SelectedSource == "itch.io";
+    public bool IsCatalogue => !IsItch;
+
+    public string SearchHint => IsItch
+        ? "Filter the itch.io games listed below"
+        : "Search by the remake or the original game, for example Transport Tycoon";
+
+    partial void OnSelectedSourceChanged(string value)
+    {
+        if (value is null)
+        {
+            SelectedSource = "Remakes catalogue";
+            return;
+        }
+        if (IsItch && _itch.Count == 0)
+            _ = LoadItchAsync(more: false);
+        else if (IsItch)
+            ShowItch();
+        else
+            ShowResults();
+    }
+
+    public IReadOnlyList<string> ItchTags { get; } = ItchFeed.Tags.Select(t => t.Label).ToList();
+    public IReadOnlyList<string> ItchOrders { get; } = ItchFeed.Orders.Select(o => o.Label).ToList();
+
+    [ObservableProperty]
+    public partial string SelectedItchTag { get; set; } = ItchFeed.Tags[0].Label;
+
+    [ObservableProperty]
+    public partial string SelectedItchOrder { get; set; } = ItchFeed.Orders[0].Label;
+
+    partial void OnSelectedItchTagChanged(string value)
+    {
+        if (value is null)
+            SelectedItchTag = ItchFeed.Tags[0].Label;
+        else if (IsItch)
+            _ = LoadItchAsync(more: false);
+    }
+
+    partial void OnSelectedItchOrderChanged(string value)
+    {
+        if (value is null)
+            SelectedItchOrder = ItchFeed.Orders[0].Label;
+        else if (IsItch)
+            _ = LoadItchAsync(more: false);
+    }
+
+    private readonly List<ItchGame> _itch = [];
+    private int _itchPage;
+    private int _itchRequest;
+
+    [ObservableProperty]
+    public partial IReadOnlyList<ItchRowViewModel> ItchResults { get; set; } = [];
+
+    /// <summary>True while itch.io may have another page of games to list.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(MoreItchCommand))]
+    public partial bool ItchHasMore { get; set; }
+
+    [RelayCommand(CanExecute = nameof(CanMoreItch))]
+    private Task MoreItchAsync() => LoadItchAsync(more: true);
+
+    private bool CanMoreItch() => ItchHasMore && !Busy;
+
+    private async Task LoadItchAsync(bool more)
+    {
+        var request = ++_itchRequest;
+        var tag = ItchFeed.Tags.First(t => t.Label == SelectedItchTag).Tag;
+        var order = ItchFeed.Orders.First(o => o.Label == SelectedItchOrder).Path;
+        var page = more ? _itchPage + 1 : 1;
+        Busy = true;
+        StatusIsError = false;
+        Status = "Fetching games from itch.io…";
+        try
+        {
+            var games = await Task.Run(() => services.Itch.GetAsync(tag, order, page, CancellationToken.None));
+            if (request != _itchRequest)
+                return;
+            if (!more)
+                _itch.Clear();
+            var known = _itch.Select(g => g.Url).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _itch.AddRange(games.Where(g => known.Add(g.Url)));
+            _itchPage = page;
+            ItchHasMore = games.Count >= ItchFeed.PageSize;
+            Status = "";
+        }
+        catch (RemakeException e)
+        {
+            if (request != _itchRequest)
+                return;
+            Status = e.Message;
+            StatusIsError = true;
+        }
+        finally
+        {
+            if (request == _itchRequest)
+                Busy = false;
+        }
+        MoreItchCommand.NotifyCanExecuteChanged();
+        if (IsItch)
+            ShowItch();
+    }
+
+    private void ShowItch()
+    {
+        var words = SearchText.Trim();
+        var rows = _itch
+            .Where(g => words.Length == 0 || g.Name.Contains(words, StringComparison.OrdinalIgnoreCase)
+                        || g.Description.Contains(words, StringComparison.OrdinalIgnoreCase))
+            .Select(g => new ItchRowViewModel(g)).ToList();
+        ResultNote = _itch.Count == 0 ? ""
+            : words.Length == 0 ? $"{rows.Count:N0} games listed"
+            : $"{rows.Count:N0} of {_itch.Count:N0} match";
+        if (!Busy && !StatusIsError)
+            Status = rows.Count == 0 && _itch.Count > 0 ? $"None of the games listed match \"{words}\". Load more, or clear the filter." : "";
+        ItchResults = rows;
+    }
+
     /// <summary>How many remakes are showing, such as "86 remakes starting with B".</summary>
     [ObservableProperty]
     public partial string ResultNote { get; set; } = "";
@@ -50,7 +176,7 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
     public partial string SearchText { get; set; } = "";
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(MoreItchCommand))]
     [NotifyPropertyChangedFor(nameof(ShowStatus))]
     public partial bool Busy { get; set; }
 
@@ -78,7 +204,7 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
     {
         if (_catalogue is null)
             await LoadAsync(refresh: false);
-        else
+        else if (IsCatalogue)
             ShowResults();
     }
 
@@ -106,7 +232,8 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
         {
             Busy = false;
         }
-        ShowResults();
+        if (IsCatalogue)
+            ShowResults();
     }
 
     private async Task SearchSoonAsync()
@@ -116,7 +243,10 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
         try
         {
             await Task.Delay(200, cts.Token);
-            ShowResults();
+            if (IsItch)
+                ShowItch();
+            else
+                ShowResults();
         }
         catch (OperationCanceledException)
         {
@@ -125,6 +255,8 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
 
     private void ShowResults()
     {
+        if (IsItch)
+            return;
         var installed = services.Remakes.List().ToDictionary(r => r.Id, StringComparer.Ordinal);
         var entries = _catalogue?.Entries ?? [];
         var searching = !string.IsNullOrWhiteSpace(SearchText);
@@ -202,6 +334,24 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
     }
 }
 
+/// <summary>One itch.io game in the list: what it is, and opening its page.</summary>
+public sealed partial class ItchRowViewModel(ItchGame game) : ViewModelBase
+{
+    public string Name { get; } = game.Name;
+    public string Description { get; } = game.Description;
+    public bool HasDescription => Description.Length > 0;
+
+    public string Facts { get; } = string.Join(" · ", new[]
+    {
+        game.Genre,
+        game.Updated is { } when ? "Updated " + when.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentCulture) : "",
+        new Uri(game.Url).Host,
+    }.Where(f => f.Length > 0));
+
+    [RelayCommand]
+    private void Open() => RemakesViewModel.Open(game.Url);
+}
+
 /// <summary>One remake in the results: what it is, and installing or removing it.</summary>
 public sealed partial class RemakeRowViewModel : ViewModelBase
 {
@@ -217,6 +367,7 @@ public sealed partial class RemakeRowViewModel : ViewModelBase
         Id = entry?.Id ?? installed!.Id;
         Name = entry?.Name ?? installed!.Title;
         IsInstalled = installed is not null;
+        _installedVersion = installed?.Version;
         var kind = entry?.Type is "clone" ? "Clone" : entry?.Type is "similar" ? "Inspired by" : "Remake";
         Original = entry is { Originals.Count: > 0 }
             ? $"{kind}{(kind == "Inspired by" ? "" : " of")} {string.Join(", ", entry.Originals)}"
@@ -226,8 +377,10 @@ public sealed partial class RemakeRowViewModel : ViewModelBase
         var facts = new System.Collections.Generic.List<string>();
         if (entry is { Licenses.Count: > 0 })
             facts.Add("Licence: " + string.Join(", ", entry.Licenses));
-        if (entry?.Recipe is { } recipe)
-            facts.Add($"Version {recipe.Version}, fingerprint checked");
+        if (entry?.Recipe is { } recipe && installed?.Version is { } have && !SameVersion(have, recipe.Version))
+            facts.Add($"Installed {have} · version {recipe.Version} is available");
+        else if (entry?.Recipe is { } listed)
+            facts.Add($"Version {listed.Version}, fingerprint checked");
         else if (entry?.GitHub is not null)
             facts.Add("From the project's GitHub releases");
         if (installed?.Version is { } version && entry?.Recipe is null)
@@ -239,11 +392,60 @@ public sealed partial class RemakeRowViewModel : ViewModelBase
         CanInstall = !IsInstalled && (entry?.Recipe is not null || entry?.GitHub is not null);
     }
 
+    private string? _installedVersion;
+
+    private static bool SameVersion(string? a, string? b) =>
+        string.Equals(a?.Trim().TrimStart('v', 'V'), b?.Trim().TrimStart('v', 'V'), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>An installed remake from the catalogue can be checked for a newer version.</summary>
+    public bool ShowUpdate => IsInstalled && _entry is not null && (_entry.Recipe is not null || _entry.GitHub is not null) && !Working && !Confirming;
+
+    /// <summary>Looks for a newer version than the one installed; nothing is fetched until the user confirms.</summary>
+    [RelayCommand]
+    private async Task CheckUpdateAsync()
+    {
+        if (_entry is null)
+            return;
+        Working = true;
+        Status = "Looking for a newer version…";
+        try
+        {
+            _download = await _owner.Library.FindDownloadAsync(_entry, CancellationToken.None);
+            if (_download is null)
+            {
+                Status = "The project has no Windows download to compare with any more. Open its page to look for a newer version.";
+                return;
+            }
+            if (_download.Version is null || SameVersion(_download.Version, _installedVersion))
+            {
+                Status = _installedVersion is null ? "The project doesn't number its versions, so it can't be compared." : $"You have the newest version ({_installedVersion}).";
+                return;
+            }
+            var check = _download.Sha256 is null
+                ? "The project publishes no fingerprint for this file, so it can't be checked."
+                : "The file is checked against its published fingerprint.";
+            Status = $"Version {_download.Version} is available{(_installedVersion is null ? "" : $" (you have {_installedVersion})")}. It will be downloaded from {new Uri(_download.Url).Host} "
+                     + $"and put over the one installed; saves kept in the game's folder stay. {check}";
+            Confirming = true;
+        }
+        catch (RemakeException e)
+        {
+            Status = e.Message;
+        }
+        finally
+        {
+            Working = false;
+        }
+    }
+
     public string Id { get; }
     public string Name { get; }
     public string Original { get; }
     public string Info { get; }
-    public string Facts { get; }
+
+    [ObservableProperty]
+    public partial string Facts { get; set; }
+
     public string Notes { get; }
     public bool HasInfo => Info.Length > 0;
     public bool HasFacts => Facts.Length > 0;
@@ -253,7 +455,7 @@ public sealed partial class RemakeRowViewModel : ViewModelBase
     public bool HasPage => PageUrl is not null;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowInstall))]
+    [NotifyPropertyChangedFor(nameof(ShowInstall), nameof(ShowUpdate))]
     public partial bool IsInstalled { get; set; }
 
     [ObservableProperty]
@@ -261,12 +463,12 @@ public sealed partial class RemakeRowViewModel : ViewModelBase
     public partial bool CanInstall { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowInstall))]
+    [NotifyPropertyChangedFor(nameof(ShowInstall), nameof(ShowUpdate))]
     public partial bool Working { get; set; }
 
     /// <summary>True once a download has been found and the user is asked to go ahead.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowInstall))]
+    [NotifyPropertyChangedFor(nameof(ShowInstall), nameof(ShowUpdate))]
     public partial bool Confirming { get; set; }
 
     [ObservableProperty]
@@ -337,10 +539,16 @@ public sealed partial class RemakeRowViewModel : ViewModelBase
         {
             var entry = _entry;
             var download = _download;
+            var updating = IsInstalled;
+            var before = _installedVersion;
             var remake = await Task.Run(() => _owner.Library.InstallAsync(entry, download, progress, cts.Token));
+            _installedVersion = remake.Version;
             IsInstalled = true;
             Working = false;
-            Status = "";
+            if (updating)
+                Facts = Facts.Replace($"Installed {before} · version {entry.Recipe?.Version} is available", $"Version {remake.Version}, fingerprint checked", StringComparison.Ordinal)
+                    .Replace($"Installed {before}", $"Installed {remake.Version}", StringComparison.Ordinal);
+            Status = updating ? $"Updated to version {remake.Version}." : "";
             await _owner.ChangedAsync(rebuild: false);
         }
         catch (OperationCanceledException)

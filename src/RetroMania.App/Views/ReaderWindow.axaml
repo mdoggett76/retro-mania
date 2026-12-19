@@ -1,0 +1,36 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RetroMania.App.Views.ReaderWindow"
+        Icon="/Assets/retro-mania.ico"
+        Width="1100" Height="900" MinWidth="640" MinHeight="480"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel>
+        <!-- Page controls -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource PanelBorderBrush}"
+                BorderThickness="0,0,0,1" Padding="16,10">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button x:Name="FitButton" Classes="outline" Content="Fit width" Click="Fit_Click"
+                            ToolTip.Tip="Switch between the whole page and the page's full width (F)" />
+                    <Button x:Name="PreviousButton" Classes="outline" Content="Previous" Click="Previous_Click"
+                            ToolTip.Tip="Previous page (Left arrow or Page Up)" />
+                    <TextBlock x:Name="PageText" VerticalAlignment="Center" MinWidth="110" TextAlignment="Center"
+                               Foreground="{StaticResource TextSecondaryBrush}" />
+                    <Button x:Name="NextButton" Classes="outline" Content="Next" Click="Next_Click"
+                            ToolTip.Tip="Next page (Right arrow, Page Down or Space)" />
+                    <Button Classes="primary" Content="Close" Click="Close_Click" ToolTip.Tip="Close (Esc)" />
+                </StackPanel>
+                <TextBlock x:Name="Heading" FontFamily="{StaticResource DisplayFont}" FontSize="18" FontWeight="Bold"
+                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
+        </Border>
+        <Panel Background="{StaticResource BackgroundBrush}">
+            <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <Image x:Name="PageImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       AutomationProperties.Name="Page" />
+            </ScrollViewer>
+            <TextBlock x:Name="Note" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="560"
+                       Foreground="{StaticResource TextSecondaryBrush}" IsVisible="False" />
+        </Panel>
+    </DockPanel>
+</Window>

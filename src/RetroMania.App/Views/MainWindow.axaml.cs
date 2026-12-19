@@ -116,6 +116,15 @@ public partial class MainWindow : Window
         if (Services is not null)
         {
             Services.Launcher.CurrentScreen = () => MonitorNames.For(this);
+            // Scanned magazines and books open in Retro Mania's own reader, at the page they were left on.
+            Services.Launcher.ReadDocument = async (game, path) =>
+            {
+                var key = "reader.page." + game.Id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                _ = int.TryParse(Services.Db.GetSetting(key), out var page);
+                var reader = new ReaderWindow(path, game.Title, page);
+                await reader.ShowDialog(_bigScreen is { IsVisible: true } big ? big : this);
+                Services.Db.SetSetting(key, reader.Page.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            };
             if (int.TryParse(Services.Db.GetSetting(SidebarWidthKey), out var width))
                 _sidebarWidth = Math.Clamp(width, SidebarMin, SidebarMax);
         }

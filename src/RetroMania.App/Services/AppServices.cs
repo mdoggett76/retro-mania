@@ -76,6 +76,7 @@ public sealed class AppServices
         var remakesFolder = Path.Combine(paths.DataFolder, "Remakes");
         Remakes = new RemakeLibrary(Db, Http, remakesFolder, paths.Downloads);
         RemakeCatalog = new RemakeCatalog(Http, remakesFolder);
+        Itch = new RetroMania.Core.Remakes.ItchFeed(Http);
         Stores = new StoreLibrary(Db, [.. StoreLibrary.Default(), Remakes]);
         RetroAchievements = new RaClient(Http, Path.Combine(paths.DataFolder, "retroachievements"));
         RaMatcher = new RaMatcher(Db, RetroAchievements);
@@ -341,6 +342,9 @@ public sealed class AppServices
 
     /// <summary>The list of remakes that can be found and installed.</summary>
     public RemakeCatalog RemakeCatalog { get; }
+
+    /// <summary>itch.io's public lists of free Windows games, for browsing.</summary>
+    public RetroMania.Core.Remakes.ItchFeed Itch { get; }
 
     public bool StoreEnabled(string storeId) => Db.GetSetting($"stores.{storeId}.enabled") != "0";
 

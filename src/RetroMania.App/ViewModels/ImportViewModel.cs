@@ -291,16 +291,76 @@ public partial class ImportViewModel : ViewModelBase
     }
 
     /// <summary>Unpacks a downloaded game collection into the library and adds its games.</summary>
+    // ---------- Games, the magazines and books that come with them, or both ----------
+
+    [ObservableProperty]
+    public partial bool ImportGames { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ImportReading { get; set; }
+
+    public bool ShowReadingChoice => IsC64Dreams || IsExoDos;
+
+    public string ReadingHint => IsExoDos
+        ? "eXoDOS's own catalogue and manual are added as books. If you also downloaded its Media Pack, the magazines, books and catalogues in it are added too and left where they are. They appear under Magazines and Books in the sidebar."
+        : "The magazines (Zzap!64, Commodore Format, Commodore Force, Your 64 and Commodore Power-Play) come in the separate \"C64 Dreams - Magazine Module\" download, about 11 GB. Keep it in the same folder as C64 Dreams. They are unpacked into your library and appear under Magazines and Books in the sidebar.";
+
+    private bool NothingTicked()
+    {
+        if (ImportGames || ImportReading)
+            return false;
+        Stage = ImportStage.Done;
+        ResultText = "Nothing was ticked. Go back and tick the games, the magazines and books, or both.";
+        return true;
+    }
+
+    /// <summary>Adds a collection's magazines and books. Returns a sentence saying what happened.</summary>
+    private async Task<string> ImportReadingAsync(string folder, string collection, bool looseBooks,
+        IProgress<CollectionProgress> progress, CancellationToken ct)
+    {
+        var source = ReadingMaterial.Find(folder, collection, looseBooks);
+        if (source.IsEmpty)
+            return looseBooks
+                ? " No magazines or books were found there. eXoDOS's come in its separate Media Pack download."
+                : " No magazines were found there. They come in the separate \"C64 Dreams - Magazine Module\" download: put it in the same folder and run the import again.";
+        var destination = _services.CollectionFolder(collection);
+        var sevenZip = SevenZip.Find(System.IO.Path.Combine(_services.Paths.Emulators, "7-Zip"));
+        source = await ReadingMaterial.InstallAsync(source, destination, sevenZip, progress, ct);
+        if (source.LooseBooks.Count > 0)
+        {
+            // The collection's own guides are small: keep a copy in the library so they outlive the download.
+            var guides = System.IO.Path.Combine(destination, "Guides");
+            Directory.CreateDirectory(guides);
+            var copies = new List<string>();
+            foreach (var file in source.LooseBooks)
+            {
+                var copy = System.IO.Path.Combine(guides, System.IO.Path.GetFileName(file));
+                if (!File.Exists(copy))
+                    File.Copy(file, copy);
+                copies.Add(copy);
+            }
+            source = source with { LooseBooks = copies };
+        }
+        var result = ReadingMaterial.Import(_services.Db, new RetroMania.Core.Metadata.ImageStore(_services.Paths), source, progress, ct);
+        return $" Added {result.Added:N0} magazines and books"
+            + (result.AlreadyInLibrary > 0 ? $" ({result.AlreadyInLibrary:N0} were already there)" : "")
+            + ". They are under Magazines and Books in the sidebar."
+            + (result.Problems.Count > 0 ? $" {result.Problems.Count} could not be added: {result.Problems[0]}." : "");
+    }
+
     public async Task ImportCollectionAsync(string folder)
     {
-        if (C64Dreams.Find(folder) is not { } source)
+        if (NothingTicked())
+            return;
+        var source = ImportGames ? C64Dreams.Find(folder) : null;
+        if (ImportGames && source is null)
         {
             Stage = ImportStage.Done;
             ResultText = "That folder doesn't hold C64 Dreams. Choose the folder with \"C64 Dreams v0.60.7z\" in it, or the unpacked C64 Dreams folder.";
             return;
         }
         var sevenZip = SevenZip.Find(System.IO.Path.Combine(_services.Paths.Emulators, "7-Zip"));
-        if (source.Archive is not null && sevenZip is null)
+        if (source?.Archive is not null && sevenZip is null)
         {
             Stage = ImportStage.Done;
             ResultText = "C64 Dreams comes as .7z archives, and 7-Zip is needed to unpack them. Install 7-Zip (free, from 7-zip.org) and try again, or unpack the archive yourself and choose the unpacked folder.";
@@ -309,7 +369,7 @@ public partial class ImportViewModel : ViewModelBase
         Stage = ImportStage.Importing;
         ProgressMax = 1;
         ProgressValue = 0;
-        ProgressText = $"Preparing {source.Describe}";
+        ProgressText = source is null ? "Looking for the magazines" : $"Preparing {source.Describe}";
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         var progress = new Progress<CollectionProgress>(p =>
@@ -322,16 +382,23 @@ public partial class ImportViewModel : ViewModelBase
         var mediaTypes = _services.MediaTypes;
         try
         {
-            var result = await Task.Run(async () =>
+            var wantReading = ImportReading;
+            var (result, reading) = await Task.Run(async () =>
             {
-                await C64Dreams.InstallAsync(source, destination, sevenZip, progress, ct);
-                return C64Dreams.Import(_services.Db, new RetroMania.Core.Metadata.ImageStore(_services.Paths), destination, mediaTypes, progress, ct);
+                CollectionResult? games = null;
+                if (source is not null)
+                {
+                    await C64Dreams.InstallAsync(source, destination, sevenZip, progress, ct);
+                    games = C64Dreams.Import(_services.Db, new RetroMania.Core.Metadata.ImageStore(_services.Paths), destination, mediaTypes, progress, ct);
+                }
+                var extras = wantReading ? await ImportReadingAsync(folder, C64Dreams.Name, false, progress, ct) : "";
+                return (games, extras);
             });
-            Imported = result.Added > 0;
-            ResultText = $"Added {result.Added:N0} C64 Dreams games to your library"
+            Imported = result?.Added > 0 || wantReading;
+            ResultText = ((result is null ? "" : $"Added {result.Added:N0} C64 Dreams games to your library"
                 + (result.AlreadyInLibrary > 0 ? $" ({result.AlreadyInLibrary:N0} were already there)" : "")
                 + $". {result.WithArtwork:N0} have the collection's artwork."
-                + (result.Problems.Count > 0 ? $" {result.Problems.Count} could not be added: {result.Problems[0]}." : "");
+                + (result.Problems.Count > 0 ? $" {result.Problems.Count} could not be added: {result.Problems[0]}." : "")) + reading).Trim();
         }
         catch (OperationCanceledException)
         {
@@ -359,15 +426,18 @@ public partial class ImportViewModel : ViewModelBase
     /// <summary>Sets eXoDOS up (copying or moving its games into the library, or where it is) and adds its games.</summary>
     public async Task ImportExoDosAsync(string folder)
     {
-        if (ExoDos.Find(folder) is not { } source)
+        if (NothingTicked())
+            return;
+        var source = ImportGames ? ExoDos.Find(folder) : null;
+        if (ImportGames && source is null)
         {
             Stage = ImportStage.Done;
             ResultText = "That folder doesn't hold eXoDOS. Choose the folder the torrent downloaded to, the one with the Content and eXo folders in it.";
             return;
         }
         var games = (ExoDosGames)Math.Clamp(ExoDosChoice, 0, 2);
-        var destination = games == ExoDosGames.Leave ? source.Folder : _services.CollectionFolder(ExoDos.Name);
-        if (games != ExoDosGames.Leave)
+        var destination = source is null ? "" : games == ExoDosGames.Leave ? source.Folder : _services.CollectionFolder(ExoDos.Name);
+        if (source is not null && games != ExoDosGames.Leave)
         {
             var root = System.IO.Path.GetPathRoot(System.IO.Path.GetFullPath(destination))!;
             var sameDrive = string.Equals(root, System.IO.Path.GetPathRoot(source.Folder), StringComparison.OrdinalIgnoreCase);
@@ -383,7 +453,7 @@ public partial class ImportViewModel : ViewModelBase
         Stage = ImportStage.Importing;
         ProgressMax = 1;
         ProgressValue = 0;
-        ProgressText = $"Preparing eXoDOS from {source.Folder}";
+        ProgressText = source is null ? "Looking for magazines and books" : $"Preparing eXoDOS from {source.Folder}";
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         var progress = new Progress<CollectionProgress>(p =>
@@ -395,16 +465,23 @@ public partial class ImportViewModel : ViewModelBase
         var mediaTypes = _services.MediaTypes;
         try
         {
-            var result = await Task.Run(async () =>
+            var wantReading = ImportReading;
+            var (result, reading) = await Task.Run(async () =>
             {
-                await ExoDos.InstallAsync(source, destination, games, progress, ct);
-                return ExoDos.Import(_services.Db, new RetroMania.Core.Metadata.ImageStore(_services.Paths), destination, mediaTypes, progress, ct);
+                CollectionResult? added = null;
+                if (source is not null)
+                {
+                    await ExoDos.InstallAsync(source, destination, games, progress, ct);
+                    added = ExoDos.Import(_services.Db, new RetroMania.Core.Metadata.ImageStore(_services.Paths), destination, mediaTypes, progress, ct);
+                }
+                var extras = wantReading ? await ImportReadingAsync(folder, ExoDos.Name, true, progress, ct) : "";
+                return (added, extras);
             });
-            Imported = result.Added > 0;
-            ResultText = $"Added {result.Added:N0} eXoDOS games to your library under MS-DOS"
+            Imported = result?.Added > 0 || wantReading;
+            ResultText = ((result is null ? "" : $"Added {result.Added:N0} eXoDOS games to your library under MS-DOS"
                 + (result.AlreadyInLibrary > 0 ? $" ({result.AlreadyInLibrary:N0} were already there)" : "")
                 + $". {result.WithArtwork:N0} have the collection's artwork or video. Each game is unpacked the first time you play it."
-                + (result.Problems.Count > 0 ? $" {result.Problems.Count} could not be added: {result.Problems[0]}." : "");
+                + (result.Problems.Count > 0 ? $" {result.Problems.Count} could not be added: {result.Problems[0]}." : "")) + reading).Trim();
         }
         catch (OperationCanceledException)
         {

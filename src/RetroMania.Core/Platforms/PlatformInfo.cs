@@ -18,6 +18,9 @@ public enum EmulatorKind
 
     /// <summary>A PC game from a store (Steam, Xbox, Epic, EA, Ubisoft), started through the store's own app.</summary>
     Store,
+
+    /// <summary>A magazine or book, opened in Retro Mania's reader (comic-book archives) or the PC's own reader (PDFs).</summary>
+    Reader,
 }
 
 /// <summary>A system Retro Mania knows how to catalogue and launch.</summary>
@@ -60,6 +63,9 @@ public sealed record PlatformInfo
 
     /// <summary>True for a PC game store, listed under Stores in the sidebar and kept in step with the store's app.</summary>
     public bool IsStore { get; init; }
+
+    /// <summary>True for a shelf of things to read (magazines, books), listed under Magazines and Books in the sidebar.</summary>
+    public bool IsReading { get; init; }
 
     public bool Claims(string extension) =>
         Extensions.Contains(extension) || SharedExtensions.Contains(extension);

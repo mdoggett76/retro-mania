@@ -288,9 +288,11 @@ public sealed class RemakeLibrary(LibraryDatabase db, HttpClient http, string fo
                 : FindProgram(root, title)
                   ?? throw new RemakeException($"{title} was downloaded, but it has no Windows program inside, so it wasn't installed.");
 
+            // A newer version goes over the one installed, so saves and settings kept in the game's folder stay.
             if (Directory.Exists(target))
-                Directory.Delete(target, true);
-            Directory.Move(root, target);
+                CopyOver(root, target);
+            else
+                Directory.Move(root, target);
             var remake = new InstalledRemake
             {
                 Id = id,
@@ -313,6 +315,14 @@ public sealed class RemakeLibrary(LibraryDatabase db, HttpClient http, string fo
             if (Directory.Exists(temp))
                 Directory.Delete(temp, true);
         }
+    }
+
+    private static void CopyOver(string from, string to)
+    {
+        foreach (var dir in Directory.EnumerateDirectories(from, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, dir)));
+        foreach (var file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+            File.Copy(file, Path.Combine(to, Path.GetRelativePath(from, file)), overwrite: true);
     }
 
     /// <summary>The full path of a name inside a folder, or null when the name leads out of it.</summary>

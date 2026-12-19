@@ -1,0 +1,137 @@
+using System.IO.Compression;
+using RetroMania.Core.Collections;
+using RetroMania.Core.Data;
+using RetroMania.Core.Library;
+using RetroMania.Core.Metadata;
+using RetroMania.Core.Remakes;
+using SkiaSharp;
+
+namespace RetroMania.Tests;
+
+public class ReadingTests
+{
+    private static byte[] Png(SKColor colour)
+    {
+        using var bitmap = new SKBitmap(32, 48);
+        bitmap.Erase(colour);
+        using var image = SKImage.FromBitmap(bitmap);
+        return image.Encode(SKEncodedImageFormat.Png, 100).ToArray();
+    }
+
+    private static byte[] Cbz(params (string Name, byte[] Bytes)[] pages)
+    {
+        using var memory = new MemoryStream();
+        using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
+            foreach (var (name, bytes) in pages)
+            {
+                using var entry = zip.CreateEntry(name).Open();
+                entry.Write(bytes);
+            }
+        return memory.ToArray();
+    }
+
+    [Fact]
+    public void A_comic_book_gives_its_pages_in_number_order()
+    {
+        using var tmp = new TempDir();
+        var red = Png(SKColors.Red);
+        var blue = Png(SKColors.Blue);
+        var path = tmp.Write("issue.cbz", Cbz(("page 10.png", blue), ("page 2.png", blue), ("page 1.png", red), ("notes.txt", [1]), ("scans/.hidden.png", blue)));
+        using var book = ComicBook.Open(path);
+        Assert.Equal(3, book.PageCount);
+        Assert.Equal(red, book.ReadPage(0));
+        Assert.Equal(red, ComicBook.Cover(path));
+        Assert.True(ComicBook.IsComicBook("a.CBZ"));
+        Assert.False(ComicBook.IsComicBook("a.pdf"));
+        Assert.Null(ComicBook.Cover(tmp.Write("broken.cbz", "not an archive")));
+    }
+
+    [Fact]
+    public void A_download_is_searched_for_magazines_books_and_guides()
+    {
+        using var tmp = new TempDir();
+        tmp.Write(@"dl\C64 Dreams - Magazine Module v0.60.7z", [1]);
+        tmp.Write(@"dl\C64 Dreams v0.60.7z", [1]);
+        var c64 = ReadingMaterial.Find(Path.Combine(tmp.Path, "dl"), "C64 Dreams", looseBooks: false);
+        Assert.Equal("C64 Dreams - Magazine Module v0.60.7z", Path.GetFileName(c64.Archive));
+        Assert.False(c64.IsEmpty);
+
+        tmp.Write(@"exo\eXoDOS Manual.pdf", "%PDF");
+        tmp.Write(@"exo\eXo\Magazines\PC Gamer\PC Gamer 001.pdf", "%PDF");
+        tmp.Write(@"exo\eXo\Books\Hint Book.pdf", "%PDF");
+        tmp.Write(@"exo\eXo\Magazines.empty\readme.txt", "x");
+        tmp.Write(@"exo\Images\Magazines\cover.png", [1]); // pictures only: not a shelf
+        var exo = ReadingMaterial.Find(Path.Combine(tmp.Path, "exo"), "eXoDOS", looseBooks: true);
+        Assert.Null(exo.Archive);
+        Assert.Equal(["eXoDOS Manual.pdf"], exo.LooseBooks.Select(Path.GetFileName));
+        Assert.Equal([("Books", "books"), ("Magazines", "magazines")],
+            exo.Shelves.Select(s => (Path.GetFileName(s.Folder), s.PlatformId)).Order());
+
+        Assert.True(ReadingMaterial.Find(Path.Combine(tmp.Path, "nothing"), "eXoDOS", true).IsEmpty);
+    }
+
+    [Fact]
+    public void Magazines_and_books_are_added_once_with_their_cover_and_publication()
+    {
+        using var tmp = new TempDir();
+        var cover = Png(SKColors.Orange);
+        tmp.Write(@"Magazines\Zzap!64\Zzap!64 - 001\Zzap!64 - 001.cbz", Cbz(("001.png", cover), ("002.png", Png(SKColors.Black))));
+        tmp.Write(@"Magazines\Your 64\Your 64 - 003\Your 64 - 003.cbz", Cbz(("001.png", cover)));
+        var guide = tmp.Write(@"Guides\eXoDOS Manual.pdf", "%PDF");
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var images = new ImageStore(new AppPaths(tmp.Path));
+        var source = new ReadingMaterial.Source("C64 Dreams", null,
+            [new ReadingMaterial.Shelf(Path.Combine(tmp.Path, "Magazines"), ReadingMaterial.MagazinesId)], [guide]);
+
+        var result = ReadingMaterial.Import(db, images, source, new Progress<CollectionProgress>(), default);
+        Assert.Equal((3, 0, 2), (result.Added, result.AlreadyInLibrary, result.WithArtwork));
+
+        var games = db.QueryGames(new GameQuery()).ToDictionary(g => g.Title);
+        var zzap = db.GetGame(games["Zzap!64 - 001"].Id)!;
+        Assert.Equal(("magazines", "Zzap!64", "C64 Dreams", MetadataState.Done), (zzap.PlatformId, zzap.Genre, zzap.Publisher, zzap.MetaState));
+        Assert.Equal(@"Zzap!64\Zzap!64 - 001\Zzap!64 - 001.cbz", Assert.Single(db.GetFiles(zzap.Id)).RelativePath);
+        Assert.Equal("boxfront", Assert.Single(db.GetMedia(zzap.Id)).Type);
+        Assert.Contains(db.GetGameCategories(zzap.Id), c => c.Name == "C64 Dreams");
+        var manual = db.GetGame(games["eXoDOS Manual"].Id)!;
+        Assert.Equal(("books", "C64 Dreams guides"), (manual.PlatformId, manual.Genre));
+        Assert.Empty(db.GetMedia(manual.Id));
+
+        var again = ReadingMaterial.Import(db, images, source, new Progress<CollectionProgress>(), default);
+        Assert.Equal((0, 3), (again.Added, again.AlreadyInLibrary));
+    }
+
+    [Fact]
+    public void Reading_shelves_are_left_out_of_duplicate_checks()
+    {
+        Assert.False(Duplicates.Applies("magazines"));
+        Assert.False(Duplicates.Applies("books"));
+        Assert.True(Duplicates.Applies("snes"));
+    }
+
+    [Fact]
+    public void An_itch_feed_gives_its_games_and_drops_links_that_leave_itch()
+    {
+        const string xml = """
+            <?xml version="1.0" encoding="UTF-8" ?><rss version="2.0"><channel><title>Top free games</title>
+            <item><guid>https://pyrdacor.itch.io/ambermoon</guid><title>Ambermoon.net [Free] [Role Playing] [Windows] [macOS]</title>
+              <plainTitle>Ambermoon.net</plainTitle><link>https://pyrdacor.itch.io/ambermoon</link>
+              <description><![CDATA[Remake of the Amiga RPG classic &amp; more
+            <img src="https://img.itch.zone/x.png" alt="Ambermoon.net"/>]]></description>
+              <pubDate>Fri, 17 Sep 2021 12:28:53 GMT</pubDate><updateDate>Wed, 16 Dec 2026 17:16:32 GMT</updateDate></item>
+            <item><title>Bad [Free] [Windows]</title><plainTitle>Bad</plainTitle><link>https://example.com/itch.io/bad</link></item>
+            <item><title>Plain [Free] [Windows]</title><link>http://someone.itch.io/plain</link></item>
+            <item><title>No Plain Title [Free] [Windows]</title><link>https://someone.itch.io/plain</link></item>
+            </channel></rss>
+            """;
+        var games = ItchFeed.Parse(xml);
+        Assert.Equal(["Ambermoon.net", "No Plain Title"], games.Select(g => g.Name));
+        var first = games[0];
+        Assert.Equal(("https://pyrdacor.itch.io/ambermoon", "Role Playing", "Remake of the Amiga RPG classic & more"), (first.Url, first.Genre, first.Description));
+        Assert.Equal(2026, first.Updated!.Value.Year);
+        Assert.Equal("", games[1].Genre);
+
+        Assert.Equal("https://itch.io/games/free/platform-windows/tag-remake.xml", ItchFeed.Address("remake", "", 1));
+        Assert.Equal("https://itch.io/games/newest/free/platform-windows/tag-retro.xml?page=3", ItchFeed.Address("retro", "newest/", 3));
+        Assert.ThrowsAny<System.Xml.XmlException>(() => ItchFeed.Parse("<!DOCTYPE x [<!ENTITY a \"b\">]><rss/>"));
+    }
+}
