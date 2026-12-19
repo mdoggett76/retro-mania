@@ -10,8 +10,8 @@
         ShowInTaskbar="True"
         Background="#0B0B14"
         WindowStartupLocation="CenterScreen">
-    <Grid RowDefinitions="*,Auto">
-        <views:SplashScene Grid.RowSpan="2" />
+    <Grid x:Name="Picture" RowDefinitions="*,Auto">
+        <views:SplashScene x:Name="Scene" Grid.RowSpan="2" />
         <Border Grid.Row="1" Background="{DynamicResource ScrimSplashBrush}" Padding="22,10,22,12">
             <StackPanel Spacing="8">
                 <ProgressBar IsIndeterminate="True" Height="3" MinHeight="3" Foreground="{DynamicResource CyanBrush}" Background="{DynamicResource SidebarBorderBrush}" />

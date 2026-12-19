@@ -71,6 +71,9 @@ public partial class App : Application
         else if (attention > 0)
             viewModel.StatusText = $"Start-up checks: {attention} {(attention == 1 ? "thing needs" : "things need")} attention. See Settings > Administration.";
         splash.Status = "Ready";
+        // For making a video of the splash: RETROMANIA_SPLASH_FRAMES names a folder to draw its frames into.
+        if (Environment.GetEnvironmentVariable("RETROMANIA_SPLASH_FRAMES") is { Length: > 0 } frames)
+            splash.SaveFrames(frames, seconds: 14, perSecond: 30);
         if (shown.Elapsed < MinimumSplash)
             await Task.Delay(MinimumSplash - shown.Elapsed);
 

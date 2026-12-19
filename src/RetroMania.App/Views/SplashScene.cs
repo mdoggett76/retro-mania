@@ -5,6 +5,8 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 
 namespace RetroMania.App.Views;
 
@@ -19,14 +21,33 @@ public sealed class SplashScene : Control
     private readonly List<(double X, double Y, double Z)> _stars = [];
     private bool _running;
 
+    /// <summary>Draws the scene as it is at this many seconds, in place of the clock: for saving frames.</summary>
+    public double? FixedTime { get; set; }
+
     private static readonly Color Background = Color.Parse("#0B0B14");
     private static readonly Color Magenta = Color.Parse("#FF3EA5");
     private static readonly Color Cyan = Color.Parse("#22E4F2");
     private static readonly Color Purple = Color.Parse("#8A5CFF");
     private static readonly Color Sun1 = Color.Parse("#FFD23E");
 
+    /// <summary>The pictures on the cube: the four sides in order round it, then the top. A missing one leaves a plain face.</summary>
+    private readonly Bitmap?[] _faces = new Bitmap?[5];
+
     public SplashScene()
     {
+        RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
+        for (var i = 0; i < _faces.Length; i++)
+        {
+            try
+            {
+                using var stream = AssetLoader.Open(new Uri($"avares://RetroMania/Assets/Splash/cube{i + 1}.png"));
+                _faces[i] = new Bitmap(stream);
+            }
+            catch (Exception)
+            {
+                _faces[i] = null;
+            }
+        }
         var rng = new Random(7);
         for (var i = 0; i < 160; i++)
             _stars.Add((rng.NextDouble() * 40 - 20, rng.NextDouble() * 14 - 2, rng.NextDouble() * 40 + 1));
@@ -59,7 +80,7 @@ public sealed class SplashScene : Control
         var h = Bounds.Height;
         if (w < 10 || h < 10)
             return;
-        var t = _clock.Elapsed.TotalSeconds;
+        var t = FixedTime ?? _clock.Elapsed.TotalSeconds;
         var focal = w * 0.9;
         var horizon = h * 0.62;
         var cx = w / 2;
@@ -137,37 +158,49 @@ public sealed class SplashScene : Control
         }
         dc.DrawLine(new Pen(new SolidColorBrush(Cyan, 0.8), 1.5), new Point(0, horizon), new Point(w, horizon));
 
-        DrawCube(dc, t, Project);
+        DrawCube(dc, t, Project, _faces);
         DrawTitle(dc, w, h, t);
     }
 
-    private static void DrawCube(DrawingContext dc, double t, Func<double, double, double, Point> project)
+    /// <summary>
+    /// The cube's faces as corners seen from outside: top left, top right, bottom right, bottom left, so a picture
+    /// sits the right way up. The four sides follow each other round the cube; then the top, then the bottom.
+    /// </summary>
+    private static readonly (double X, double Y, double Z)[][] FaceCorners =
+    [
+        [(-1, 1, -1), (1, 1, -1), (1, -1, -1), (-1, -1, -1)],
+        [(1, 1, -1), (1, 1, 1), (1, -1, 1), (1, -1, -1)],
+        [(1, 1, 1), (-1, 1, 1), (-1, -1, 1), (1, -1, 1)],
+        [(-1, 1, 1), (-1, 1, -1), (-1, -1, -1), (-1, -1, 1)],
+        [(-1, 1, 1), (1, 1, 1), (1, 1, -1), (-1, 1, -1)],
+        [(-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1)],
+    ];
+
+    private static void DrawCube(DrawingContext dc, double t, Func<double, double, double, Point> project, Bitmap?[] pictures)
     {
         double ay = t * 0.9, ax = -0.5 + Math.Sin(t * 0.7) * 0.2;
         var centre = (X: 0.0, Y: -0.15 + Math.Sin(t * 1.6) * 0.06, Z: 6.4);
         const double s = 0.5;
-        var corners = new (double X, double Y, double Z)[8];
-        for (var i = 0; i < 8; i++)
+        // Rotate about y, then x.
+        (double X, double Y, double Z) Turn((double X, double Y, double Z) p)
         {
-            double x = (i & 1) == 0 ? -s : s, y = (i & 2) == 0 ? -s : s, z = (i & 4) == 0 ? -s : s;
-            // Rotate about y, then x.
+            double x = p.X * s, y = p.Y * s, z = p.Z * s;
             double x1 = x * Math.Cos(ay) + z * Math.Sin(ay), z1 = -x * Math.Sin(ay) + z * Math.Cos(ay);
             double y2 = y * Math.Cos(ax) - z1 * Math.Sin(ax), z2 = y * Math.Sin(ax) + z1 * Math.Cos(ax);
-            corners[i] = (x1, y2, z2);
+            return (x1, y2, z2);
         }
 
-        int[][] faces = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
-        Color[] colours = [Magenta, Magenta, Cyan, Cyan, Purple, Purple];
+        Color[] colours = [Magenta, Purple, Magenta, Purple, Cyan, Cyan];
         var light = Normalise((-0.4, 0.7, -0.6));
-        var visible = new List<(double Depth, Point[] Pts, Color Colour, double Shade)>();
-        for (var f = 0; f < faces.Length; f++)
+        var visible = new List<(double Depth, (double X, double Y, double Z)[] Corners, int Face, double Shade)>();
+        for (var f = 0; f < FaceCorners.Length; f++)
         {
-            var q = faces[f];
-            var (a, b, c) = (corners[q[0]], corners[q[1]], corners[q[2]]);
+            var q = Array.ConvertAll(FaceCorners[f], Turn);
+            var (a, b, c) = (q[0], q[1], q[2]);
             var n = Normalise(Cross((b.X - a.X, b.Y - a.Y, b.Z - a.Z), (c.X - a.X, c.Y - a.Y, c.Z - a.Z)));
             var centreOfFace = (X: 0.0, Y: 0.0, Z: 0.0);
-            foreach (var i in q)
-                centreOfFace = (centreOfFace.X + corners[i].X / 4, centreOfFace.Y + corners[i].Y / 4, centreOfFace.Z + corners[i].Z / 4);
+            foreach (var p in q)
+                centreOfFace = (centreOfFace.X + p.X / 4, centreOfFace.Y + p.Y / 4, centreOfFace.Z + p.Z / 4);
             // Outward normal: flip it if it points at the cube's middle.
             if (Dot(n, centreOfFace) < 0)
                 n = (-n.X, -n.Y, -n.Z);
@@ -175,10 +208,11 @@ public sealed class SplashScene : Control
             if (Dot(n, world) >= 0)
                 continue; // facing away from the camera
             var shade = 0.35 + 0.65 * Math.Max(0, Dot(n, light));
-            var pts = Array.ConvertAll(q, i => project(corners[i].X + centre.X, corners[i].Y + centre.Y, corners[i].Z + centre.Z));
-            visible.Add((world.Z, pts, colours[f], shade));
+            visible.Add((world.Z, q, f, shade));
         }
         visible.Sort((p, q) => q.Depth.CompareTo(p.Depth));
+
+        Point At((double X, double Y, double Z) p) => project(p.X + centre.X, p.Y + centre.Y, p.Z + centre.Z);
 
         // Glow underneath, then the faces, then bright edges.
         var mid = project(centre.X, centre.Y, centre.Z);
@@ -186,8 +220,9 @@ public sealed class SplashScene : Control
         {
             GradientStops = { new GradientStop(Color.FromArgb(110, Cyan.R, Cyan.G, Cyan.B), 0), new GradientStop(Color.FromArgb(0, Cyan.R, Cyan.G, Cyan.B), 1) },
         }, null, mid, 140, 140);
-        foreach (var (_, pts, colour, shade) in visible)
+        foreach (var (_, corners, face, shade) in visible)
         {
+            var pts = Array.ConvertAll(corners, At);
             var geo = new StreamGeometry();
             using (var g = geo.Open())
             {
@@ -196,11 +231,63 @@ public sealed class SplashScene : Control
                     g.LineTo(pts[i]);
                 g.EndFigure(true);
             }
-            var fill = Color.FromArgb(255, (byte)(colour.R * shade), (byte)(colour.G * shade), (byte)(colour.B * shade));
-            dc.DrawGeometry(new SolidColorBrush(fill), null, geo);
+            var picture = face < pictures.Length ? pictures[face] : null;
+            if (picture is null)
+            {
+                var colour = colours[face];
+                var fill = Color.FromArgb(255, (byte)(colour.R * shade), (byte)(colour.G * shade), (byte)(colour.B * shade));
+                dc.DrawGeometry(new SolidColorBrush(fill), null, geo);
+            }
+            else
+            {
+                dc.DrawGeometry(Brushes.Black, null, geo);
+                using (dc.PushGeometryClip(geo))
+                    DrawPicture(dc, picture, corners, At);
+                // The light: a face turned away from it is darker. Pictures are dimmed less than plain colour, to stay readable.
+                dc.DrawGeometry(new SolidColorBrush(Colors.Black, (1 - shade) * 0.75), null, geo);
+            }
             dc.DrawGeometry(null, new Pen(new SolidColorBrush(Colors.White, 0.25), 6, lineJoin: PenLineJoin.Round), geo);
             dc.DrawGeometry(null, new Pen(new SolidColorBrush(Colors.White, 0.95), 1.6, lineJoin: PenLineJoin.Round), geo);
         }
+    }
+
+    /// <summary>
+    /// Draws a picture on a face in perspective. The face is cut into a grid of small pieces; each piece's corners
+    /// are placed exactly, and the piece itself is drawn straight, which is too small an error to see.
+    /// </summary>
+    private static void DrawPicture(DrawingContext dc, Bitmap picture, (double X, double Y, double Z)[] corners,
+        Func<(double X, double Y, double Z), Point> at)
+    {
+        const int cells = 8;
+        var (tl, tr, br, bl) = (corners[0], corners[1], corners[2], corners[3]);
+        (double X, double Y, double Z) On(double u, double v)
+        {
+            var top = (X: tl.X + (tr.X - tl.X) * u, Y: tl.Y + (tr.Y - tl.Y) * u, Z: tl.Z + (tr.Z - tl.Z) * u);
+            var bottom = (X: bl.X + (br.X - bl.X) * u, Y: bl.Y + (br.Y - bl.Y) * u, Z: bl.Z + (br.Z - bl.Z) * u);
+            return (top.X + (bottom.X - top.X) * v, top.Y + (bottom.Y - top.Y) * v, top.Z + (bottom.Z - top.Z) * v);
+        }
+
+        var grid = new Point[cells + 1, cells + 1];
+        for (var i = 0; i <= cells; i++)
+            for (var j = 0; j <= cells; j++)
+                grid[i, j] = at(On((double)i / cells, (double)j / cells));
+
+        double w = picture.Size.Width, h = picture.Size.Height;
+        double cw = w / cells, ch = h / cells;
+        for (var i = 0; i < cells; i++)
+            for (var j = 0; j < cells; j++)
+            {
+                Point p00 = grid[i, j], p10 = grid[i + 1, j], p01 = grid[i, j + 1];
+                // Maps the piece's rectangle in the picture onto its place on the screen.
+                var m = new Matrix((p10.X - p00.X) / cw, (p10.Y - p00.Y) / cw, (p01.X - p00.X) / ch, (p01.Y - p00.Y) / ch, p00.X, p00.Y);
+                using (dc.PushTransform(m))
+                {
+                    // A little over the edge on each side, so no gaps show between pieces.
+                    const double over = 0.6;
+                    var source = new Rect(i * cw - over, j * ch - over, cw + over * 2, ch + over * 2).Intersect(new Rect(0, 0, w, h));
+                    dc.DrawImage(picture, source, new Rect(source.X - i * cw, source.Y - j * ch, source.Width, source.Height));
+                }
+            }
     }
 
     private void DrawTitle(DrawingContext dc, double w, double h, double t)
