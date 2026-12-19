@@ -10,10 +10,12 @@ namespace RetroMania.App.Services;
 /// </summary>
 public static partial class TitleBar
 {
-    // Colours are 0x00BBGGRR.
-    private const uint Caption = 0x001C0F0F; // #0F0F1C, the sidebar
-    private const uint Border = 0x004A2525;  // #25254A, panel borders
-    private const uint Text = 0x00F7ECEC;    // #ECECF7
+    /// <summary>A theme colour as Windows wants it: 0x00BBGGRR.</summary>
+    private static uint Bgr(string key)
+    {
+        var c = ThemeService.Colour(key);
+        return (uint)(c.B << 16 | c.G << 8 | c.R);
+    }
 
     private const int UseDarkMode = 20;
     private const int BorderColor = 34;
@@ -26,9 +28,9 @@ public static partial class TitleBar
             return;
         // Dark buttons and text on Windows 10; the colours themselves need Windows 11 and are ignored before it.
         Set(handle.Handle, UseDarkMode, 1);
-        Set(handle.Handle, CaptionColor, Caption);
-        Set(handle.Handle, BorderColor, Border);
-        Set(handle.Handle, TextColor, Text);
+        Set(handle.Handle, CaptionColor, Bgr("Sidebar"));
+        Set(handle.Handle, BorderColor, Bgr("PanelBorder"));
+        Set(handle.Handle, TextColor, Bgr("TextPrimary"));
     }
 
     private static void Set(IntPtr window, int attribute, uint value) =>

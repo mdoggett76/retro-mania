@@ -2,9 +2,9 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Style Selector="Window">
-        <Setter Property="Background" Value="{StaticResource BackgroundBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-        <Setter Property="FontFamily" Value="{StaticResource BodyFont}" />
+        <Setter Property="Background" Value="{DynamicResource BackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="FontFamily" Value="{DynamicResource BodyFont}" />
     </Style>
 
     <!-- Sidebar navigation rows -->
@@ -17,20 +17,20 @@
         <Setter Property="Margin" Value="0,1" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="MinHeight" Value="0" />
-        <Setter Property="Foreground" Value="{StaticResource TextNavBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextNavBrush}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
     <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
-        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}" />
     </Style>
     <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SelectedNavBrush}" />
-        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}" />
     </Style>
     <Style Selector="ListBox.nav ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SelectedNavBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
     </Style>
 
     <!-- Sidebar headings (Platforms, Stores, and each maker): press to fold the group away -->
@@ -52,7 +52,7 @@
         <Setter Property="Padding" Value="12,7" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="Foreground" Value="{StaticResource TextNavBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextNavBrush}" />
     </Style>
     <Style Selector="Button.navheading TextBlock.headingtext">
         <Setter Property="FontSize" Value="13" />
@@ -60,21 +60,21 @@
     </Style>
     <!-- Maker headings (Nintendo, Sega…): a panel of their own, so the machines beneath read as a group -->
     <Style Selector="Button.navheading.maker">
-        <Setter Property="Background" Value="{StaticResource PanelBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="8,7,8,7" />
     </Style>
     <Style Selector="Button.navheading.maker TextBlock.headingtext">
         <Setter Property="FontSize" Value="14" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
     <Style Selector="Button.navheading.maker:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
     </Style>
     <!-- Category headings (Platforms, Retro Remakes, Stores): a rule above and bright capitals -->
     <Style Selector="Button.navheading.category">
-        <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
         <Setter Property="BorderThickness" Value="0,1,0,0" />
         <Setter Property="CornerRadius" Value="0" />
         <Setter Property="Padding" Value="12,12,12,8" />
@@ -83,10 +83,10 @@
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="LetterSpacing" Value="2" />
-        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
     </Style>
     <Style Selector="Button.navheading.category:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
     </Style>
 
     <!-- The menu in the title bar -->
@@ -96,29 +96,29 @@
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="12,5" />
         <Setter Property="FontSize" Value="12.5" />
-        <Setter Property="Foreground" Value="{StaticResource TextNavBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextNavBrush}" />
         <Setter Property="Cursor" Value="Hand" />
     </Style>
     <Style Selector="Button.topmenu.cta">
-        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Button.topmenu:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
     <Style Selector="Button.topmenu.cta:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
     </Style>
 
     <Style Selector="Button.navheading:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
     </Style>
     <Style Selector="Button.navheading:pressed /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
     </Style>
     <Style Selector="TextBlock.ok">
-        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
     </Style>
 
     <!-- Filter chips -->
@@ -131,8 +131,8 @@
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="CornerRadius" Value="999" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="BorderBrush" Value="{StaticResource ChipBorderBrush}" />
-        <Setter Property="Foreground" Value="#C9C9E3" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ChipBorderBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrightBrush}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
@@ -148,18 +148,18 @@
         </Setter>
     </Style>
     <Style Selector="ListBox.chips ListBoxItem /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="BorderBrush" Value="{StaticResource ChipBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ChipBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="999" />
     </Style>
     <Style Selector="ListBox.chips ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
-        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}" />
     </Style>
     <Style Selector="ListBox.chips ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource MagentaBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource MagentaBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource BackgroundBrush}" />
+        <Setter Property="Background" Value="{DynamicResource MagentaBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource MagentaBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource BackgroundBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
@@ -169,21 +169,21 @@
 
     <!-- Buttons -->
     <Style Selector="Button.primary">
-        <Setter Property="Background" Value="{StaticResource MagentaBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource BackgroundBrush}" />
+        <Setter Property="Background" Value="{DynamicResource MagentaBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="26,12" />
         <Setter Property="FontSize" Value="15" />
         <Setter Property="FontWeight" Value="Bold" />
     </Style>
     <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource MagentaSoftBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource BackgroundBrush}" />
+        <Setter Property="Background" Value="{DynamicResource MagentaSoftBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
     </Style>
     <Style Selector="Button.danger">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource DangerBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="18,12" />
@@ -191,28 +191,28 @@
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource DangerBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}" />
+        <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
         <Setter Property="Foreground" Value="White" />
     </Style>
     <Style Selector="Button.outline">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource OutlineBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="18,12" />
         <Setter Property="FontSize" Value="14" />
     </Style>
     <Style Selector="Button.outline:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource CyanBrush}" />
-        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}" />
     </Style>
     <Style Selector="Button.import">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource OutlineBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="12" />
@@ -221,14 +221,14 @@
         <Setter Property="HorizontalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.import:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource CyanBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
     </Style>
     <Style Selector="Button.link">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="Padding" Value="12,8" />
         <Setter Property="FontSize" Value="13" />
     </Style>
@@ -237,14 +237,14 @@
     </Style>
     <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
     </Style>
 
     <!-- Game tiles -->
     <Style Selector="Border.tile">
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
         <Setter Property="ClipToBounds" Value="True" />
         <Setter Property="Transitions">
             <Transitions>
@@ -253,7 +253,7 @@
         </Setter>
     </Style>
     <Style Selector="Button.game:pointerover Border.tile">
-        <Setter Property="BorderBrush" Value="{StaticResource CyanBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
     </Style>
     <Style Selector="Button.game">
         <Setter Property="Background" Value="Transparent" />
@@ -287,7 +287,7 @@
     </Style>
 
     <Style Selector="Button.game.selected Border.tile">
-        <Setter Property="BorderBrush" Value="{StaticResource MagentaBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource MagentaBrush}" />
         <Setter Property="BorderThickness" Value="2" />
     </Style>
     <Style Selector="Button.game.offline">
@@ -321,18 +321,18 @@
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
     <Style Selector="Button.row:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
     </Style>
     <Style Selector="Button.row.selected /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SelectedNavBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource MagentaBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource MagentaBrush}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Button.row.offline">
         <Setter Property="Opacity" Value="0.4" />
     </Style>
     <Style Selector="Button.row TextBlock.cell">
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         <Setter Property="Margin" Value="0,0,12,0" />
         <Setter Property="VerticalAlignment" Value="Center" />
@@ -343,26 +343,26 @@
         <Setter Property="Padding" Value="0,4" />
         <Setter Property="FontSize" Value="11" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource TextLabelBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextLabelBrush}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
     </Style>
     <Style Selector="Button.colhead:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
     </Style>
     <Style Selector="Button.viewtoggle">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="8" />
-        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
     </Style>
     <Style Selector="Button.viewtoggle.on">
-        <Setter Property="Foreground" Value="{StaticResource MagentaBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource MagentaBrush}" />
     </Style>
     <Style Selector="Button.viewtoggle.on /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SelectedNavBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
     </Style>
 
     <!-- Tabs at the top of the right-hand column -->
@@ -373,34 +373,34 @@
         <Setter Property="Padding" Value="12,6" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
     </Style>
     <Style Selector="Button.sidetab.on">
-        <Setter Property="Foreground" Value="{StaticResource MagentaBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource MagentaBrush}" />
     </Style>
     <Style Selector="Button.sidetab.on /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource SelectedNavBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
     </Style>
 
     <!-- Save-state rows -->
     <Style Selector="Button.state">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="BorderBrush" Value="{StaticResource ChipBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ChipBorderBrush}" />
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="6" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
     <Style Selector="Button.state:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource CyanBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
     </Style>
 
     <!-- Dialog sections -->
     <Style Selector="Border.card">
-        <Setter Property="Background" Value="{StaticResource PanelBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="14" />
         <Setter Property="Padding" Value="20" />
@@ -409,28 +409,28 @@
         <Setter Property="FontSize" Value="11" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="LetterSpacing" Value="1.6" />
-        <Setter Property="Foreground" Value="{StaticResource TextLabelBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextLabelBrush}" />
     </Style>
     <Style Selector="TextBlock.hint">
         <Setter Property="FontSize" Value="12" />
         <Setter Property="TextWrapping" Value="Wrap" />
-        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
     </Style>
     <!-- BIOS checklist badges: grey for optional, pink for missing, cyan for found -->
     <Style Selector="Border.badge">
         <Setter Property="CornerRadius" Value="999" />
         <Setter Property="Padding" Value="10,3" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="BorderBrush" Value="{StaticResource ChipBorderBrush}" />
-        <Setter Property="TextElement.Foreground" Value="{StaticResource TextMutedBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ChipBorderBrush}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource TextMutedBrush}" />
     </Style>
     <Style Selector="Border.badge.missing">
-        <Setter Property="BorderBrush" Value="{StaticResource MagentaBrush}" />
-        <Setter Property="TextElement.Foreground" Value="{StaticResource MagentaBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource MagentaBrush}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource MagentaBrush}" />
     </Style>
     <Style Selector="Border.badge.found">
-        <Setter Property="BorderBrush" Value="{StaticResource CyanBrush}" />
-        <Setter Property="TextElement.Foreground" Value="{StaticResource CyanBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource CyanBrush}" />
     </Style>
     <!-- Settings tabs -->
     <Style Selector="TabControl.settings TabItem">
@@ -441,7 +441,7 @@
         <Setter Property="CornerRadius" Value="8" />
     </Style>
     <Style Selector="TabControl.settings TabItem:selected /template/ Border#PART_LayoutRoot">
-        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
     </Style>
     <Style Selector="TabControl.settings /template/ ContentPresenter#PART_SelectedContentHost">
         <Setter Property="Margin" Value="24,0,0,0" />
@@ -450,12 +450,12 @@
     <Style Selector="Border.tag">
         <Setter Property="CornerRadius" Value="999" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="BorderBrush" Value="{StaticResource ChipBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ChipBorderBrush}" />
         <Setter Property="Padding" Value="10,2,4,2" />
         <Setter Property="Height" Value="24" />
     </Style>
     <Style Selector="Border.tag.user">
-        <Setter Property="BorderBrush" Value="{StaticResource CyanBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
     </Style>
     <Style Selector="Button.tagremove">
         <Setter Property="Background" Value="Transparent" />
@@ -463,23 +463,23 @@
         <Setter Property="Padding" Value="4,0" />
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="FontSize" Value="13" />
-        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
     <Style Selector="Button.tagremove:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource MagentaBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource MagentaBrush}" />
     </Style>
     <Style Selector="Button.tagadd">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="BorderBrush" Value="{StaticResource ChipBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ChipBorderBrush}" />
         <Setter Property="CornerRadius" Value="999" />
         <Setter Property="Padding" Value="10,0" />
         <Setter Property="Height" Value="24" />
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
 
@@ -490,7 +490,7 @@
         <Setter Property="CornerRadius" Value="999" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="{StaticResource ChipBorderBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ChipBorderBrush}" />
     </Style>
     <!-- The A to Z chips on the remakes search: smaller than the other chips, so they fit one line -->
     <Style Selector="ListBox.letters ListBoxItem">
@@ -501,22 +501,22 @@
     </Style>
     <!-- Drop-down menus (Import Games) in the app's colours instead of the system grey -->
     <Style Selector="MenuFlyoutPresenter">
-        <Setter Property="Background" Value="{StaticResource PanelBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="10" />
         <Setter Property="Padding" Value="6" />
     </Style>
     <Style Selector="MenuFlyoutPresenter MenuItem">
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="FontSize" Value="13.5" />
         <Setter Property="Padding" Value="12,8" />
         <Setter Property="CornerRadius" Value="7" />
     </Style>
     <Style Selector="MenuFlyoutPresenter MenuItem:pointerover /template/ Border#PART_LayoutRoot">
-        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
     </Style>
     <Style Selector="MenuFlyoutPresenter MenuItem:pointerover /template/ ContentPresenter#PART_HeaderPresenter">
-        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
     </Style>
 </Styles>

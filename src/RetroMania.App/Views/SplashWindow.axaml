@@ -12,10 +12,10 @@
         WindowStartupLocation="CenterScreen">
     <Grid RowDefinitions="*,Auto">
         <views:SplashScene Grid.RowSpan="2" />
-        <Border Grid.Row="1" Background="#C00B0B14" Padding="22,10,22,12">
+        <Border Grid.Row="1" Background="{DynamicResource ScrimSplashBrush}" Padding="22,10,22,12">
             <StackPanel Spacing="8">
-                <ProgressBar IsIndeterminate="True" Height="3" MinHeight="3" Foreground="{StaticResource CyanBrush}" Background="#1F1F35" />
-                <TextBlock x:Name="StatusText" FontSize="14" Foreground="{StaticResource TextPrimaryBrush}" Text="Starting…" />
+                <ProgressBar IsIndeterminate="True" Height="3" MinHeight="3" Foreground="{DynamicResource CyanBrush}" Background="{DynamicResource SidebarBorderBrush}" />
+                <TextBlock x:Name="StatusText" FontSize="14" Foreground="{DynamicResource TextPrimaryBrush}" Text="Starting…" />
             </StackPanel>
         </Border>
     </Grid>

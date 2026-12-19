@@ -58,11 +58,14 @@ public partial class App : Application
         checks.AddRange(await Task.Run(() => StartupChecks.Components(services,
             s => Avalonia.Threading.Dispatcher.UIThread.Post(() => splash.Status = s))));
         StartupChecks.Save(services, checks);
+        var themeProblem = services.ApplySavedTheme();
         var viewModel = new MainViewModel(services);
         var window = new MainWindow { Services = services, DataContext = viewModel };
         await viewModel.InitialiseAsync(new Progress<string>(s => splash.Status = s));
         var attention = checks.Count(c => c.Level == CheckLevel.Warning);
-        if (attention > 0)
+        if (themeProblem is not null)
+            viewModel.StatusText = themeProblem;
+        else if (attention > 0)
             viewModel.StatusText = $"Start-up checks: {attention} {(attention == 1 ? "thing needs" : "things need")} attention. See Settings > Administration.";
         splash.Status = "Ready";
         if (shown.Elapsed < MinimumSplash)

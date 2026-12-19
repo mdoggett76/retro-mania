@@ -9,7 +9,7 @@
         WindowStartupLocation="CenterOwner">
     <DockPanel Margin="28,24">
         <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,16">
-            <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="24" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="{Binding Title}" FontFamily="{DynamicResource DisplayFont}" FontSize="24" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
             <TextBlock Classes="hint" Text="{Binding PlatformName, StringFormat='{}{0} · settings for this game only'}" />
         </StackPanel>
         <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">

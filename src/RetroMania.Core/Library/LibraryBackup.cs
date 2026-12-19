@@ -46,6 +46,7 @@ public static class LibraryBackup
         ("emulators", "Emulators Retro Mania installed, with their own saves and settings"),
         ("Collections", "Game collections such as C64 Dreams, with their own saves"),
         ("Remakes", "Retro remakes you installed, with their own saves"),
+        ("Themes", "Themes you made"),
     ];
 
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };

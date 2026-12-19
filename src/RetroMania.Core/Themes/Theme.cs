@@ -1,0 +1,335 @@
+using System.Globalization;
+
+namespace RetroMania.Core.Themes;
+
+/// <summary>The five panes of the main window. The game list is never docked: it fills what the others leave.</summary>
+public enum PaneId
+{
+    Navigation,
+    Featured,
+    Games,
+    Info,
+    TitleBar,
+}
+
+/// <summary>The window edge a pane is docked to.</summary>
+public enum PaneEdge
+{
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+
+/// <summary>
+/// One docked pane. The layout is an ordered list of these: a pane earlier in the list takes the whole of its
+/// edge, later ones fit in the space that is left, and the game list fills the remainder.
+/// </summary>
+public sealed class PaneDock
+{
+    public PaneId Pane { get; set; }
+    public PaneEdge Edge { get; set; }
+
+    /// <summary>Width (docked left or right) or height (top or bottom) in pixels; 0 means the pane's natural size.</summary>
+    public double Size { get; set; }
+
+    public bool Visible { get; set; } = true;
+
+    /// <summary>True when the pane runs along the top or bottom, so its contents are laid out in a row.</summary>
+    public bool IsHorizontal => Edge is PaneEdge.Top or PaneEdge.Bottom;
+
+    public PaneDock Clone() => (PaneDock)MemberwiseClone();
+}
+
+/// <summary>
+/// The colours of a theme: five that the user picks, from which every other shade is worked out, and any
+/// single shade set by hand (keyed by its name in <see cref="ThemePalette.Keys"/>).
+/// </summary>
+public sealed class ThemeColours
+{
+    public string Background { get; set; } = "#0B0B14";
+    public string Panel { get; set; } = "#13132A";
+    public string Text { get; set; } = "#ECECF7";
+    public string Accent { get; set; } = "#FF3EA5";
+    public string Accent2 { get; set; } = "#22E4F2";
+    public Dictionary<string, string> Overrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
+/// <summary>A theme's fonts, by the names in <see cref="ThemeFonts.Choices"/>, and the text size.</summary>
+public sealed class ThemeFonts
+{
+    /// <summary>Fonts a theme may use: the two shipped with the app, then ones every Windows PC has.</summary>
+    public static IReadOnlyList<string> Choices { get; } =
+    [
+        "Chakra Petch", "Inter", "Segoe UI", "Bahnschrift", "Trebuchet MS", "Verdana", "Georgia", "Consolas",
+    ];
+
+    public const string DefaultDisplay = "Chakra Petch";
+    public const string DefaultBody = "Inter";
+
+    public string Display { get; set; } = DefaultDisplay;
+    public string Body { get; set; } = DefaultBody;
+
+    /// <summary>Text size as a multiple of the normal size, between 0.85 and 1.3.</summary>
+    public double Scale { get; set; } = 1;
+}
+
+/// <summary>
+/// A theme: colours, fonts, where each pane sits, and each pane's options. Data only, never code, so a theme
+/// made by someone else is safe to load. Kept as theme.json in the theme's folder beside any pictures it uses.
+/// </summary>
+public sealed class Theme
+{
+    /// <summary>The version of the file format this app writes. Older files are read; missing values take the default.</summary>
+    public const int CurrentFormat = 1;
+
+    public const string DefaultId = "neon-arcade";
+
+    public int Format { get; set; } = CurrentFormat;
+
+    /// <summary>The theme's folder name (or a built-in theme's fixed id). Not stored in the file.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Id { get; set; } = "";
+
+    /// <summary>True for a theme that ships with the app. It can be copied but not changed or deleted.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool BuiltIn { get; set; }
+
+    public string Name { get; set; } = "";
+    public string Author { get; set; } = "";
+    public ThemeColours Colours { get; set; } = new();
+    public ThemeFonts Fonts { get; set; } = new();
+    public List<PaneDock> Layout { get; set; } = DefaultLayout();
+
+    /// <summary>Each pane's options, such as the picture the featured pane shows: pane, then option name, then value.</summary>
+    public Dictionary<PaneId, Dictionary<string, string>> Panes { get; set; } = [];
+
+    /// <summary>A picture drawn behind the panes: a file name inside the theme's folder, or empty.</summary>
+    public string BackgroundImage { get; set; } = "";
+
+    /// <summary>The layout Retro Mania has always had: menu bar on top, navigation left, featured game above the list, info right.</summary>
+    public static List<PaneDock> DefaultLayout() =>
+    [
+        new() { Pane = PaneId.TitleBar, Edge = PaneEdge.Top },
+        new() { Pane = PaneId.Navigation, Edge = PaneEdge.Left, Size = 248 },
+        new() { Pane = PaneId.Featured, Edge = PaneEdge.Top },
+        new() { Pane = PaneId.Info, Edge = PaneEdge.Right, Size = 320 },
+    ];
+
+    public string? Option(PaneId pane, string name) =>
+        Panes.TryGetValue(pane, out var options) && options.TryGetValue(name, out var value) ? value : null;
+
+    public PaneDock Dock(PaneId pane) => Layout.First(d => d.Pane == pane);
+
+    /// <summary>
+    /// Puts right anything a hand-edited or damaged file got wrong, so that any theme that loads can be shown:
+    /// bad colours and unknown fonts go back to the default, every movable pane appears exactly once, the menu
+    /// bar stays on the top or bottom, and sizes stay within what each pane can work at.
+    /// </summary>
+    public Theme Normalise()
+    {
+        var defaults = new ThemeColours();
+        Colours ??= new ThemeColours();
+        Colours.Background = ThemePalette.Valid(Colours.Background) ?? defaults.Background;
+        Colours.Panel = ThemePalette.Valid(Colours.Panel) ?? defaults.Panel;
+        Colours.Text = ThemePalette.Valid(Colours.Text) ?? defaults.Text;
+        Colours.Accent = ThemePalette.Valid(Colours.Accent) ?? defaults.Accent;
+        Colours.Accent2 = ThemePalette.Valid(Colours.Accent2) ?? defaults.Accent2;
+        Colours.Overrides = (Colours.Overrides ?? [])
+            .Where(o => ThemePalette.Keys.Contains(o.Key, StringComparer.OrdinalIgnoreCase) && ThemePalette.Valid(o.Value) is not null)
+            .ToDictionary(o => ThemePalette.Keys.First(k => k.Equals(o.Key, StringComparison.OrdinalIgnoreCase)), o => ThemePalette.Valid(o.Value)!,
+                StringComparer.OrdinalIgnoreCase);
+
+        Fonts ??= new ThemeFonts();
+        Fonts.Display = Font(Fonts.Display, ThemeFonts.DefaultDisplay);
+        Fonts.Body = Font(Fonts.Body, ThemeFonts.DefaultBody);
+        Fonts.Scale = double.IsFinite(Fonts.Scale) ? Math.Clamp(Fonts.Scale, 0.85, 1.3) : 1;
+
+        var layout = new List<PaneDock>();
+        foreach (var dock in Layout ?? [])
+        {
+            if (dock is null || dock.Pane == PaneId.Games || !Enum.IsDefined(dock.Pane) || !Enum.IsDefined(dock.Edge) || layout.Any(d => d.Pane == dock.Pane))
+                continue;
+            layout.Add(dock);
+        }
+        foreach (var dock in DefaultLayout())
+        {
+            if (layout.All(d => d.Pane != dock.Pane))
+                layout.Add(dock);
+        }
+        foreach (var dock in layout)
+        {
+            if (dock.Pane == PaneId.TitleBar)
+            {
+                // The menu bar holds the window's own buttons: it is always shown, along the top or the bottom.
+                dock.Edge = dock.Edge == PaneEdge.Bottom ? PaneEdge.Bottom : PaneEdge.Top;
+                dock.Visible = true;
+                dock.Size = 0;
+                continue;
+            }
+            if (dock.Pane == PaneId.Navigation)
+                dock.Visible = true;
+            var (min, max) = Limits(dock.Pane, dock.IsHorizontal);
+            dock.Size = !double.IsFinite(dock.Size) || dock.Size <= 0 ? 0 : Math.Clamp(dock.Size, min, max);
+        }
+        Layout = layout;
+
+        Panes ??= [];
+        Name = string.IsNullOrWhiteSpace(Name) ? "Untitled theme" : Name.Trim();
+        Author = (Author ?? "").Trim();
+        BackgroundImage = Path.GetFileName((BackgroundImage ?? "").Trim());
+        Format = CurrentFormat;
+        return this;
+    }
+
+    /// <summary>The smallest and largest size a docked pane may have, in pixels.</summary>
+    public static (double Min, double Max) Limits(PaneId pane, bool horizontal) => (pane, horizontal) switch
+    {
+        (PaneId.Navigation, false) => (200, 480),
+        (PaneId.Navigation, true) => (48, 120),
+        (PaneId.Featured, false) => (300, 560),
+        (PaneId.Featured, true) => (200, 420),
+        (PaneId.Info, false) => (240, 520),
+        (PaneId.Info, true) => (140, 360),
+        _ => (0, 0),
+    };
+
+    private static string Font(string? name, string fallback) =>
+        ThemeFonts.Choices.FirstOrDefault(c => c.Equals((name ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) ?? fallback;
+
+    public Theme Clone()
+    {
+        var copy = (Theme)MemberwiseClone();
+        copy.Colours = new ThemeColours
+        {
+            Background = Colours.Background,
+            Panel = Colours.Panel,
+            Text = Colours.Text,
+            Accent = Colours.Accent,
+            Accent2 = Colours.Accent2,
+            Overrides = new Dictionary<string, string>(Colours.Overrides, StringComparer.OrdinalIgnoreCase),
+        };
+        copy.Fonts = new ThemeFonts { Display = Fonts.Display, Body = Fonts.Body, Scale = Fonts.Scale };
+        copy.Layout = Layout.Select(d => d.Clone()).ToList();
+        copy.Panes = Panes.ToDictionary(p => p.Key, p => new Dictionary<string, string>(p.Value));
+        return copy;
+    }
+}
+
+/// <summary>
+/// Works out every colour the app draws with from a theme's five. The names are the app's resource names
+/// without "Brush": a theme may set any of them by hand in <see cref="ThemeColours.Overrides"/>.
+/// </summary>
+public static class ThemePalette
+{
+    public static IReadOnlyList<string> Keys { get; } =
+    [
+        "Background", "Sidebar", "SidebarBorder", "Panel", "PanelBorder", "Input", "InputBorder", "Hover", "SelectedNav",
+        "ChipBorder", "Outline", "TextStrong", "TextPrimary", "TextBright", "TextNav", "TextSecondary", "TextMuted", "TextLabel",
+        "Magenta", "MagentaSoft", "Cyan", "Danger", "OnAccent", "Placeholder",
+    ];
+
+    /// <summary>A colour as #RRGGBB in capitals, or null when the text isn't one. #RGB is accepted too.</summary>
+    public static string? Valid(string? colour)
+    {
+        var c = (colour ?? "").Trim().TrimStart('#');
+        if (c.Length == 3)
+            c = string.Concat(c.Select(ch => $"{ch}{ch}"));
+        return c.Length == 6 && c.All(Uri.IsHexDigit) ? "#" + c.ToUpperInvariant() : null;
+    }
+
+    public static (byte R, byte G, byte B) Rgb(string colour)
+    {
+        var c = Valid(colour) ?? "#000000";
+        return (byte.Parse(c.AsSpan(1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+            byte.Parse(c.AsSpan(3, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+            byte.Parse(c.AsSpan(5, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>A colour part of the way from one to another: 0 gives the first, 1 the second.</summary>
+    public static string Mix(string from, string to, double amount)
+    {
+        var (r1, g1, b1) = Rgb(from);
+        var (r2, g2, b2) = Rgb(to);
+        static int Part(byte a, byte b, double t) => (int)Math.Round(a + (b - a) * Math.Clamp(t, 0, 1));
+        return $"#{Part(r1, r2, amount):X2}{Part(g1, g2, amount):X2}{Part(b1, b2, amount):X2}";
+    }
+
+    /// <summary>How bright a colour looks, from 0 (black) to 1 (white), as WCAG measures it.</summary>
+    public static double Luminance(string colour)
+    {
+        var (r, g, b) = Rgb(colour);
+        static double Linear(byte v)
+        {
+            var s = v / 255.0;
+            return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b);
+    }
+
+    /// <summary>The WCAG contrast between two colours, from 1 (the same) to 21. Body text wants 4.5 or more.</summary>
+    public static double Contrast(string a, string b)
+    {
+        var (la, lb) = (Luminance(a), Luminance(b));
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+    }
+
+    /// <summary>Every colour of a theme by name: worked out from its five, then any set by hand.</summary>
+    public static IReadOnlyDictionary<string, string> Resolve(ThemeColours c)
+    {
+        var bg = Valid(c.Background) ?? "#0B0B14";
+        var panel = Valid(c.Panel) ?? "#13132A";
+        var text = Valid(c.Text) ?? "#ECECF7";
+        var accent = Valid(c.Accent) ?? "#FF3EA5";
+        var accent2 = Valid(c.Accent2) ?? "#22E4F2";
+        var all = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Background"] = bg,
+            ["Sidebar"] = Mix(bg, panel, 0.35),
+            ["SidebarBorder"] = Mix(panel, text, 0.07),
+            ["Panel"] = panel,
+            ["PanelBorder"] = Mix(panel, text, 0.13),
+            ["Input"] = Mix(panel, text, 0.02),
+            ["InputBorder"] = Mix(panel, text, 0.09),
+            ["Hover"] = Mix(panel, text, 0.04),
+            ["SelectedNav"] = Mix(panel, accent, 0.06),
+            ["ChipBorder"] = Mix(panel, text, 0.13),
+            ["Outline"] = Mix(panel, text, 0.22),
+            // Text under the pointer or on the selected row: as far from the background as it can go.
+            ["TextStrong"] = Luminance(text) >= Luminance(bg) ? "#FFFFFF" : "#000000",
+            ["TextPrimary"] = text,
+            ["TextBright"] = Mix(text, bg, 0.15),
+            ["TextNav"] = Mix(text, bg, 0.22),
+            ["TextSecondary"] = Mix(text, bg, 0.36),
+            ["TextMuted"] = Mix(text, bg, 0.42),
+            ["TextLabel"] = Mix(text, bg, 0.5),
+            ["Magenta"] = accent,
+            ["MagentaSoft"] = Mix(accent, "#FFFFFF", 0.32),
+            ["Cyan"] = accent2,
+            ["Danger"] = "#FF5A5A",
+            // Text on an accent-coloured button: whichever of near-black and white reads better.
+            ["OnAccent"] = Contrast(accent, "#0B0B14") >= Contrast(accent, "#FFFFFF") ? "#0B0B14" : "#FFFFFF",
+            ["Placeholder"] = Mix(bg, accent, 0.12),
+        };
+        foreach (var (key, value) in c.Overrides ?? [])
+        {
+            if (all.ContainsKey(key) && Valid(value) is { } colour)
+                all[key] = colour;
+        }
+        return all;
+    }
+
+    /// <summary>Pairs of text and background in a theme that are hard to read, as "text on background", worst first.</summary>
+    public static IReadOnlyList<string> HardToRead(ThemeColours c)
+    {
+        var p = Resolve(c);
+        (string Text, string On, double Needs)[] pairs =
+        [
+            ("TextPrimary", "Background", 4.5), ("TextPrimary", "Panel", 4.5), ("TextNav", "Sidebar", 4.5),
+            ("TextSecondary", "Background", 3), ("TextSecondary", "Panel", 3), ("TextLabel", "Panel", 3),
+            ("Magenta", "Background", 3), ("Cyan", "Background", 3), ("OnAccent", "Magenta", 3),
+        ];
+        return pairs.Select(x => (x, Ratio: Contrast(p[x.Text], p[x.On]))).Where(x => x.Ratio < x.x.Needs)
+            .OrderBy(x => x.Ratio / x.x.Needs).Select(x => $"{x.x.Text} on {x.x.On}").ToList();
+    }
+}

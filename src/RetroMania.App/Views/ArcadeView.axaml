@@ -65,10 +65,10 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ArcadeProblem">
                             <DockPanel Margin="0,3">
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource MagentaBrush}" Margin="12,0,0,0" />
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource MagentaBrush}" Margin="12,0,0,0" />
                                 <TextBlock FontSize="13" TextTrimming="CharacterEllipsis">
                                     <Run Text="{Binding Title}" />
-                                    <Run Text="{Binding Set, StringFormat=' ({0})'}" Foreground="{StaticResource TextMutedBrush}" />
+                                    <Run Text="{Binding Set, StringFormat=' ({0})'}" Foreground="{DynamicResource TextMutedBrush}" />
                                 </TextBlock>
                             </DockPanel>
                         </DataTemplate>

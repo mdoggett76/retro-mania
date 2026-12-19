@@ -13,7 +13,7 @@
 
     <Grid Margin="28,24" RowDefinitions="Auto,*,Auto">
         <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,20">
-            <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="Bold" />
+            <TextBlock Text="{Binding Title}" FontFamily="{DynamicResource DisplayFont}" FontSize="28" FontWeight="Bold" />
             <TextBlock Classes="hint" FontSize="13" TextWrapping="Wrap" Text="{Binding Intro}" />
         </StackPanel>
 
@@ -153,7 +153,7 @@
             <StackPanel Spacing="14" IsVisible="{Binding IsBusy}" VerticalAlignment="Center">
                 <TextBlock Text="{Binding ProgressText}" FontSize="15" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <ProgressBar Minimum="0" Maximum="{Binding ProgressMax}" Value="{Binding ProgressValue}" Height="8"
-                             Foreground="{StaticResource MagentaBrush}" />
+                             Foreground="{DynamicResource MagentaBrush}" />
             </StackPanel>
 
             <!-- 3. Review -->
@@ -180,7 +180,7 @@
                                             </ComboBox>
                                             <StackPanel VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding FileName}" FontSize="13" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding Folder}" FontSize="11" Foreground="{StaticResource TextLabelBrush}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Folder}" FontSize="11" Foreground="{DynamicResource TextLabelBrush}" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </DockPanel>
                                     </DataTemplate>
@@ -205,15 +205,15 @@
                                         <Grid ColumnDefinitions="*,70,70,90,70" Margin="0,6">
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" />
-                                                <TextBlock Text="{Binding Note}" FontSize="11" Foreground="{StaticResource TextLabelBrush}" />
+                                                <TextBlock Text="{Binding Note}" FontSize="11" Foreground="{DynamicResource TextLabelBrush}" />
                                             </StackPanel>
                                             <TextBlock Grid.Column="1" Text="{Binding Found, StringFormat='{}{0:N0}'}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="2" Text="{Binding New, StringFormat='{}{0:N0}'}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                       Foreground="{StaticResource CyanBrush}" FontWeight="SemiBold" />
+                                                       Foreground="{DynamicResource CyanBrush}" FontWeight="SemiBold" />
                                             <TextBlock Grid.Column="3" Text="{Binding AlreadyInLibrary, StringFormat='{}{0:N0}'}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                       Foreground="{StaticResource TextMutedBrush}" />
+                                                       Foreground="{DynamicResource TextMutedBrush}" />
                                             <TextBlock Grid.Column="4" Text="{Binding Duplicates, StringFormat='{}{0:N0}'}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                                       Foreground="{StaticResource TextMutedBrush}" />
+                                                       Foreground="{DynamicResource TextMutedBrush}" />
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

@@ -1,6 +1,6 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Neon Arcade palette (UI direction A). Shared later by the Big Screen mode. -->
+    <!-- The default theme's colours and fonts, in place until a theme is applied (see ThemeService). Screens read these with DynamicResource so they follow the theme. -->
     <Color x:Key="BackgroundColor">#0B0B14</Color>
     <SolidColorBrush x:Key="BackgroundBrush" Color="#0B0B14" />
     <SolidColorBrush x:Key="SidebarBrush" Color="#0F0F1C" />
@@ -14,7 +14,9 @@
     <SolidColorBrush x:Key="ChipBorderBrush" Color="#2C2C48" />
     <SolidColorBrush x:Key="OutlineBrush" Color="#3A3A60" />
 
+    <SolidColorBrush x:Key="TextStrongBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#ECECF7" />
+    <SolidColorBrush x:Key="TextBrightBrush" Color="#C9C9E3" />
     <SolidColorBrush x:Key="TextNavBrush" Color="#B9B9D6" />
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#9A9ABD" />
     <SolidColorBrush x:Key="TextMutedBrush" Color="#8C8CB0" />
@@ -24,6 +26,19 @@
     <SolidColorBrush x:Key="MagentaSoftBrush" Color="#FF7CC4" />
     <SolidColorBrush x:Key="CyanBrush" Color="#22E4F2" />
     <SolidColorBrush x:Key="DangerBrush" Color="#FF5A5A" />
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#0B0B14" />
+    <SolidColorBrush x:Key="PlaceholderBrush" Color="#1B0F3A" />
+
+    <!-- Shades of the window's colour laid over pictures, and faint washes of the text colour -->
+    <Color x:Key="Scrim00Color">#000B0B14</Color>
+    <Color x:Key="Scrim10Color">#100B0B14</Color>
+    <Color x:Key="Scrim80Color">#800B0B14</Color>
+    <Color x:Key="ScrimE0Color">#E00B0B14</Color>
+    <Color x:Key="ScrimEEColor">#EE0B0B14</Color>
+    <SolidColorBrush x:Key="ScrimLabelBrush" Color="#CC0B0B14" />
+    <SolidColorBrush x:Key="ScrimSplashBrush" Color="#C00B0B14" />
+    <SolidColorBrush x:Key="TintBrush" Color="#0FFFFFFF" />
+    <SolidColorBrush x:Key="TintStrongBrush" Color="#1FFFFFFF" />
 
     <!-- Fluent 2 theme overrides -->
     <SolidColorBrush x:Key="ListViewItemSelectionIndicatorFill" Color="#FF3EA5" />

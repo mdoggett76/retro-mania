@@ -1,0 +1,125 @@
+using System.IO.Compression;
+using RetroMania.Core.Themes;
+
+namespace RetroMania.Tests;
+
+public class ThemeTests
+{
+    [Fact]
+    public void The_default_theme_gives_the_colours_the_app_always_had()
+    {
+        var p = ThemePalette.Resolve(BuiltInThemes.NeonArcade().Colours);
+        Assert.Equal(ThemePalette.Keys.Order(), p.Keys.Order());
+        Assert.Equal(("#0B0B14", "#0F0F1C", "#13132A", "#25254A", "#ECECF7", "#9A9ABD", "#FF3EA5", "#FF7CC4", "#22E4F2", "#FF5A5A", "#FFFFFF"),
+            (p["Background"], p["Sidebar"], p["Panel"], p["PanelBorder"], p["TextPrimary"], p["TextSecondary"], p["Magenta"], p["MagentaSoft"], p["Cyan"], p["Danger"], p["TextStrong"]));
+        Assert.Empty(ThemePalette.HardToRead(BuiltInThemes.NeonArcade().Colours));
+        foreach (var theme in BuiltInThemes.All)
+            Assert.Empty(ThemePalette.HardToRead(theme.Colours));
+    }
+
+    [Fact]
+    public void Colours_are_worked_out_from_five_and_poor_contrast_is_reported()
+    {
+        Assert.Equal("#808080", ThemePalette.Mix("#000000", "#FFFFFF", 0.5));
+        Assert.Equal("#AABBCC", ThemePalette.Valid("abc"));
+        Assert.Null(ThemePalette.Valid("#12345"));
+        Assert.Equal(21, ThemePalette.Contrast("#000000", "#FFFFFF"), 1);
+        var light = new ThemeColours { Background = "#FFFFFF", Panel = "#F2F2F2", Text = "#111111", Accent = "#FFFF66", Accent2 = "#0055AA" };
+        var p = ThemePalette.Resolve(light);
+        Assert.Equal("#000000", p["TextStrong"]);
+        Assert.Equal("#0B0B14", p["OnAccent"]);
+        Assert.Contains("Magenta on Background", ThemePalette.HardToRead(light));
+        var grey = new ThemeColours { Background = "#777777", Panel = "#777777", Text = "#888888" };
+        Assert.Contains("TextPrimary on Background", ThemePalette.HardToRead(grey));
+    }
+
+    [Fact]
+    public void A_damaged_theme_is_put_right_when_loaded()
+    {
+        var theme = new Theme
+        {
+            Name = "  ",
+            Colours = new ThemeColours { Background = "red", Overrides = new() { ["panelborder"] = "#abc", ["Nonsense"] = "#000000", ["Hover"] = "nope" } },
+            Fonts = new ThemeFonts { Display = "Comic Sans MS", Body = "segoe ui", Scale = 9 },
+            Layout =
+            [
+                new() { Pane = PaneId.Info, Edge = PaneEdge.Bottom, Size = 5000 },
+                new() { Pane = PaneId.Info, Edge = PaneEdge.Left },
+                new() { Pane = PaneId.Games, Edge = PaneEdge.Left },
+                new() { Pane = PaneId.TitleBar, Edge = PaneEdge.Left, Visible = false, Size = 300 },
+                new() { Pane = PaneId.Navigation, Edge = PaneEdge.Right, Size = 10, Visible = false },
+            ],
+            BackgroundImage = @"..\..\secret.png",
+        }.Normalise();
+        Assert.Equal(("Untitled theme", "#0B0B14", "Chakra Petch", "Segoe UI", 1.3, "secret.png"),
+            (theme.Name, theme.Colours.Background, theme.Fonts.Display, theme.Fonts.Body, theme.Fonts.Scale, theme.BackgroundImage));
+        Assert.Equal("#AABBCC", Assert.Single(theme.Colours.Overrides).Value);
+        Assert.Equal("PanelBorder", theme.Colours.Overrides.Keys.Single());
+        Assert.Equal([PaneId.Info, PaneId.TitleBar, PaneId.Navigation, PaneId.Featured], theme.Layout.Select(d => d.Pane));
+        Assert.Equal((PaneEdge.Bottom, 360d), (theme.Dock(PaneId.Info).Edge, theme.Dock(PaneId.Info).Size));
+        Assert.Equal((PaneEdge.Top, true, 0d), (theme.Dock(PaneId.TitleBar).Edge, theme.Dock(PaneId.TitleBar).Visible, theme.Dock(PaneId.TitleBar).Size));
+        Assert.Equal((PaneEdge.Right, 200d, true), (theme.Dock(PaneId.Navigation).Edge, theme.Dock(PaneId.Navigation).Size, theme.Dock(PaneId.Navigation).Visible));
+    }
+
+    [Fact]
+    public void Themes_are_saved_copied_listed_and_deleted()
+    {
+        using var tmp = new TempDir();
+        var store = new ThemeStore(Path.Combine(tmp.Path, "Themes"));
+        Assert.Equal(["neon-arcade", "deep-sea", "ember"], store.List().Select(t => t.Id));
+        Assert.Throws<ThemeException>(() => store.Save(store.Load("ember")));
+        Assert.Throws<ThemeException>(() => store.Delete("neon-arcade"));
+
+        var mine = store.Copy(store.Load("ember"), "My Ember!");
+        Assert.Equal(("my-ember", false, "My Ember!"), (mine.Id, mine.BuiltIn, mine.Name));
+        mine.Colours.Accent = "#00FF00";
+        mine.Dock(PaneId.Navigation).Edge = PaneEdge.Right;
+        mine.Panes[PaneId.Featured] = new() { ["image"] = "screenshot" };
+        store.Save(mine);
+        var again = store.Load("my-ember");
+        Assert.Equal(("#00FF00", PaneEdge.Right, "screenshot"), (again.Colours.Accent, again.Dock(PaneId.Navigation).Edge, again.Option(PaneId.Featured, "image")));
+        Assert.Equal("my-ember-2", store.Copy(again, "My Ember").Id);
+        Assert.Equal(5, store.List().Count);
+
+        // A file from a newer version, or a broken one, is refused and the default is used instead.
+        File.WriteAllText(Path.Combine(store.FolderOf("my-ember-2"), ThemeStore.FileName), """{ "format": 99, "name": "Future" }""");
+        var (fallback, problem) = store.LoadOrDefault("my-ember-2");
+        Assert.Equal(Theme.DefaultId, fallback.Id);
+        Assert.Contains("newer", problem);
+        Assert.Equal(4, store.List().Count);
+        Assert.NotNull(store.LoadOrDefault(@"..\..\windows").Problem);
+        Assert.Null(store.LoadOrDefault(null).Problem);
+
+        store.Delete("my-ember");
+        Assert.False(Directory.Exists(store.FolderOf("my-ember")));
+    }
+
+    [Fact]
+    public void A_theme_travels_as_one_file_and_only_its_pictures_come_in()
+    {
+        using var tmp = new TempDir();
+        var store = new ThemeStore(Path.Combine(tmp.Path, "Themes"));
+        var mine = store.Copy(store.Load("deep-sea"), "Sea");
+        File.WriteAllBytes(Path.Combine(store.FolderOf(mine.Id), "back.png"), [1, 2, 3]);
+        File.WriteAllText(Path.Combine(store.FolderOf(mine.Id), "notes.exe"), "x");
+        mine.BackgroundImage = "back.png";
+        store.Save(mine);
+        var file = Path.Combine(tmp.Path, "sea" + ThemeStore.PackageExtension);
+        store.Export(mine, file);
+        using (var zip = ZipFile.Open(file, ZipArchiveMode.Update))
+        {
+            Assert.Equal(["back.png", "theme.json"], zip.Entries.Select(e => e.FullName).Order());
+            using (var w = new StreamWriter(zip.CreateEntry("../../escape.png").Open()))
+                w.Write("x");
+            using (var w = new StreamWriter(zip.CreateEntry("run.bat").Open()))
+                w.Write("x");
+        }
+        var other = new ThemeStore(Path.Combine(tmp.Path, "Other"));
+        var brought = other.Import(file);
+        Assert.Equal(("sea", "Sea", "back.png", "#2DD4BF"), (brought.Id, brought.Name, brought.BackgroundImage, brought.Colours.Accent));
+        Assert.Equal(["back.png", "theme.json"], Directory.EnumerateFiles(other.FolderOf("sea")).Select(Path.GetFileName).Order());
+        Assert.Empty(Directory.EnumerateFiles(tmp.Path, "escape.png", SearchOption.AllDirectories));
+        File.WriteAllText(file, "not a zip");
+        Assert.Throws<ThemeException>(() => other.Import(file));
+    }
+}

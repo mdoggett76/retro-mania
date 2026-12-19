@@ -371,6 +371,30 @@ public sealed class AppServices
     /// <summary>Where an imported game collection (C64 Dreams, eXoDOS) lives inside the library.</summary>
     public string CollectionFolder(string name) => Path.Combine(Paths.DataFolder, "Collections", name);
 
+    /// <summary>The setting that names the theme in use (a theme's id).</summary>
+    public const string ThemeSetting = "theme.id";
+
+    /// <summary>The built-in themes and the user's own, kept in the library's Themes folder.</summary>
+    public RetroMania.Core.Themes.ThemeStore Themes => field ??= new(Path.Combine(Paths.DataFolder, "Themes"));
+
+    /// <summary>
+    /// Puts the theme named in the settings on screen, or the default when it can't be used.
+    /// Returns what went wrong, if anything. Call on the UI thread.
+    /// </summary>
+    public string? ApplySavedTheme()
+    {
+        var (theme, problem) = Themes.LoadOrDefault(Db.GetSetting(ThemeSetting));
+        ThemeService.Apply(theme, theme.BuiltIn ? null : Themes.FolderOf(theme.Id));
+        return problem is null ? null : problem + " The default theme is being used.";
+    }
+
+    /// <summary>Changes the theme in use and remembers it.</summary>
+    public void UseTheme(RetroMania.Core.Themes.Theme theme)
+    {
+        Db.SetSetting(ThemeSetting, theme.Id);
+        ThemeService.Apply(theme, theme.BuiltIn ? null : Themes.FolderOf(theme.Id));
+    }
+
     /// <summary>Other folders that hold the user's artwork and videos, left where they are.</summary>
     public IReadOnlyList<string> ExtraMediaFolders
     {

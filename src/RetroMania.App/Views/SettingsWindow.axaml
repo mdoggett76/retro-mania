@@ -9,7 +9,7 @@
         Width="1060" Height="760" MinWidth="860" MinHeight="560"
         WindowStartupLocation="CenterOwner">
     <DockPanel Margin="28,24">
-        <TextBlock DockPanel.Dock="Top" Text="Settings" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="Bold" Margin="0,0,0,12" />
+        <TextBlock DockPanel.Dock="Top" Text="Settings" FontFamily="{DynamicResource DisplayFont}" FontSize="28" FontWeight="Bold" Margin="0,0,0,12" />
         <Button DockPanel.Dock="Bottom" Classes="primary" Content="Done" HorizontalAlignment="Right" Margin="0,16,0,0" Click="Done_Click" />
         <!-- The sections run down the left, so there is room for more of them -->
         <TabControl Classes="settings" TabStripPlacement="Left">
@@ -111,12 +111,12 @@
                                             <StackPanel Spacing="3">
                                                 <TextBlock FontSize="14" FontWeight="SemiBold">
                                                     <Run Text="{Binding Platform}" />
-                                                    <Run Text=" · " Foreground="{StaticResource TextMutedBrush}" />
+                                                    <Run Text=" · " Foreground="{DynamicResource TextMutedBrush}" />
                                                     <Run Text="{Binding Label}" FontWeight="Normal" />
                                                 </TextBlock>
                                                 <TextBlock Classes="hint" Text="{Binding GamesText}" />
                                                 <TextBlock Classes="hint" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding HasNote}" />
-                                                <TextBlock Text="{Binding FilesText}" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource TextMutedBrush}" />
+                                                <TextBlock Text="{Binding FilesText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" />
                                             </StackPanel>
                                         </DockPanel>
                                     </Border>
@@ -277,7 +277,7 @@
                                                               VerticalAlignment="Center" AutomationProperties.Name="{Binding SwitchName}" />
                                                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
                                                 <TextBlock Grid.Column="2" Text="{Binding Status}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap"
-                                                           Foreground="{StaticResource TextLabelBrush}" />
+                                                           Foreground="{DynamicResource TextLabelBrush}" />
                                                 <Button Grid.Column="3" Classes="outline" Content="{Binding DownloadText}" Command="{Binding DownloadCommand}"
                                                         IsVisible="{Binding IsMissing}" Margin="12,0,0,0"
                                                         ToolTip.Tip="Opens the store's download page. Install it and a game, then press Refresh stores now." />
@@ -337,7 +337,7 @@
                                 </DockPanel>
                                 <TextBlock Text="{Binding OllamaStatus}" FontSize="13" TextWrapping="Wrap" Classes.ok="{Binding OllamaReady}" />
                                 <ProgressBar Value="{Binding OllamaProgress}" Maximum="100" Height="6" MinHeight="6" IsVisible="{Binding OllamaDownloading}"
-                                             Foreground="{StaticResource MagentaBrush}" />
+                                             Foreground="{DynamicResource MagentaBrush}" />
                                 <StackPanel Orientation="Horizontal" Spacing="10">
                                     <Button Classes="outline" Content="Check again" Command="{Binding CheckOllamaCommand}" />
                                     <Button Classes="outline" Content="Download the model" Command="{Binding DownloadOllamaModelCommand}"
@@ -505,12 +505,12 @@
                             </DockPanel>
                             <TextBlock Text="{Binding DupesStatus}" FontSize="13" TextWrapping="Wrap"
                                        IsVisible="{Binding DupesStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                            <Border IsVisible="{Binding HasDupesFound}" MaxHeight="260" BorderBrush="{StaticResource PanelBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6">
+                            <Border IsVisible="{Binding HasDupesFound}" MaxHeight="260" BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,6">
                                 <ScrollViewer>
                                     <ItemsControl ItemsSource="{Binding DupesPreview}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="x:String">
-                                                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,3" Foreground="{StaticResource TextSecondaryBrush}" />
+                                                <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" Margin="0,3" Foreground="{DynamicResource TextSecondaryBrush}" />
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
@@ -556,9 +556,9 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
-                    <Border Classes="card" BorderBrush="{StaticResource DangerBrush}">
+                    <Border Classes="card" BorderBrush="{DynamicResource DangerBrush}">
                         <StackPanel Spacing="10">
-                            <TextBlock Classes="label" Foreground="{StaticResource DangerBrush}" Text="DESTRUCTIVE, USE WITH CAUTION" />
+                            <TextBlock Classes="label" Foreground="{DynamicResource DangerBrush}" Text="DESTRUCTIVE, USE WITH CAUTION" />
                             <TextBlock Text="Reset Retro Mania" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock Classes="hint"
                                        Text="Puts Retro Mania back to how it was when first installed: the library is emptied and every setting goes back to its default. Your game files, downloaded artwork and videos, BIOS files and save states are not deleted. Retro Mania restarts and then lists what is still on your PC and where." />
