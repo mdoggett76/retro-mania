@@ -1,0 +1,415 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RetroMania.App.ViewModels"
+             xmlns:views="using:RetroMania.App.Views"
+             xmlns:chrome="using:Avalonia.Controls.Chrome"
+             x:Class="RetroMania.App.Views.Panes.GamesPane"
+             x:Name="Root"
+             x:DataType="vm:MainViewModel">
+    <!-- Pane 3: the games, as covers or a list, with their filters; also the game lists and Retro Remakes pages. It fills whatever the docked panes leave. -->
+    <DockPanel>
+        <!-- Empty library -->
+        <Border DockPanel.Dock="Top" IsVisible="{Binding IsLibraryEmpty}"
+                Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
+                BorderThickness="1" CornerRadius="18" Padding="40" Margin="0,0,0,24">
+            <StackPanel Spacing="14" HorizontalAlignment="Left">
+                <TextBlock Text="Your library is empty" FontFamily="{DynamicResource DisplayFont}" FontSize="32" FontWeight="Bold" />
+                <TextBlock Text="Point Retro Mania at the folders that hold your games. It works out the platform of each file, names it from the libretro database, and can leave files where they are or move them into a library folder."
+                           TextWrapping="Wrap" MaxWidth="640" FontSize="14" LineHeight="22" Foreground="{DynamicResource TextSecondaryBrush}" />
+                <Button Classes="primary" Content="Import ROMs" Command="{Binding ImportRomsCommand}" HorizontalAlignment="Left" />
+            </StackPanel>
+        </Border>
+        <!-- Intelligent game lists: describe a list, then switch between the ones made -->
+        <Border DockPanel.Dock="Top" IsVisible="{Binding IsListsPage}"
+                Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
+                BorderThickness="1" CornerRadius="18" Padding="20" Margin="0,0,0,20">
+            <StackPanel Spacing="12">
+                <TextBlock Text="DESCRIBE THE GAMES YOU WANT" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                           Foreground="{DynamicResource TextLabelBrush}" />
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
+                        <Button Classes="primary" Content="{Binding MakeListText}" Command="{Binding MakeGameListCommand}" />
+                        <Button Classes="outline" Content="Cancel" Command="{Binding CancelEditGameListCommand}"
+                                IsVisible="{Binding IsEditingList}" />
+                    </StackPanel>
+                    <TextBox Text="{Binding ListPrompt}" VerticalContentAlignment="Center" MinHeight="46"
+                             PlaceholderText="For example: driving games where I get to shoot people, but not on the Sega Genesis"
+                             AutomationProperties.Name="Describe a game list">
+                        <TextBox.KeyBindings>
+                            <KeyBinding Gesture="Enter" Command="{Binding MakeGameListCommand}" />
+                        </TextBox.KeyBindings>
+                    </TextBox>
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ListBusy}">
+                    <ProgressBar IsIndeterminate="True" Width="80" Height="4" MinHeight="4" VerticalAlignment="Center"
+                                 Foreground="{DynamicResource MagentaBrush}" />
+                    <TextBlock Text="{Binding ListStatus}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+                <TextBlock Text="{Binding ListStatus}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource MagentaSoftBrush}"
+                           IsVisible="{Binding ListStatusIsError}" />
+                <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding !HasGameLists}"
+                           Text="Describe the games you'd like and an AI turns it into a list. Lists stay up to date: games you add later appear in them when they match." />
+
+                <!-- The lists made so far -->
+                <ListBox Classes="chips" ItemsSource="{Binding GameLists}" SelectedItem="{Binding SelectedGameList}"
+                         IsVisible="{Binding HasGameLists}" AutomationProperties.Name="Your game lists">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:GameListViewModel">
+                            <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Prompt}" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+
+                <!-- What the picked list looks for -->
+                <DockPanel IsVisible="{Binding HasSelectedGameList}">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Top" Margin="12,0,0,0">
+                        <Button Classes="link" Padding="0" FontSize="12" Content="Edit" Foreground="{DynamicResource CyanBrush}"
+                                Command="{Binding EditGameListCommand}" AutomationProperties.Name="Edit this list" />
+                        <Button Classes="link" Padding="0" FontSize="12" Content="Delete" Foreground="{DynamicResource MagentaSoftBrush}"
+                                Command="{Binding DeleteGameListCommand}" AutomationProperties.Name="Delete this list" />
+                    </StackPanel>
+                    <StackPanel Spacing="4" DataContext="{Binding SelectedGameList}" x:DataType="vm:GameListViewModel">
+                        <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}">
+                            <Run Text="“" /><Run Text="{Binding Prompt}" /><Run Text="”" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding Summary}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextNavBrush}" />
+                        <ItemsControl ItemsSource="{Binding RuleLines}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <Border Classes="tag" Margin="0,4,6,0">
+                                        <TextBlock Text="{Binding}" FontSize="11" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+        <!-- Filters, with the sort order and the covers or list choice on the right -->
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16" IsVisible="{Binding ShowFilters}">
+            <!-- Grid or list -->
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="8,0,0,0">
+                <Button Classes="viewtoggle" Classes.on="{Binding IsGridView}" Command="{Binding ShowGridCommand}"
+                        ToolTip.Tip="Covers" AutomationProperties.Name="Show covers">
+                    <Path Width="16" Height="16" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
+                          Data="M0 0h7v7H0zM9 0h7v7H9zM0 9h7v7H0zM9 9h7v7H9z" />
+                </Button>
+                <Button Classes="viewtoggle" Classes.on="{Binding IsListView}" Command="{Binding ShowListCommand}"
+                        ToolTip.Tip="List with sortable columns" AutomationProperties.Name="Show list">
+                    <Path Width="16" Height="16" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
+                          Data="M0 1h16v2.5H0zM0 6.75h16v2.5H0zM0 12.5h16v2.5H0z" />
+                </Button>
+            </StackPanel>
+            <ListBox Classes="chips" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"
+                     IsVisible="{Binding IsGridView}" DockPanel.Dock="Right"
+                     HorizontalAlignment="Right" VerticalAlignment="Center">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:SortItem">
+                        <TextBlock Text="{Binding Name}" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <!-- Wraps onto a second line when the window is narrow, so nothing runs under the sort order -->
+            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" ItemSpacing="10" LineSpacing="6">
+                <ComboBox Classes="filter" ItemsSource="{Binding Genres}" SelectedItem="{Binding SelectedGenre}"
+                          AutomationProperties.Name="Genre" MaxDropDownHeight="420" />
+                <ComboBox Classes="filter" ItemsSource="{Binding Decades}" SelectedItem="{Binding SelectedDecade}"
+                          AutomationProperties.Name="Decade" />
+                <ComboBox Classes="filter" ItemsSource="{Binding PlayerCounts}" SelectedItem="{Binding SelectedPlayers}"
+                          AutomationProperties.Name="Players" />
+                <Button Classes="link" Content="Clear filters" Command="{Binding ClearFiltersCommand}"
+                        IsVisible="{Binding HasActiveFilter}" VerticalAlignment="Center" Foreground="{DynamicResource CyanBrush}" />
+            </WrapPanel>
+        </DockPanel>
+        <Panel>
+        <!-- Search Retro Remakes: the whole catalogue, filling the page -->
+        <Border IsVisible="{Binding IsRemakesPage}" Margin="0,0,0,20"
+                Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
+                BorderThickness="1" CornerRadius="18" Padding="20">
+            <DockPanel DataContext="{Binding Remakes}">
+                <TextBlock DockPanel.Dock="Top" Text="FIND A FREE REMAKE" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                           Foreground="{DynamicResource TextLabelBrush}" Margin="0,0,0,12" />
+                <!-- Where to look: the catalogue Retro Mania can install from, or itch.io to browse -->
+                <ListBox DockPanel.Dock="Top" Classes="chips" ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}"
+                         AutomationProperties.Name="Where to look for remakes" Margin="0,0,0,12">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+                <TextBox DockPanel.Dock="Top" Text="{Binding SearchText}" VerticalContentAlignment="Center" MinHeight="46" Margin="0,0,0,12"
+                         PlaceholderText="{Binding SearchHint}"
+                         AutomationProperties.Name="Search remakes" />
+                <!-- itch.io: which tag, in which order -->
+                <WrapPanel DockPanel.Dock="Top" IsVisible="{Binding IsItch}" Margin="0,0,0,10" LineSpacing="6">
+                    <ListBox Classes="chips" ItemsSource="{Binding ItchTags}" SelectedItem="{Binding SelectedItchTag}"
+                             AutomationProperties.Name="Kind of itch.io game" Margin="0,0,14,0">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                    </ListBox>
+                    <ListBox Classes="chips" ItemsSource="{Binding ItchOrders}" SelectedItem="{Binding SelectedItchOrder}"
+                             AutomationProperties.Name="Order of itch.io games">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                    </ListBox>
+                </WrapPanel>
+                <TextBlock DockPanel.Dock="Top" IsVisible="{Binding IsItch}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"
+                           Foreground="{DynamicResource TextSecondaryBrush}"
+                           Text="These are free Windows games from itch.io's own lists. itch.io doesn't let other apps search it or download from it, so open a game's page and download it there, then add it with Import Games, Import ROMs, Add a remake I downloaded. The box above filters the games listed." />
+                <!-- All, A to Z, 0-9 -->
+                <ListBox DockPanel.Dock="Top" Classes="chips letters" ItemsSource="{Binding Letters}" SelectedItem="{Binding SelectedLetter}"
+                         IsVisible="{Binding IsCatalogue}"
+                         AutomationProperties.Name="Remakes starting with" Margin="0,0,0,10">
+                    <ListBox.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                </ListBox>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" IsVisible="{Binding Busy}" Margin="0,0,0,10">
+                    <ProgressBar IsIndeterminate="True" Width="80" Height="4" MinHeight="4" VerticalAlignment="Center"
+                                 Foreground="{DynamicResource MagentaBrush}" />
+                    <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding Status}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding ShowStatus}"
+                           Foreground="{DynamicResource MagentaSoftBrush}" AutomationProperties.Name="Remakes status" Margin="0,0,0,10" />
+
+                <Grid DockPanel.Dock="Bottom" Margin="0,10,0,0" ColumnDefinitions="*,Auto,Auto">
+                    <Button Grid.Column="2" Classes="link" Padding="0" FontSize="12" Content="Fetch the list again" IsVisible="{Binding IsCatalogue}"
+                            Foreground="{DynamicResource CyanBrush}" Command="{Binding RefreshCommand}" Margin="16,0,0,0" />
+                    <Button Grid.Column="2" Classes="link" Padding="0" FontSize="12" Content="Load more games" IsVisible="{Binding IsItch}"
+                            Foreground="{DynamicResource CyanBrush}" Command="{Binding MoreItchCommand}" Margin="16,0,0,0" />
+                    <!-- A fixed width: the note changes as the list is rebuilt, and an auto-sized one kept its old width -->
+                    <TextBlock Grid.Column="1" Text="{Binding ResultNote}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"
+                               Width="280" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" Margin="16,0,0,0" AutomationProperties.Name="Remakes showing" />
+                    <TextBlock Grid.Column="0" IsVisible="{Binding IsItch}" Text="Listed by itch.io. Retro Mania didn't make these games and can't vouch for them." FontSize="11"
+                               Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <WrapPanel Grid.Column="0" Orientation="Horizontal" IsVisible="{Binding IsCatalogue}">
+                        <TextBlock Text="{Binding CatalogueNote}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                        <TextBlock Text=" · List from " FontSize="11" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                        <Button Classes="link" Padding="0" FontSize="11" Content="Open Source Game Clones" Foreground="{DynamicResource CyanBrush}"
+                                Command="{Binding OpenCatalogueSiteCommand}" />
+                        <TextBlock Text=" (CC BY 4.0) and the Scoop games collection" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" />
+                    </WrapPanel>
+                </Grid>
+
+                <Panel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsItch}">
+                    <ItemsControl ItemsSource="{Binding ItchResults}" AutomationProperties.Name="itch.io games">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ItchRowViewModel">
+                                <Border BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="0,0,0,1" Padding="0,10,14,10">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Classes="outline" Content="Open on itch.io" Command="{Binding OpenCommand}"
+                                                VerticalAlignment="Top" Margin="16,0,0,0"
+                                                AutomationProperties.Name="{Binding Name, StringFormat='Open {0} on itch.io'}" />
+                                        <StackPanel Spacing="3">
+                                            <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasDescription}"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            <TextBlock Text="{Binding Facts}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsCatalogue}">
+                    <ItemsControl ItemsSource="{Binding Results}" AutomationProperties.Name="Remakes found">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <VirtualizingStackPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RemakeRowViewModel">
+                                <Border BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="0,0,0,1" Padding="0,10,14,10">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top" Margin="16,0,0,0">
+                                            <TextBlock Text="Installed" FontSize="12" VerticalAlignment="Center" IsVisible="{Binding IsInstalled}"
+                                                       Foreground="{DynamicResource CyanBrush}" />
+                                            <Button Classes="primary" Content="Install" Command="{Binding InstallCommand}" IsVisible="{Binding ShowInstall}"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat='Install {0}'}" />
+                                            <Button Classes="primary" Content="Download and install" Command="{Binding ConfirmCommand}" IsVisible="{Binding Confirming}"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat='Download and install {0}'}" />
+                                            <Button Classes="outline" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding Confirming}" />
+                                            <Button Classes="outline" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding Working}" />
+                                            <Button Classes="outline" Content="Check for update" Command="{Binding CheckUpdateCommand}" IsVisible="{Binding ShowUpdate}"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat='Check {0} for an update'}" />
+                                            <Button Classes="outline" Content="Uninstall" Command="{Binding UninstallCommand}" IsVisible="{Binding IsInstalled}"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat='Uninstall {0}'}" />
+                                            <Button Classes="outline" Content="Project page" Command="{Binding OpenPageCommand}" IsVisible="{Binding HasPage}"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat='Project page for {0}'}" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="3">
+                                            <!-- The name, then what it remakes: cut short with the rest on hover, so it never runs under the buttons -->
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Margin="0,0,10,0" />
+                                                <TextBlock Text="{Binding Original}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="{Binding Original}" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding Info}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasInfo}"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            <TextBlock Text="Needs files from the original game to play" FontSize="12" IsVisible="{Binding NeedsOriginal}"
+                                                       Foreground="{DynamicResource MagentaSoftBrush}" />
+                                            <TextBlock Text="{Binding Notes}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasNotes}"
+                                                       Foreground="{DynamicResource TextMutedBrush}" />
+                                            <TextBlock Text="{Binding Facts}" FontSize="11" IsVisible="{Binding HasFacts}" TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource TextMutedBrush}" />
+                                            <ProgressBar Value="{Binding Progress}" Maximum="100" Height="4" MinHeight="4" HorizontalAlignment="Left" Width="260"
+                                                         IsIndeterminate="{Binding !ProgressKnown}" IsVisible="{Binding Working}"
+                                                         Foreground="{DynamicResource MagentaBrush}" />
+                                            <TextBlock Text="{Binding Status}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasStatus}"
+                                                       Foreground="{DynamicResource CyanBrush}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                </Panel>
+            </DockPanel>
+        </Border>
+
+        <Panel IsVisible="{Binding ShowGames}">
+        <!-- List view: a sortable table, virtualised so 40,000 MAME sets scroll smoothly -->
+        <DockPanel IsVisible="{Binding IsListView}">
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="36,3*,1.4*,50,1.6*,1.4*,0.7*,0.8*,1.1*" Margin="12,0,24,6">
+                <Button Grid.Column="1" Classes="colhead" Content="{Binding TitleHeader}" Command="{Binding SortListCommand}" CommandParameter="title" />
+                <Button Grid.Column="2" Classes="colhead" Content="{Binding PlatformHeader}" Command="{Binding SortListCommand}" CommandParameter="platform" />
+                <Button Grid.Column="3" Classes="colhead" Content="{Binding YearHeader}" Command="{Binding SortListCommand}" CommandParameter="year" />
+                <Button Grid.Column="4" Classes="colhead" Content="{Binding PublisherHeader}" Command="{Binding SortListCommand}" CommandParameter="publisher" />
+                <Button Grid.Column="5" Classes="colhead" Content="{Binding GenreHeader}" Command="{Binding SortListCommand}" CommandParameter="genre" />
+                <Button Grid.Column="6" Classes="colhead" Content="{Binding PlayersHeader}" Command="{Binding SortListCommand}" CommandParameter="players" />
+                <Button Grid.Column="7" Classes="colhead" Content="{Binding PlayTimeHeader}" Command="{Binding SortListCommand}" CommandParameter="played" />
+                <Button Grid.Column="8" Classes="colhead" Content="{Binding LastPlayedHeader}" Command="{Binding SortListCommand}" CommandParameter="last" />
+            </Grid>
+            <ListBox x:Name="GameList" Classes="table" ItemsSource="{Binding ListTiles}">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:GameTileViewModel">
+                        <Button Classes="row" Classes.selected="{Binding IsSelected}" Classes.offline="{Binding !IsAvailable}"
+                                Command="{Binding #Root.((vm:MainViewModel)DataContext).SelectCommand}" CommandParameter="{Binding}"
+                                DoubleTapped="Tile_DoubleTapped" AutomationProperties.Name="{Binding Title}">
+                            <Grid ColumnDefinitions="36,3*,1.4*,50,1.6*,1.4*,0.7*,0.8*,1.1*">
+                                <!-- A small cover, no taller than the row's text -->
+                                <Image Source="{Binding Cover}" Width="26" Height="22" Stretch="Uniform" HorizontalAlignment="Left"
+                                       VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                <DockPanel Grid.Column="1" Margin="0,0,12,0">
+                                    <Path DockPanel.Dock="Left" IsVisible="{Binding IsFavourite}" Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"
+                                          Margin="0,0,8,0"
+                                          Data="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" Fill="{DynamicResource MagentaBrush}" />
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}"
+                                               VerticalAlignment="Center" />
+                                </DockPanel>
+                                <TextBlock Grid.Column="2" Classes="cell" Text="{Binding PlatformName}" />
+                                <TextBlock Grid.Column="3" Classes="cell" Text="{Binding YearText}" />
+                                <TextBlock Grid.Column="4" Classes="cell" Text="{Binding PublisherText}" />
+                                <TextBlock Grid.Column="5" Classes="cell" Text="{Binding GenreText}" />
+                                <TextBlock Grid.Column="6" Classes="cell" Text="{Binding PlayersText}" />
+                                <TextBlock Grid.Column="7" Classes="cell" Text="{Binding PlayTimeText}" />
+                                <TextBlock Grid.Column="8" Classes="cell" Text="{Binding LastPlayedText}" />
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <!-- Game grid: a virtualised list of rows -->
+        <ListBox x:Name="GameGrid" Classes="grid" ItemsSource="{Binding Rows}" SizeChanged="GameGrid_SizeChanged"
+                 IsVisible="{Binding IsGridView}">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:GameRowViewModel">
+                    <ItemsControl ItemsSource="{Binding Tiles}" Margin="0,0,0,18">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="{Binding #Root.((vm:MainViewModel)DataContext).Columns}"
+                                             ColumnSpacing="18" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GameTileViewModel">
+                                <Button Classes="game" Classes.selected="{Binding IsSelected}" Classes.offline="{Binding !IsAvailable}"
+                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).SelectCommand}"
+                                        CommandParameter="{Binding}"
+                                        DoubleTapped="Tile_DoubleTapped"
+                                        AutomationProperties.Name="{Binding Title}">
+                                    <StackPanel Spacing="8">
+                                        <Border Classes="tile" Background="{Binding CoverBackground}">
+                                            <Panel>
+                                                <!-- A fixed 3:4 cover: the drawn placeholder, or the box art fitted inside it -->
+                                                <Viewbox Stretch="Uniform">
+                                                    <Panel Width="120" Height="160">
+                                                        <Canvas IsVisible="{Binding !HasCover}">
+                                                            <Ellipse Canvas.Left="30" Canvas.Top="40" Width="60" Height="60" Fill="{Binding CoverSun}" />
+                                                            <Path Data="M0 100H120M0 114H120M0 132H120M0 154H120"
+                                                                  Stroke="{Binding CoverLines}" StrokeThickness="1.2" />
+                                                        </Canvas>
+                                                        <Image Source="{Binding Cover}" Stretch="Uniform"
+                                                               RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                                    </Panel>
+                                                </Viewbox>
+                                                <Path IsVisible="{Binding IsFavourite}" Width="14" Height="14" Stretch="Uniform"
+                                                      HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"
+                                                      Data="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
+                                                      Fill="{DynamicResource MagentaBrush}" />
+                                            </Panel>
+                                        </Border>
+                                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                        <TextBlock Text="{Binding Meta}" FontSize="12" Margin="0,-4,0,0"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{DynamicResource TextMutedBrush}" />
+                                    </StackPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        </Panel>
+        </Panel>
+    </DockPanel>
+</UserControl>

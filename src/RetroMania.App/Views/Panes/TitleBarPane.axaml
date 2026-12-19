@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RetroMania.App.ViewModels"
+             xmlns:views="using:RetroMania.App.Views"
+             xmlns:chrome="using:Avalonia.Controls.Chrome"
+             x:Class="RetroMania.App.Views.Panes.TitleBarPane"
+             x:Name="Root"
+             x:DataType="vm:MainViewModel">
+    <!-- Pane 5: the menu, then the name of the page with its count. It has no background, so the strip behind it moves the window. -->
+    <StackPanel>
+        <!-- The menu, beside the window's own buttons when the pane is at the top right -->
+        <Panel Height="36">
+            <StackPanel x:Name="Menu" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Spacing="2" Margin="0,0,150,0">
+                <!-- Import Games: one screen for each kind of import -->
+                <Button Classes="topmenu cta" AutomationProperties.Name="Import Games">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="Import Games" VerticalAlignment="Center" />
+                        <Path Width="8" Height="5" Stretch="Uniform" VerticalAlignment="Center" Data="M0 0L5 6L10 0"
+                              Stroke="{DynamicResource CyanBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                            <MenuItem Header="Import ROMs" Command="{Binding ImportRomsCommand}"
+                                      ToolTip.Tip="ROM files for the emulated machines, and remakes you downloaded" />
+                            <MenuItem Header="Import MAME" Command="{Binding ImportMameCommand}" ToolTip.Tip="Arcade games from your MAME sets" />
+                            <MenuItem Header="Import C64 Dreams" Command="{Binding ImportC64DreamsCommand}" />
+                            <MenuItem Header="Import eXoDOS" Command="{Binding ImportExoDosCommand}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Button Classes="topmenu" Content="Settings" Command="{Binding OpenSettingsCommand}" />
+                <Button Classes="topmenu" Content="Big Screen" Command="{Binding OpenBigScreenCommand}"
+                        ToolTip.Tip="Full-screen view for playing with a controller (F11, or the View button on a pad)" />
+            </StackPanel>
+        </Panel>
+        <!-- The page's name and how many games it holds -->
+        <DockPanel Margin="32,4,32,20">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="14" Margin="0,0,24,0">
+                <TextBlock Text="{Binding PageTitle}" FontFamily="{DynamicResource DisplayFont}" FontSize="28"
+                           FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding CountText}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"
+                           VerticalAlignment="Center" Margin="0,6,0,0" />
+            </StackPanel>
+        </DockPanel>
+        <!-- The machine picked in the sidebar -->
+        <Button Classes="link" Padding="0" Margin="32,-12,32,12" HorizontalAlignment="Left"
+                IsVisible="{Binding Machine, Converter={x:Static ObjectConverters.IsNotNull}}"
+                Command="{Binding ToggleMachineInfoCommand}">
+            <TextBlock FontSize="12" Foreground="{DynamicResource TextLabelBrush}"
+                       Text="{Binding MachineToggleText}" />
+        </Button>
+    </StackPanel>
+</UserControl>

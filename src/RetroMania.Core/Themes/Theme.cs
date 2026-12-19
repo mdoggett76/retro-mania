@@ -107,12 +107,12 @@ public sealed class Theme
     /// <summary>A picture drawn behind the panes: a file name inside the theme's folder, or empty.</summary>
     public string BackgroundImage { get; set; } = "";
 
-    /// <summary>The layout Retro Mania has always had: menu bar on top, navigation left, featured game above the list, info right.</summary>
+    /// <summary>The layout Retro Mania has always had: navigation down the left, the menu bar across the top of the rest, the featured game above the list, info on the right.</summary>
     public static List<PaneDock> DefaultLayout() =>
     [
-        new() { Pane = PaneId.TitleBar, Edge = PaneEdge.Top },
         new() { Pane = PaneId.Navigation, Edge = PaneEdge.Left, Size = 248 },
-        new() { Pane = PaneId.Featured, Edge = PaneEdge.Top },
+        new() { Pane = PaneId.TitleBar, Edge = PaneEdge.Top },
+        new() { Pane = PaneId.Featured, Edge = PaneEdge.Top, Size = 300 },
         new() { Pane = PaneId.Info, Edge = PaneEdge.Right, Size = 320 },
     ];
 

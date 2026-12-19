@@ -1,41 +1,59 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using RetroMania.App.Services;
 using RetroMania.App.ViewModels;
+using RetroMania.App.Views.Panes;
+using RetroMania.Core.Themes;
 
 namespace RetroMania.App.Views;
 
 public partial class MainWindow : Window
 {
-    private const double MinTileWidth = 160;
-    private const double TileSpacing = 18;
     private WindowState _stateBeforeGame = WindowState.Normal;
+
+    // The five panes and the status line. They are made once and docked again whenever the theme changes.
+    private readonly NavigationPane _navigation = new();
+    private readonly FeaturedPane _featured = new();
+    private readonly GamesPane _games = new();
+    private readonly InfoPane _info = new();
+    private readonly TitleBarPane _titleBar = new();
+    private readonly StatusBarPane _status = new();
+
+    /// <summary>The height of the strip along the top of the window that moves it and holds its own buttons.</summary>
+    private const double CaptionHeight = 36;
+
+    /// <summary>The space between the panes that hold content, and between them and the window's sides.</summary>
+    private const double Gap = 24;
+    private const double SideMargin = 32;
 
     public MainWindow()
     {
         InitializeComponent();
-        // Sidebar headings look and behave differently from the rows you pick.
-        SideNav.ContainerPrepared += (_, e) => e.Container.Classes.Set("heading", e.Container.DataContext is NavHeading);
-        SidebarSplitter.DragCompleted += (_, _) =>
+        _navigation.ResizeDragged += (_, delta) =>
         {
-            _sidebarWidth = Layout.ColumnDefinitions[0].ActualWidth;
-            Services?.Db.SetSetting(SidebarWidthKey, ((int)_sidebarWidth).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            _sidebarWidth = Math.Clamp(_navigation.Width + delta, SidebarMin, SidebarMax);
+            _navigation.Width = _sidebarWidth;
         };
+        _navigation.ResizeCompleted += (_, _) =>
+            Services?.Db.SetSetting(SidebarWidthKey, ((int)_sidebarWidth).ToString(System.Globalization.CultureInfo.InvariantCulture));
         // Unpinned, the sidebar comes back when the pointer reaches the left edge and goes when it leaves.
         SidebarEdge.PointerEntered += (_, _) => SlideSidebar(true);
         SidebarHandle.PointerEntered += (_, _) => SlideSidebar(true);
-        Sidebar.PointerEntered += (_, _) => _hideSidebar.Stop();
-        Sidebar.PointerExited += (_, _) =>
+        _navigation.PointerEntered += (_, _) => _hideSidebar.Stop();
+        _navigation.PointerExited += (_, _) =>
         {
-            if (Vm?.SidebarPinned == false)
+            if (IsSidebarFloating)
                 _hideSidebar.Start();
         };
         _hideSidebar.Tick += (_, _) =>
         {
             _hideSidebar.Stop();
             // Stay while the pointer is back over it, or the search box is being typed in.
-            if (Vm?.SidebarPinned == false && !Sidebar.IsPointerOver && !SearchBox.IsFocused)
+            if (IsSidebarFloating && !_navigation.IsPointerOver && !_navigation.IsSearchFocused)
                 SlideSidebar(false);
         };
         KeyDown += (_, e) =>
@@ -47,57 +65,160 @@ public partial class MainWindow : Window
             }
             else if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
             {
-                SearchBox.Focus();
-                SearchBox.SelectAll();
+                SlideSidebar(true);
+                _navigation.FocusSearch();
                 e.Handled = true;
             }
         };
+        ThemeService.Changed += BuildLayout;
+        Closed += (_, _) => ThemeService.Changed -= BuildLayout;
+        BuildLayout();
     }
 
     private double _sidebarWidth = 248;
+    private bool _sidebarWidthChosen;
     private readonly Avalonia.Threading.DispatcherTimer _hideSidebar = new() { Interval = TimeSpan.FromMilliseconds(350) };
 
-    /// <summary>Lays the sidebar out as a fixed column (pinned) or as a panel over the games that slides in from the left.</summary>
-    private void ApplySidebarPin()
+    /// <summary>The pin is offered while the navigation pane is the first pane and on the left: only there can it slide away.</summary>
+    private bool _canUnpin;
+
+    /// <summary>True while the navigation pane is unpinned: it lies over the other panes and slides in from the left.</summary>
+    private bool IsSidebarFloating => _canUnpin && Vm?.SidebarPinned == false;
+
+    /// <summary>What lies on one side of the space still to be filled, as panes are docked one after another.</summary>
+    private enum Beside
     {
-        var pinned = Vm?.SidebarPinned != false;
-        var column = Layout.ColumnDefinitions[0];
+        WindowEdge,
+        Frame,   // navigation, the title bar or the status line
+        Content, // the featured game or the info pane
+    }
+
+    /// <summary>
+    /// Lays the window out from the theme. Panes are docked in the theme's order, each taking the whole of its
+    /// edge of the space that is left, and the games fill the remainder. The status line runs under everything
+    /// except a navigation pane that comes first on the left or right, which keeps the window's full height.
+    /// </summary>
+    private void BuildLayout()
+    {
+        var theme = ThemeService.Current;
+        var docks = theme.Layout.Where(d => d.Visible).ToList();
+        var navigationLeads = docks.Count > 0 && docks[0].Pane == PaneId.Navigation && !docks[0].IsHorizontal;
+        _canUnpin = navigationLeads && docks[0].Edge == PaneEdge.Left;
+        var floating = IsSidebarFloating;
+
         _hideSidebar.Stop();
-        SidebarSplitter.IsVisible = pinned;
-        SidebarEdge.IsVisible = !pinned;
-        if (pinned)
+        Host.Children.Clear();
+        Floating.Children.Clear();
+        SidebarHandle.IsVisible = _canUnpin;
+        SidebarEdge.IsVisible = floating;
+
+        var beside = new Dictionary<PaneEdge, Beside>
         {
-            column.MinWidth = SidebarMin;
-            column.Width = new GridLength(_sidebarWidth);
-            Grid.SetColumnSpan(Sidebar, 1);
-            Sidebar.Width = double.NaN;
-            Sidebar.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
-            Sidebar.ZIndex = 0;
-            Sidebar.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("translateX(0px)");
-        }
-        else
+            [PaneEdge.Left] = Beside.WindowEdge,
+            [PaneEdge.Right] = Beside.WindowEdge,
+            [PaneEdge.Top] = Beside.WindowEdge,
+            [PaneEdge.Bottom] = Beside.WindowEdge,
+        };
+        void Add(Control pane, PaneEdge edge, Beside kind)
         {
-            column.MinWidth = 0;
-            column.Width = new GridLength(0);
-            Grid.SetColumnSpan(Sidebar, 2);
-            Sidebar.Width = _sidebarWidth;
-            Sidebar.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
-            Sidebar.ZIndex = 10;
-            // It was just unpinned with the pointer on it: leave it in view until the pointer moves away.
-            SlideSidebar(Sidebar.IsPointerOver);
-            if (!Sidebar.IsPointerOver)
-                return;
-            _hideSidebar.Start();
+            DockPanel.SetDock(pane, edge switch
+            {
+                PaneEdge.Left => Dock.Left,
+                PaneEdge.Right => Dock.Right,
+                PaneEdge.Top => Dock.Top,
+                _ => Dock.Bottom,
+            });
+            Host.Children.Add(pane);
+            beside[edge] = kind;
         }
+        void AddStatusLine() => Add(_status, PaneEdge.Bottom, Beside.Frame);
+
+        if (!navigationLeads || floating)
+            AddStatusLine();
+        foreach (var dock in docks)
+        {
+            var reachesTop = beside[PaneEdge.Top] == Beside.WindowEdge && dock.Edge != PaneEdge.Bottom;
+            switch (dock.Pane)
+            {
+                case PaneId.Navigation:
+                    var width = _sidebarWidthChosen || dock.Size <= 0 ? _sidebarWidth : dock.Size;
+                    _sidebarWidth = width;
+                    _navigation.Margin = default;
+                    _navigation.ZIndex = 0;
+                    _navigation.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+                    _navigation.RenderTransform = null;
+                    if (dock.IsHorizontal)
+                    {
+                        _navigation.Width = double.NaN;
+                        _navigation.Height = dock.Size > 0 ? dock.Size : 64;
+                    }
+                    else
+                    {
+                        _navigation.Width = width;
+                        _navigation.Height = double.NaN;
+                    }
+                    if (floating)
+                    {
+                        // Over the other panes, the full height of the window, sliding in from the left edge.
+                        _navigation.SetEdge(PaneEdge.Left, reachesTop: true, resizable: false);
+                        _navigation.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+                        _navigation.ZIndex = 10;
+                        Floating.Children.Add(_navigation);
+                        SlideSidebar(_navigation.IsPointerOver);
+                        if (_navigation.IsPointerOver)
+                            _hideSidebar.Start();
+                        continue;
+                    }
+                    _navigation.SetEdge(dock.Edge, reachesTop, resizable: true);
+                    Add(_navigation, dock.Edge, Beside.Frame);
+                    if (navigationLeads)
+                        AddStatusLine();
+                    break;
+
+                case PaneId.TitleBar:
+                    _titleBar.SetBesideWindowButtons(dock.Edge == PaneEdge.Top && reachesTop && beside[PaneEdge.Right] == Beside.WindowEdge);
+                    Add(_titleBar, dock.Edge, Beside.Frame);
+                    break;
+
+                case PaneId.Featured:
+                case PaneId.Info:
+                    Control pane = dock.Pane == PaneId.Featured ? _featured : _info;
+                    // Along the top or bottom a pane keeps its natural height unless the theme gives one; at a side it needs a width.
+                    pane.Width = dock.IsHorizontal ? double.NaN : dock.Size > 0 ? dock.Size : dock.Pane == PaneId.Featured ? 380 : 320;
+                    pane.Height = dock.IsHorizontal && dock.Size > 0 ? dock.Size : double.NaN;
+                    pane.Margin = ContentMargin(dock.Edge, reachesTop);
+                    Add(pane, dock.Edge, Beside.Content);
+                    break;
+            }
+        }
+        _games.Margin = new Thickness(SideMargin, beside[PaneEdge.Top] == Beside.WindowEdge ? CaptionHeight + 4 : 0, SideMargin, 0);
+        Host.Children.Add(_games);
+    }
+
+    /// <summary>
+    /// The space around a docked content pane. Every content pane, and the games, keeps the window's side margin;
+    /// a pane at the left or right pulls its inner side in so that the space between it and its neighbour is one
+    /// gap. That way the neighbour's own margin is right whether the pane is showing or not.
+    /// </summary>
+    private static Thickness ContentMargin(PaneEdge edge, bool reachesTop)
+    {
+        var top = reachesTop ? CaptionHeight + 4 : 0;
+        return edge switch
+        {
+            PaneEdge.Top => new Thickness(SideMargin, top, SideMargin, Gap),
+            PaneEdge.Bottom => new Thickness(SideMargin, Gap, SideMargin, Gap),
+            PaneEdge.Left => new Thickness(SideMargin, top, Gap - SideMargin, Gap),
+            _ => new Thickness(Gap - SideMargin, top, SideMargin, Gap),
+        };
     }
 
     private void SlideSidebar(bool show)
     {
-        if (Vm?.SidebarPinned != false)
+        if (!IsSidebarFloating)
             return;
         _hideSidebar.Stop();
         var x = show ? 0 : -(_sidebarWidth + 4);
-        Sidebar.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse(
+        _navigation.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse(
             string.Create(System.Globalization.CultureInfo.InvariantCulture, $"translateX({x}px)"));
     }
 
@@ -128,15 +249,18 @@ public partial class MainWindow : Window
                 Services.Db.SetSetting(key, reader.Page.ToString(System.Globalization.CultureInfo.InvariantCulture));
             };
             if (int.TryParse(Services.Db.GetSetting(SidebarWidthKey), out var width))
+            {
                 _sidebarWidth = Math.Clamp(width, SidebarMin, SidebarMax);
+                _sidebarWidthChosen = true;
+            }
         }
         if (Vm is not { } vm)
             return;
-        ApplySidebarPin();
+        BuildLayout();
         vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.SidebarPinned))
-                ApplySidebarPin();
+                BuildLayout();
         };
         vm.ImportRequested += async (_, kind) =>
         {
@@ -154,9 +278,9 @@ public partial class MainWindow : Window
             await new SettingsWindow { DataContext = new SettingsViewModel(Services) }.ShowDialog(this);
             await vm.LibraryChangedAsync();
         };
-        vm.RowRevealed += (_, row) => GameGrid.ScrollIntoView(row);
+        vm.RowRevealed += (_, row) => _games.Reveal(row);
         vm.BigScreenRequested += (_, _) => ShowBigScreen();
-        vm.TileRevealed += (_, tile) => GameList.ScrollIntoView(tile);
+        vm.TileRevealed += (_, tile) => _games.Reveal(tile);
         vm.GameSettingsRequested += async (_, settings) =>
         {
             await new GameSettingsWindow { DataContext = settings }.ShowDialog(this);
@@ -242,19 +366,5 @@ public partial class MainWindow : Window
         // Windows only lets a window take focus from another app this way: briefly topmost, then back.
         Topmost = true;
         Topmost = false;
-    }
-
-    private void GameGrid_SizeChanged(object? sender, SizeChangedEventArgs e)
-    {
-        // Leave room for the scroll bar, then fit as many 160 px tiles as possible.
-        var usable = e.NewSize.Width - 16;
-        var columns = (int)Math.Floor((usable + TileSpacing) / (MinTileWidth + TileSpacing));
-        Vm?.SetColumns(columns);
-    }
-
-    private void Tile_DoubleTapped(object? sender, TappedEventArgs e)
-    {
-        if (sender is Control { DataContext: GameTileViewModel tile })
-            Vm?.PlayCommand.Execute(tile);
     }
 }

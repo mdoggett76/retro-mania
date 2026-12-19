@@ -1,0 +1,152 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RetroMania.App.ViewModels"
+             xmlns:views="using:RetroMania.App.Views"
+             xmlns:chrome="using:Avalonia.Controls.Chrome"
+             x:Class="RetroMania.App.Views.Panes.InfoPane"
+             x:Name="Root"
+             x:DataType="vm:MainViewModel"
+             IsVisible="{Binding ShowSidePanel}">
+    <!-- Pane 4: the selected game's achievements, or the machine picked in the sidebar. Hidden when there is neither. -->
+    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
+            BorderThickness="1" CornerRadius="18">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="4" Margin="14,12,14,0" IsVisible="{Binding ShowSideTabs}">
+            <Button Classes="sidetab" Classes.on="{Binding ShowAchievementsTab}" Content="Achievements"
+                    Command="{Binding ShowSideCommand}" CommandParameter="achievements" />
+            <Button Classes="sidetab" Classes.on="{Binding ShowMachineTab}" Content="Machine"
+                    Command="{Binding ShowSideCommand}" CommandParameter="machine" />
+        </StackPanel>
+        <Panel>
+        <!-- RetroAchievements -->
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="20" IsVisible="{Binding ShowAchievementsTab}">
+            <StackPanel Spacing="14">
+                <TextBlock Text="{Binding Detail.AchievementsError}" FontSize="13" TextWrapping="Wrap"
+                           Foreground="{DynamicResource MagentaSoftBrush}"
+                           IsVisible="{Binding Detail.AchievementsError, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                <StackPanel Spacing="14" DataContext="{Binding Detail.Achievements}" x:DataType="vm:AchievementsViewModel"
+                            IsVisible="{Binding $self.DataContext, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Left" Width="56" Height="56" CornerRadius="10" ClipToBounds="True"
+                                Background="{DynamicResource TintBrush}" Margin="0,0,12,0">
+                            <Image Source="{Binding Icon}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Text="RETROACHIEVEMENTS" FontSize="10" FontWeight="SemiBold" LetterSpacing="1.4"
+                                       Foreground="{DynamicResource CyanBrush}" />
+                            <TextBlock Text="{Binding Title}" FontFamily="{DynamicResource DisplayFont}" FontSize="17" FontWeight="SemiBold"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding SetLine}" FontSize="12" Foreground="{DynamicResource TextNavBrush}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- The user's progress -->
+                    <StackPanel Spacing="6" IsVisible="{Binding HasAchievements}">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Right" Classes="tag" IsVisible="{Binding HasAward}">
+                                <TextBlock Text="{Binding AwardText}" FontSize="11" />
+                            </Border>
+                            <TextBlock Text="YOUR PROGRESS" FontSize="10" FontWeight="SemiBold" LetterSpacing="1.4"
+                                       Foreground="{DynamicResource TextLabelBrush}" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <ProgressBar Value="{Binding Percent}" Maximum="100" Height="6" MinHeight="6"
+                                     Foreground="{DynamicResource MagentaBrush}" Background="{DynamicResource TintStrongBrush}" CornerRadius="3" />
+                        <TextBlock Text="{Binding ProgressText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+
+                    <!-- What RetroAchievements knows about the game -->
+                    <ItemsControl ItemsSource="{Binding Facts}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="2" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RaFact">
+                                <StackPanel Spacing="2" Margin="0,0,10,10">
+                                    <TextBlock Text="{Binding Label}" FontSize="10" FontWeight="SemiBold" LetterSpacing="1.2"
+                                               Foreground="{DynamicResource TextLabelBrush}" />
+                                    <TextBlock Text="{Binding Value}" FontSize="13" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding MatchNote}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextLabelBrush}" />
+
+                    <!-- The achievements -->
+                    <TextBlock Text="ACHIEVEMENTS" FontSize="10" FontWeight="SemiBold" LetterSpacing="1.4"
+                               Foreground="{DynamicResource TextLabelBrush}" IsVisible="{Binding HasAchievements}" />
+                    <TextBlock Text="This game has no achievements yet." FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
+                               IsVisible="{Binding !HasAchievements}" />
+                    <ItemsControl ItemsSource="{Binding Rows}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:AchievementRowViewModel">
+                                <DockPanel Margin="0,0,0,12" Opacity="{Binding Fade}">
+                                    <Border DockPanel.Dock="Left" Width="44" Height="44" CornerRadius="6" ClipToBounds="True"
+                                            Background="{DynamicResource PlaceholderBrush}" Margin="0,2,10,0" VerticalAlignment="Top">
+                                        <Image Source="{Binding Badge}" Stretch="UniformToFill" />
+                                    </Border>
+                                    <StackPanel Spacing="2">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding PointsText}" FontSize="11" Margin="8,1,0,0"
+                                                       Foreground="{DynamicResource CyanBrush}" />
+                                            <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        </DockPanel>
+                                        <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextLabelBrush}">
+                                            <Run Text="{Binding EarnedText}" />
+                                            <Run Text=" · " />
+                                            <Run Text="{Binding RarityText}" />
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding Type}" FontSize="11" IsVisible="{Binding HasType}"
+                                                   Foreground="{DynamicResource MagentaSoftBrush}" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Classes="link" Padding="0" Content="Open on RetroAchievements" FontSize="12" HorizontalAlignment="Left"
+                            Command="{Binding OpenPageCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" Padding="20" IsVisible="{Binding ShowMachineTab}">
+            <StackPanel Spacing="16" DataContext="{Binding Machine}" x:DataType="vm:MachineViewModel">
+                <Border Height="170" CornerRadius="12" Background="{DynamicResource TintBrush}" ClipToBounds="True">
+                    <Image Source="{Binding Picture}" Stretch="Uniform" Margin="10"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                </Border>
+                <TextBlock Text="{Binding Name}" FontFamily="{DynamicResource DisplayFont}" FontSize="20" FontWeight="SemiBold"
+                           TextWrapping="Wrap" />
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" RowSpacing="12" ColumnSpacing="12">
+                    <StackPanel Spacing="2">
+                        <TextBlock Classes="label" Text="YEARS MADE" FontSize="10" Foreground="{DynamicResource TextLabelBrush}" />
+                        <TextBlock Text="{Binding Years}" FontSize="13" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="2">
+                        <TextBlock Classes="label" Text="GAMES RELEASED" FontSize="10" Foreground="{DynamicResource TextLabelBrush}" />
+                        <TextBlock Text="{Binding GamesReleased}" FontSize="13" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Spacing="2">
+                        <TextBlock Classes="label" Text="IN YOUR LIBRARY" FontSize="10" Foreground="{DynamicResource TextLabelBrush}" />
+                        <TextBlock Text="{Binding InLibrary}" FontSize="13" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2">
+                        <TextBlock Classes="label" Text="CREATED BY" FontSize="10" Foreground="{DynamicResource TextLabelBrush}" />
+                        <TextBlock Text="{Binding CreatedBy}" FontSize="13" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+                <TextBlock Text="{Binding Description}" FontSize="13" LineHeight="20" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                <Button Classes="link" Padding="0" Content="Read more on Wikipedia" FontSize="12" HorizontalAlignment="Left"
+                        IsVisible="{Binding ArticleUrl, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenMachineArticleCommand}" />
+                <TextBlock Text="{Binding Credit}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextLabelBrush}" />
+            </StackPanel>
+        </ScrollViewer>
+        </Panel>
+      </DockPanel>
+    </Border>
+</UserControl>

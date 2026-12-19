@@ -1,0 +1,175 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RetroMania.App.ViewModels"
+             xmlns:views="using:RetroMania.App.Views"
+             xmlns:chrome="using:Avalonia.Controls.Chrome"
+             x:Class="RetroMania.App.Views.Panes.FeaturedPane"
+             x:Name="Root"
+             x:DataType="vm:MainViewModel"
+             IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}">
+    <!-- Pane 2: the selected game, with its picture, details, Play button and save states. Hidden while no game is selected. -->
+    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
+            BorderThickness="1" CornerRadius="18" Padding="24">
+        <Grid ColumnDefinitions="390,28,*,24,260" DataContext="{Binding Detail}" x:DataType="vm:GameDetailViewModel">
+            <Border CornerRadius="12" Background="{Binding Tile.CoverBackground}" ClipToBounds="True">
+                <Panel>
+                    <Viewbox Stretch="UniformToFill" IsVisible="{Binding !HasArt}">
+                        <Canvas Width="390" Height="252">
+                            <Ellipse Canvas.Left="117" Canvas.Top="72" Width="156" Height="156" Fill="{Binding Tile.CoverSun}" />
+                            <Rectangle Canvas.Top="150" Width="390" Height="102" Fill="{Binding Tile.CoverBackground}" />
+                            <Path Data="M0 170H390M0 190H390M0 214H390M0 242H390M195 150 40 252M195 150 350 252M195 150 120 252M195 150 270 252"
+                                  Stroke="{Binding Tile.CoverLines}" StrokeThickness="1.5" Opacity="0.7" />
+                        </Canvas>
+                    </Viewbox>
+                    <!-- Screenshot, dimmed, with the box art in front; or the box art alone -->
+                    <Image Source="{Binding Screenshot}" Stretch="UniformToFill" IsVisible="{Binding HasScreenshot}"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <views:VideoSnap Source="{Binding VideoPath}" IsMuted="{Binding VideoMuted}" />
+                    <Border IsVisible="{Binding HasScreenshot}">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
+                                <GradientStop Offset="0" Color="{DynamicResource ScrimE0Color}" />
+                                <GradientStop Offset="0.45" Color="{DynamicResource Scrim80Color}" />
+                                <GradientStop Offset="1" Color="{DynamicResource Scrim10Color}" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <Image Source="{Binding BoxArt}" IsVisible="{Binding ShowBoxOverScreenshot}" Stretch="Uniform"
+                           HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="18,40,18,18" MaxWidth="170"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <Image Source="{Binding BoxArt}" IsVisible="{Binding ShowBoxAlone}" Stretch="Uniform" Margin="18,36,18,18"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <TextBlock Text="{Binding Tile.PlatformName}" Margin="16,14" FontSize="11" FontWeight="SemiBold"
+                               LetterSpacing="1.4" Foreground="{DynamicResource CyanBrush}" />
+                    <Border IsVisible="{Binding !IsAvailable}" VerticalAlignment="Bottom" HorizontalAlignment="Left"
+                            Margin="14" Padding="10,5" CornerRadius="6" Background="{DynamicResource ScrimLabelBrush}">
+                        <TextBlock Text="Drive not connected" FontSize="12" Foreground="{DynamicResource MagentaSoftBrush}" />
+                    </Border>
+                </Panel>
+            </Border>
+
+            <DockPanel Grid.Column="2">
+                <StackPanel DockPanel.Dock="Top" Spacing="10">
+                    <TextBlock Text="{Binding Kicker}" FontSize="12" FontWeight="SemiBold"
+                               LetterSpacing="1.6" Foreground="{DynamicResource MagentaSoftBrush}" />
+                    <TextBlock Text="{Binding Title}" FontFamily="{DynamicResource DisplayFont}" FontSize="36"
+                               FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Details}" FontSize="14" Foreground="{DynamicResource TextNavBrush}"
+                               TextTrimming="CharacterEllipsis" />
+                    <!-- Categories: genres, series and the user's own tags -->
+                    <StackPanel Orientation="Horizontal" Spacing="6" Height="24" ClipToBounds="True">
+                        <ItemsControl ItemsSource="{Binding Categories}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="6" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CategoryChip">
+                                    <Border Classes="tag" Classes.user="{Binding IsUser}">
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" />
+                                            <Button Classes="tagremove" Content="×" ToolTip.Tip="Remove"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
+                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).Detail.RemoveCategoryCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Classes="tagadd" Content="+ Tag" ToolTip.Tip="Add your own tag" AutomationProperties.Name="Add tag">
+                            <Button.Flyout>
+                                <Flyout Placement="Bottom">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBox Text="{Binding NewTag}" Width="200" PlaceholderText="For example: Co-op favourites">
+                                            <TextBox.KeyBindings>
+                                                <KeyBinding Gesture="Enter" Command="{Binding AddTagCommand}" />
+                                            </TextBox.KeyBindings>
+                                        </TextBox>
+                                        <Button Classes="primary" Padding="16,8" Content="Add" Command="{Binding AddTagCommand}" />
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Description}" FontSize="14" LineHeight="21"
+                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Description}"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
+                    <Button Classes="primary" Command="{Binding #Root.((vm:MainViewModel)DataContext).PlayCommand}"
+                            IsEnabled="{Binding IsAvailable}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Path Data="M2 1l11 6-11 6z" Fill="{DynamicResource BackgroundBrush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding PlayLabel}" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="outline" Width="46" Height="46" Padding="0"
+                            Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleFavouriteCommand}"
+                            AutomationProperties.Name="Favourite"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                        <Panel>
+                            <Path Width="18" Height="18" Stretch="Uniform" IsVisible="{Binding !Tile.IsFavourite}"
+                                  Data="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
+                                  Stroke="{DynamicResource MagentaSoftBrush}" StrokeThickness="2" />
+                            <Path Width="18" Height="18" Stretch="Uniform" IsVisible="{Binding Tile.IsFavourite}"
+                                  Data="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"
+                                  Fill="{DynamicResource MagentaBrush}" />
+                        </Panel>
+                    </Button>
+                    <StackPanel Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding EmulatorSummary}" FontSize="12" Foreground="{DynamicResource TextNavBrush}"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="420" />
+                        <TextBlock Text="{Binding Location}" FontSize="11" Foreground="{DynamicResource TextLabelBrush}"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="420" />
+                        <StackPanel Orientation="Horizontal" Spacing="14">
+                            <Button Classes="link" Padding="0" FontSize="11" Content="Game settings"
+                                    Foreground="{DynamicResource CyanBrush}"
+                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).OpenGameSettingsCommand}" />
+                            <Button Classes="link" Padding="0" FontSize="11" Content="Look up artwork and info again"
+                                    Foreground="{DynamicResource CyanBrush}"
+                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).RefreshInfoCommand}" />
+                            <Button Classes="link" Padding="0" FontSize="11" Content="{Binding VideoSoundText}"
+                                    Foreground="{DynamicResource CyanBrush}" IsVisible="{Binding HasVideo}"
+                                    Command="{Binding ToggleVideoSoundCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Save states -->
+            <DockPanel Grid.Column="4">
+                <TextBlock DockPanel.Dock="Top" Text="SAVE STATES" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                           Foreground="{DynamicResource TextLabelBrush}" Margin="0,0,0,8" />
+                <TextBlock DockPanel.Dock="Top" IsVisible="{Binding !HasSaveStates}" TextWrapping="Wrap" FontSize="12" LineHeight="18"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           Text="{Binding SaveStateHint}" />
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl ItemsSource="{Binding SaveStates}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SaveStateViewModel">
+                                <Button Classes="state" Margin="0,0,0,8"
+                                        Command="{Binding #Root.((vm:MainViewModel)DataContext).PlayStateCommand}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip.Tip="Start the game from this save state">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Left" Width="72" Height="54" CornerRadius="6" ClipToBounds="True"
+                                                Background="{DynamicResource PlaceholderBrush}" Margin="0,0,10,0">
+                                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding When}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+    </Border>
+</UserControl>

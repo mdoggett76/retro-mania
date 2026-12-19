@@ -1,0 +1,117 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RetroMania.App.ViewModels"
+             xmlns:views="using:RetroMania.App.Views"
+             xmlns:chrome="using:Avalonia.Controls.Chrome"
+             x:Class="RetroMania.App.Views.Panes.NavigationPane"
+             x:Name="Root"
+             x:DataType="vm:MainViewModel">
+    <!-- Pane 1: the logo, the search box and the list of places to go. Its border, padding and resize edge follow the side it is docked to (see SetEdge). -->
+    <UserControl.Transitions>
+        <Transitions>
+            <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut" />
+        </Transitions>
+    </UserControl.Transitions>
+    <Panel>
+        <Border x:Name="Chrome" Background="{DynamicResource SidebarBrush}"
+                BorderBrush="{DynamicResource SidebarBorderBrush}" BorderThickness="0,0,1,0"
+                Padding="16,44,16,24">
+            <DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="8,0,0,20">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Canvas Width="30" Height="30">
+                        <Rectangle Canvas.Left="2" Canvas.Top="2" Width="26" Height="26" RadiusX="7" RadiusY="7"
+                                   Stroke="{DynamicResource MagentaBrush}" StrokeThickness="2.5" />
+                        <Path Data="M10 20V10h6a3 3 0 0 1 0 6h-6m6 0 4 4" Stroke="{DynamicResource CyanBrush}"
+                              StrokeThickness="2.5" StrokeLineCap="Round" />
+                    </Canvas>
+                    <TextBlock FontFamily="{DynamicResource DisplayFont}" FontWeight="Bold" FontSize="20"
+                               LetterSpacing="1.5" VerticalAlignment="Center">
+                        <Run Text="RETRO" /><Run Text=" MANIA" Foreground="{DynamicResource MagentaBrush}" />
+                    </TextBlock>
+                </StackPanel>
+                </DockPanel>
+
+                <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Margin="0,0,0,20"
+                         Text="{Binding SearchText}"
+                         PlaceholderText="Search your library"
+                         ToolTip.Tip="Ctrl+F"
+                         AutomationProperties.Name="Search games"
+                         Background="{DynamicResource InputBrush}" BorderBrush="{DynamicResource InputBorderBrush}"
+                         CornerRadius="10" Padding="8,10" FontSize="14">
+                    <TextBox.InnerLeftContent>
+                        <Path Margin="12,0,0,0" Width="16" Height="16" Stretch="Uniform"
+                              Data="M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14M20 20l-4-4"
+                              Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="2" StrokeLineCap="Round" />
+                    </TextBox.InnerLeftContent>
+                </TextBox>
+
+                <!-- One list: favourites, then Platforms (All and each maker's machines), then Stores. Headings fold their group away. -->
+                <ListBox x:Name="SideNav" Classes="nav" ItemsSource="{Binding Nav}" SelectedItem="{Binding SelectedNav}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.DataTemplates>
+                        <DataTemplate DataType="vm:SectionItem">
+                            <DockPanel Margin="{Binding Indent}">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="12" Margin="10,0,4,0"
+                                           Foreground="{DynamicResource TextLabelBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </DataTemplate>
+                        <DataTemplate DataType="vm:PlatformNavItem">
+                            <DockPanel Margin="{Binding Indent}">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="12" Margin="10,0,4,0"
+                                           Foreground="{DynamicResource TextLabelBrush}" VerticalAlignment="Center" />
+                                <Panel DockPanel.Dock="Left" Width="30" Height="22" VerticalAlignment="Center" Margin="0,0,10,0">
+                                    <Border Width="8" Height="8" CornerRadius="2" Background="{Binding Accent}"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasIcon}" />
+                                    <Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                </Panel>
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Name}" />
+                            </DockPanel>
+                        </DataTemplate>
+                        <DataTemplate DataType="vm:NavHeading">
+                            <Button Classes="navheading" Classes.category="{Binding IsCategory}" Classes.maker="{Binding IsMaker}" Margin="{Binding Indent}"
+                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleGroupCommand}" CommandParameter="{Binding}"
+                                    AutomationProperties.Name="{Binding ToggleName}" ToolTip.Tip="{Binding ToggleName}">
+                                <DockPanel>
+                                    <!-- A maker's logo on a light tile; its first letter until the logo is downloaded -->
+                                    <Border DockPanel.Dock="Left" IsVisible="{Binding IsMaker}" Width="38" Height="22" CornerRadius="5"
+                                            Background="#F2F2F8" Padding="4,4" Margin="0,0,8,0" VerticalAlignment="Center">
+                                        <Panel>
+                                            <Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                            <TextBlock Text="{Binding Initial}" IsVisible="{Binding ShowInitial}" FontSize="12" FontWeight="Bold"
+                                                       Foreground="#13132A" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Panel>
+                                    </Border>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="12" Margin="10,0,4,0"
+                                               IsVisible="{Binding IsMaker}" Foreground="{DynamicResource TextNavBrush}" VerticalAlignment="Center" />
+                                    <Path DockPanel.Dock="Right" Width="9" Height="9" Stretch="Uniform" Margin="8,0,0,0" VerticalAlignment="Center"
+                                          Data="M0 0L5 6L10 0" Stroke="{DynamicResource TextLabelBrush}" StrokeThickness="1.6"
+                                          StrokeLineCap="Round" StrokeJoin="Round">
+                                        <Path.RenderTransform>
+                                            <RotateTransform Angle="{Binding ArrowAngle}" />
+                                        </Path.RenderTransform>
+                                    </Path>
+                                    <TextBlock Classes="headingtext" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ListBox.DataTemplates>
+                </ListBox>
+            </DockPanel>
+        </Border>
+        <!-- Where the pane reaches the top of the window, its top strip moves the window like a title bar -->
+        <Border x:Name="CaptionStrip" Height="36" VerticalAlignment="Top" Background="Transparent" IsVisible="False"
+                chrome:WindowDecorationProperties.ElementRole="TitleBar" />
+        <!-- Drag the pane's inner edge to make it wider or narrower -->
+        <Thumb x:Name="Resizer" Width="6" HorizontalAlignment="Right" Cursor="SizeWestEast" ToolTip.Tip="Drag to resize"
+               AutomationProperties.Name="Resize the sidebar">
+            <Thumb.Template>
+                <ControlTemplate>
+                    <Border Background="Transparent" />
+                </ControlTemplate>
+            </Thumb.Template>
+        </Thumb>
+    </Panel>
+</UserControl>

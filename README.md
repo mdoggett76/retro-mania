@@ -214,6 +214,10 @@ Version 1.24:
 - Soundtracks: the Media Pack's 126 albums are unpacked and appear on a Soundtracks shelf. Play opens Retro Mania's music player, with the track list, cover, pause, previous and next.
 - The sidebar group for magazines, books and soundtracks is called Extras.
 
+Version 1.25:
+
+- Groundwork for custom themes. Nothing looks different yet. A theme is a folder with one settings file: colours, fonts, where each pane sits and each pane's options. Every screen now reads its colours and fonts live, so a theme can change them while the app runs, and the main window is built from five panes (navigation, featured game, games, info, title bar) docked in the order the theme gives. Three themes are built in (Neon Arcade, Deep Sea, Ember); choosing and editing themes comes next.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

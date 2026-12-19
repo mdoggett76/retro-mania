@@ -1,0 +1,27 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RetroMania.App.ViewModels"
+             xmlns:views="using:RetroMania.App.Views"
+             xmlns:chrome="using:Avalonia.Controls.Chrome"
+             x:Class="RetroMania.App.Views.Panes.StatusBarPane"
+             x:Name="Root"
+             x:DataType="vm:MainViewModel">
+    <!-- The status line along the bottom: what is happening, artwork progress, a waiting update and the version. -->
+    <Border BorderBrush="{DynamicResource SidebarBorderBrush}" BorderThickness="0,1,0,0"
+            Padding="32,8">
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
+                <Button Classes="link" Padding="0" IsVisible="{Binding UpdateVersion, Converter={x:Static ObjectConverters.IsNotNull}}"
+                        Foreground="{DynamicResource CyanBrush}" Command="{Binding RestartToUpdateCommand}">
+                    <TextBlock FontSize="12" Text="{Binding UpdateVersion, StringFormat='Update {0} ready · Restart now'}" />
+                </Button>
+                <TextBlock Text="{Binding MetadataStatus}" FontSize="12" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextMutedBrush}" />
+                <TextBlock Text="{Binding VersionText}" FontSize="12" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextLabelBrush}" />
+            </StackPanel>
+            <TextBlock Text="{Binding StatusText}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource TextMutedBrush}" />
+        </DockPanel>
+    </Border>
+</UserControl>
