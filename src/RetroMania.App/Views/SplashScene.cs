@@ -113,7 +113,7 @@ public sealed class SplashScene : Control
 
         // The cube's shadow on the land.
         var shadow = Project(0, Floor, 6.4);
-        dc.DrawEllipse(new SolidColorBrush(Color.Parse("#5A3A22"), 0.35), null, shadow, focal * 0.75 / 6.4, focal * 0.75 / 6.4 * 0.22);
+        dc.DrawEllipse(new SolidColorBrush(Color.Parse("#5A3A22"), 0.35), null, shadow, focal * 0.9 / 6.4, focal * 0.9 / 6.4 * 0.22);
 
         DrawCube(dc, t, Project, _faces);
         DrawTitle(dc, w, h, t);
@@ -218,8 +218,8 @@ public sealed class SplashScene : Control
     private static void DrawCube(DrawingContext dc, double t, Func<double, double, double, Point> project, Bitmap?[] pictures)
     {
         double ay = t * 0.9, ax = -0.5 + Math.Sin(t * 0.7) * 0.2;
-        var centre = (X: 0.0, Y: -0.15 + Math.Sin(t * 1.6) * 0.06, Z: 6.4);
-        const double s = 0.5;
+        var centre = (X: 0.0, Y: 0.22 + Math.Sin(t * 1.6) * 0.06, Z: 6.4);
+        const double s = 0.63;
         // Rotate about y, then x.
         (double X, double Y, double Z) Turn((double X, double Y, double Z) p)
         {
@@ -258,7 +258,7 @@ public sealed class SplashScene : Control
         dc.DrawEllipse(new RadialGradientBrush
         {
             GradientStops = { new GradientStop(Color.FromArgb(90, 255, 255, 255), 0), new GradientStop(Color.FromArgb(0, 255, 255, 255), 1) },
-        }, null, mid, 140, 140);
+        }, null, mid, 175, 175);
         foreach (var (_, corners, face, shade) in visible)
         {
             var pts = Array.ConvertAll(corners, At);
