@@ -11,24 +11,30 @@ using Avalonia.Platform;
 namespace RetroMania.App.Views;
 
 /// <summary>
-/// The animated splash: a small software 3D renderer drawing a neon grid running to the horizon,
-/// a striped sun, a starfield flying past and a spinning, lit cube, with the Retro Mania name on top.
+/// The animated splash: a small software 3D renderer drawing a chequered plain rushing past under a
+/// bright sky, bushes on the horizon and a spinning, lit cube, with the Retro Mania name on top.
 /// Everything is projected by hand and drawn with Avalonia's own drawing calls, once per frame.
 /// </summary>
 public sealed class SplashScene : Control
 {
     private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private readonly List<(double X, double Y, double Z)> _stars = [];
+    private readonly List<(double X, double Size, double Height, bool Dark, bool Frond)> _bushes = [];
     private bool _running;
 
     /// <summary>Draws the scene as it is at this many seconds, in place of the clock: for saving frames.</summary>
     public double? FixedTime { get; set; }
 
-    private static readonly Color Background = Color.Parse("#0B0B14");
+    private static readonly Color SkyTop = Color.Parse("#02D2D4");
+    private static readonly Color SkyMid = Color.Parse("#B1D2D9");
+    private static readonly Color SkyLow = Color.Parse("#F9D2D5");
+    private static readonly Color LandLight = Color.Parse("#F3D1B3");
+    private static readonly Color LandDark = Color.Parse("#C9A687");
+    private static readonly Color BushLight = Color.Parse("#95BE98");
+    private static readonly Color BushDark = Color.Parse("#5E9C74");
+    private const double Floor = -1.2;
     private static readonly Color Magenta = Color.Parse("#FF3EA5");
     private static readonly Color Cyan = Color.Parse("#22E4F2");
     private static readonly Color Purple = Color.Parse("#8A5CFF");
-    private static readonly Color Sun1 = Color.Parse("#FFD23E");
 
     /// <summary>The pictures on the cube: the four sides in order round it, then the top. A missing one leaves a plain face.</summary>
     private readonly Bitmap?[] _faces = new Bitmap?[5];
@@ -48,9 +54,15 @@ public sealed class SplashScene : Control
                 _faces[i] = null;
             }
         }
+        // Clumps of bushes along the horizon, with gaps between: the same every time.
         var rng = new Random(7);
-        for (var i = 0; i < 160; i++)
-            _stars.Add((rng.NextDouble() * 40 - 20, rng.NextDouble() * 14 - 2, rng.NextDouble() * 40 + 1));
+        for (var clump = 0; clump < 13; clump++)
+        {
+            var middle = (clump + rng.NextDouble() * 0.7) / 13;
+            var parts = 5 + rng.Next(6);
+            for (var i = 0; i < parts; i++)
+                _bushes.Add((middle + (rng.NextDouble() - 0.5) * 0.06, 0.5 + rng.NextDouble() * 0.7, 0.6 + rng.NextDouble() * 0.8, rng.Next(3) == 0, rng.Next(5) == 0));
+        }
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -85,81 +97,108 @@ public sealed class SplashScene : Control
         var horizon = h * 0.62;
         var cx = w / 2;
 
-        // Sky
+        // Sky: clear blue-green overhead, paling to a pink haze at the horizon.
         dc.FillRectangle(new LinearGradientBrush
         {
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
             EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-            GradientStops = { new GradientStop(Color.Parse("#07070F"), 0), new GradientStop(Color.Parse("#1A0B2E"), 0.62), new GradientStop(Background, 0.621) },
-        }, new Rect(0, 0, w, h));
+            GradientStops = { new GradientStop(SkyTop, 0), new GradientStop(SkyTop, 0.3), new GradientStop(SkyMid, 0.78), new GradientStop(SkyLow, 1) },
+        }, new Rect(0, 0, w, horizon + 1));
 
         // Projection: camera at the origin looking down +z, y up.
         Point Project(double x, double y, double z) => new(cx + focal * x / z, horizon - focal * (y - 0.0) / z);
 
-        // Stars fly towards the viewer and wrap round.
-        foreach (var (sx, sy, sz0) in _stars)
-        {
-            var z = sz0 - t * 6 % 40;
-            if (z < 1)
-                z += 40;
-            var p = Project(sx, sy + 0.6, z);
-            if (p.Y > horizon - 2)
-                continue;
-            var near = 1 - z / 41;
-            var size = 0.6 + near * 2.2;
-            dc.DrawEllipse(new SolidColorBrush(Colors.White, 0.25 + near * 0.7), null, p, size, size);
-        }
+        DrawLand(dc, t, w, h, horizon, Project);
+        DrawBushes(dc, w, h, horizon);
 
-        // Sun on the horizon, cut by stripes that drift down.
-        var sunR = h * 0.24;
-        var sunC = new Point(cx, horizon - sunR * 0.35);
-        dc.DrawEllipse(new RadialGradientBrush
-        {
-            GradientStops = { new GradientStop(Color.FromArgb(90, Magenta.R, Magenta.G, Magenta.B), 0.55), new GradientStop(Color.FromArgb(0, Magenta.R, Magenta.G, Magenta.B), 1) },
-        }, null, sunC, sunR * 1.7, sunR * 1.7);
-        using (dc.PushClip(new Rect(0, 0, w, horizon)))
-        {
-            dc.DrawEllipse(new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-                GradientStops = { new GradientStop(Sun1, 0), new GradientStop(Magenta, 0.75) },
-            }, null, sunC, sunR, sunR);
-            var stripe = sunR / 7;
-            var drift = t * 10 % stripe;
-            for (var y = sunC.Y + drift; y < sunC.Y + sunR; y += stripe)
-            {
-                var gap = 1.5 + (y - sunC.Y) / sunR * stripe * 0.5;
-                dc.FillRectangle(new SolidColorBrush(Color.Parse("#1A0B2E")), new Rect(sunC.X - sunR, y, sunR * 2, gap));
-            }
-        }
-
-        // Floor grid at y = -1.2, rolling towards the viewer.
-        const double floor = -1.2;
-        const double spacing = 1.4;
-        var roll = t * 3.2 % spacing;
-        for (var z = 40.0 - roll; z > 1.2; z -= spacing)
-        {
-            var a = Project(-60, floor, z);
-            var b = Project(60, floor, z);
-            var fade = Math.Clamp(1 - z / 40, 0, 1);
-            dc.DrawLine(new Pen(new SolidColorBrush(Magenta, fade * 0.9), 1 + fade * 1.5), a, b);
-        }
-        for (var x = -30.0; x <= 30; x += spacing)
-        {
-            var a = Project(x, floor, 40);
-            var b = Project(x, floor, 1.2);
-            dc.DrawLine(new Pen(new LinearGradientBrush
-            {
-                StartPoint = new RelativePoint(a, RelativeUnit.Absolute),
-                EndPoint = new RelativePoint(b, RelativeUnit.Absolute),
-                GradientStops = { new GradientStop(Color.FromArgb(60, Magenta.R, Magenta.G, Magenta.B), 0), new GradientStop(Magenta, 1) },
-            }, 1.4), a, b);
-        }
-        dc.DrawLine(new Pen(new SolidColorBrush(Cyan, 0.8), 1.5), new Point(0, horizon), new Point(w, horizon));
+        // The cube's shadow on the land.
+        var shadow = Project(0, Floor, 6.4);
+        dc.DrawEllipse(new SolidColorBrush(Color.Parse("#5A3A22"), 0.35), null, shadow, focal * 0.75 / 6.4, focal * 0.75 / 6.4 * 0.22);
 
         DrawCube(dc, t, Project, _faces);
         DrawTitle(dc, w, h, t);
+    }
+
+    /// <summary>
+    /// The land: a chequered plain of pale and darker sand running to the horizon, rushing towards the viewer.
+    /// Far away the squares melt into haze.
+    /// </summary>
+    private static void DrawLand(DrawingContext dc, double t, double w, double h, double horizon, Func<double, double, double, Point> project)
+    {
+        dc.FillRectangle(new SolidColorBrush(LandLight), new Rect(0, horizon, w, h - horizon));
+
+        const double deep = 1.6;   // a square's depth
+        const double wide = 2.4;   // and its width
+        const double near = 0.9, far = 70;
+        // The pattern repeats every two squares, so rolling by that much looks endless.
+        var roll = t * 14 % (deep * 2);
+        var dark = new StreamGeometry();
+        using (var g = dark.Open())
+        {
+            for (var row = 0; row * deep - roll < far; row++)
+            {
+                double z0 = Math.Max(near, row * deep - roll), z1 = (row + 1) * deep - roll;
+                if (z1 <= near)
+                    continue;
+                // How far to the side the screen reaches at the far edge of this row.
+                var reach = (int)Math.Ceiling(w / 2 * z1 / (w * 0.9) / wide) + 1;
+                for (var column = -reach; column < reach; column++)
+                {
+                    if (((column + row) & 1) != 0)
+                        continue;
+                    double x0 = column * wide, x1 = x0 + wide;
+                    g.BeginFigure(project(x0, Floor, z1), true);
+                    g.LineTo(project(x1, Floor, z1));
+                    g.LineTo(project(x1, Floor, z0));
+                    g.LineTo(project(x0, Floor, z0));
+                    g.EndFigure(true);
+                }
+            }
+        }
+        using (dc.PushClip(new Rect(0, horizon, w, h - horizon)))
+            dc.DrawGeometry(new SolidColorBrush(LandDark), null, dark);
+
+        // Haze: the far squares fade into one colour before they get too small to draw cleanly.
+        var haze = Color.Parse("#E6C4A6");
+        dc.FillRectangle(new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+            GradientStops = { new GradientStop(haze, 0), new GradientStop(Color.FromArgb(200, haze.R, haze.G, haze.B), 0.35), new GradientStop(Color.FromArgb(0, haze.R, haze.G, haze.B), 1) },
+        }, new Rect(0, horizon, w, (h - horizon) * 0.2));
+    }
+
+    /// <summary>The bushes along the horizon. They stand still: they are too far away to seem to move.</summary>
+    private void DrawBushes(DrawingContext dc, double w, double h, double horizon)
+    {
+        var unit = h * 0.022;
+        var light = new SolidColorBrush(BushLight);
+        var darker = new SolidColorBrush(BushDark);
+        // A thin line of far-off green right along the horizon, then the clumps standing on it.
+        dc.FillRectangle(new SolidColorBrush(BushLight, 0.7), new Rect(0, horizon - unit * 0.35, w, unit * 0.5));
+        foreach (var (x, size, height, isDark, frond) in _bushes)
+        {
+            var at = new Point(x * w, horizon);
+            if (frond)
+            {
+                // A taller, spiky plant: a few curved blades.
+                var pen = new Pen(darker, Math.Max(1.2, unit * 0.14), lineCap: PenLineCap.Round);
+                for (var blade = -2; blade <= 2; blade++)
+                {
+                    var tip = new Point(at.X + blade * unit * 0.55 * size, at.Y - unit * (2.1 - Math.Abs(blade) * 0.45) * height);
+                    var geo = new StreamGeometry();
+                    using (var g = geo.Open())
+                    {
+                        g.BeginFigure(at, false);
+                        g.QuadraticBezierTo(new Point(at.X + blade * unit * 0.15, tip.Y), tip);
+                        g.EndFigure(false);
+                    }
+                    dc.DrawGeometry(null, pen, geo);
+                }
+            }
+            using (dc.PushClip(new Rect(0, 0, w, horizon + 1)))
+                dc.DrawEllipse(isDark ? darker : light, null, at, unit * 1.1 * size, unit * 0.75 * height);
+        }
     }
 
     /// <summary>
@@ -218,7 +257,7 @@ public sealed class SplashScene : Control
         var mid = project(centre.X, centre.Y, centre.Z);
         dc.DrawEllipse(new RadialGradientBrush
         {
-            GradientStops = { new GradientStop(Color.FromArgb(110, Cyan.R, Cyan.G, Cyan.B), 0), new GradientStop(Color.FromArgb(0, Cyan.R, Cyan.G, Cyan.B), 1) },
+            GradientStops = { new GradientStop(Color.FromArgb(90, 255, 255, 255), 0), new GradientStop(Color.FromArgb(0, 255, 255, 255), 1) },
         }, null, mid, 140, 140);
         foreach (var (_, corners, face, shade) in visible)
         {
@@ -298,18 +337,21 @@ public sealed class SplashScene : Control
         var size = h * 0.13;
         var text = new FormattedText("RETRO MANIA", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, size, null) { TextAlignment = TextAlignment.Left };
         var origin = new Point((w - text.Width) / 2, h * 0.06);
-        // A soft neon glow: the text drawn several times, offset and faint, then crisp on top.
-        for (var r = 6; r >= 2; r -= 2)
-            foreach (var (dx, dy) in new[] { (-r, 0), (r, 0), (0, -r), (0, r) })
+        // On the bright sky the name needs a dark edge: drawn several times in deep blue, offset, then crisp on top.
+        var edge = Color.Parse("#12305A");
+        for (var r = 5; r >= 1; r -= 2)
+            foreach (var (dx, dy) in new[] { (-r, 0), (r, 0), (0, -r), (0, r), (-r, -r), (r, r), (-r, r), (r, -r) })
             {
-                text.SetForegroundBrush(new SolidColorBrush(Magenta, 0.10 * pulse));
+                text.SetForegroundBrush(new SolidColorBrush(edge, r == 1 ? 0.9 : 0.22 * pulse));
                 dc.DrawText(text, origin + new Point(dx, dy));
             }
+        text.SetForegroundBrush(new SolidColorBrush(edge, 0.55));
+        dc.DrawText(text, origin + new Point(0, size * 0.06));
         text.SetForegroundBrush(new LinearGradientBrush
         {
             StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
             EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-            GradientStops = { new GradientStop(Colors.White, 0), new GradientStop(Cyan, 1) },
+            GradientStops = { new GradientStop(Colors.White, 0), new GradientStop(Color.Parse("#FFE27A"), 0.55), new GradientStop(Color.Parse("#FF9A3E"), 1) },
         });
         dc.DrawText(text, origin);
     }

@@ -22,7 +22,8 @@ public partial class SplashWindow : Window
         {
             Scene.FixedTime = (double)i / perSecond;
             target.Render(Picture);
-            target.Save(Path.Combine(folder, $"f{i:0000}.png"));
+            using var file = File.Create(Path.Combine(folder, $"f{i:0000}.png"));
+            target.Save(file, new PngBitmapEncoderOptions());
         }
         Scene.FixedTime = null;
     }
