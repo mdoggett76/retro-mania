@@ -36,8 +36,8 @@ public sealed class SplashScene : Control
     private static readonly Color Cyan = Color.Parse("#22E4F2");
     private static readonly Color Purple = Color.Parse("#8A5CFF");
 
-    /// <summary>The pictures on the cube: the four sides in order round it, then the top. A missing one leaves a plain face.</summary>
-    private readonly Bitmap?[] _faces = new Bitmap?[5];
+    /// <summary>The pictures on the cube: the four sides in order round it, then the top, then the bottom. A missing one leaves a plain face.</summary>
+    private readonly Bitmap?[] _faces = new Bitmap?[6];
 
     public SplashScene()
     {
@@ -217,8 +217,9 @@ public sealed class SplashScene : Control
 
     private static void DrawCube(DrawingContext dc, double t, Func<double, double, double, Point> project, Bitmap?[] pictures)
     {
-        double ay = t * 0.9, ax = -0.5 + Math.Sin(t * 0.7) * 0.2;
-        var centre = (X: 0.0, Y: 0.22 + Math.Sin(t * 1.6) * 0.06, Z: 6.4);
+        // It spins round and tumbles over at different speeds, so every face comes into view in turn.
+        double ay = t * 0.9, ax = -0.5 + t * 0.6;
+        var centre = (X: 0.0, Y: 0.4 + Math.Sin(t * 1.6) * 0.06, Z: 6.4);
         const double s = 0.63;
         // Rotate about y, then x.
         (double X, double Y, double Z) Turn((double X, double Y, double Z) p)
