@@ -307,8 +307,14 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     /// <summary>Shows a comic-book archive (a scanned magazine or book) and completes when the reader is closed. Set by the app.</summary>
     public Func<GameRecord, string, Task>? ReadDocument { get; set; }
 
+    /// <summary>Plays a soundtrack album (its playlist file) and completes when the player is closed. Set by the app.</summary>
+    public Func<GameRecord, string, Task>? PlayAlbum { get; set; }
+
+    private static bool IsPlaylist(string path) => Path.GetExtension(path).Equals(".m3u", StringComparison.OrdinalIgnoreCase);
+
     private static string ReaderName(string path) =>
-        Collections.ComicBook.IsComicBook(path) ? "Retro Mania's reader" : "Your PC's PDF reader";
+        Collections.ComicBook.IsComicBook(path) ? "Retro Mania's reader"
+        : IsPlaylist(path) ? "Retro Mania's music player" : "Your PC's PDF reader";
 
     /// <summary>Opens a magazine or book: a comic-book archive in Retro Mania's reader, anything else in the PC's own app for it.</summary>
     private async Task<PlayResult> ReadAsync(GameRecord game)
@@ -316,7 +322,8 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         var path = ResolveFiles(game)[0];
         var name = ReaderName(path);
         var started = DateTime.UtcNow;
-        if (ReadDocument is { } read && Collections.ComicBook.IsComicBook(path))
+        var show = Collections.ComicBook.IsComicBook(path) ? ReadDocument : IsPlaylist(path) ? PlayAlbum : null;
+        if (show is { } read)
         {
             var clock = Stopwatch.StartNew();
             await read(game, path);
@@ -333,7 +340,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
             throw new LaunchException($"Windows has no app set to open {Path.GetExtension(path)} files. Install a reader for them, then try again.");
         }
         db.RecordPlay(game.Id, started, 0, name);
-        return new PlayResult(TimeSpan.Zero, name, $"Opened {game.Title} in your PC's reader.");
+        return new PlayResult(TimeSpan.Zero, name, IsPlaylist(path) ? $"Opened {game.Title} in your PC's music player." : $"Opened {game.Title} in your PC's reader.");
     }
 
     /// <summary>

@@ -1,0 +1,34 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RetroMania.App.Views.SoundtrackWindow"
+        Icon="/Assets/retro-mania.ico"
+        Width="760" Height="620" MinWidth="560" MinHeight="420"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="24,20">
+        <TextBlock x:Name="Heading" DockPanel.Dock="Top" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="Bold"
+                   TextTrimming="CharacterEllipsis" Margin="0,0,0,14" />
+        <!-- What is playing, and the buttons -->
+        <StackPanel DockPanel.Dock="Bottom" Spacing="10" Margin="0,16,0,0">
+            <TextBlock x:Name="NowPlaying" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <ProgressBar x:Name="Progress" Minimum="0" Maximum="1" Height="4" MinHeight="4" Foreground="{StaticResource MagentaBrush}" />
+            <DockPanel>
+                <TextBlock x:Name="TimeText" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="12"
+                           Foreground="{StaticResource TextSecondaryBrush}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button x:Name="PreviousButton" Classes="outline" Content="Previous" Click="Previous_Click" />
+                    <Button x:Name="PauseButton" Classes="outline" Content="Pause" Click="Pause_Click" MinWidth="84" />
+                    <Button x:Name="NextButton" Classes="outline" Content="Next" Click="Next_Click" />
+                    <Button Classes="primary" Content="Close" Click="Close_Click" ToolTip.Tip="Stop and close (Esc)" />
+                </StackPanel>
+            </DockPanel>
+        </StackPanel>
+        <Image x:Name="Cover" DockPanel.Dock="Left" Width="220" VerticalAlignment="Top" Margin="0,0,20,0" IsVisible="False"
+               AutomationProperties.Name="Album cover" />
+        <Panel>
+            <ListBox x:Name="TrackList" SelectionChanged="TrackList_SelectionChanged" Background="Transparent"
+                     AutomationProperties.Name="Tracks" />
+            <TextBlock x:Name="Note" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420"
+                       Foreground="{StaticResource TextSecondaryBrush}" IsVisible="False" />
+        </Panel>
+    </DockPanel>
+</Window>

@@ -79,6 +79,9 @@ public sealed class ComicBook : IDisposable
 
     public void Dispose() => _archive.Dispose();
 
+    /// <summary>Orders names so that "2" comes before "10".</summary>
+    public static IComparer<string?> ByNumber => NaturalOrder.Instance;
+
     /// <summary>Orders names so that "page 2" comes before "page 10".</summary>
     private sealed class NaturalOrder : IComparer<string?>
     {

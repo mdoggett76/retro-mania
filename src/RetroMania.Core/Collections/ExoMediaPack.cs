@@ -12,8 +12,9 @@ namespace RetroMania.Core.Collections;
 /// <summary>
 /// The eXoDOS Media Pack: a separate download of MS-DOS books, company catalogues and magazines. Each kind comes
 /// as one zip (DOSBooks.zip, DOSCatalogs.zip, DOSMagazines.zip) holding the PDFs under eXo\, a LaunchBox list
-/// with each one's title, date, publisher and notes, and a cover picture for each. Only the PDFs, the lists and
-/// the covers are unpacked; the disk magazines (DOS programs) and the pack's soundtracks and videos are left.
+/// with each one's title, date, publisher and notes, and a cover picture for each. DOSSoundtracks.zip holds one
+/// zip of music files per album, with the same kind of list and covers. Only the PDFs, the albums, the lists and
+/// the covers are unpacked; the disk magazines (DOS programs) and the pack's videos are left.
 /// </summary>
 public static class ExoMediaPack
 {
@@ -28,7 +29,22 @@ public static class ExoMediaPack
         ("DOSMagazines.zip", ReadingMaterial.MagazinesId, "Magazines"),
         ("DOSBooks.zip", ReadingMaterial.BooksId, "Books"),
         ("DOSCatalogs.zip", ReadingMaterial.BooksId, "Catalogues"),
+        ("DOSSoundtracks.zip", ReadingMaterial.SoundtracksId, "Soundtracks"),
     ];
+
+    /// <summary>The playlist written into each unpacked album's folder; it is the album's file in the library.</summary>
+    public const string PlaylistName = "album.m3u";
+
+    private static readonly string[] AudioExtensions = [".flac", ".mp3", ".ogg", ".opus", ".wav", ".m4a", ".wma"];
+
+    public static bool IsAudio(string name) => AudioExtensions.Contains(Path.GetExtension(name).ToLowerInvariant());
+
+    /// <summary>An album's tracks in playing order: the audio files in its folder, by name ("2" before "10").</summary>
+    public static IReadOnlyList<string> Tracks(string albumFolder) =>
+        Directory.Exists(albumFolder)
+            ? Directory.EnumerateFiles(albumFolder, "*", SearchOption.AllDirectories).Where(IsAudio)
+                .OrderBy(f => Path.GetRelativePath(albumFolder, f), ComicBook.ByNumber).ToList()
+            : [];
 
     private static readonly string[] DocumentRoots = ["eXo/Books/", "eXo/Catalogs/", "eXo/Magazines/"];
 
@@ -66,6 +82,10 @@ public static class ExoMediaPack
             return null;
         if (DocumentRoots.Any(r => name.StartsWith(r, StringComparison.OrdinalIgnoreCase)) && IsDocument(name))
             return name["eXo/".Length..];
+        // One zip per album, unpacked into a folder of its own.
+        if (name.StartsWith("eXo/Soundtracks/", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+            && name.Count(c => c == '/') == 2)
+            return name["eXo/".Length..];
         if (name.StartsWith("Data/Platforms/", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".xml", StringComparison.OrdinalIgnoreCase)
             && name.Count(c => c == '/') == 2)
             return name["Data/Platforms/".Length..];
@@ -102,7 +122,9 @@ public static class ExoMediaPack
                     var target = Path.GetFullPath(Path.Combine(destination, relative));
                     if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
                         continue;
-                    if (File.Exists(target) && new FileInfo(target).Length == entry.Length)
+                    if (IsAlbum(target)
+                            ? File.Exists(AlbumMarker(target)) && File.ReadAllText(AlbumMarker(target)) == entry.Length.ToString(CultureInfo.InvariantCulture)
+                            : File.Exists(target) && new FileInfo(target).Length == entry.Length)
                         continue;
                     files.Add((entry.FullName, target, entry.Length));
                     total += entry.Length;
@@ -144,7 +166,16 @@ public static class ExoMediaPack
                                 $"Unpacking the Media Pack's {part.Kind.ToLowerInvariant()} · {done / 1e9:N1} of {total / 1e9:N1} GB", 0.9 * done / total));
                         }
                     }
-                    File.Move(partial, file.Target, overwrite: true);
+                    if (IsAlbum(file.Target))
+                    {
+                        UnpackAlbum(partial, AlbumFolder(file.Target), ct);
+                        File.Delete(partial);
+                        File.WriteAllText(AlbumMarker(file.Target), file.Size.ToString(CultureInfo.InvariantCulture));
+                    }
+                    else
+                    {
+                        File.Move(partial, file.Target, overwrite: true);
+                    }
                 }
             }
         }
@@ -152,6 +183,37 @@ public static class ExoMediaPack
         {
             throw new IOException("A Media Pack zip can't be read. It may not have finished downloading: " + e.Message, e);
         }
+    }
+
+    private static bool IsAlbum(string target) => target.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>An album zip's own folder: the zip's path without ".zip".</summary>
+    private static string AlbumFolder(string target) => target[..^4].TrimEnd(' ', '.');
+
+    private static string AlbumMarker(string target) => Path.Combine(AlbumFolder(target), ".unpacked");
+
+    /// <summary>Unpacks an album's music and cover into its folder and writes its playlist.</summary>
+    private static void UnpackAlbum(string zipFile, string folder, CancellationToken ct)
+    {
+        Directory.CreateDirectory(folder);
+        var root = Path.GetFullPath(folder) + Path.DirectorySeparatorChar;
+        using (var zip = ZipFile.OpenRead(zipFile))
+        {
+            foreach (var entry in zip.Entries)
+            {
+                ct.ThrowIfCancellationRequested();
+                var name = entry.FullName.Replace('\\', '/');
+                if (name.EndsWith('/') || !(IsAudio(name) || Path.GetExtension(name).ToLowerInvariant() is ".jpg" or ".jpeg" or ".png"))
+                    continue;
+                var target = Path.GetFullPath(Path.Combine(folder, name));
+                if (!target.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                entry.ExtractToFile(target, overwrite: true);
+            }
+        }
+        var tracks = Tracks(folder).Select(t => Path.GetRelativePath(folder, t));
+        File.WriteAllLines(Path.Combine(folder, PlaylistName), tracks, new System.Text.UTF8Encoding(false));
     }
 
     /// <summary>
@@ -166,6 +228,7 @@ public static class ExoMediaPack
             ("MS-DOS Magazines & Newsletters", ReadingMaterial.MagazinesId, "Magazines"),
             ("MS-DOS Books", ReadingMaterial.BooksId, "Books"),
             ("MS-DOS Catalogs", ReadingMaterial.BooksId, "Software catalogues"),
+            ("Soundtracks", ReadingMaterial.SoundtracksId, "Soundtracks"),
         ];
         var problems = new List<string>();
         int added = 0, already = 0, withArt = 0;
@@ -193,10 +256,24 @@ public static class ExoMediaPack
                 var e = entries[i];
                 var path = ((string?)e.Element("ApplicationPath") ?? "").Replace('/', '\\');
                 var title = ((string?)e.Element("Title") ?? "").Trim();
-                // Disk magazines start a DOS program; only documents are added.
-                if (title.Length == 0 || !IsDocument(path) || !path.StartsWith(@"eXo\", StringComparison.OrdinalIgnoreCase))
+                if (title.Length == 0)
                     continue;
-                var relative = path[@"eXo\".Length..];
+                string relative;
+                if (platformId == ReadingMaterial.SoundtracksId)
+                {
+                    // The list starts a music player with the album's zip: "..\..\..\Soundtracks\Dune- Spice Opera.zip".
+                    var zip = Path.GetFileName(((string?)e.Element("CommandLine") ?? "").Trim().Trim('"').Replace('/', '\\'));
+                    if (!zip.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    relative = Path.Combine("Soundtracks", zip[..^4].TrimEnd(' ', '.'), PlaylistName);
+                }
+                else
+                {
+                    // Disk magazines start a DOS program; only documents are added.
+                    if (!IsDocument(path) || !path.StartsWith(@"eXo\", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    relative = path[@"eXo\".Length..];
+                }
                 if (relative.Split('\\').Contains(".."))
                     continue;
                 if (known.Contains(LibraryDatabase.FileKey(root.Id, relative)))

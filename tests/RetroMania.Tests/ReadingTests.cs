@@ -159,6 +159,50 @@ public class ReadingTests
     }
 
     [Fact]
+    public void The_media_packs_soundtracks_are_unpacked_as_albums_with_a_playlist()
+    {
+        using var tmp = new TempDir();
+        var list = """
+            <?xml version="1.0" standalone="yes"?><LaunchBox><Game>
+              <ApplicationPath>eXo\\emulators\\audio\\foobar2000\\foobar2000.exe</ApplicationPath>
+              <CommandLine>"..\\..\\..\\Soundtracks\\Dune- Spice Opera.zip"</CommandLine>
+              <Publisher>Virgin Records</Publisher><ReleaseDate>1992-01-01T00:00:00-06:00</ReleaseDate>
+              <Title>Dune: Spice Opera (Soundtrack)</Title><Genre>Soundtrack</Genre>
+            </Game></LaunchBox>
+            """.Replace(@"\\\\", @"\\");
+        var album = Cbz(("10 Last.flac", [1]), ("2 Second.flac", [2]), ("cover.jpg", Png(SKColors.Red)), ("readme.exe", [3]), ("../out.flac", [4]));
+        tmp.Write(@"dl\Content\DOSSoundtracks.zip", Cbz(
+            ("eXo/Soundtracks/Dune- Spice Opera.zip", album),
+            ("Data/Platforms/Soundtracks.xml", System.Text.Encoding.UTF8.GetBytes(list)),
+            ("Images/Soundtracks/Box - Front/Dune_ Spice Opera (Soundtrack)-01.png", Png(SKColors.Blue))));
+        var parts = ExoMediaPack.Find(Path.Combine(tmp.Path, "dl"));
+        Assert.Equal(("Soundtracks", "soundtracks"), (Assert.Single(parts).Kind, parts[0].PlatformId));
+
+        var pack = Path.Combine(tmp.Path, @"lib\Media Pack");
+        var progress = new Progress<CollectionProgress>();
+        ExoMediaPack.Install(parts, pack, progress, default);
+        var folder = Path.Combine(pack, "Soundtracks", "Dune- Spice Opera");
+        Assert.Equal(["2 Second.flac", "10 Last.flac"], File.ReadAllLines(Path.Combine(folder, ExoMediaPack.PlaylistName)));
+        Assert.Equal(["10 Last.flac", "2 Second.flac"], ExoMediaPack.Tracks(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.True(File.Exists(Path.Combine(folder, "cover.jpg")));
+        Assert.False(File.Exists(Path.Combine(folder, "readme.exe")));
+        Assert.Empty(Directory.EnumerateFiles(tmp.Path, "out.flac", SearchOption.AllDirectories));
+        Assert.Empty(Directory.EnumerateFiles(pack, "*.zip", SearchOption.AllDirectories));
+        var stamp = File.GetLastWriteTimeUtc(Path.Combine(folder, "2 Second.flac"));
+        ExoMediaPack.Install(parts, pack, progress, default); // already unpacked: left alone
+        Assert.Equal(stamp, File.GetLastWriteTimeUtc(Path.Combine(folder, "2 Second.flac")));
+
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var result = ExoMediaPack.Import(db, new ImageStore(new AppPaths(tmp.Path)), pack, progress, default);
+        Assert.Equal((1, 1), (result.Added, result.WithArtwork));
+        var dune = db.GetGame(db.QueryGames(new GameQuery()).Single().Id)!;
+        Assert.Equal(("soundtracks", "Dune: Spice Opera (Soundtrack)", "Soundtrack", 1992),
+            (dune.PlatformId, dune.Title, dune.Genre, dune.Year));
+        Assert.Equal(@"Soundtracks\Dune- Spice Opera\album.m3u", Assert.Single(db.GetFiles(dune.Id)).RelativePath);
+        Assert.True(RetroMania.Core.Platforms.PlatformCatalog.Find("soundtracks") is { IsReading: true, IsMusic: true });
+    }
+
+    [Fact]
     public void Reading_shelves_are_left_out_of_duplicate_checks()
     {
         Assert.False(Duplicates.Applies("magazines"));

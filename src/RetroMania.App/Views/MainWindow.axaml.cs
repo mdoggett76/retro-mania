@@ -116,6 +116,8 @@ public partial class MainWindow : Window
         if (Services is not null)
         {
             Services.Launcher.CurrentScreen = () => MonitorNames.For(this);
+            Services.Launcher.PlayAlbum = async (game, path) =>
+                await new SoundtrackWindow(path, game.Title).ShowDialog(_bigScreen is { IsVisible: true } big ? big : this);
             // Scanned magazines and books open in Retro Mania's own reader, at the page they were left on.
             Services.Launcher.ReadDocument = async (game, path) =>
             {

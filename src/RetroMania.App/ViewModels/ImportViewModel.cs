@@ -301,9 +301,33 @@ public partial class ImportViewModel : ViewModelBase
 
     public bool ShowReadingChoice => IsC64Dreams || IsExoDos;
 
+    public string ReadingLabel => IsExoDos ? "The extras from its Media Pack, and its own guides" : "The magazines that come with them";
+
+    // Which parts of eXoDOS's Media Pack to unpack.
+    [ObservableProperty]
+    public partial bool PackMagazines { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool PackBooks { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool PackCatalogs { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool PackSoundtracks { get; set; } = true;
+
+    private bool PackWanted(ExoMediaPack.Part part) => part.Kind switch
+    {
+        "Magazines" => PackMagazines,
+        "Books" => PackBooks,
+        "Catalogues" => PackCatalogs,
+        "Soundtracks" => PackSoundtracks,
+        _ => false,
+    };
+
     public string ReadingHint => IsExoDos
-        ? "eXoDOS's own catalogue and manual are added as books. If you downloaded its Media Pack, choose the folder that holds it (or the eXoDOS folder, with the Media Pack folder inside): its books, catalogues and magazines, about 117 GB of PDFs, are unpacked into your library. This takes a while, and running it again carries on where it stopped. The pack's disk magazines, soundtracks and videos are not imported. Everything appears under Magazines & Books in the sidebar."
-        : "The magazines (Zzap!64, Commodore Format, Commodore Force, Your 64 and Commodore Power-Play) come in the separate \"C64 Dreams - Magazine Module\" download, about 11 GB. Keep it in the same folder as C64 Dreams. They are unpacked into your library and appear under Magazines & Books in the sidebar.";
+        ? "eXoDOS's own catalogue and manual are added as books. The Media Pack is a separate download of zip files: keep them in eXoDOS's Content folder, or choose the folder that holds them. The parts you tick are unpacked into your library, which takes a while; running it again carries on where it stopped, and adds any part you left out before. The pack's disk magazines and videos are not imported. Everything appears under Extras in the sidebar."
+        : "The magazines (Zzap!64, Commodore Format, Commodore Force, Your 64 and Commodore Power-Play) come in the separate \"C64 Dreams - Magazine Module\" download, about 11 GB. Keep it in the same folder as C64 Dreams. They are unpacked into your library and appear under Extras in the sidebar.";
 
     private bool NothingTicked()
     {
@@ -320,16 +344,20 @@ public partial class ImportViewModel : ViewModelBase
     {
         var source = ReadingMaterial.Find(folder, collection, looseBooks);
         // eXoDOS's Media Pack comes as zips, wherever it was downloaded to: beside eXoDOS or on its own.
-        var pack = looseBooks ? ExoMediaPack.Find(folder) : [];
+        var found = looseBooks ? ExoMediaPack.Find(folder) : [];
+        var pack = found.Where(PackWanted).ToList();
         var packText = "";
         if (pack.Count > 0)
         {
             var packFolder = System.IO.Path.Combine(_services.CollectionFolder(collection), ExoMediaPack.FolderName);
             ExoMediaPack.Install(pack, packFolder, progress, ct);
             var packed = ExoMediaPack.Import(_services.Db, new RetroMania.Core.Metadata.ImageStore(_services.Paths), packFolder, progress, ct);
-            packText = $" Added {packed.Added:N0} books, catalogues and magazines from the Media Pack"
+            var missing = new[] { (PackMagazines, "Magazines"), (PackBooks, "Books"), (PackCatalogs, "Catalogues"), (PackSoundtracks, "Soundtracks") }
+                .Where(w => w.Item1 && found.All(p => p.Kind != w.Item2)).Select(w => w.Item2.ToLowerInvariant()).ToList();
+            packText = $" Added {packed.Added:N0} from the Media Pack"
                 + (packed.AlreadyInLibrary > 0 ? $" ({packed.AlreadyInLibrary:N0} were already there)" : "")
-                + ". They are under Magazines & Books in the sidebar."
+                + ". They are under Extras in the sidebar."
+                + (missing.Count > 0 ? $" The zip for the {string.Join(" and the ", missing)} wasn't in that folder." : "")
                 + (packed.Problems.Count > 0 ? $" {packed.Problems.Count} could not be added: {packed.Problems[0]}." : "");
             if (source.IsEmpty)
                 return packText;
@@ -359,7 +387,7 @@ public partial class ImportViewModel : ViewModelBase
         var result = ReadingMaterial.Import(_services.Db, new RetroMania.Core.Metadata.ImageStore(_services.Paths), source, progress, ct);
         return packText + $" Added {result.Added:N0} {(pack.Count > 0 ? "of eXoDOS's own guides" : "magazines and books")}"
             + (result.AlreadyInLibrary > 0 ? $" ({result.AlreadyInLibrary:N0} were already there)" : "")
-            + (pack.Count > 0 ? "." : ". They are under Magazines & Books in the sidebar.")
+            + (pack.Count > 0 ? "." : ". They are under Extras in the sidebar.")
             + (result.Problems.Count > 0 ? $" {result.Problems.Count} could not be added: {result.Problems[0]}." : "");
     }
 

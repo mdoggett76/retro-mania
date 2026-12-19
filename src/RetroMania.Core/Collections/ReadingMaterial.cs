@@ -15,6 +15,7 @@ public static class ReadingMaterial
 {
     public const string MagazinesId = "magazines";
     public const string BooksId = "books";
+    public const string SoundtracksId = "soundtracks";
 
     /// <summary>The kinds of file that count as something to read.</summary>
     public static readonly IReadOnlyList<string> Extensions = [".pdf", ".cbz", ".cbr", ".cb7"];

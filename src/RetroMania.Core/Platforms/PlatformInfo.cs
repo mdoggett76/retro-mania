@@ -64,8 +64,11 @@ public sealed record PlatformInfo
     /// <summary>True for a PC game store, listed under Stores in the sidebar and kept in step with the store's app.</summary>
     public bool IsStore { get; init; }
 
-    /// <summary>True for a shelf of things to read (magazines, books), listed under Magazines and Books in the sidebar.</summary>
+    /// <summary>True for a shelf of extras that come with collections (magazines, books, soundtracks), listed under Extras in the sidebar.</summary>
     public bool IsReading { get; init; }
+
+    /// <summary>True for the shelf of soundtrack albums: listed with the things to read, but listened to.</summary>
+    public bool IsMusic { get; init; }
 
     public bool Claims(string extension) =>
         Extensions.Contains(extension) || SharedExtensions.Contains(extension);

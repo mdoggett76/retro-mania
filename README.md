@@ -208,6 +208,12 @@ Version 1.23.1:
 
 - Import eXoDOS reads the eXoDOS Media Pack. Tick the magazines and books and choose the folder that holds the pack (or the eXoDOS folder with the Media Pack folder inside): its books, catalogues and magazines, about 117 GB of PDFs, are unpacked into the library with their titles, dates, notes and covers. The pack's disk magazines, soundtracks and videos are not imported.
 
+Version 1.24:
+
+- Import eXoDOS has a tick for each part of the Media Pack: Magazines, Books, Catalogs and Soundtracks. Only the ticked parts are unpacked, and a later import adds any part left out before. The pack's zips are found in eXoDOS's own Content folder, where its setup expects them, or wherever the pack was downloaded.
+- Soundtracks: the Media Pack's 126 albums are unpacked and appear on a Soundtracks shelf. Play opens Retro Mania's music player, with the track list, cover, pause, previous and next.
+- The sidebar group for magazines, books and soundtracks is called Extras.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

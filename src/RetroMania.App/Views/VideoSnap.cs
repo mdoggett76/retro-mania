@@ -92,6 +92,9 @@ public sealed class VideoSnap : Control
         }
     }
 
+    /// <summary>The app's one media engine, for other players (the soundtrack player). Null when it can't start.</summary>
+    internal static LibVLC? SharedVlc => Vlc;
+
     private static LibVLC? Vlc
     {
         get

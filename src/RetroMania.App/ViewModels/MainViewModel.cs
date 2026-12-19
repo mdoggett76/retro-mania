@@ -381,7 +381,7 @@ public partial class MainViewModel : ViewModelBase
 
         if (_reading.Count > 0)
         {
-            var reading = Heading("cat:reading", "MAGAZINES & BOOKS", true);
+            var reading = Heading("cat:reading", "EXTRAS", true);
             rows.Add(reading);
             if (reading.IsExpanded)
                 foreach (var r in _reading)
@@ -1107,6 +1107,7 @@ public partial class MainViewModel : ViewModelBase
             _tileById = _tiles.ToDictionary(t => t.Game.Id);
             BuildRows();
             CountText = IsRemakesPage ? ""
+                : ActivePlatform is { Info.IsMusic: true } ? (_tiles.Count == 1 ? "1 album" : $"{_tiles.Count:N0} albums")
                 : ActivePlatform is { Info.IsReading: true } ? (_tiles.Count == 1 ? "1 to read" : $"{_tiles.Count:N0} to read")
                 : _tiles.Count == 1 ? "1 game" : $"{_tiles.Count:N0} games";
 
@@ -1284,7 +1285,7 @@ public partial class MainViewModel : ViewModelBase
             _services.Metadata.IsPaused = true;
             // A magazine or book opens in a window over this one, so the library stays where it is.
             var reading = tile.Platform is { IsReading: true };
-            StatusText = reading ? $"Reading {tile.Title}…" : $"Playing {tile.Title}…";
+            StatusText = reading && tile.Platform is { IsMusic: false } ? $"Reading {tile.Title}…" : $"Playing {tile.Title}…";
             if (!reading)
                 GameStarting?.Invoke(this, EventArgs.Empty);
             var result = await _services.Launcher.PlayAsync(tile.Game, state, default, new Progress<string>(s => StatusText = s));

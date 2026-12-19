@@ -173,6 +173,9 @@ public static class PlatformCatalog
         new() { Id = "books", Name = "Books", Maker = "Reading", Year = 1981, Accent = "#A78BFA",
             Emulator = EmulatorKind.Reader, ImportSupported = false, IsReading = true },
 
+        new() { Id = "soundtracks", Name = "Soundtracks", Maker = "Reading", Year = 1981, Accent = "#34D399",
+            Emulator = EmulatorKind.Reader, ImportSupported = false, IsReading = true, IsMusic = true },
+
         // PC game stores: games are read from each store's app and started through it.
         new() { Id = "steam", Name = "Steam", Maker = "Valve", Year = 2003, Accent = "#66C0F4",
             Emulator = EmulatorKind.Store, ImportSupported = false, IsStore = true },
