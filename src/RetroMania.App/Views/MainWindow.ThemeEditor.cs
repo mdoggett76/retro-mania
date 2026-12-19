@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -15,7 +16,6 @@ namespace RetroMania.App.Views;
 public partial class MainWindow
 {
     private ThemeEditorViewModel? _editor;
-    private ThemeEditorWindow? _editorWindow;
     private LayoutEditOverlay? _overlay;
     private BigScreenWindow? _bigPreview;
     private LayoutEditOverlay? _bigOverlay;
@@ -54,31 +54,59 @@ public partial class MainWindow
         EditLayer.Margin = new Thickness(0, 0, 0, _status.Bounds.Height > 0 ? _status.Bounds.Height : 33);
         EditLayer.IsVisible = true;
 
-        var window = _editorWindow = new ThemeEditorWindow { DataContext = vm };
-        PlaceEditorWindow(window);
+        // The editor's panel is part of this window: a bar across the top moves the window, the panel sits
+        // down the right, and the panes keep the rest. The window is made wider for it where the screen has room.
+        vm.Confirm = (title, heading, body, yes) => MessageWindow.AskAsync(this, title, heading, body, yes);
+        vm.PickPicture = async () =>
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+            {
+                Title = "Choose a background picture",
+                FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("Pictures") { Patterns = ["*.png", "*.jpg", "*.jpeg", "*.webp"] }],
+            });
+            return files.Select(f => Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(f)).OfType<string>().FirstOrDefault();
+        };
+        EditSide.Child = new ThemeEditorPanel { DataContext = vm };
+        EditBarTitle.Text = "Theme editor";
+        EditBar.IsVisible = true;
+        EditSide.IsVisible = true;
+        MakeRoomForEditor();
         vm.Changed += ShowFrames;
         vm.SurfaceChanged += ShowSurface;
         vm.Finished += saved => EndThemeEditor(saved, vm.Draft.Id);
-        window.Show(this);
-        vm.Start();
+        // Once the window has been laid out with the panel in it, so the panes' sizes are the ones edited.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (ReferenceEquals(_editor, vm))
+                vm.Start();
+        }, Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
-    /// <summary>Puts the editor's window beside this one where the screen has room, and over its right side where it hasn't.</summary>
-    private void PlaceEditorWindow(Window window)
+    private double _grownBy;
+    private double _minWidthBefore;
+
+    /// <summary>Widens the window by the width of the editor's panel, as far as the screen allows, so the panes keep their room.</summary>
+    private void MakeRoomForEditor()
     {
-        var scale = RenderScaling;
-        var width = (int)(window.Width * scale);
-        var height = (int)Math.Min(window.Height * scale, Math.Max(480 * scale, Bounds.Height * scale));
-        var area = (Screens.ScreenFromWindow(this) ?? Screens.Primary)?.WorkingArea;
-        var right = Position.X + (int)(Bounds.Width * scale);
-        var x = right + 8;
-        if (area is { } a && x + width > a.Right)
-            x = Math.Max(a.X, Math.Min(right - width - 24, a.Right - width));
-        var y = Position.Y + (int)(44 * scale);
-        if (area is { } b)
-            y = Math.Max(b.Y, Math.Min(y, b.Bottom - height));
-        window.Height = height / scale;
-        window.Position = new PixelPoint(x, y);
+        _grownBy = 0;
+        _minWidthBefore = MinWidth;
+        if (WindowState == WindowState.Normal && (Screens.ScreenFromWindow(this) ?? Screens.Primary) is { } screen)
+        {
+            var scale = RenderScaling;
+            var area = screen.WorkingArea;
+            var grow = Math.Clamp(area.Width / scale - Width, 0, EditSide.Width);
+            if (grow > 0)
+            {
+                _grownBy = grow;
+                Width += grow;
+                // Keep the wider window on the screen.
+                var over = Position.X + (int)(Width * scale) - area.Right;
+                if (over > 0)
+                    Position = new PixelPoint(Math.Max(area.X, Position.X - over), Position.Y);
+            }
+        }
+        // The panes still need a sensible width beside the panel.
+        MinWidth = Math.Min(_minWidthBefore + EditSide.Width, Math.Max(_minWidthBefore, Width));
     }
 
     private LayoutEditOverlay MakeOverlay(ThemeEditorViewModel vm)
@@ -201,8 +229,13 @@ public partial class MainWindow
             return;
         _editor = null;
         CloseBigPreview();
-        _editorWindow?.Finish();
-        _editorWindow = null;
+        EditBar.IsVisible = false;
+        EditSide.IsVisible = false;
+        EditSide.Child = null;
+        MinWidth = _minWidthBefore;
+        if (_grownBy > 0 && WindowState == WindowState.Normal)
+            Width = Math.Max(MinWidth, Width - _grownBy);
+        _grownBy = 0;
         EditLayer.Children.Clear();
         EditLayer.IsVisible = false;
         _overlay = null;
@@ -220,7 +253,6 @@ public partial class MainWindow
         if (_editor is { } vm && !e.IsProgrammatic)
         {
             e.Cancel = true;
-            _editorWindow?.Activate();
             vm.CloseCommand.Execute(null);
         }
         base.OnClosing(e);

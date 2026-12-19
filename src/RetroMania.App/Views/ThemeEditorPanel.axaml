@@ -1,24 +1,19 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:RetroMania.App.ViewModels"
-        xmlns:v="using:RetroMania.App.Views"
-        xmlns:themes="using:RetroMania.Core.Themes"
-        x:Class="RetroMania.App.Views.ThemeEditorWindow"
-        x:DataType="vm:ThemeEditorViewModel"
-        Icon="/Assets/retro-mania.ico"
-        Title="Theme editor"
-        Width="400" Height="800" MinWidth="360" MinHeight="480"
-        ShowInTaskbar="False"
-        WindowStartupLocation="Manual">
-    <!-- The theme editor's own window. The theme itself is on screen in the main window behind it, where its
-         panes are dragged about; this window holds everything else: the name, undo and redo, the list of panes,
-         colours, fonts, pane options, the background picture, and Save. -->
-    <Window.KeyBindings>
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RetroMania.App.ViewModels"
+             xmlns:v="using:RetroMania.App.Views"
+             xmlns:themes="using:RetroMania.Core.Themes"
+             x:Class="RetroMania.App.Views.ThemeEditorPanel"
+             x:DataType="vm:ThemeEditorViewModel">
+    <!-- The theme editor's panel, down the right of the main window while a theme is being edited. The panes
+         themselves are dragged about on the window beside it; this panel holds everything else: the name, undo
+         and redo, the AI box, the list of panes, colours, fonts, pane options, the background picture, and Save. -->
+    <UserControl.KeyBindings>
         <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
         <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
         <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}" />
-    </Window.KeyBindings>
-    <Window.Styles>
+    </UserControl.KeyBindings>
+    <UserControl.Styles>
         <Style Selector="Expander">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="Padding" Value="14,10" />
@@ -31,7 +26,7 @@
         <Style Selector="Border.part.selected">
             <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
         </Style>
-    </Window.Styles>
+    </UserControl.Styles>
 
     <DockPanel Margin="14,12">
         <!-- Name, where the editor is working, undo and redo -->
@@ -116,10 +111,10 @@
                                     <Border Classes="part" Classes.selected="{Binding IsSelected}">
                                         <DockPanel>
                                             <Button DockPanel.Dock="Right" Classes="outline" Padding="10,4" FontSize="12" Content="{Binding ToggleLabel}" VerticalAlignment="Center"
-                                                    Command="{Binding $parent[Window].((vm:ThemeEditorViewModel)DataContext).TogglePartCommand}" CommandParameter="{Binding}"
+                                                    Command="{Binding $parent[v:ThemeEditorPanel].((vm:ThemeEditorViewModel)DataContext).TogglePartCommand}" CommandParameter="{Binding}"
                                                     AutomationProperties.Name="{Binding Name, StringFormat='Add or remove {0}'}" />
                                             <Button Classes="link" Padding="0" HorizontalAlignment="Left"
-                                                    Command="{Binding $parent[Window].((vm:ThemeEditorViewModel)DataContext).SelectPartCommand}" CommandParameter="{Binding}"
+                                                    Command="{Binding $parent[v:ThemeEditorPanel].((vm:ThemeEditorViewModel)DataContext).SelectPartCommand}" CommandParameter="{Binding}"
                                                     AutomationProperties.Name="{Binding Name, StringFormat='Select {0}'}">
                                                 <StackPanel>
                                                     <TextBlock Text="{Binding Name}" FontSize="14" Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -184,7 +179,7 @@
                                                 <v:ColourPicker Grid.Column="1" Colour="{Binding Colour}" VerticalAlignment="Center"
                                                                 AutomationProperties.Name="{Binding Label, StringFormat='Pick the shade for {0}'}" />
                                                 <Button Grid.Column="3" Classes="link" Padding="0" FontSize="12" Content="Reset" IsEnabled="{Binding IsSet}" VerticalAlignment="Center"
-                                                        Command="{Binding $parent[Window].((vm:ThemeEditorViewModel)DataContext).ResetShadeCommand}" CommandParameter="{Binding}"
+                                                        Command="{Binding $parent[v:ThemeEditorPanel].((vm:ThemeEditorViewModel)DataContext).ResetShadeCommand}" CommandParameter="{Binding}"
                                                         AutomationProperties.Name="{Binding Label, StringFormat='Reset {0}'}" />
                                             </Grid>
                                         </DataTemplate>
@@ -250,4 +245,4 @@
             </StackPanel>
         </ScrollViewer>
     </DockPanel>
-</Window>
+</UserControl>

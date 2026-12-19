@@ -25,6 +25,18 @@
         <KeyBinding Gesture="Enter" Command="{Binding PlayCommand}" />
     </Window.KeyBindings>
 
+    <DockPanel>
+    <!-- While a theme is being edited: a bar across the top to move the window by (the window's own buttons sit
+         at its right end), and the editor's panel down the right. Both are part of this one window. -->
+    <Border x:Name="EditBar" DockPanel.Dock="Top" Height="36" IsVisible="False" Background="{DynamicResource SidebarBrush}"
+            BorderBrush="{DynamicResource SidebarBorderBrush}" BorderThickness="0,0,0,1"
+            chrome:WindowDecorationProperties.ElementRole="TitleBar">
+        <TextBlock x:Name="EditBarTitle" Text="Theme editor" Margin="16,0,160,0" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"
+                   TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextSecondaryBrush}" IsHitTestVisible="False" />
+    </Border>
+    <Border x:Name="EditSide" DockPanel.Dock="Right" Width="400" IsVisible="False" Background="{DynamicResource SidebarBrush}"
+            BorderBrush="{DynamicResource SidebarBorderBrush}" BorderThickness="1,0,0,0" />
+
     <!-- The window is laid out from the theme: see BuildLayout in the code behind. -->
     <Panel x:Name="Layout">
         <!-- The theme's background picture, faint, behind everything -->
@@ -60,4 +72,5 @@
         <!-- The theme editor's frames and handles, over the panes while a theme is being edited -->
         <Panel x:Name="EditLayer" IsVisible="False" ZIndex="30" />
     </Panel>
+    </DockPanel>
 </Window>
