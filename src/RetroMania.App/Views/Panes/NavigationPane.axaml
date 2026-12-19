@@ -6,7 +6,9 @@
              x:Class="RetroMania.App.Views.Panes.NavigationPane"
              x:Name="Root"
              x:DataType="vm:MainViewModel">
-    <!-- Pane 1: the logo, the search box and the list of places to go. Its border, padding and resize edge follow the side it is docked to (see SetEdge). -->
+    <!-- Pane 1: the logo, the search box and the list of places to go. Its border, padding and resize edge follow the side it is docked to (see SetEdge).
+         It has two shapes. Down a side, the three are stacked. Along the top or bottom they sit in a row: the logo, the search box,
+         the first few places as buttons, and the whole list in a drop-down. The same three controls are moved between the shapes. -->
     <UserControl.Transitions>
         <Transitions>
             <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut" />
@@ -16,8 +18,9 @@
         <Border x:Name="Chrome" Background="{DynamicResource SidebarBrush}"
                 BorderBrush="{DynamicResource SidebarBorderBrush}" BorderThickness="0,0,1,0"
                 Padding="16,44,16,24">
-            <DockPanel>
-                <DockPanel DockPanel.Dock="Top" Margin="8,0,0,20">
+            <Panel>
+            <DockPanel x:Name="Column">
+                <DockPanel x:Name="LogoHost" DockPanel.Dock="Top" Margin="8,0,0,20">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                     <Canvas Width="30" Height="30">
                         <Rectangle Canvas.Left="2" Canvas.Top="2" Width="26" Height="26" RadiusX="7" RadiusY="7"
@@ -100,6 +103,21 @@
                     </ListBox.DataTemplates>
                 </ListBox>
             </DockPanel>
+            <!-- The row shape: the logo and the search box are put first, by SetShape -->
+            <DockPanel x:Name="Bar" IsVisible="False">
+                <Button x:Name="BrowseButton" DockPanel.Dock="Right" Classes="outline" Padding="14,8" Margin="12,0,0,0" VerticalAlignment="Center"
+                        AutomationProperties.Name="Browse the library" ToolTip.Tip="Platforms, extras and stores">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock x:Name="BrowseText" Text="Browse" FontSize="14" VerticalAlignment="Center" MaxWidth="220" TextTrimming="CharacterEllipsis" />
+                        <Path Width="9" Height="6" Stretch="Uniform" VerticalAlignment="Center" Data="M0 0L5 6L10 0"
+                              Stroke="{DynamicResource TextLabelBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" />
+                    </StackPanel>
+                </Button>
+                <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" VerticalAlignment="Center">
+                    <StackPanel x:Name="QuickLinks" Orientation="Horizontal" Spacing="2" />
+                </ScrollViewer>
+            </DockPanel>
+            </Panel>
         </Border>
         <!-- Where the pane reaches the top of the window, its top strip moves the window like a title bar -->
         <Border x:Name="CaptionStrip" Height="36" VerticalAlignment="Top" Background="Transparent" IsVisible="False"

@@ -7,11 +7,14 @@
              x:Name="Root"
              x:DataType="vm:MainViewModel"
              IsVisible="{Binding Detail, Converter={x:Static ObjectConverters.IsNotNull}}">
-    <!-- Pane 2: the selected game, with its picture, details, Play button and save states. Hidden while no game is selected. -->
+    <!-- Pane 2: the selected game, with its picture, details, Play button and save states. Hidden while no game is selected.
+         It fits the width it is given (see FeaturedPane.Fit): three parts side by side when wide, the save states dropped
+         when there isn't room, and the parts stacked with a scroll bar when the pane is narrow, as at the left or right. -->
     <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
             BorderThickness="1" CornerRadius="18" Padding="24">
-        <Grid ColumnDefinitions="390,28,*,24,260" DataContext="{Binding Detail}" x:DataType="vm:GameDetailViewModel">
-            <Border CornerRadius="12" Background="{Binding Tile.CoverBackground}" ClipToBounds="True">
+        <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
+        <Grid x:Name="Parts" ColumnDefinitions="390,28,*,24,260" DataContext="{Binding Detail}" x:DataType="vm:GameDetailViewModel">
+            <Border x:Name="PicturePart" CornerRadius="12" Background="{Binding Tile.CoverBackground}" ClipToBounds="True">
                 <Panel>
                     <Viewbox Stretch="UniformToFill" IsVisible="{Binding !HasArt}">
                         <Canvas Width="390" Height="252">
@@ -48,11 +51,11 @@
                 </Panel>
             </Border>
 
-            <DockPanel Grid.Column="2">
+            <DockPanel x:Name="DetailsPart" Grid.Column="2">
                 <StackPanel DockPanel.Dock="Top" Spacing="10">
                     <TextBlock Text="{Binding Kicker}" FontSize="12" FontWeight="SemiBold"
                                LetterSpacing="1.6" Foreground="{DynamicResource MagentaSoftBrush}" />
-                    <TextBlock Text="{Binding Title}" FontFamily="{DynamicResource DisplayFont}" FontSize="36"
+                    <TextBlock x:Name="TitleText" Text="{Binding Title}" FontFamily="{DynamicResource DisplayFont}" FontSize="36"
                                FontWeight="Bold" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding Details}" FontSize="14" Foreground="{DynamicResource TextNavBrush}"
                                TextTrimming="CharacterEllipsis" />
@@ -93,12 +96,14 @@
                             </Button.Flyout>
                         </Button>
                     </StackPanel>
-                    <TextBlock Text="{Binding Description}" FontSize="14" LineHeight="21"
+                    <TextBlock x:Name="DescriptionText" Text="{Binding Description}" FontSize="14" LineHeight="21"
                                TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                                ToolTip.Tip="{Binding Description}"
                                Foreground="{DynamicResource TextSecondaryBrush}" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
+                <!-- In a row when the parts are side by side; the notes go under the buttons when the parts are stacked -->
+                <StackPanel x:Name="ButtonsRow" Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
                     <Button Classes="primary" Command="{Binding #Root.((vm:MainViewModel)DataContext).PlayCommand}"
                             IsEnabled="{Binding IsAvailable}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -119,12 +124,13 @@
                                   Fill="{DynamicResource MagentaBrush}" />
                         </Panel>
                     </Button>
-                    <StackPanel Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center">
+                    </StackPanel>
+                    <StackPanel x:Name="SummaryPart" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding EmulatorSummary}" FontSize="12" Foreground="{DynamicResource TextNavBrush}"
                                    TextTrimming="CharacterEllipsis" MaxWidth="420" />
                         <TextBlock Text="{Binding Location}" FontSize="11" Foreground="{DynamicResource TextLabelBrush}"
                                    TextTrimming="CharacterEllipsis" MaxWidth="420" />
-                        <StackPanel Orientation="Horizontal" Spacing="14">
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="14" LineSpacing="4">
                             <Button Classes="link" Padding="0" FontSize="11" Content="Game settings"
                                     Foreground="{DynamicResource CyanBrush}"
                                     Command="{Binding #Root.((vm:MainViewModel)DataContext).OpenGameSettingsCommand}" />
@@ -134,13 +140,13 @@
                             <Button Classes="link" Padding="0" FontSize="11" Content="{Binding VideoSoundText}"
                                     Foreground="{DynamicResource CyanBrush}" IsVisible="{Binding HasVideo}"
                                     Command="{Binding ToggleVideoSoundCommand}" />
-                        </StackPanel>
+                        </WrapPanel>
                     </StackPanel>
                 </StackPanel>
             </DockPanel>
 
             <!-- Save states -->
-            <DockPanel Grid.Column="4">
+            <DockPanel x:Name="SavesPart" Grid.Column="4">
                 <TextBlock DockPanel.Dock="Top" Text="SAVE STATES" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
                            Foreground="{DynamicResource TextLabelBrush}" Margin="0,0,0,8" />
                 <TextBlock DockPanel.Dock="Top" IsVisible="{Binding !HasSaveStates}" TextWrapping="Wrap" FontSize="12" LineHeight="18"
@@ -171,5 +177,6 @@
                 </ScrollViewer>
             </DockPanel>
         </Grid>
+        </ScrollViewer>
     </Border>
 </UserControl>

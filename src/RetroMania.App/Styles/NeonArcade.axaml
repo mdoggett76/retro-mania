@@ -433,6 +433,15 @@
         <Setter Property="TextElement.Foreground" Value="{DynamicResource CyanBrush}" />
     </Style>
     <!-- The colour picker's drop-down -->
+    <!-- The navigation pane's drop-down list, when the pane runs along the top or bottom -->
+    <Style Selector="FlyoutPresenter.nav">
+        <Setter Property="Background" Value="{DynamicResource SidebarBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="10" />
+        <Setter Property="MaxWidth" Value="340" />
+    </Style>
     <Style Selector="FlyoutPresenter.colour">
         <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />

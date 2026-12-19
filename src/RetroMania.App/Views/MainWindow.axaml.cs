@@ -154,8 +154,9 @@ public partial class MainWindow : Window
                     _navigation.RenderTransform = null;
                     if (dock.IsHorizontal)
                     {
+                        // The row shape is as tall as its contents need.
                         _navigation.Width = double.NaN;
-                        _navigation.Height = dock.Size > 0 ? dock.Size : 64;
+                        _navigation.Height = double.NaN;
                     }
                     else
                     {
