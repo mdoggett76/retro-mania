@@ -20,7 +20,10 @@ public sealed partial class PlatformNavItem(PlatformInfo info, int count) : NavR
 {
     public PlatformInfo Info { get; } = info;
     public int Count { get; } = count;
-    public string Name => Info.Name;
+    /// <summary>What the sidebar row says, when that isn't the platform's own name.</summary>
+    public string? Label { get; init; }
+
+    public string Name => Label ?? Info.Name;
     public IBrush Accent { get; } = new SolidColorBrush(Color.Parse(info.Accent)).ToImmutable();
     public string CountText => Count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
 
@@ -59,6 +62,7 @@ public partial class MainViewModel : ViewModelBase
     {
         _services = services;
         MachineInfoHidden = services?.Db.GetSetting("ui.machineInfoHidden") == "1";
+        SidebarPinned = services?.Db.GetSetting("ui.sidebarPinned") != "0";
         SideTab = services?.Db.GetSetting("ui.sideTab") == "machine" ? "machine" : "achievements";
         VersionText = services?.Updates?.CurrentVersion is { } v ? $"v{v}" : "dev build";
 
@@ -68,7 +72,7 @@ public partial class MainViewModel : ViewModelBase
             new("Favourites", LibrarySection.Favourites),
             new("Recently played", LibrarySection.RecentlyPlayed),
             new("Intelligent Game Lists", LibrarySection.GameLists),
-            new("Retro Remakes", LibrarySection.Remakes),
+            new("Search Retro Remakes", LibrarySection.Remakes),
         ];
         if (services is not null)
             Remakes = new RemakesViewModel(services, LibraryChangedAsync);
@@ -118,6 +122,28 @@ public partial class MainViewModel : ViewModelBase
     public RemakesViewModel? Remakes { get; }
 
     public bool IsRemakesPage => SelectedSection?.Section == LibrarySection.Remakes;
+
+    /// <summary>The games and their controls show everywhere except on the page for finding remakes.</summary>
+    public bool ShowGames => !IsRemakesPage;
+
+    public bool ShowFilters => !IsLibraryEmpty && !IsRemakesPage;
+
+    /// <summary>The installed remakes, as one row under their own sidebar heading. Null while there are none.</summary>
+    private PlatformNavItem? _remakesItem;
+
+    /// <summary>Pinned, the sidebar stays in view. Unpinned, it slides away until the pointer reaches the left edge.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PinTip))]
+    public partial bool SidebarPinned { get; set; } = true;
+
+    public string PinTip => SidebarPinned ? "Unpin: let the sidebar slide away" : "Pin: keep the sidebar in view";
+
+    [RelayCommand]
+    private void TogglePinSidebar()
+    {
+        SidebarPinned = !SidebarPinned;
+        _services?.Db.SetSetting("ui.sidebarPinned", SidebarPinned ? "1" : "0");
+    }
 
     public bool HasGameLists => GameLists.Count > 0;
 
@@ -334,6 +360,17 @@ public partial class MainViewModel : ViewModelBase
         else
         {
             rows.Add(Sections[0]);
+        }
+
+        if (_remakesItem is not null)
+        {
+            var remakes = Heading("cat:remakes", "RETRO REMAKES", true);
+            rows.Add(remakes);
+            if (remakes.IsExpanded)
+            {
+                _remakesItem.Indent = new Avalonia.Thickness(6, 0, 0, 0);
+                rows.Add(_remakesItem);
+            }
         }
 
         if (Stores.Count > 0)
@@ -760,6 +797,8 @@ public partial class MainViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(IsListsPage));
         OnPropertyChanged(nameof(IsRemakesPage));
+        OnPropertyChanged(nameof(ShowGames));
+        OnPropertyChanged(nameof(ShowFilters));
         if (value is null)
             return;
         if (value.Section == LibrarySection.Remakes)
@@ -961,6 +1000,10 @@ public partial class MainViewModel : ViewModelBase
         var icons = Platforms.Concat(Stores).Where(p => p.Icon is not null).ToDictionary(p => p.Info.Id, p => p.Icon);
         Platforms.Clear();
         Stores.Clear();
+        const string remakesId = RetroMania.Core.Remakes.RemakeLibrary.PlatformId;
+        _remakesItem = byId.TryGetValue(remakesId, out var remakeCount) && remakeCount > 0
+            ? new PlatformNavItem(PlatformCatalog.Get(remakesId), remakeCount) { Label = "Installed remakes" }
+            : null;
         foreach (var p in PlatformCatalog.All)
             if (byId.TryGetValue(p.Id, out var n) && n > 0 && p.Id != RetroMania.Core.Remakes.RemakeLibrary.PlatformId
                 && (!p.IsStore || _services!.StoreEnabled(p.Id)))
@@ -970,11 +1013,15 @@ public partial class MainViewModel : ViewModelBase
         if (selectedId is not null)
             SelectedPlatform = Platforms.FirstOrDefault(p => p.Info.Id == selectedId);
         if (selectedStoreId is not null)
-            SelectedStore = Stores.FirstOrDefault(p => p.Info.Id == selectedStoreId);
+            SelectedStore = selectedStoreId == remakesId ? _remakesItem : Stores.FirstOrDefault(p => p.Info.Id == selectedStoreId);
+        // The last remake was removed while its row was open: fall back to the whole library.
+        if (selectedStoreId is not null && SelectedStore is null && SelectedPlatform is null && SelectedSection is null)
+            SelectedSection = Sections[0];
         _suppressReload = false;
         RebuildNav();
 
-        IsLibraryEmpty = Platforms.Count == 0 && Stores.Count == 0;
+        IsLibraryEmpty = Platforms.Count == 0 && Stores.Count == 0 && _remakesItem is null;
+        OnPropertyChanged(nameof(ShowFilters));
     }
 
     private async Task ReloadAsync(bool debounce = false)
@@ -1000,7 +1047,7 @@ public partial class MainViewModel : ViewModelBase
                 Rules: SelectedSection?.Section == LibrarySection.GameLists ? SelectedGameList?.Rules : null);
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
-                ? ActivePlatform?.Name ?? (IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"
+                ? ActivePlatform?.Info.Name ?? (IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"
                 : "Search results";
             IsLoading = true;
             var services = _services;
@@ -1023,7 +1070,7 @@ public partial class MainViewModel : ViewModelBase
             }).ToList();
             _tileById = _tiles.ToDictionary(t => t.Game.Id);
             BuildRows();
-            CountText = _tiles.Count == 1 ? "1 game" : $"{_tiles.Count:N0} games";
+            CountText = IsRemakesPage ? "" : _tiles.Count == 1 ? "1 game" : $"{_tiles.Count:N0} games";
 
             var select = _tiles.FirstOrDefault(t => t.Game.Id == previous)
                 ?? (featured is not null ? _tiles.FirstOrDefault(t => t.Game.Id == featured.Id) : null)
@@ -1108,6 +1155,8 @@ public partial class MainViewModel : ViewModelBase
             case Services.PadButton.RightShoulder:
                 var list = new List<PlatformNavItem?> { null };
                 list.AddRange(Platforms);
+                if (_remakesItem is not null)
+                    list.Add(_remakesItem);
                 list.AddRange(Stores);
                 var i = list.IndexOf(ActivePlatform);
                 var j = Math.Clamp(i + (button == Services.PadButton.RightShoulder ? 1 : -1), 0, list.Count - 1);

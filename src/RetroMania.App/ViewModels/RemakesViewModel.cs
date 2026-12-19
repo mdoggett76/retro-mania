@@ -22,7 +22,29 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
     private RemakeCatalogFile? _catalogue;
     private CancellationTokenSource? _searchCts;
 
-    public ObservableCollection<RemakeRowViewModel> Results { get; } = [];
+    /// <summary>The remakes showing. Replaced whole on each search, so a long list fills in one step.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<RemakeRowViewModel> Results { get; set; } = [];
+
+    /// <summary>All, each letter, and 0-9 for names that start with a digit or a symbol.</summary>
+    public IReadOnlyList<string> Letters { get; } =
+        ["All", .. Enumerable.Range('A', 26).Select(c => ((char)c).ToString()), "0-9"];
+
+    [ObservableProperty]
+    public partial string SelectedLetter { get; set; } = "All";
+
+    partial void OnSelectedLetterChanged(string value)
+    {
+        // Avalonia clears the selection for a moment when the list is rebuilt; treat that as All.
+        if (value is null)
+            SelectedLetter = "All";
+        else
+            ShowResults();
+    }
+
+    /// <summary>How many remakes are showing, such as "86 remakes starting with B".</summary>
+    [ObservableProperty]
+    public partial string ResultNote { get; set; } = "";
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = "";
@@ -103,33 +125,54 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
 
     private void ShowResults()
     {
-        var installed = services.Remakes.List();
-        var installedIds = installed.Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
-        Results.Clear();
+        var installed = services.Remakes.List().ToDictionary(r => r.Id, StringComparer.Ordinal);
         var entries = _catalogue?.Entries ?? [];
         var searching = !string.IsNullOrWhiteSpace(SearchText);
+        var letter = SelectedLetter;
+        var rows = new List<RemakeRowViewModel>();
+        // A search keeps its best matches first; browsing is the whole list from A to Z.
+        var found = searching
+            ? RemakeCatalog.Search(entries, SearchText, int.MaxValue)
+            : entries.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var e in found)
+            if (StartsWith(e.Name, letter))
+                rows.Add(new RemakeRowViewModel(this, e, installed.GetValueOrDefault(e.Id)));
+        // Remakes added by hand aren't in the catalogue: list them too, so they can be removed here.
+        var known = entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
+        var words = SearchText.Trim();
+        var own = installed.Values
+            .Where(r => !known.Contains(r.Id) && StartsWith(r.Title, letter)
+                        && (!searching || r.Title.Contains(words, StringComparison.OrdinalIgnoreCase)))
+            .Select(r => new RemakeRowViewModel(this, null, r));
+        rows.AddRange(own);
         if (!searching)
-        {
-            // With nothing typed: what is installed first (so it can be removed), then what is ready to install.
-            var byId = entries.ToDictionary(e => e.Id, StringComparer.Ordinal);
-            foreach (var r in installed.OrderBy(r => r.Title, StringComparer.OrdinalIgnoreCase))
-                Results.Add(new RemakeRowViewModel(this, byId.GetValueOrDefault(r.Id), r));
-        }
-        foreach (var e in RemakeCatalog.Search(entries, SearchText))
-        {
-            if (!searching && installedIds.Contains(e.Id))
-                continue;
-            Results.Add(new RemakeRowViewModel(this, e, installed.FirstOrDefault(r => r.Id == e.Id)));
-        }
-        HasResults = Results.Count > 0;
+            rows.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
+        HasResults = rows.Count > 0;
+        ResultNote = rows.Count == 0 ? ""
+            : (rows.Count == 1 ? "1 remake" : $"{rows.Count:N0} remakes")
+              + (letter == "All" ? "" : letter == "0-9" ? " starting with a number or symbol" : $" starting with {letter}")
+              + (searching ? $" for \"{words}\"" : "");
         if (_catalogue is not null)
         {
             CatalogueNote = $"{entries.Count:N0} remakes and clones for Windows · list fetched {_catalogue.Downloaded.ToLocalTime():d MMM yyyy}";
-            if (searching && Results.Count == 0 && !StatusIsError)
-                Status = $"Nothing found for \"{SearchText.Trim()}\". Try the name of the original game.";
+            if (rows.Count == 0 && !StatusIsError && !Busy)
+                Status = searching
+                    ? $"Nothing found for \"{SearchText.Trim()}\"{(letter == "All" ? "" : " under " + letter)}. Try the name of the original game."
+                    : $"No remakes start with {letter}.";
             else if (!StatusIsError && !Busy)
                 Status = "";
         }
+        Results = rows;
+    }
+
+    /// <summary>True when a name belongs under a letter filter; 0-9 takes everything that doesn't start with a letter.</summary>
+    internal static bool StartsWith(string name, string letter)
+    {
+        if (letter == "All")
+            return true;
+        var first = name.TrimStart().FirstOrDefault();
+        var isLetter = first is (>= 'A' and <= 'Z') or (>= 'a' and <= 'z');
+        return letter == "0-9" ? !isLetter : isLetter && char.ToUpperInvariant(first) == letter[0];
     }
 
     /// <summary>Adds a remake from a file the user picked: a zip or 7z to unpack, or the game's own program.</summary>
@@ -157,9 +200,11 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
 
     internal RemakeLibrary Library => services.Remakes;
 
-    internal async Task ChangedAsync()
+    /// <summary>Tells the library a remake came or went. The list is only rebuilt when a row has to leave it.</summary>
+    internal async Task ChangedAsync(bool rebuild = true)
     {
-        ShowResults();
+        if (rebuild)
+            ShowResults();
         await libraryChanged();
     }
 
@@ -199,7 +244,8 @@ public sealed partial class RemakeRowViewModel : ViewModelBase
         Original = entry is { Originals.Count: > 0 }
             ? $"{kind}{(kind == "Inspired by" ? "" : " of")} {string.Join(", ", entry.Originals)}"
             : installed?.Source is { } source ? "Added from " + source : "";
-        Info = entry?.Info ?? "";
+        // Some entries carry web markup in their notes; show the words only.
+        Info = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(entry?.Info ?? "", "<[^>]+>", "")).Trim();
         var facts = new System.Collections.Generic.List<string>();
         if (entry is { Licenses.Count: > 0 })
             facts.Add("Licence: " + string.Join(", ", entry.Licenses));
@@ -317,7 +363,8 @@ public sealed partial class RemakeRowViewModel : ViewModelBase
             var remake = await Task.Run(() => _owner.Library.InstallAsync(entry, download, progress, cts.Token));
             IsInstalled = true;
             Working = false;
-            await _owner.ChangedAsync();
+            Status = "";
+            await _owner.ChangedAsync(rebuild: false);
         }
         catch (OperationCanceledException)
         {
@@ -352,7 +399,14 @@ public sealed partial class RemakeRowViewModel : ViewModelBase
         try
         {
             await Task.Run(() => _owner.Library.Uninstall(Id));
-            await _owner.ChangedAsync();
+            Status = "";
+            // A catalogue row stays where it is, ready to install again; one added by hand leaves the list.
+            if (_entry is not null)
+            {
+                IsInstalled = false;
+                CanInstall = _entry.Recipe is not null || _entry.GitHub is not null;
+            }
+            await _owner.ChangedAsync(rebuild: _entry is null);
         }
         catch (RemakeException e)
         {

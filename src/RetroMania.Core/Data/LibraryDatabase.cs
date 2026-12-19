@@ -16,7 +16,7 @@ public enum LibrarySection
     /// <summary>An intelligent list: the games its rules find. With no list picked, nothing.</summary>
     GameLists,
 
-    /// <summary>Retro Remakes: the remakes installed, shown under the catalogue.</summary>
+    /// <summary>Search Retro Remakes: the catalogue of remakes to install. It lists no games itself.</summary>
     Remakes,
 }
 
@@ -203,8 +203,9 @@ public sealed class LibraryDatabase
             clauses.Add("g.IsFavourite = 1");
         if (q.Section == LibrarySection.RecentlyPlayed)
             clauses.Add("g.LastPlayed IS NOT NULL");
+        // The page for finding remakes shows the catalogue, not games.
         if (q.Section == LibrarySection.Remakes)
-            clauses.Add("g.PlatformId = 'remakes'");
+            clauses.Add("0");
         if (q.CategoryIds is { Count: > 0 } cats)
         {
             for (var i = 0; i < cats.Count; i++)

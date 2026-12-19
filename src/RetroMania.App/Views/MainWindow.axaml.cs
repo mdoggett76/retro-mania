@@ -18,7 +18,26 @@ public partial class MainWindow : Window
         // Sidebar headings look and behave differently from the rows you pick.
         SideNav.ContainerPrepared += (_, e) => e.Container.Classes.Set("heading", e.Container.DataContext is NavHeading);
         SidebarSplitter.DragCompleted += (_, _) =>
-            Services?.Db.SetSetting(SidebarWidthKey, ((int)Layout.ColumnDefinitions[0].ActualWidth).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        {
+            _sidebarWidth = Layout.ColumnDefinitions[0].ActualWidth;
+            Services?.Db.SetSetting(SidebarWidthKey, ((int)_sidebarWidth).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        };
+        // Unpinned, the sidebar comes back when the pointer reaches the left edge and goes when it leaves.
+        SidebarEdge.PointerEntered += (_, _) => SlideSidebar(true);
+        SidebarHandle.PointerEntered += (_, _) => SlideSidebar(true);
+        Sidebar.PointerEntered += (_, _) => _hideSidebar.Stop();
+        Sidebar.PointerExited += (_, _) =>
+        {
+            if (Vm?.SidebarPinned == false)
+                _hideSidebar.Start();
+        };
+        _hideSidebar.Tick += (_, _) =>
+        {
+            _hideSidebar.Stop();
+            // Stay while the pointer is back over it, or the search box is being typed in.
+            if (Vm?.SidebarPinned == false && !Sidebar.IsPointerOver && !SearchBox.IsFocused)
+                SlideSidebar(false);
+        };
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.F11)
@@ -33,6 +52,53 @@ public partial class MainWindow : Window
                 e.Handled = true;
             }
         };
+    }
+
+    private double _sidebarWidth = 248;
+    private readonly Avalonia.Threading.DispatcherTimer _hideSidebar = new() { Interval = TimeSpan.FromMilliseconds(350) };
+
+    /// <summary>Lays the sidebar out as a fixed column (pinned) or as a panel over the games that slides in from the left.</summary>
+    private void ApplySidebarPin()
+    {
+        var pinned = Vm?.SidebarPinned != false;
+        var column = Layout.ColumnDefinitions[0];
+        _hideSidebar.Stop();
+        SidebarSplitter.IsVisible = pinned;
+        SidebarEdge.IsVisible = !pinned;
+        if (pinned)
+        {
+            column.MinWidth = SidebarMin;
+            column.Width = new GridLength(_sidebarWidth);
+            Grid.SetColumnSpan(Sidebar, 1);
+            Sidebar.Width = double.NaN;
+            Sidebar.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+            Sidebar.ZIndex = 0;
+            Sidebar.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("translateX(0px)");
+        }
+        else
+        {
+            column.MinWidth = 0;
+            column.Width = new GridLength(0);
+            Grid.SetColumnSpan(Sidebar, 2);
+            Sidebar.Width = _sidebarWidth;
+            Sidebar.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
+            Sidebar.ZIndex = 10;
+            // It was just unpinned with the pointer on it: leave it in view until the pointer moves away.
+            SlideSidebar(Sidebar.IsPointerOver);
+            if (!Sidebar.IsPointerOver)
+                return;
+            _hideSidebar.Start();
+        }
+    }
+
+    private void SlideSidebar(bool show)
+    {
+        if (Vm?.SidebarPinned != false)
+            return;
+        _hideSidebar.Stop();
+        var x = show ? 0 : -(_sidebarWidth + 4);
+        Sidebar.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse(
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"translateX({x}px)"));
     }
 
     private const string SidebarWidthKey = "ui.sidebarWidth";
@@ -64,10 +130,16 @@ public partial class MainWindow : Window
         {
             Services.Launcher.CurrentScreen = () => MonitorNames.For(this);
             if (int.TryParse(Services.Db.GetSetting(SidebarWidthKey), out var width))
-                Layout.ColumnDefinitions[0].Width = new GridLength(Math.Clamp(width, SidebarMin, SidebarMax));
+                _sidebarWidth = Math.Clamp(width, SidebarMin, SidebarMax);
         }
         if (Vm is not { } vm)
             return;
+        ApplySidebarPin();
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.SidebarPinned))
+                ApplySidebarPin();
+        };
         vm.ImportRequested += async (_, _) =>
         {
             if (Services is null)

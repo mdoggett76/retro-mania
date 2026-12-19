@@ -58,11 +58,45 @@
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
-    <Style Selector="Button.navheading.category TextBlock.headingtext">
-        <Setter Property="FontSize" Value="11" />
-        <Setter Property="LetterSpacing" Value="1.6" />
-        <Setter Property="Foreground" Value="{StaticResource TextLabelBrush}" />
+    <!-- Category headings (Platforms, Retro Remakes, Stores): a rule above and bright capitals -->
+    <Style Selector="Button.navheading.category">
+        <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+        <Setter Property="BorderThickness" Value="0,1,0,0" />
+        <Setter Property="CornerRadius" Value="0" />
+        <Setter Property="Padding" Value="12,12,12,8" />
     </Style>
+    <Style Selector="Button.navheading.category TextBlock.headingtext">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="LetterSpacing" Value="2" />
+        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+    </Style>
+    <Style Selector="Button.navheading.category:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+    </Style>
+
+    <!-- The menu in the title bar -->
+    <Style Selector="Button.topmenu">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="12,5" />
+        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="Foreground" Value="{StaticResource TextNavBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.topmenu.cta">
+        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.topmenu:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.topmenu.cta:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Foreground" Value="{StaticResource CyanBrush}" />
+    </Style>
+
     <Style Selector="Button.navheading:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{StaticResource HoverBrush}" />
     </Style>
@@ -435,5 +469,12 @@
         <Setter Property="FontSize" Value="13" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderBrush" Value="{StaticResource ChipBorderBrush}" />
+    </Style>
+    <!-- The A to Z chips on the remakes search: smaller than the other chips, so they fit one line -->
+    <Style Selector="ListBox.letters ListBoxItem">
+        <Setter Property="Padding" Value="7,5" />
+        <Setter Property="MinWidth" Value="30" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Margin" Value="0,0,2,4" />
     </Style>
 </Styles>

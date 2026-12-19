@@ -175,6 +175,15 @@ Version 1.20:
 - For remakes with no ready download, Project page opens the project's site, and "Add a remake I downloaded" takes a zip, a 7z or the game's own program.
 - Remakes that need files from the original game say so.
 
+Version 1.21:
+
+- Search Retro Remakes (the page's new name) fills the screen and lists every remake from A to Z, with All, A to Z and 0-9 filters above the list. A search keeps its best matches first.
+- Installed remakes have their own Retro Remakes group in the sidebar, between Platforms and Stores, and open like a machine or a store.
+- Import ROMs, Settings and Big Screen moved to a menu at the top right, beside the window buttons.
+- The sidebar can be unpinned with the pin at the top left: it slides away to give the games the whole window, and comes back when the pointer reaches the left edge. Pinned is the default.
+- The Platforms, Retro Remakes and Stores headings stand out more.
+- Fixed: long "Remake of" lines ran under the Install button, web markup showed in some notes, and Clear filters sat under the sort order in a narrow window.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
