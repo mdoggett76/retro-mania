@@ -66,6 +66,40 @@
 
         <ScrollViewer HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="8" Margin="0,0,10,0">
+                <!-- Describe the look to the AI -->
+                <Expander Header="Describe it to the AI" IsExpanded="True">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="hint" TextWrapping="Wrap"
+                                   Text="Say what you want, such as &quot;a warm 1980s arcade look with the navigation along the top&quot;. Then keep asking to adjust it: &quot;darker background&quot;, &quot;a calmer accent&quot;." />
+                        <ItemsControl ItemsSource="{Binding AiTurns}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AiTurnRow">
+                                    <StackPanel Spacing="2" Margin="0,4">
+                                        <TextBlock Text="{Binding Request}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Answer}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBox Text="{Binding AiRequest}" PlaceholderText="Describe the colours and design you want" TextWrapping="Wrap" MaxLength="600"
+                                 MinHeight="64" IsEnabled="{Binding !AiBusy}" AutomationProperties.Name="Describe the design">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding AskAiCommand}" />
+                            </TextBox.KeyBindings>
+                        </TextBox>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Classes="primary" Padding="16,7" Content="Ask" Command="{Binding AskAiCommand}" IsEnabled="{Binding CanAskAi}"
+                                    VerticalAlignment="Top" AutomationProperties.Name="Ask the AI" />
+                            <StackPanel Margin="0,0,10,0" VerticalAlignment="Center">
+                                <ProgressBar IsIndeterminate="True" IsVisible="{Binding AiBusy}" Height="3" Margin="0,0,0,4" />
+                                <TextBlock Classes="hint" Text="{Binding AiStatus}" TextWrapping="Wrap"
+                                           IsVisible="{Binding AiStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding AiName, StringFormat='Answered by {0}. Choose the AI in Settings, Game lists.'}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </Expander>
+
                 <!-- Panes -->
                 <Expander Header="Panes" IsExpanded="True">
                     <StackPanel Spacing="8">

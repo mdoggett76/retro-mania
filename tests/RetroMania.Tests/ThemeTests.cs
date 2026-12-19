@@ -269,6 +269,74 @@ public class ThemeTests
     }
 
     [Fact]
+    public void An_AI_design_is_checked_before_it_changes_a_theme()
+    {
+        // The schema names every font and arrangement the AI may answer with.
+        Assert.Contains("Navigation along the top", ThemeDesignPrompt.Schema);
+        Assert.Contains("Georgia", ThemeDesignPrompt.Schema);
+        var theme = new Theme { Placed = Theme.DefaultPlacement() };
+        Assert.Contains("background " + theme.Colours.Background, ThemeDesignPrompt.System(theme, false, [new DesignTurn("darker", "Made it darker.")]));
+        Assert.DoesNotContain("LAYOUT", ThemeDesignPrompt.System(theme, true, []));
+
+        // A reply wrapped in a code fence is still read; "keep" and null leave things alone.
+        var design = ThemeDesignPrompt.Parse("""
+            ```json
+            {"summary":"Warm colours.","background":"#201008","panel":null,"text":"not a colour","accent":"ff8800","accent2":null,
+             "display_font":"georgia","body_font":"keep","arrangement":"Navigation on the right","panes":[],
+             "featured_picture":"box","save_states":"hide"}
+            ```
+            """);
+        theme.Colours.Overrides["Hover"] = "#123456";
+        var text = theme.Colours.Text;
+        var (changed, notes) = ThemeDesignPrompt.Apply(design, theme, theme.Colours, theme.Fonts, layout: true);
+        Assert.True(changed);
+        Assert.Empty(notes);
+        Assert.Equal(("#201008", "#FF8800", text), (theme.Colours.Background, theme.Colours.Accent, theme.Colours.Text));
+        Assert.Empty(theme.Colours.Overrides);
+        Assert.Equal(("Georgia", ThemeFonts.DefaultBody), (theme.Fonts.Display, theme.Fonts.Body));
+        Assert.Equal(PaneEdge.Right, theme.EdgeOf(PaneId.Navigation));
+        Assert.Equal(("box", "hide"), (theme.Option(PaneId.Featured, Theme.PictureOption), theme.Option(PaneId.Featured, Theme.SavesOption)));
+        Assert.Empty(theme.Problems());
+
+        // The same answer again changes nothing.
+        Assert.False(ThemeDesignPrompt.Apply(design, theme, theme.Colours, theme.Fonts, layout: true).Changed);
+
+        // A layout of its own with panes over each other is refused, and the panes stay put.
+        var kept = theme.Placed!.Select(r => (r.X, r.Y, r.W, r.H)).ToList();
+        var bad = ThemeDesignPrompt.Parse("""
+            {"summary":"x","arrangement":"custom","panes":[
+              {"pane":"Navigation","x":0,"y":0,"w":8,"h":27,"visible":true},
+              {"pane":"TitleBar","x":8,"y":0,"w":40,"h":3,"visible":true},
+              {"pane":"Games","x":4,"y":3,"w":44,"h":24,"visible":true}]}
+            """);
+        (changed, notes) = ThemeDesignPrompt.Apply(bad, theme, theme.Colours, theme.Fonts, layout: true);
+        Assert.False(changed);
+        Assert.Single(notes);
+        Assert.Equal(kept, theme.Placed!.Select(r => (r.X, r.Y, r.W, r.H)).ToList());
+
+        // A sound one is used: off-grid numbers are snapped, and panes left out are hidden.
+        var good = ThemeDesignPrompt.Parse("""
+            {"summary":"x","arrangement":"custom","panes":[
+              {"pane":"TitleBar","x":0,"y":0,"w":48,"h":3,"visible":true},
+              {"pane":"Navigation","x":0,"y":3,"w":8.2,"h":24,"visible":true},
+              {"pane":"Games","x":8,"y":3,"w":40,"h":24,"visible":true}]}
+            """);
+        (changed, notes) = ThemeDesignPrompt.Apply(good, theme, theme.Colours, theme.Fonts, layout: true);
+        Assert.True(changed);
+        Assert.Equal(8, theme.Rect(PaneId.Navigation)!.W);
+        Assert.False(theme.Rect(PaneId.Featured)!.Visible);
+        Assert.Empty(theme.Problems());
+
+        // On Big Screen only colours and fonts are taken.
+        var big = new Theme { Placed = Theme.DefaultPlacement() };
+        var own = big.Colours.Clone();
+        ThemeDesignPrompt.Apply(design, big, own, big.Fonts.Clone(), layout: false);
+        Assert.Equal("#201008", own.Background);
+        Assert.Equal(PaneEdge.Left, big.EdgeOf(PaneId.Navigation));
+        Assert.Throws<ThemeDesignException>(() => ThemeDesignPrompt.Parse("sorry, no"));
+    }
+
+    [Fact]
     public void Themes_are_saved_copied_listed_and_deleted()
     {
         using var tmp = new TempDir();

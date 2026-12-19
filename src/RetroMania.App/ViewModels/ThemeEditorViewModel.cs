@@ -46,6 +46,9 @@ public partial class ThemeShadeField(string key, string label) : ThemeColourFiel
     public partial bool IsSet { get; set; }
 }
 
+/// <summary>One request to the AI in the editor and what it answered.</summary>
+public sealed record AiTurnRow(string Request, string Answer);
+
 /// <summary>A choice with a value the theme stores and words to show.</summary>
 public sealed record EditorChoice(string Value, string Label)
 {
@@ -701,6 +704,99 @@ public partial class ThemeEditorViewModel : ViewModelBase
             Step("background", () => Draft.BackgroundImage = "");
     }
 
+    // ---------- describing a design to the AI ----------
+
+    private readonly List<DesignTurn> _aiHistory = [];
+    private System.Threading.CancellationTokenSource? _aiCancel;
+
+    /// <summary>What has been asked of the AI in this session, newest last.</summary>
+    public ObservableCollection<AiTurnRow> AiTurns { get; } = [];
+
+    /// <summary>Which AI answers, as chosen in Settings.</summary>
+    public string AiName => _services.ThemeDesigner().Name;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAskAi))]
+    public partial string AiRequest { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAskAi))]
+    public partial bool AiBusy { get; set; }
+
+    [ObservableProperty]
+    public partial string AiStatus { get; set; } = "";
+
+    public bool CanAskAi => !AiBusy && !string.IsNullOrWhiteSpace(AiRequest);
+
+    /// <summary>
+    /// Sends the description to the AI and puts what it answers into the draft: colours, fonts, layout and
+    /// pane options, each checked first. The whole answer is one step to undo. Later requests are told what
+    /// came before, so "a bit darker" means darker than the last answer.
+    /// </summary>
+    [RelayCommand]
+    private async Task AskAi()
+    {
+        var request = AiRequest.Trim();
+        if (AiBusy || _finished || request.Length == 0)
+            return;
+        var designer = _services.ThemeDesigner();
+        AiBusy = true;
+        AiStatus = $"Asking {designer.Name}…";
+        _aiCancel = new System.Threading.CancellationTokenSource();
+        try
+        {
+            var bigScreen = IsBigScreen;
+            var design = await designer.DesignAsync(request, Draft.Clone(), bigScreen, _aiHistory.ToList(), _aiCancel.Token);
+            if (_finished)
+                return;
+            // The user may have moved between the main window and Big Screen while waiting.
+            if (bigScreen != IsBigScreen)
+            {
+                AiStatus = "The answer was for the other screen, so nothing was changed. Ask again here.";
+                return;
+            }
+            var before = Draft.Clone();
+            var (changed, notes) = ThemeDesignPrompt.Apply(design, Draft, ColoursToEdit(), FontsToEdit(), IsDesktop);
+            if (changed)
+            {
+                Remember(before);
+                _redo.Clear();
+                _lastTag = "";
+                _dirty = true;
+            }
+            else
+            {
+                Draft = before;
+            }
+            Show();
+            var answer = design.Summary.Length > 0 ? design.Summary : changed ? "Done." : "";
+            if (!changed)
+                answer = (answer + " Nothing in the theme was changed.").Trim();
+            if (notes.Count > 0)
+                answer += " " + string.Join(" ", notes);
+            if (changed && Warning.Length > 0)
+                answer += " " + Warning;
+            _aiHistory.Add(new DesignTurn(request, design.Summary));
+            AiTurns.Add(new AiTurnRow(request, answer));
+            while (AiTurns.Count > 8)
+                AiTurns.RemoveAt(0);
+            AiRequest = "";
+            AiStatus = changed ? "Changed. Undo takes it back; ask again to adjust it." : "";
+        }
+        catch (ThemeDesignException e)
+        {
+            AiStatus = e.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            AiStatus = "";
+        }
+        finally
+        {
+            AiBusy = false;
+        }
+    }
+
     // ---------- saving and closing ----------
 
     private bool Store(out Theme stored)
@@ -731,6 +827,7 @@ public partial class ThemeEditorViewModel : ViewModelBase
     private void Finish(bool saved)
     {
         _finished = true;
+        _aiCancel?.Cancel();
         Finished?.Invoke(saved);
     }
 

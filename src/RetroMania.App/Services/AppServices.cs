@@ -265,6 +265,11 @@ public sealed class AppServices
         ? new ClaudeListWriter(ClaudeApiKey)
         : new OllamaListWriter(Http, OllamaModel);
 
+    /// <summary>The AI chosen in Settings, for designing themes from a description in the theme editor.</summary>
+    public RetroMania.Core.Themes.IThemeDesigner ThemeDesigner() => ListAi == "claude"
+        ? new RetroMania.Core.Themes.ClaudeThemeDesigner(ClaudeApiKey)
+        : new RetroMania.Core.Themes.OllamaThemeDesigner(Http, OllamaModel);
+
     /// <summary>What the AI is told about the library: its machines and the genres its games use.</summary>
     public ListContext ListContext()
     {
