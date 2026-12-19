@@ -58,6 +58,9 @@ public partial class App : Application
         checks.AddRange(await Task.Run(() => StartupChecks.Components(services,
             s => Avalonia.Threading.Dispatcher.UIThread.Post(() => splash.Status = s))));
         StartupChecks.Save(services, checks);
+        // A way back when a theme has made the screen unreadable.
+        if ((desktop.Args ?? []).Contains("--default-theme", StringComparer.OrdinalIgnoreCase))
+            services.Db.SetSetting(AppServices.ThemeSetting, RetroMania.Core.Themes.Theme.DefaultId);
         var themeProblem = services.ApplySavedTheme();
         var viewModel = new MainViewModel(services);
         var window = new MainWindow { Services = services, DataContext = viewModel };

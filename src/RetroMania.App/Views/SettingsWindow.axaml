@@ -473,6 +473,9 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <TabItem Header="Themes">
+                <v:ThemesView DataContext="{Binding Themes}" />
+            </TabItem>
             <TabItem Header="Library">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="16" Margin="0,12,8,0">

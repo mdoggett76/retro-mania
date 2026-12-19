@@ -32,6 +32,7 @@ public partial class SettingsViewModel : ViewModelBase
             new EmulatorRowViewModel(services, EmulatorKind.Mame),
         ];
         Arcade = new ArcadeSettingsViewModel(services);
+        Themes = new ThemesViewModel(services);
         DataFolder = services.Paths.DataFolder;
         AmigaForever = RetroPlatformAdapter.FindAmigaForever() ?? "Not installed";
         C64Forever = RetroPlatformAdapter.FindC64Forever() ?? "Not installed";
@@ -169,6 +170,8 @@ public partial class SettingsViewModel : ViewModelBase
     }
 
     public ArcadeSettingsViewModel Arcade { get; }
+
+    public ThemesViewModel Themes { get; }
 
     // ---------- Emulators ----------
 

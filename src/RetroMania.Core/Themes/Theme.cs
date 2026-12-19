@@ -178,6 +178,71 @@ public sealed class Theme
         new() { Pane = PaneId.Info, X = 38, Y = 13, W = 10, H = 14 },
     ];
 
+    /// <summary>
+    /// Where every pane sits, as rectangles on the grid, whichever kind of layout the theme has. A docked
+    /// layout is worked out for a window of the given size (the space above the status line), so the result
+    /// is what that window shows; a free layout is returned as it is.
+    /// </summary>
+    public List<PaneRect> AsPlaced(double width = 1456, double height = 868)
+    {
+        if (Placed is not null)
+            return Placed.Select(r => r.Clone()).ToList();
+        var result = new List<PaneRect>();
+        double left = 0, top = 0, right = width, bottom = height;
+        PaneRect Cells(PaneId pane, double x, double y, double w, double h, bool visible) => new()
+        {
+            Pane = pane,
+            X = x / width * PaneRect.Columns,
+            Y = y / height * PaneRect.Rows,
+            W = Math.Max(0, w) / width * PaneRect.Columns,
+            H = Math.Max(0, h) / height * PaneRect.Rows,
+            Visible = visible,
+        };
+        foreach (var dock in Layout.Where(d => d.Pane != PaneId.Games))
+        {
+            if (!dock.Visible)
+            {
+                result.Add(Cells(dock.Pane, left, top, 0, 0, false));
+                continue;
+            }
+            var size = dock.Size > 0 ? dock.Size : NaturalSize(dock.Pane, dock.IsHorizontal);
+            size = Math.Min(size, dock.IsHorizontal ? bottom - top : right - left);
+            switch (dock.Edge)
+            {
+                case PaneEdge.Left:
+                    result.Add(Cells(dock.Pane, left, top, size, bottom - top, true));
+                    left += size;
+                    break;
+                case PaneEdge.Right:
+                    result.Add(Cells(dock.Pane, right - size, top, size, bottom - top, true));
+                    right -= size;
+                    break;
+                case PaneEdge.Top:
+                    result.Add(Cells(dock.Pane, left, top, right - left, size, true));
+                    top += size;
+                    break;
+                default:
+                    result.Add(Cells(dock.Pane, left, bottom - size, right - left, size, true));
+                    bottom -= size;
+                    break;
+            }
+        }
+        result.Add(Cells(PaneId.Games, left, top, right - left, bottom - top, true));
+        return result;
+    }
+
+    /// <summary>The size a docked pane takes when the theme leaves it to the pane, in pixels.</summary>
+    private static double NaturalSize(PaneId pane, bool horizontal) => (pane, horizontal) switch
+    {
+        (PaneId.TitleBar, _) => 104,
+        (PaneId.Navigation, false) => 248,
+        (PaneId.Navigation, true) => 64,
+        (PaneId.Featured, false) => 380,
+        (PaneId.Featured, true) => 300,
+        (PaneId.Info, false) => 320,
+        _ => 220,
+    };
+
     /// <summary>Pairs of visible panes in the free layout that lie over each other. A theme is saved from the editor only when there are none.</summary>
     public IReadOnlyList<(PaneId, PaneId)> Overlaps()
     {
@@ -416,6 +481,21 @@ public static class ThemePalette
     }
 
     /// <summary>Pairs of text and background in a theme that are hard to read, as "text on background", worst first.</summary>
+    /// <summary>The same as <see cref="HardToRead"/>, in words fit to show: "text on panels", "labels on panels".</summary>
+    public static IReadOnlyList<string> HardToReadText(ThemeColours c) => HardToRead(c).Select(pair => pair switch
+    {
+        "TextPrimary on Background" => "text on the background",
+        "TextPrimary on Panel" => "text on panels",
+        "TextNav on Sidebar" => "text in the navigation",
+        "TextSecondary on Background" => "dimmer text on the background",
+        "TextSecondary on Panel" => "dimmer text on panels",
+        "TextLabel on Panel" => "labels on panels",
+        "Magenta on Background" => "the main accent on the background",
+        "Cyan on Background" => "the second accent on the background",
+        "OnAccent on Magenta" => "the words on buttons",
+        _ => pair,
+    }).ToList();
+
     public static IReadOnlyList<string> HardToRead(ThemeColours c)
     {
         var p = Resolve(c);

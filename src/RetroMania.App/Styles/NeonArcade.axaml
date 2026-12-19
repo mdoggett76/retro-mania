@@ -432,6 +432,14 @@
         <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
         <Setter Property="TextElement.Foreground" Value="{DynamicResource CyanBrush}" />
     </Style>
+    <!-- The colour picker's drop-down -->
+    <Style Selector="FlyoutPresenter.colour">
+        <Setter Property="Background" Value="{DynamicResource PanelBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource OutlineBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="Padding" Value="12" />
+    </Style>
     <!-- Settings tabs -->
     <Style Selector="TabControl.settings TabItem">
         <Setter Property="FontSize" Value="14" />

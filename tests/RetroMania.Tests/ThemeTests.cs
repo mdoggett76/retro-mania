@@ -96,6 +96,42 @@ public class ThemeTests
     }
 
     [Fact]
+    public void A_docked_layout_can_be_read_as_rectangles_for_a_preview()
+    {
+        var cells = BuiltInThemes.NeonArcade().AsPlaced(1456, 868);
+        Assert.Equal(5, cells.Count);
+        var nav = cells.First(r => r.Pane == PaneId.Navigation);
+        Assert.Equal((0d, 0d, 27d), (nav.X, nav.Y, nav.H));
+        Assert.Equal(248d / 1456 * 48, nav.W, 6);
+        var games = cells.First(r => r.Pane == PaneId.Games);
+        var info = cells.First(r => r.Pane == PaneId.Info);
+        // The games fill what the others leave: beside the navigation, under the featured pane, left of the info pane.
+        Assert.Equal(nav.W, games.X, 6);
+        Assert.Equal(info.X, games.Right, 6);
+        Assert.Equal(27d, games.Bottom, 6);
+        Assert.Equal(48 * 27, cells.Sum(r => r.W * r.H), 6);
+
+        var hidden = BuiltInThemes.NeonArcade();
+        hidden.Dock(PaneId.Info).Visible = false;
+        var without = hidden.AsPlaced();
+        Assert.False(without.First(r => r.Pane == PaneId.Info).Visible);
+        Assert.Equal(48d, without.First(r => r.Pane == PaneId.Games).Right, 6);
+
+        var free = new Theme { Placed = Theme.DefaultPlacement() }.Normalise();
+        Assert.Equal(free.Placed!.Select(r => (r.Pane, r.X, r.W)), free.AsPlaced().Select(r => (r.Pane, r.X, r.W)));
+    }
+
+    [Fact]
+    public void Hard_to_read_colours_are_named_in_plain_words()
+    {
+        Assert.Empty(ThemePalette.HardToReadText(BuiltInThemes.DeepSea().Colours));
+        var bad = new ThemeColours { Background = "#101010", Panel = "#181818", Text = "#202020", Accent = "#FF7A2F", Accent2 = "#FFD166" };
+        var problems = ThemePalette.HardToReadText(bad);
+        Assert.Contains("text on the background", problems);
+        Assert.DoesNotContain(problems, p => p.Contains(" on Background") || p.Contains("TextPrimary"));
+    }
+
+    [Fact]
     public void Themes_are_saved_copied_listed_and_deleted()
     {
         using var tmp = new TempDir();

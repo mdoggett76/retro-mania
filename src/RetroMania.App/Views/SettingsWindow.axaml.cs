@@ -22,7 +22,26 @@ public partial class SettingsWindow : Window
         foreach (var row in vm.Emulators)
             row.PickFolder = PickFolderAsync;
         vm.Arcade.PickFolder = PickFolderAsync;
+        vm.Themes.Confirm = (title, heading, body, yes) => MessageWindow.AskAsync(this, title, heading, body, yes);
+        vm.Themes.PickSaveFile = async name =>
+        {
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = "Export a theme",
+                SuggestedFileName = name,
+                DefaultExtension = "rmtheme",
+                FileTypeChoices = [ThemeFiles],
+            });
+            return file?.TryGetLocalPath();
+        };
+        vm.Themes.PickOpenFile = async () =>
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Import a theme", FileTypeFilter = [ThemeFiles] });
+            return files.Select(f => f.TryGetLocalPath()).OfType<string>().FirstOrDefault();
+        };
     }
+
+    private static readonly FilePickerFileType ThemeFiles = new("Retro Mania theme") { Patterns = ["*.rmtheme"] };
 
     private async System.Threading.Tasks.Task<string?> PickFolderAsync(string title)
     {
