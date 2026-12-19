@@ -25,6 +25,7 @@ public partial class SoundtrackWindow : Window
     private Media? _media;
     private int _index = -1;
     private bool _choosing;
+    private bool _previewsWereSuspended;
 
     public SoundtrackWindow()
     {
@@ -42,6 +43,9 @@ public partial class SoundtrackWindow : Window
         _timer.Tick += (_, _) => ShowTime();
         Opened += (_, _) =>
         {
+            // Video previews are stopped while an album plays: they share the app's sound, muted.
+            _previewsWereSuspended = VideoSnap.Suspended;
+            VideoSnap.Suspended = true;
             if (_tracks.Count == 0)
                 ShowNote("This album has no music files that can be played.");
             else
@@ -50,6 +54,7 @@ public partial class SoundtrackWindow : Window
         Closed += (_, _) =>
         {
             _timer.Stop();
+            VideoSnap.Suspended = _previewsWereSuspended;
             var player = _player;
             var media = _media;
             _player = null;
@@ -107,6 +112,9 @@ public partial class SoundtrackWindow : Window
             _player = new MediaPlayer(vlc);
             // VLC raises this on its own thread, and must not be called back from it.
             _player.EndReached += (_, _) => Dispatcher.UIThread.Post(() => Play(_index + 1));
+            // Windows keeps one mute switch for the whole app, and the muted video previews leave it on.
+            // It can only be turned off once sound is running, so do it as each track starts.
+            _player.Playing += (_, _) => Dispatcher.UIThread.Post(Unmute);
         }
         _index = index;
         var old = _media;
@@ -124,8 +132,20 @@ public partial class SoundtrackWindow : Window
         _timer.Start();
     }
 
+    private void Unmute()
+    {
+        if (_player is not { } player)
+            return;
+        player.Mute = false;
+        if (player.Volume != 100)
+            player.Volume = 100;
+    }
+
     private void ShowTime()
     {
+        // A preview that started while the album plays would mute the app again.
+        if (_player is { Mute: true, IsPlaying: true })
+            Unmute();
         if (_player is not { } player)
             return;
         var length = player.Length;

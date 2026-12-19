@@ -218,6 +218,11 @@ Version 1.25:
 
 - Groundwork for custom themes. Nothing looks different yet. A theme is a folder with one settings file: colours, fonts, where each pane sits and each pane's options. Every screen now reads its colours and fonts live, so a theme can change them while the app runs, and the main window is built from five panes (navigation, featured game, games, info, title bar) docked in the order the theme gives. Three themes are built in (Neon Arcade, Deep Sea, Ember); choosing and editing themes comes next.
 
+Version 1.25.1:
+
+- Soundtracks play with sound. Windows keeps one mute switch for the whole app, and the muted video previews left it on, so albums played silently. The music player now turns it off as each track starts, and video previews pause while an album plays.
+- Themes groundwork: a theme can place each pane freely on a grid over the window. Nothing to see yet.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
