@@ -191,6 +191,11 @@ Version 1.22:
 - The All row shows how many games are in the library.
 - Settings lists its sections down the left instead of along the top.
 
+Version 1.22.1:
+
+- Settings, the import screens and the other windows have a dark title bar that matches the app, instead of the Windows accent colour.
+- The Import Games button no longer has a plus sign.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

@@ -832,7 +832,7 @@
             <!-- Import Games: one screen for each kind of import -->
             <Button Classes="topmenu cta" AutomationProperties.Name="Import Games">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Text="+ Import Games" VerticalAlignment="Center" />
+                    <TextBlock Text="Import Games" VerticalAlignment="Center" />
                     <Path Width="8" Height="5" Stretch="Uniform" VerticalAlignment="Center" Data="M0 0L5 6L10 0"
                           Stroke="{StaticResource CyanBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" />
                 </StackPanel>

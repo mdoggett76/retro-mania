@@ -23,6 +23,8 @@ public partial class App : Application
 
     public override void OnFrameworkInitializationCompleted()
     {
+        // Every window gets the app's dark title bar in place of the Windows accent colour.
+        Avalonia.Controls.Window.WindowOpenedEvent.AddClassHandler<Avalonia.Controls.Window>((w, _) => Services.TitleBar.Apply(w));
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             // The splash stays up while updates are checked and the library loads; the main window replaces it.
