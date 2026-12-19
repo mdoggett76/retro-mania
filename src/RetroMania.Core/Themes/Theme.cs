@@ -69,6 +69,24 @@ public sealed class PaneRect
 
     public PaneRect Clone() => (PaneRect)MemberwiseClone();
 
+    /// <summary>
+    /// The side of the window the pane lies along, or null when it touches none. A pane in a corner belongs
+    /// to the side it covers more of: a tall pane in the top left corner is on the left, a wide one on the top.
+    /// </summary>
+    public PaneEdge? EdgeTouched()
+    {
+        (PaneEdge Edge, double Share)[] sides =
+        [
+            (PaneEdge.Left, X <= 0.01 ? H / Rows : 0), (PaneEdge.Right, Right >= Columns - 0.01 ? H / Rows : 0),
+            (PaneEdge.Top, Y <= 0.01 ? W / Columns : 0), (PaneEdge.Bottom, Bottom >= Rows - 0.01 ? W / Columns : 0),
+        ];
+        var best = sides.MaxBy(s => s.Share);
+        return best.Share > 0 ? best.Edge : null;
+    }
+
+    /// <summary>True when this pane's sides lie within the other's, left to right.</summary>
+    public bool WithinColumnsOf(PaneRect other) => X >= other.X - 0.01 && Right <= other.Right + 0.01;
+
     /// <summary>The smallest a pane may be, in cells.</summary>
     public static (double W, double H) Smallest(PaneId pane) => pane switch
     {
@@ -310,6 +328,204 @@ public sealed class Theme
         new() { Pane = PaneId.Featured, Edge = PaneEdge.Top, Size = 300 },
         new() { Pane = PaneId.Info, Edge = PaneEdge.Right, Size = 320 },
     ];
+
+    /// <summary>Option names, and the values each can take. The first value is what a theme without the option gets.</summary>
+    public const string PictureOption = "picture";      // on the featured pane: auto, screenshot, box
+    public const string SavesOption = "saves";          // on the featured pane: show, hide
+
+    /// <summary>What each pane is called on screen.</summary>
+    public static string NameOf(PaneId pane) => pane switch
+    {
+        PaneId.Navigation => "Navigation",
+        PaneId.Featured => "Featured game",
+        PaneId.Games => "Games list",
+        PaneId.Info => "Machine info",
+        _ => "Menu bar",
+    };
+
+    public static string NameOf(BigPaneId pane) => pane switch
+    {
+        BigPaneId.Game => "Selected game",
+        BigPaneId.Tabs => "Tabs",
+        BigPaneId.Shelves => "Shelves of covers",
+        _ => "Button hints",
+    };
+
+    /// <summary>The panes a theme can't do without: the games, a way to move between them, and the menu that opens Settings.</summary>
+    public static bool IsRequired(PaneId pane) => pane is PaneId.Games or PaneId.Navigation or PaneId.TitleBar;
+
+    /// <summary>A new theme with nothing on its canvas yet: every pane waits to be placed, at the spot it has in the classic layout.</summary>
+    public static Theme Blank(string name)
+    {
+        var theme = new Theme { Name = name, Placed = DefaultPlacement() };
+        foreach (var rect in theme.Placed)
+            rect.Visible = false;
+        return theme;
+    }
+
+    /// <summary>
+    /// What stops a freely laid out theme from being saved, in words fit to show: a pane it can't do without
+    /// that hasn't been placed, or panes lying over each other. Empty when the theme is fine.
+    /// </summary>
+    public IReadOnlyList<string> Problems()
+    {
+        var problems = new List<string>();
+        if (Placed is null)
+            return problems;
+        var missing = Placed.Where(r => !r.Visible && IsRequired(r.Pane)).Select(r => NameOf(r.Pane)).ToList();
+        if (missing.Count > 0)
+            problems.Add("Still to be placed: " + string.Join(", ", missing) + ".");
+        foreach (var (a, b) in Overlaps())
+            problems.Add($"{NameOf(a)} and {NameOf(b)} lie over each other.");
+        return problems;
+    }
+
+    /// <summary>The side of the window a pane is on, or null: the edge it is docked to, or the side its rectangle lies along.</summary>
+    public PaneEdge? EdgeOf(PaneId pane)
+    {
+        if (pane == PaneId.Games)
+            return null;
+        if (Placed is null)
+            return Layout.FirstOrDefault(d => d.Pane == pane) is { Visible: true } dock ? dock.Edge : null;
+        return Rect(pane) is { Visible: true } rect ? EdgeIn(Placed, rect) : null;
+    }
+
+    /// <summary>
+    /// The side of the window a placed pane counts as lying along, or null. A pane counts when it touches the
+    /// side and lies along it (it is at least as long that way as it is deep, or covers half the side). The
+    /// menu bar is part of the window's frame, so a wide pane straight under a menu bar at the top counts as
+    /// at the top too, and likewise at the bottom.
+    /// </summary>
+    public static PaneEdge? EdgeIn(IEnumerable<PaneRect> placed, PaneRect rect)
+    {
+        if (rect.EdgeTouched() is { } edge)
+        {
+            var sideways = edge is PaneEdge.Left or PaneEdge.Right;
+            var along = sideways ? rect.H : rect.W;
+            var deep = sideways ? rect.W : rect.H;
+            if (along >= deep || along >= (sideways ? PaneRect.Rows : PaneRect.Columns) / 2.0)
+                return edge;
+        }
+        if (rect.Pane == PaneId.TitleBar || rect.W < rect.H)
+            return null;
+        foreach (var bar in placed.Where(p => p is { Pane: PaneId.TitleBar, Visible: true }))
+        {
+            if (!rect.WithinColumnsOf(bar))
+                continue;
+            if (bar.Y <= 0.01 && Math.Abs(rect.Y - bar.Bottom) < 0.01)
+                return PaneEdge.Top;
+            if (bar.Bottom >= PaneRect.Rows - 0.01 && Math.Abs(rect.Bottom - bar.Y) < 0.01)
+                return PaneEdge.Bottom;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The rectangles of the panes that stay on screen when some are away (hidden by the theme, or unpinned
+    /// and slid off). The space an absent pane leaves is given to its neighbours, so no hole is left: first to
+    /// the panes on the side facing into the window, when they line up with it exactly; failing that to
+    /// whichever side has neighbours that fit.
+    /// </summary>
+    public static List<PaneRect> Reflow(IEnumerable<PaneRect> placed, Func<PaneRect, bool> away)
+    {
+        var all = placed.Select(r => r.Clone()).ToList();
+        var stay = all.Where(r => r.Visible && !away(r)).ToList();
+        const double eps = 0.01;
+        // Nothing to hand out when other panes already use the space, as when a hidden pane was never moved aside.
+        var gones = all.Where(r => r.Visible && away(r) || !r.Visible).Where(r => r.W > eps && r.H > eps)
+            .Where(g => !stay.Any(p => p.Overlaps(g))).ToList();
+
+        bool Grow(PaneRect gone, bool wholeSideOnly)
+        {
+            PaneEdge[] order = EdgeIn(all, gone) switch
+            {
+                PaneEdge.Left => [PaneEdge.Right, PaneEdge.Bottom, PaneEdge.Top, PaneEdge.Left],
+                PaneEdge.Right => [PaneEdge.Left, PaneEdge.Bottom, PaneEdge.Top, PaneEdge.Right],
+                PaneEdge.Top => [PaneEdge.Bottom, PaneEdge.Right, PaneEdge.Left, PaneEdge.Top],
+                PaneEdge.Bottom => [PaneEdge.Top, PaneEdge.Right, PaneEdge.Left, PaneEdge.Bottom],
+                _ => [PaneEdge.Right, PaneEdge.Left, PaneEdge.Bottom, PaneEdge.Top],
+            };
+            // The menu bar and the navigation only ever grow longer, never thicker.
+            bool MayGrow(PaneRect p, PaneEdge side)
+            {
+                var sideways = side is PaneEdge.Left or PaneEdge.Right;
+                return p.Pane switch
+                {
+                    PaneId.TitleBar => sideways,
+                    PaneId.Navigation => p.IsHorizontal == sideways,
+                    _ => true,
+                };
+            }
+            // The neighbours on one side that fit within the absent pane's length of that side.
+            List<PaneRect> Neighbours(PaneEdge side) => stay.Where(p => MayGrow(p, side) && side switch
+            {
+                PaneEdge.Right => Math.Abs(p.X - gone.Right) < eps && p.Y >= gone.Y - eps && p.Bottom <= gone.Bottom + eps,
+                PaneEdge.Left => Math.Abs(p.Right - gone.X) < eps && p.Y >= gone.Y - eps && p.Bottom <= gone.Bottom + eps,
+                PaneEdge.Bottom => Math.Abs(p.Y - gone.Bottom) < eps && p.X >= gone.X - eps && p.Right <= gone.Right + eps,
+                _ => Math.Abs(p.Bottom - gone.Y) < eps && p.X >= gone.X - eps && p.Right <= gone.Right + eps,
+            }).ToList();
+            bool Covers(PaneEdge side, List<PaneRect> found) =>
+                Math.Abs(found.Sum(p => side is PaneEdge.Left or PaneEdge.Right ? p.H : p.W) - (side is PaneEdge.Left or PaneEdge.Right ? gone.H : gone.W)) < eps;
+            var sides = order.Select(side => (Side: side, Found: Neighbours(side))).Where(x => x.Found.Count > 0)
+                .Where(x => !wholeSideOnly || Covers(x.Side, x.Found)).ToList();
+            if (sides.Count == 0)
+                return false;
+            var (grow, panes) = sides[0];
+            foreach (var p in panes)
+            {
+                switch (grow)
+                {
+                    case PaneEdge.Right:
+                        (p.X, p.W) = (gone.X, p.W + gone.W);
+                        break;
+                    case PaneEdge.Left:
+                        p.W += gone.W;
+                        break;
+                    case PaneEdge.Bottom:
+                        (p.Y, p.H) = (gone.Y, p.H + gone.H);
+                        break;
+                    default:
+                        p.H += gone.H;
+                        break;
+                }
+            }
+            return true;
+        }
+
+        // A space that neighbours can fill exactly is filled first, as that can make the next one fit too:
+        // with the info pane gone the games reach the window's edge, and can then take the whole space above.
+        while (gones.Count > 0)
+        {
+            var filled = gones.FirstOrDefault(g => Grow(g, wholeSideOnly: true)) ?? gones.FirstOrDefault(g => Grow(g, wholeSideOnly: false));
+            if (filled is null)
+                break;
+            gones.Remove(filled);
+        }
+        return stay;
+    }
+
+    /// <summary>
+    /// A docked layout as it looks in a window of this size, turned into a free layout on half cells. Edges
+    /// are rounded one by one, so panes that touched still touch.
+    /// </summary>
+    public List<PaneRect> AsSnapped(double width, double height)
+    {
+        static double Half(double v) => Math.Round(v * 2) / 2;
+        var rects = AsPlaced(width, height);
+        foreach (var r in rects)
+        {
+            var (right, bottom) = (Half(r.Right), Half(r.Bottom));
+            (r.X, r.Y) = (Half(r.X), Half(r.Y));
+            (r.W, r.H) = (right - r.X, bottom - r.Y);
+            if (!r.Visible)
+            {
+                // A pane the theme hides has no size of its own: give it the classic one, ready to be placed.
+                var classic = DefaultPlacement().First(d => d.Pane == r.Pane);
+                (r.X, r.Y, r.W, r.H) = (classic.X, classic.Y, classic.W, classic.H);
+            }
+        }
+        return rects;
+    }
 
     public string? Option(PaneId pane, string name) =>
         Panes.TryGetValue(pane, out var options) && options.TryGetValue(name, out var value) ? value : null;

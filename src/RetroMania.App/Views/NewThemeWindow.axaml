@@ -1,0 +1,32 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RetroMania.App.Views.NewThemeWindow"
+        Icon="/Assets/retro-mania.ico"
+        Title="New theme"
+        Width="520" SizeToContent="Height"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    <!-- Asks what a new theme is called and what it starts from: a blank canvas, or a theme that is already here. -->
+    <StackPanel Margin="28,24" Spacing="14">
+        <TextBlock Text="Make a new theme" FontFamily="{DynamicResource DisplayFont}" FontSize="22" FontWeight="Bold" />
+        <StackPanel Spacing="6">
+            <TextBlock Classes="label" Text="NAME" />
+            <TextBox x:Name="NameBox" MaxLength="40" PlaceholderText="The theme's name" AutomationProperties.Name="New theme name" />
+        </StackPanel>
+        <StackPanel Spacing="8">
+            <TextBlock Classes="label" Text="START FROM" />
+            <RadioButton x:Name="FromTheme" GroupName="start" IsChecked="True" Content="An existing theme" AutomationProperties.Name="Start from an existing theme" />
+            <ComboBox x:Name="Sources" Margin="28,0,0,0" HorizontalAlignment="Stretch" IsEnabled="{Binding #FromTheme.IsChecked}"
+                      AutomationProperties.Name="Theme to start from" />
+            <TextBlock Classes="hint" Margin="28,0,0,0" TextWrapping="Wrap"
+                       Text="The new theme begins as a copy: the same colours, fonts and layout, ready to change. The theme it came from stays as it is." />
+            <RadioButton x:Name="FromBlank" GroupName="start" Content="A blank canvas" AutomationProperties.Name="Start from a blank canvas" />
+            <TextBlock Classes="hint" Margin="28,0,0,0" TextWrapping="Wrap"
+                       Text="Nothing is placed yet. You add each pane to the canvas and put it where you want it." />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,8,0,0">
+            <Button Classes="outline" Content="Cancel" Click="Cancel_Click" IsCancel="True" />
+            <Button x:Name="CreateButton" Classes="primary" Content="Open the editor" Click="Create_Click" IsDefault="True" AutomationProperties.Name="Open the editor" />
+        </StackPanel>
+    </StackPanel>
+</Window>

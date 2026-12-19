@@ -1,0 +1,219 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:RetroMania.App.ViewModels"
+        xmlns:v="using:RetroMania.App.Views"
+        xmlns:themes="using:RetroMania.Core.Themes"
+        x:Class="RetroMania.App.Views.ThemeEditorWindow"
+        x:DataType="vm:ThemeEditorViewModel"
+        Icon="/Assets/retro-mania.ico"
+        Title="Theme editor"
+        Width="400" Height="800" MinWidth="360" MinHeight="480"
+        ShowInTaskbar="False"
+        WindowStartupLocation="Manual">
+    <!-- The theme editor's own window. The theme itself is on screen in the main window behind it, where its
+         panes are dragged about; this window holds everything else: the name, undo and redo, the list of panes,
+         colours, fonts, pane options, the background picture, and Save. -->
+    <Window.KeyBindings>
+        <KeyBinding Gesture="Ctrl+Z" Command="{Binding UndoCommand}" />
+        <KeyBinding Gesture="Ctrl+Y" Command="{Binding RedoCommand}" />
+        <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}" />
+    </Window.KeyBindings>
+    <Window.Styles>
+        <Style Selector="Expander">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="14,10" />
+        </Style>
+        <Style Selector="Border.part">
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.part.selected">
+            <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
+        </Style>
+    </Window.Styles>
+
+    <DockPanel Margin="14,12">
+        <!-- Name, where the editor is working, undo and redo -->
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
+            <TextBox Text="{Binding Name}" PlaceholderText="The theme's name" MaxLength="40" FontSize="16" AutomationProperties.Name="Theme name" />
+            <TextBox Text="{Binding Author}" PlaceholderText="Made by (optional)" MaxLength="40" AutomationProperties.Name="Theme author" />
+            <Grid ColumnDefinitions="*,*,12,Auto,Auto">
+                <Button Grid.Column="0" Classes="sidetab" Classes.on="{Binding IsDesktop}" Content="Main window" Command="{Binding ShowDesktopCommand}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="Edit the main window" />
+                <Button Grid.Column="1" Classes="sidetab" Classes.on="{Binding IsBigScreen}" Content="Big Screen" Command="{Binding ShowBigScreenCommand}"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" AutomationProperties.Name="Edit Big Screen" />
+                <Button Grid.Column="3" Classes="outline" Padding="12,6" Content="{Binding UndoLabel}" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}"
+                        ToolTip.Tip="Undo the last step (Ctrl+Z). The last 10 steps are kept." AutomationProperties.Name="Undo" />
+                <Button Grid.Column="4" Classes="outline" Padding="12,6" Margin="6,0,0,0" Content="{Binding RedoLabel}" Command="{Binding RedoCommand}" IsEnabled="{Binding CanRedo}"
+                        ToolTip.Tip="Redo the step you undid (Ctrl+Y)" AutomationProperties.Name="Redo" />
+            </Grid>
+        </StackPanel>
+
+        <!-- Save and close -->
+        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
+            <TextBlock Text="{Binding Problems}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}"
+                       IsVisible="{Binding Problems, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Classes="hint" Text="{Binding Status}" TextWrapping="Wrap"
+                       IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <Button Classes="outline" Content="Close" Command="{Binding CloseCommand}" AutomationProperties.Name="Close the editor" />
+                <Button Classes="outline" Content="Save" Command="{Binding SaveCommand}" IsEnabled="{Binding CanSave}" AutomationProperties.Name="Save the theme" />
+                <Button Classes="primary" Content="Save and use" Command="{Binding SaveAndUseCommand}" IsEnabled="{Binding CanSave}"
+                        IsVisible="{Binding CanSaveAndUse}" AutomationProperties.Name="Save and use the theme" />
+            </StackPanel>
+        </StackPanel>
+
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="8" Margin="0,0,10,0">
+                <!-- Panes -->
+                <Expander Header="Panes" IsExpanded="True">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="hint" TextWrapping="Wrap" IsVisible="{Binding IsDesktop}"
+                                   Text="Drag a pane on the main window to move it. Drag its edge or a corner to resize it. The arrow keys nudge the selected pane; Delete takes it off." />
+                        <StackPanel Spacing="6" IsVisible="{Binding IsBigScreen}">
+                            <CheckBox Content="Big Screen has a layout of its own" IsChecked="{Binding OwnLayout}" AutomationProperties.Name="Big Screen has a layout of its own" />
+                            <TextBlock Classes="hint" TextWrapping="Wrap"
+                                       Text="Drag a part on the Big Screen preview to move it, or its edge to resize it. Parts may lie over each other, as the tabs lie over the artwork." />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Parts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EditorPartRow">
+                                    <Border Classes="part" Classes.selected="{Binding IsSelected}">
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Classes="outline" Padding="10,4" FontSize="12" Content="{Binding ToggleLabel}" VerticalAlignment="Center"
+                                                    Command="{Binding $parent[Window].((vm:ThemeEditorViewModel)DataContext).TogglePartCommand}" CommandParameter="{Binding}"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat='Add or remove {0}'}" />
+                                            <Button Classes="link" Padding="0" HorizontalAlignment="Left"
+                                                    Command="{Binding $parent[Window].((vm:ThemeEditorViewModel)DataContext).SelectPartCommand}" CommandParameter="{Binding}"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat='Select {0}'}">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Name}" FontSize="14" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                    <TextBlock Classes="hint" Text="{Binding Where}" />
+                                                </StackPanel>
+                                            </Button>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Spacing="6" IsVisible="{Binding IsDesktop}">
+                            <TextBlock Classes="label" Text="START FROM AN ARRANGEMENT" Margin="0,6,0,0" />
+                            <ComboBox ItemsSource="{Binding Arrangements}" SelectedItem="{Binding Arrangement}" PlaceholderText="Pick an arrangement"
+                                      HorizontalAlignment="Stretch" AutomationProperties.Name="Arrangement">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="themes:ThemeLayouts+Arrangement">
+                                        <TextBlock Text="{Binding Name}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Classes="hint" TextWrapping="Wrap"
+                                       Text="A pane at an edge of the window gets a pin, so whoever uses the theme can let it slide away. A pane that isn't shown gives its space to its neighbours." />
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
+
+                <!-- Colours -->
+                <Expander Header="Colours" IsExpanded="True">
+                    <StackPanel Spacing="8">
+                        <CheckBox Content="Big Screen has colours of its own" IsChecked="{Binding OwnColours}" IsVisible="{Binding IsBigScreen}"
+                                  AutomationProperties.Name="Big Screen has colours of its own" />
+                        <ItemsControl ItemsSource="{Binding Colours}" IsEnabled="{Binding CanEditColours}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ThemeColourField">
+                                    <Grid ColumnDefinitions="*,Auto,8,92" Margin="0,4">
+                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Label}" FontSize="14" />
+                                            <TextBlock Classes="hint" Text="{Binding Hint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <v:ColourPicker Grid.Column="1" Colour="{Binding Colour}" VerticalAlignment="Center"
+                                                        AutomationProperties.Name="{Binding Label, StringFormat='Pick the {0} colour'}" />
+                                        <TextBox Grid.Column="3" Text="{Binding Hex}" MaxLength="7" VerticalAlignment="Center" FontFamily="Consolas"
+                                                 AutomationProperties.Name="{Binding Label, StringFormat='{}{0} colour code'}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding Warning}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}"
+                                   IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <Expander Header="Single shades" IsEnabled="{Binding CanEditColours}">
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Every shade is worked out from the five colours above. Set one by hand here; Reset gives it back to the five." />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding ShadesNote}"
+                                           IsVisible="{Binding ShadesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <ItemsControl ItemsSource="{Binding Shades}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ThemeShadeField">
+                                            <Grid ColumnDefinitions="*,Auto,8,Auto" Margin="0,3">
+                                                <TextBlock Grid.Column="0" Text="{Binding Label}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                                <v:ColourPicker Grid.Column="1" Colour="{Binding Colour}" VerticalAlignment="Center"
+                                                                AutomationProperties.Name="{Binding Label, StringFormat='Pick the shade for {0}'}" />
+                                                <Button Grid.Column="3" Classes="link" Padding="0" FontSize="12" Content="Reset" IsEnabled="{Binding IsSet}" VerticalAlignment="Center"
+                                                        Command="{Binding $parent[Window].((vm:ThemeEditorViewModel)DataContext).ResetShadeCommand}" CommandParameter="{Binding}"
+                                                        AutomationProperties.Name="{Binding Label, StringFormat='Reset {0}'}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Expander>
+                    </StackPanel>
+                </Expander>
+
+                <!-- Fonts -->
+                <Expander Header="Fonts">
+                    <StackPanel Spacing="8">
+                        <CheckBox Content="Big Screen has fonts of its own" IsChecked="{Binding OwnFonts}" IsVisible="{Binding IsBigScreen}"
+                                  AutomationProperties.Name="Big Screen has fonts of its own" />
+                        <StackPanel Spacing="8" IsEnabled="{Binding CanEditFonts}">
+                            <TextBlock Text="Headings" FontSize="14" />
+                            <ComboBox ItemsSource="{Binding Fonts}" SelectedItem="{Binding DisplayFont}" HorizontalAlignment="Stretch" AutomationProperties.Name="Headings font">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ThemeFontChoice">
+                                        <TextBlock Text="{Binding Name}" FontFamily="{Binding Family}" FontSize="15" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Text="Everything else" FontSize="14" Margin="0,4,0,0" />
+                            <ComboBox ItemsSource="{Binding Fonts}" SelectedItem="{Binding BodyFont}" HorizontalAlignment="Stretch" AutomationProperties.Name="Body font">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ThemeFontChoice">
+                                        <TextBlock Text="{Binding Name}" FontFamily="{Binding Family}" FontSize="15" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
+
+                <!-- Pane options and the background picture: the main window only -->
+                <Expander Header="Featured game pane" IsVisible="{Binding IsDesktop}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Picture" FontSize="14" />
+                        <ComboBox ItemsSource="{Binding PictureChoices}" SelectedItem="{Binding Picture}" HorizontalAlignment="Stretch" AutomationProperties.Name="Featured game picture">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:EditorChoice">
+                                    <TextBlock Text="{Binding Label}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <CheckBox Content="List the save states" IsChecked="{Binding ShowSaves}" AutomationProperties.Name="List the save states" />
+                    </StackPanel>
+                </Expander>
+
+                <Expander Header="Background picture" IsVisible="{Binding IsDesktop}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="hint" TextWrapping="Wrap"
+                                   Text="A picture drawn faintly behind the panes. It is copied into the theme, so it travels with it when you export." />
+                        <TextBlock Text="{Binding Background}" FontSize="12" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasBackground}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Classes="outline" Content="Choose a picture…" Command="{Binding ChoosePictureCommand}" AutomationProperties.Name="Choose a background picture" />
+                            <Button Classes="outline" Content="Remove" Command="{Binding ClearPictureCommand}" IsVisible="{Binding HasBackground}" AutomationProperties.Name="Remove the background picture" />
+                        </StackPanel>
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

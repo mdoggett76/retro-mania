@@ -1,6 +1,7 @@
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Platform.Storage;
 using RetroMania.App.ViewModels;
 
@@ -23,6 +24,13 @@ public partial class SettingsWindow : Window
             row.PickFolder = PickFolderAsync;
         vm.Arcade.PickFolder = PickFolderAsync;
         vm.Themes.Confirm = (title, heading, body, yes) => MessageWindow.AskAsync(this, title, heading, body, yes);
+        vm.Themes.AskNewTheme = (themes, preferred) => NewThemeWindow.AskAsync(this, themes, preferred);
+        vm.Themes.OpenEditor = (theme, isNew) =>
+        {
+            // The editor works on the main window, so Settings steps aside and comes back afterwards.
+            EditRequest = (theme, isNew);
+            Close();
+        };
         vm.Themes.PickSaveFile = async name =>
         {
             var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
@@ -39,6 +47,18 @@ public partial class SettingsWindow : Window
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Import a theme", FileTypeFilter = [ThemeFiles] });
             return files.Select(f => f.TryGetLocalPath()).OfType<string>().FirstOrDefault();
         };
+    }
+
+    /// <summary>Set when Settings closed because a theme is to be opened in the theme editor.</summary>
+    public (RetroMania.Core.Themes.Theme Theme, bool IsNew)? EditRequest { get; private set; }
+
+    /// <summary>Opens on the Themes tab, with this theme picked when it is there.</summary>
+    public void ShowThemes(string? themeId)
+    {
+        if (this.GetLogicalDescendants().OfType<TabControl>().FirstOrDefault(t => t.Classes.Contains("settings")) is { } tabs)
+            tabs.SelectedItem = tabs.Items.OfType<TabItem>().FirstOrDefault(t => t.Header as string == "Themes");
+        if (themeId is not null && DataContext is SettingsViewModel vm)
+            vm.Themes.Select(themeId);
     }
 
     private static readonly FilePickerFileType ThemeFiles = new("Retro Mania theme") { Patterns = ["*.rmtheme"] };

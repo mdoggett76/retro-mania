@@ -110,30 +110,16 @@ public sealed record ThemeFontChoice(string Name, FontFamily Family)
 }
 
 /// <summary>
-/// The Themes tab in Settings: the themes on this PC, which one is in use, making a new one from another,
-/// and changing a theme's name, five colours and two fonts. Where the panes sit is changed in the theme editor.
+/// The Themes tab in Settings: the themes on this PC, which one is in use, and making, editing, exporting,
+/// importing and deleting them. A theme is changed in the theme editor, which this tab opens.
 /// </summary>
 public partial class ThemesViewModel : ViewModelBase
 {
     private readonly AppServices _services;
-    private Theme _saved = BuiltInThemes.NeonArcade();
-    private Theme _draft = BuiltInThemes.NeonArcade();
-    private bool _loading;
 
     public ThemesViewModel(AppServices services)
     {
         _services = services;
-        Colours =
-        [
-            new ThemeColourField("Background", "Behind everything"),
-            new ThemeColourField("Panels", "Boxes, cards and menus"),
-            new ThemeColourField("Text", "Lighter and dimmer text is worked out from this"),
-            new ThemeColourField("Main accent", "Buttons, the selected item, highlights"),
-            new ThemeColourField("Second accent", "Headings in lists, links, the selected game"),
-        ];
-        foreach (var field in Colours)
-            field.Changed += OnEdited;
-        Fonts = ThemeFonts.Choices.Select(name => new ThemeFontChoice(name, ThemeService.Font(name))).ToList();
         var inUse = ThemeService.Current.Id;
         foreach (var theme in services.Themes.List())
             Themes.Add(new ThemeRowViewModel(theme, theme.Id == inUse));
@@ -150,41 +136,31 @@ public partial class ThemesViewModel : ViewModelBase
     /// <summary>Asks for a theme file to bring in. Set by the window.</summary>
     public Func<Task<string?>>? PickOpenFile { get; set; }
 
+    /// <summary>
+    /// Asks what a new theme is called and which theme it starts from (null for a blank canvas), given the
+    /// themes there are and the one to offer first. Null when the user cancelled. Set by the window.
+    /// </summary>
+    public Func<IReadOnlyList<Theme>, Theme?, Task<(string Name, Theme? Source)?>>? AskNewTheme { get; set; }
+
+    /// <summary>Opens the theme editor on a theme; the flag says it was only just made. Set by the window.</summary>
+    public Action<Theme, bool>? OpenEditor { get; set; }
+
     public ObservableCollection<ThemeRowViewModel> Themes { get; } = [];
-
-    public IReadOnlyList<ThemeColourField> Colours { get; }
-
-    public IReadOnlyList<ThemeFontChoice> Fonts { get; }
 
     [ObservableProperty]
     public partial ThemeRowViewModel? Selected { get; set; }
 
-    /// <summary>The selected theme with the changes made so far, for the preview picture.</summary>
+    /// <summary>The selected theme, for the preview picture.</summary>
     [ObservableProperty]
     public partial Theme? Preview { get; set; }
 
-    [ObservableProperty]
-    public partial string Name { get; set; } = "";
-
-    [ObservableProperty]
-    public partial string Author { get; set; } = "";
-
-    [ObservableProperty]
-    public partial ThemeFontChoice? DisplayFont { get; set; }
-
-    [ObservableProperty]
-    public partial ThemeFontChoice? BodyFont { get; set; }
-
-    /// <summary>The selected theme's name as it is being typed.</summary>
+    /// <summary>The selected theme's name.</summary>
     [ObservableProperty]
     public partial string Title { get; set; } = "";
 
-    /// <summary>False for a built-in theme, which can only be copied.</summary>
+    /// <summary>False for a built-in theme, which can't be changed or deleted.</summary>
     [ObservableProperty]
     public partial bool CanEdit { get; set; }
-
-    [ObservableProperty]
-    public partial bool HasChanges { get; set; }
 
     [ObservableProperty]
     public partial bool CanUse { get; set; }
@@ -195,135 +171,31 @@ public partial class ThemesViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool DefaultInUse { get; set; }
 
-    /// <summary>Text that would be hard to read with these colours, or empty.</summary>
-    [ObservableProperty]
-    public partial string Warning { get; set; } = "";
-
-    /// <summary>Shown when changing a colour will replace the theme's hand-picked shades.</summary>
-    [ObservableProperty]
-    public partial string ShadesNote { get; set; } = "";
-
     [ObservableProperty]
     public partial string Status { get; set; } = "";
 
-    partial void OnSelectedChanged(ThemeRowViewModel? oldValue, ThemeRowViewModel? newValue)
+    partial void OnSelectedChanged(ThemeRowViewModel? value)
     {
-        if (oldValue is not null && HasChanges && Themes.Contains(oldValue))
-            _ = OfferToSaveAsync(oldValue, _draft.Clone());
-        if (newValue is not null)
-            Load(newValue.Theme);
+        if (value is not null)
+            Load(value.Theme);
     }
-
-    partial void OnNameChanged(string value) => OnEdited();
-
-    partial void OnAuthorChanged(string value) => OnEdited();
-
-    partial void OnDisplayFontChanged(ThemeFontChoice? value) => OnEdited();
-
-    partial void OnBodyFontChanged(ThemeFontChoice? value) => OnEdited();
 
     private void Load(Theme theme)
     {
-        _loading = true;
-        _saved = theme.Clone();
-        _draft = theme.Clone();
-        Name = theme.Name;
-        Author = theme.Author;
-        var c = theme.Colours;
-        string[] values = [c.Background, c.Panel, c.Text, c.Accent, c.Accent2];
-        for (var i = 0; i < Colours.Count; i++)
-            Colours[i].Set(values[i]);
-        DisplayFont = Fonts.FirstOrDefault(f => f.Name == theme.Fonts.Display) ?? Fonts[0];
-        BodyFont = Fonts.FirstOrDefault(f => f.Name == theme.Fonts.Body) ?? Fonts[1];
+        Preview = theme.Clone();
+        Title = theme.Name;
         CanEdit = !theme.BuiltIn;
-        _loading = false;
-        Status = "";
-        ShowDraft();
-    }
-
-    /// <summary>Takes the edited values into the draft theme and shows what it now looks like.</summary>
-    private void OnEdited()
-    {
-        if (_loading || !CanEdit)
-            return;
-        _draft.Name = string.IsNullOrWhiteSpace(Name) ? _saved.Name : Name.Trim();
-        _draft.Author = Author.Trim();
-        var c = _draft.Colours;
-        (c.Background, c.Panel, c.Text, c.Accent, c.Accent2) =
-            (Colours[0].Value, Colours[1].Value, Colours[2].Value, Colours[3].Value, Colours[4].Value);
-        // Hand-picked shades belong to the colours they were picked for: once one of the five changes,
-        // every shade is worked out again from the five.
-        c.Overrides = SameColours(c, _saved.Colours) ? new(_saved.Colours.Overrides, StringComparer.OrdinalIgnoreCase) : [];
-        _draft.Fonts.Display = DisplayFont?.Name ?? _saved.Fonts.Display;
-        _draft.Fonts.Body = BodyFont?.Name ?? _saved.Fonts.Body;
-        ShowDraft();
-    }
-
-    private static bool SameColours(ThemeColours a, ThemeColours b) =>
-        string.Equals(a.Background, b.Background, StringComparison.OrdinalIgnoreCase)
-        && string.Equals(a.Panel, b.Panel, StringComparison.OrdinalIgnoreCase)
-        && string.Equals(a.Text, b.Text, StringComparison.OrdinalIgnoreCase)
-        && string.Equals(a.Accent, b.Accent, StringComparison.OrdinalIgnoreCase)
-        && string.Equals(a.Accent2, b.Accent2, StringComparison.OrdinalIgnoreCase);
-
-    private void ShowDraft()
-    {
-        HasChanges = CanEdit && (_draft.Name != _saved.Name || _draft.Author != _saved.Author
-            || !SameColours(_draft.Colours, _saved.Colours)
-            || _draft.Fonts.Display != _saved.Fonts.Display || _draft.Fonts.Body != _saved.Fonts.Body);
-        Preview = _draft.Clone();
-        Title = _draft.Name;
-        var hard = ThemePalette.HardToReadText(_draft.Colours);
-        Warning = hard.Count == 0 ? "" : "Hard to read with these colours: " + string.Join(", ", hard) + ".";
-        ShadesNote = CanEdit && _saved.Colours.Overrides.Count > 0
-            ? "This theme has some hand-picked shades. Changing any of the five colours replaces them with shades worked out from your colours."
-            : "";
         var inUse = Selected?.InUse == true;
-        CanUse = !inUse || HasChanges;
-        UseLabel = inUse && !HasChanges ? "In use" : HasChanges ? "Save and use" : "Use this theme";
+        CanUse = !inUse;
+        UseLabel = inUse ? "In use" : "Use this theme";
+        Status = "";
     }
 
-    private async Task OfferToSaveAsync(ThemeRowViewModel row, Theme draft)
+    /// <summary>Picks a theme by its id, after the editor has saved it.</summary>
+    public void Select(string id)
     {
-        if (Confirm is null || !await Confirm("Themes", $"Save your changes to \"{row.Name}\"?",
-                "You changed this theme and then picked another one.", "Save the changes"))
-            return;
-        Store(row, draft);
-    }
-
-    /// <summary>Writes a changed theme to disk, refreshes its row, and puts it on screen when it is the one in use.</summary>
-    private bool Store(ThemeRowViewModel row, Theme theme)
-    {
-        try
-        {
-            var stored = _services.Themes.Save(theme.Clone());
-            stored.Id = theme.Id;
-            row.Replace(stored);
-            if (row.InUse)
-                _services.UseTheme(stored);
-            return true;
-        }
-        catch (ThemeException e)
-        {
-            Status = e.Message;
-            return false;
-        }
-    }
-
-    [RelayCommand]
-    private void Save()
-    {
-        if (Selected is not { } row || !HasChanges || !Store(row, _draft))
-            return;
-        Load(row.Theme);
-        Status = row.InUse ? "Saved. The theme is in use, so the change shows straight away." : "Saved.";
-    }
-
-    [RelayCommand]
-    private void Undo()
-    {
-        if (Selected is { } row)
-            Load(row.Theme);
+        if (Themes.FirstOrDefault(t => t.Theme.Id == id) is { } row)
+            Selected = row;
     }
 
     [RelayCommand]
@@ -331,13 +203,11 @@ public partial class ThemesViewModel : ViewModelBase
     {
         if (Selected is not { } row)
             return;
-        var hard = ThemePalette.HardToReadText(_draft.Colours);
+        var hard = ThemePalette.HardToReadText(row.Theme.Colours);
         if (hard.Count > 0 && Confirm is not null && !await Confirm("Themes", "Some text will be hard to read",
                 "With this theme's colours these are hard to read: " + string.Join(", ", hard)
                 + ".\n\nIf the screen becomes unreadable, start Retro Mania with --default-theme to get the default theme back.",
                 "Use it anyway"))
-            return;
-        if (HasChanges && !Store(row, _draft))
             return;
         _services.UseTheme(row.Theme);
         MarkInUse();
@@ -345,31 +215,39 @@ public partial class ThemesViewModel : ViewModelBase
         Status = $"\"{row.Name}\" is now in use.";
     }
 
+    /// <summary>Makes a new theme, from a blank canvas or from a theme that is already here, and opens it in the editor.</summary>
     [RelayCommand]
-    private void Copy()
+    private async Task NewTheme()
     {
-        if (Selected is not { } row)
+        if (AskNewTheme is null || OpenEditor is null)
             return;
-        var name = $"{_draft.Name} copy";
-        for (var n = 2; Themes.Any(t => t.Name.Equals(name, StringComparison.OrdinalIgnoreCase)); n++)
-            name = $"{_draft.Name} copy {n}";
+        if (await AskNewTheme(Themes.Select(t => t.Theme).ToList(), Selected?.Theme) is not { } answer)
+            return;
         try
         {
-            // The copy takes the changes made so far; the theme it came from keeps them unsaved.
-            var source = _draft.Clone();
-            source.Id = row.Theme.Id;
-            source.BuiltIn = row.Theme.BuiltIn;
-            var copy = _services.Themes.Copy(source, name);
-            var added = new ThemeRowViewModel(copy, false);
-            Themes.Add(added);
-            HasChanges = false;
-            Selected = added;
-            Status = $"Made \"{name}\". Give it a name and change its colours and fonts below.";
+            Theme theme;
+            if (answer.Source is { } source)
+            {
+                theme = _services.Themes.Copy(source, answer.Name);
+            }
+            else
+            {
+                theme = Theme.Blank(answer.Name);
+                theme.Id = _services.Themes.Reserve(answer.Name);
+            }
+            OpenEditor(theme, true);
         }
         catch (ThemeException e)
         {
             Status = e.Message;
         }
+    }
+
+    [RelayCommand]
+    private void Edit()
+    {
+        if (Selected is { Theme.BuiltIn: false } row)
+            OpenEditor?.Invoke(row.Theme, false);
     }
 
     [RelayCommand]
@@ -387,7 +265,6 @@ public partial class ThemesViewModel : ViewModelBase
             if (row.InUse)
                 _services.UseTheme(BuiltInThemes.NeonArcade());
             _services.Themes.Delete(row.Theme.Id);
-            HasChanges = false;
             Themes.Remove(row);
             MarkInUse();
             Selected = Themes.FirstOrDefault(t => t.InUse) ?? Themes[0];
@@ -404,14 +281,11 @@ public partial class ThemesViewModel : ViewModelBase
     {
         if (Selected is not { } row || PickSaveFile is null)
             return;
-        if (HasChanges && !Store(row, _draft))
-            return;
         if (await PickSaveFile(row.Name + ThemeStore.PackageExtension) is not { } file)
             return;
         try
         {
             _services.Themes.Export(row.Theme, file);
-            Load(row.Theme);
             Status = $"Saved to {file}. Anyone with Retro Mania can bring it in with \"Import a theme\".";
         }
         catch (ThemeException e)

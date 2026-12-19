@@ -40,24 +40,22 @@ public partial class MainWindow : Window
         };
         _navigation.ResizeCompleted += (_, _) =>
             Services?.Db.SetSetting(SidebarWidthKey, ((int)_sidebarWidth).ToString(System.Globalization.CultureInfo.InvariantCulture));
-        // Unpinned, the sidebar comes back when the pointer reaches the left edge and goes when it leaves.
-        SidebarEdge.PointerEntered += (_, _) => SlideSidebar(true);
-        SidebarHandle.PointerEntered += (_, _) => SlideSidebar(true);
-        _navigation.PointerEntered += (_, _) => _hideSidebar.Stop();
-        _navigation.PointerExited += (_, _) =>
+        foreach (var edge in Enum.GetValues<PaneEdge>())
+            MakeDrawer(edge);
+        SidebarHandle.PointerEntered += (_, _) => OpenDrawerOf(PaneId.Navigation);
+        SidebarHandle.PointerExited += (_, _) => _hideDrawers.Start();
+        HoverPin.PointerExited += (_, _) => _hideDrawers.Start();
+        HoverPin.Click += (_, _) =>
         {
-            if (IsSidebarFloating)
-                _hideSidebar.Start();
+            if (_hoverPane is { } pane)
+                Vm?.TogglePanePin(pane);
         };
-        _hideSidebar.Tick += (_, _) =>
-        {
-            _hideSidebar.Stop();
-            // Stay while the pointer is back over it, or the search box is being typed in.
-            if (IsSidebarFloating && !_navigation.IsPointerOver && !_navigation.IsSearchFocused)
-                SlideSidebar(false);
-        };
+        _hideDrawers.Tick += (_, _) => HideDrawers();
+        Layout.AddHandler(PointerMovedEvent, OnPointerOverPanes, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         KeyDown += (_, e) =>
         {
+            if (IsEditingTheme)
+                return;
             if (e.Key == Key.F11)
             {
                 Vm?.OpenBigScreenCommand.Execute(null);
@@ -65,7 +63,7 @@ public partial class MainWindow : Window
             }
             else if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
             {
-                SlideSidebar(true);
+                OpenDrawerOf(PaneId.Navigation);
                 _navigation.FocusSearch();
                 e.Handled = true;
             }
@@ -77,13 +75,184 @@ public partial class MainWindow : Window
 
     private double _sidebarWidth = 248;
     private bool _sidebarWidthChosen;
-    private readonly Avalonia.Threading.DispatcherTimer _hideSidebar = new() { Interval = TimeSpan.FromMilliseconds(350) };
+    private readonly Avalonia.Threading.DispatcherTimer _hideDrawers = new() { Interval = TimeSpan.FromMilliseconds(350) };
 
-    /// <summary>The pin is offered while the navigation pane is the first pane and on the left: only there can it slide away.</summary>
-    private bool _canUnpin;
+    /// <summary>
+    /// One side of the window that unpinned panes slide in from: the box they sit in, over the other panes,
+    /// and the strip along the window's edge that brings the box out when the pointer reaches it.
+    /// </summary>
+    private sealed class Drawer
+    {
+        public required Border Box { get; init; }
+        public required StackPanel Stack { get; init; }
+        public required Border Strip { get; init; }
+        public List<PaneId> Panes { get; } = [];
+    }
 
-    /// <summary>True while the navigation pane is unpinned: it lies over the other panes and slides in from the left.</summary>
-    private bool IsSidebarFloating => _canUnpin && Vm?.SidebarPinned == false;
+    private readonly Dictionary<PaneEdge, Drawer> _drawers = [];
+
+    /// <summary>The panes that can be pinned in the layout on screen, and the side of the window each is on.</summary>
+    private readonly Dictionary<PaneId, PaneEdge> _pinEdges = [];
+
+    /// <summary>The pane the corner pin is showing for.</summary>
+    private PaneId? _hoverPane;
+
+    /// <summary>What the layout on screen was built from. Building again from the same is skipped, so a change of colour alone doesn't move a pane.</summary>
+    private string _layoutSignature = "";
+
+    private string? _backdropPath;
+
+    /// <summary>Raised after the panes have been laid out again.</summary>
+    public event Action? LayoutBuilt;
+
+    private Control ControlOf(PaneId pane) => pane switch
+    {
+        PaneId.Navigation => _navigation,
+        PaneId.Featured => _featured,
+        PaneId.Info => _info,
+        PaneId.TitleBar => _titleBar,
+        _ => _games,
+    };
+
+    /// <summary>True when the user has unpinned a pane. While a theme is being edited every pane stays in view.</summary>
+    private bool Unpinned(PaneId pane) => !ThemeService.IsDraft && Vm?.IsPaneUnpinned(pane) == true;
+
+    private void MakeDrawer(PaneEdge edge)
+    {
+        var upright = edge is PaneEdge.Left or PaneEdge.Right;
+        var stack = new StackPanel { Orientation = upright ? Avalonia.Layout.Orientation.Horizontal : Avalonia.Layout.Orientation.Vertical };
+        var box = new Border
+        {
+            Child = stack,
+            IsVisible = false,
+            ZIndex = 10,
+            HorizontalAlignment = edge switch
+            {
+                PaneEdge.Left => Avalonia.Layout.HorizontalAlignment.Left,
+                PaneEdge.Right => Avalonia.Layout.HorizontalAlignment.Right,
+                _ => Avalonia.Layout.HorizontalAlignment.Stretch,
+            },
+            VerticalAlignment = edge switch
+            {
+                PaneEdge.Top => Avalonia.Layout.VerticalAlignment.Top,
+                PaneEdge.Bottom => Avalonia.Layout.VerticalAlignment.Bottom,
+                _ => Avalonia.Layout.VerticalAlignment.Stretch,
+            },
+            BorderThickness = edge switch
+            {
+                PaneEdge.Left => new Thickness(0, 0, 1, 0),
+                PaneEdge.Right => new Thickness(1, 0, 0, 0),
+                PaneEdge.Top => new Thickness(0, 0, 0, 1),
+                _ => new Thickness(0, 1, 0, 0),
+            },
+            BoxShadow = Avalonia.Media.BoxShadows.Parse("0 0 28 0 #90000000"),
+            Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(120) }],
+        };
+        box.Bind(Border.BackgroundProperty, box.GetResourceObservable("BackgroundBrush"));
+        box.Bind(Border.BorderBrushProperty, box.GetResourceObservable("SidebarBorderBrush"));
+        var strip = new Border { Background = Avalonia.Media.Brushes.Transparent, IsVisible = false, ZIndex = 5 };
+        switch (edge)
+        {
+            case PaneEdge.Left:
+                (strip.Width, strip.HorizontalAlignment, strip.Margin) = (8, Avalonia.Layout.HorizontalAlignment.Left, new Thickness(0, CaptionHeight, 0, 0));
+                break;
+            case PaneEdge.Right:
+                (strip.Width, strip.HorizontalAlignment, strip.Margin) = (8, Avalonia.Layout.HorizontalAlignment.Right, new Thickness(0, CaptionHeight, 0, 0));
+                break;
+            case PaneEdge.Top:
+                // Clear of the pin at the left and the window's own buttons at the right.
+                (strip.Height, strip.VerticalAlignment, strip.Margin) = (12, Avalonia.Layout.VerticalAlignment.Top, new Thickness(60, 0, 150, 0));
+                break;
+            default:
+                (strip.Height, strip.VerticalAlignment) = (8, Avalonia.Layout.VerticalAlignment.Bottom);
+                break;
+        }
+        strip.PointerEntered += (_, _) => OpenDrawer(edge);
+        strip.PointerExited += (_, _) => _hideDrawers.Start();
+        box.PointerEntered += (_, _) => _hideDrawers.Stop();
+        box.PointerExited += (_, _) => _hideDrawers.Start();
+        Floating.Children.Add(strip);
+        Floating.Children.Add(box);
+        _drawers[edge] = new Drawer { Box = box, Stack = stack, Strip = strip };
+    }
+
+    private void OpenDrawer(PaneEdge edge)
+    {
+        var drawer = _drawers[edge];
+        if (drawer.Panes.Count == 0)
+            return;
+        _hideDrawers.Stop();
+        if (drawer.Box.IsVisible)
+            return;
+        drawer.Box.Opacity = 0;
+        drawer.Box.IsVisible = true;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => drawer.Box.Opacity = 1, Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    /// <summary>Brings out the drawer a pane is in, if it is unpinned.</summary>
+    private void OpenDrawerOf(PaneId pane)
+    {
+        foreach (var (edge, drawer) in _drawers)
+        {
+            if (drawer.Panes.Contains(pane))
+                OpenDrawer(edge);
+        }
+    }
+
+    /// <summary>Puts away each drawer the pointer has left, unless something in it is still in use.</summary>
+    private void HideDrawers()
+    {
+        _hideDrawers.Stop();
+        foreach (var drawer in _drawers.Values.Where(d => d.Box.IsVisible))
+        {
+            if (drawer.Box.IsPointerOver || drawer.Strip.IsPointerOver || HoverPin.IsPointerOver
+                || drawer.Panes.Contains(PaneId.Navigation) && SidebarHandle.IsPointerOver)
+                continue;
+            // The search box being typed in, or a menu opened from the drawer: look again shortly.
+            var busy = drawer.Panes.Contains(PaneId.Navigation) && _navigation.IsSearchFocused
+                || drawer.Box.GetVisualDescendantsOfType<Button>().Any(b => b.Flyout?.IsOpen == true);
+            if (busy)
+                _hideDrawers.Start();
+            else
+                drawer.Box.IsVisible = false;
+        }
+    }
+
+    /// <summary>Shows the corner pin of the pane under the pointer, when that pane is at an edge of the window.</summary>
+    private void OnPointerOverPanes(object? sender, PointerEventArgs e)
+    {
+        if (ThemeService.IsDraft || HoverPin.IsPointerOver)
+            return;
+        var at = e.GetPosition(Layout);
+        // Drawers lie over the docked panes, so their panes are looked at first.
+        foreach (var pane in _pinEdges.Keys.OrderByDescending(p => _drawers.Values.Any(d => d.Panes.Contains(p))))
+        {
+            var control = ControlOf(pane);
+            if (pane == PaneId.Navigation && SidebarHandle.IsVisible || !control.IsEffectivelyVisible
+                || control.TranslatePoint(default, Layout) is not { } origin)
+                continue;
+            var bounds = new Rect(origin, control.Bounds.Size);
+            if (!bounds.Contains(at))
+                continue;
+            var spot = pane switch
+            {
+                PaneId.Navigation => new Point(bounds.X + 14, bounds.Y + 6),
+                PaneId.TitleBar => new Point(bounds.X + 52, bounds.Y + 6),
+                _ => new Point(bounds.Right - 28, bounds.Y + 4),
+            };
+            _hoverPane = pane;
+            HoverPin.Margin = new Thickness(spot.X, spot.Y, 0, 0);
+            var pinned = !Unpinned(pane);
+            HoverPin.Classes.Set("on", pinned);
+            ToolTip.SetTip(HoverPin, pinned
+                ? $"Unpin: let the {RetroMania.Core.Themes.Theme.NameOf(pane).ToLowerInvariant()} slide away. It comes back when the pointer reaches this side of the window."
+                : $"Pin: keep the {RetroMania.Core.Themes.Theme.NameOf(pane).ToLowerInvariant()} in view");
+            HoverPin.IsVisible = true;
+            return;
+        }
+        HoverPin.IsVisible = false;
+        _hoverPane = null;
+    }
 
     /// <summary>What lies on one side of the space still to be filled, as panes are docked one after another.</summary>
     private enum Beside
@@ -93,29 +262,97 @@ public partial class MainWindow : Window
         Content, // the featured game or the info pane
     }
 
+    private string Signature(Theme theme)
+    {
+        var s = new System.Text.StringBuilder();
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        s.Append(inv, $"{ThemeService.IsDraft}|{theme.BackgroundImage}|{ThemeService.CurrentFolder}|{Vm is null}|{_sidebarWidth}|");
+        foreach (var d in theme.Layout)
+            s.Append(inv, $"{d.Pane},{d.Edge},{d.Size},{d.Visible};");
+        if (theme.Placed is { } placed)
+        {
+            foreach (var r in placed)
+                s.Append(inv, $"{r.Pane},{r.X},{r.Y},{r.W},{r.H},{r.Visible};");
+            // A free layout closes up around a pane that has nothing to show.
+            s.Append(Vm is { Detail: null } ? 'n' : 'd').Append(Vm is { ShowSidePanel: false } ? 'n' : 'i');
+        }
+        foreach (var (pane, options) in theme.Panes)
+            s.Append(inv, $"{pane}:{string.Join(',', options.Select(o => o.Key + "=" + o.Value))};");
+        foreach (var pane in Enum.GetValues<PaneId>())
+            s.Append(Unpinned(pane) ? '1' : '0');
+        return s.ToString();
+    }
+
     /// <summary>
-    /// Lays the window out from the theme. Panes are docked in the theme's order, each taking the whole of its
-    /// edge of the space that is left, and the games fill the remainder. The status line runs under everything
-    /// except a navigation pane that comes first on the left or right, which keeps the window's full height.
+    /// Lays the window out from the theme, in one of two ways: panes docked to the edges in the theme's order,
+    /// or panes placed freely on the grid. Panes the user has unpinned go into the drawer of their side instead.
     /// </summary>
     private void BuildLayout()
     {
         var theme = ThemeService.Current;
-        if (theme.Placed is { } placed)
-        {
-            BuildPlacedLayout(placed);
+        var signature = Signature(theme);
+        if (signature == _layoutSignature)
             return;
-        }
-        var docks = theme.Layout.Where(d => d.Visible).ToList();
-        var navigationLeads = docks.Count > 0 && docks[0].Pane == PaneId.Navigation && !docks[0].IsHorizontal;
-        _canUnpin = navigationLeads && docks[0].Edge == PaneEdge.Left;
-        var floating = IsSidebarFloating;
+        _layoutSignature = signature;
 
-        _hideSidebar.Stop();
+        _hideDrawers.Stop();
         ClearHost();
-        Floating.Children.Clear();
-        SidebarHandle.IsVisible = _canUnpin;
-        SidebarEdge.IsVisible = floating;
+        _pinEdges.Clear();
+        _hoverPane = null;
+        HoverPin.IsVisible = false;
+        _featured.ApplyOptions(theme);
+        ShowBackdrop(theme);
+        if (theme.Placed is { } placed)
+            BuildPlacedLayout(placed);
+        else
+            BuildDockedLayout(theme);
+        foreach (var drawer in _drawers.Values)
+            drawer.Strip.IsVisible = drawer.Panes.Count > 0;
+        LayoutBuilt?.Invoke();
+    }
+
+    /// <summary>Shows the theme's background picture behind the panes, or none.</summary>
+    private void ShowBackdrop(Theme theme)
+    {
+        var path = theme.BackgroundImage.Length > 0 && ThemeService.CurrentFolder is { } folder
+            ? System.IO.Path.Combine(folder, System.IO.Path.GetFileName(theme.BackgroundImage))
+            : null;
+        if (path == _backdropPath)
+            return;
+        _backdropPath = path;
+        (Backdrop.Source as IDisposable)?.Dispose();
+        Backdrop.Source = null;
+        if (path is not null && System.IO.File.Exists(path))
+        {
+            try
+            {
+                using var file = System.IO.File.OpenRead(path);
+                Backdrop.Source = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(file, 1920);
+            }
+            catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+            {
+            }
+        }
+        Backdrop.IsVisible = Backdrop.Source is not null;
+    }
+
+    /// <summary>
+    /// Docks the panes in the theme's order, each taking the whole of its edge of the space that is left; the
+    /// games fill the remainder. The status line runs under everything except a navigation pane that comes
+    /// first on the left or right, which keeps the window's full height.
+    /// </summary>
+    private void BuildDockedLayout(Theme theme)
+    {
+        var all = theme.Layout.Where(d => d.Visible).ToList();
+        foreach (var dock in all)
+            _pinEdges[dock.Pane] = dock.Edge;
+        var away = all.Where(d => Unpinned(d.Pane)).ToList();
+        var docks = all.Except(away).ToList();
+        var navigationLeads = docks.Count > 0 && docks[0].Pane == PaneId.Navigation && !docks[0].IsHorizontal;
+        // The pin in the window's top left corner belongs to a navigation pane on the left, in place or slid away.
+        var navigation = all.FirstOrDefault(d => d.Pane == PaneId.Navigation);
+        SidebarHandle.IsVisible = !ThemeService.IsDraft && navigation is { Edge: PaneEdge.Left }
+            && (away.Contains(navigation) || navigationLeads);
 
         var beside = new Dictionary<PaneEdge, Beside>
         {
@@ -138,7 +375,7 @@ public partial class MainWindow : Window
         }
         void AddStatusLine() => Add(_status, PaneEdge.Bottom, Beside.Frame);
 
-        if (!navigationLeads || floating)
+        if (!navigationLeads)
             AddStatusLine();
         foreach (var dock in docks)
         {
@@ -148,33 +385,9 @@ public partial class MainWindow : Window
                 case PaneId.Navigation:
                     var width = _sidebarWidthChosen || dock.Size <= 0 ? _sidebarWidth : dock.Size;
                     _sidebarWidth = width;
-                    _navigation.Margin = default;
-                    _navigation.ZIndex = 0;
-                    _navigation.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
-                    _navigation.RenderTransform = null;
-                    if (dock.IsHorizontal)
-                    {
-                        // The row shape is as tall as its contents need.
-                        _navigation.Width = double.NaN;
-                        _navigation.Height = double.NaN;
-                    }
-                    else
-                    {
-                        _navigation.Width = width;
-                        _navigation.Height = double.NaN;
-                    }
-                    if (floating)
-                    {
-                        // Over the other panes, the full height of the window, sliding in from the left edge.
-                        _navigation.SetEdge(PaneEdge.Left, reachesTop: true, resizable: false);
-                        _navigation.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
-                        _navigation.ZIndex = 10;
-                        Floating.Children.Add(_navigation);
-                        SlideSidebar(_navigation.IsPointerOver);
-                        if (_navigation.IsPointerOver)
-                            _hideSidebar.Start();
-                        continue;
-                    }
+                    ResetPane(_navigation);
+                    // The row shape is as tall as its contents need.
+                    _navigation.Width = dock.IsHorizontal ? double.NaN : width;
                     _navigation.SetEdge(dock.Edge, reachesTop, resizable: true);
                     Add(_navigation, dock.Edge, Beside.Frame);
                     if (navigationLeads)
@@ -182,57 +395,157 @@ public partial class MainWindow : Window
                     break;
 
                 case PaneId.TitleBar:
+                    ResetPane(_titleBar);
                     _titleBar.SetBesideWindowButtons(dock.Edge == PaneEdge.Top && reachesTop && beside[PaneEdge.Right] == Beside.WindowEdge);
                     Add(_titleBar, dock.Edge, Beside.Frame);
                     break;
 
                 case PaneId.Featured:
                 case PaneId.Info:
-                    Control pane = dock.Pane == PaneId.Featured ? _featured : _info;
+                    var pane = ControlOf(dock.Pane);
+                    ResetPane(pane);
                     // Along the top or bottom a pane keeps its natural height unless the theme gives one; at a side it needs a width.
-                    pane.Width = dock.IsHorizontal ? double.NaN : dock.Size > 0 ? dock.Size : dock.Pane == PaneId.Featured ? 380 : 320;
+                    pane.Width = dock.IsHorizontal ? double.NaN : UprightWidth(dock);
                     pane.Height = dock.IsHorizontal && dock.Size > 0 ? dock.Size : double.NaN;
                     pane.Margin = ContentMargin(dock.Edge, reachesTop);
                     Add(pane, dock.Edge, Beside.Content);
                     break;
             }
         }
+        ResetPane(_games);
         _games.Margin = new Thickness(SideMargin, beside[PaneEdge.Top] == Beside.WindowEdge ? CaptionHeight + 4 : 0, SideMargin, 0);
-        _games.Width = double.NaN;
-        _games.Height = double.NaN;
         Host.Children.Add(_games);
+
+        foreach (var dock in away)
+        {
+            var size = dock.Pane == PaneId.Navigation ? _sidebarWidth : dock.IsHorizontal ? dock.Size : UprightWidth(dock);
+            AddToDrawer(dock.Pane, dock.Edge, dock.Pane == PaneId.Navigation && dock.IsHorizontal ? 0 : size);
+        }
     }
 
-    /// <summary>Takes every pane out of the window, including out of a free layout's grid, ready to be laid out again.</summary>
+    private static double UprightWidth(PaneDock dock) => dock.Size > 0 ? dock.Size : dock.Pane == PaneId.Featured ? 380 : 320;
+
+    /// <summary>Clears what an earlier layout set on a pane, ready for it to be placed again.</summary>
+    private static void ResetPane(Control pane)
+    {
+        pane.Width = double.NaN;
+        pane.Height = double.NaN;
+        pane.Margin = default;
+        pane.ZIndex = 0;
+        pane.RenderTransform = null;
+        pane.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
+    }
+
+    /// <summary>
+    /// Puts an unpinned pane into the drawer of its side. At the left or right it keeps its width and takes the
+    /// window's height; along the top or bottom it keeps its height (0 leaves that to the pane) and takes the width.
+    /// </summary>
+    private void AddToDrawer(PaneId pane, PaneEdge edge, double size)
+    {
+        var drawer = _drawers[edge];
+        var upright = edge is PaneEdge.Left or PaneEdge.Right;
+        var first = drawer.Panes.Count == 0;
+        var control = ControlOf(pane);
+        ResetPane(control);
+        if (upright)
+            control.Width = Math.Max(size, pane == PaneId.TitleBar ? 440 : 200);
+        else if (size > 0)
+            control.Height = size;
+        switch (pane)
+        {
+            case PaneId.Navigation:
+                _navigation.SetEdge(edge, reachesTop: edge != PaneEdge.Bottom && first, resizable: false);
+                break;
+            case PaneId.TitleBar:
+                _titleBar.SetBesideWindowButtons(edge is PaneEdge.Top or PaneEdge.Right && first);
+                break;
+            default:
+                // Clear of the window's title strip when the pane is the first thing below it.
+                var top = edge != PaneEdge.Bottom && (upright || first) ? CaptionHeight + 4 : 12;
+                control.Margin = upright ? new Thickness(16, top, 16, 16) : new Thickness(SideMargin, top, SideMargin, 16);
+                break;
+        }
+        drawer.Panes.Add(pane);
+        // The first pane added is the one nearest the window's edge.
+        if (edge is PaneEdge.Right or PaneEdge.Bottom)
+            drawer.Stack.Children.Insert(0, control);
+        else
+            drawer.Stack.Children.Add(control);
+    }
+
+    /// <summary>Takes every pane out of the window, including out of a free layout's grid and the drawers, ready to be laid out again.</summary>
     private void ClearHost()
     {
         foreach (var canvas in Host.Children.OfType<PaneCanvas>())
             canvas.Children.Clear();
         Host.Children.Clear();
+        foreach (var drawer in _drawers.Values)
+        {
+            drawer.Stack.Children.Clear();
+            drawer.Panes.Clear();
+            drawer.Box.IsVisible = false;
+        }
+    }
+
+    /// <summary>The size of the space the panes share, above the status line: what a free layout's grid is laid over.</summary>
+    public Size CanvasSize
+    {
+        get
+        {
+            var size = Host.Bounds.Size;
+            var status = _status.Bounds.Height > 0 ? _status.Bounds.Height : 33;
+            return size.Width > 0 && size.Height > status ? new Size(size.Width, size.Height - status) : new Size(1456, 868);
+        }
     }
 
     /// <summary>
     /// Lays the window out from a theme's free layout: the status line along the bottom, and above it each pane
     /// in its own rectangle of the grid. Content panes keep half a gap inside their rectangle, so two that
-    /// touch are one gap apart; a pane against the top of the window leaves the title strip clear.
+    /// touch are one gap apart; a pane against the top of the window leaves the title strip clear. A pane that
+    /// is away (hidden by the theme, unpinned, or with nothing to show) gives its space to its neighbours.
     /// </summary>
     private void BuildPlacedLayout(IReadOnlyList<PaneRect> placed)
     {
-        _canUnpin = false;
-        _hideSidebar.Stop();
-        ClearHost();
-        Floating.Children.Clear();
-        SidebarHandle.IsVisible = false;
-        SidebarEdge.IsVisible = false;
         DockPanel.SetDock(_status, Dock.Bottom);
         Host.Children.Add(_status);
 
+        foreach (var rect in placed.Where(r => r.Visible && r.Pane != PaneId.Games))
+        {
+            if (RetroMania.Core.Themes.Theme.EdgeIn(placed, rect) is { } side)
+                _pinEdges[rect.Pane] = side;
+        }
+        IReadOnlyList<PaneRect> shown;
+        if (ThemeService.IsDraft)
+        {
+            // The editor shows the canvas as it stands, holes and all.
+            shown = placed.Where(r => r.Visible).ToList();
+        }
+        else
+        {
+            bool Slid(PaneRect r) => _pinEdges.ContainsKey(r.Pane) && Unpinned(r.Pane);
+            shown = RetroMania.Core.Themes.Theme.Reflow(placed, r => Slid(r)
+                || r.Pane == PaneId.Featured && Vm is { Detail: null } || r.Pane == PaneId.Info && Vm is { ShowSidePanel: false });
+            var canvasSize = CanvasSize;
+            foreach (var rect in placed.Where(r => r.Visible && Slid(r)))
+            {
+                var edge = _pinEdges[rect.Pane];
+                AddToDrawer(rect.Pane, edge, edge is PaneEdge.Left or PaneEdge.Right
+                    ? Math.Round(rect.W / PaneRect.Columns * canvasSize.Width)
+                    : rect.Pane == PaneId.Navigation ? 0 : Math.Round(rect.H / PaneRect.Rows * canvasSize.Height));
+            }
+        }
+        var navigation = placed.FirstOrDefault(r => r.Pane == PaneId.Navigation);
+        SidebarHandle.IsVisible = !ThemeService.IsDraft && navigation is { Visible: true, X: <= 0 }
+            && _pinEdges.GetValueOrDefault(PaneId.Navigation, PaneEdge.Top) == PaneEdge.Left
+            && (Unpinned(PaneId.Navigation) || navigation.Y <= 0);
+
         var canvas = new PaneCanvas();
-        foreach (var rect in placed.Where(r => r.Visible))
+        foreach (var rect in shown)
         {
             var reachesTop = rect.Y <= 0;
             var reachesRight = rect.Right >= PaneRect.Columns;
-            Control pane;
+            var pane = ControlOf(rect.Pane);
+            ResetPane(pane);
             switch (rect.Pane)
             {
                 case PaneId.Navigation:
@@ -241,24 +554,11 @@ public partial class MainWindow : Window
                         ? rect.Y + rect.H / 2 <= PaneRect.Rows / 2 ? PaneEdge.Top : PaneEdge.Bottom
                         : rect.X + rect.W / 2 <= PaneRect.Columns / 2 ? PaneEdge.Left : PaneEdge.Right;
                     _navigation.SetEdge(edge, reachesTop, resizable: false);
-                    _navigation.RenderTransform = null;
-                    _navigation.ZIndex = 0;
-                    _navigation.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch;
-                    _navigation.Margin = default;
-                    pane = _navigation;
                     break;
                 case PaneId.TitleBar:
                     _titleBar.SetBesideWindowButtons(reachesTop && reachesRight);
-                    _titleBar.Margin = default;
-                    pane = _titleBar;
                     break;
                 default:
-                    pane = rect.Pane switch
-                    {
-                        PaneId.Featured => _featured,
-                        PaneId.Info => _info,
-                        _ => _games,
-                    };
                     var half = Gap / 2;
                     pane.Margin = new Thickness(
                         rect.X <= 0 ? SideMargin : half,
@@ -268,8 +568,6 @@ public partial class MainWindow : Window
                         rect.Pane == PaneId.Games && rect.Bottom >= PaneRect.Rows ? 0 : rect.Bottom >= PaneRect.Rows ? Gap : half);
                     break;
             }
-            pane.Width = double.NaN;
-            pane.Height = double.NaN;
             PaneCanvas.SetCells(pane, new Rect(rect.X, rect.Y, rect.W, rect.H));
             canvas.Children.Add(pane);
         }
@@ -293,15 +591,8 @@ public partial class MainWindow : Window
         };
     }
 
-    private void SlideSidebar(bool show)
-    {
-        if (!IsSidebarFloating)
-            return;
-        _hideSidebar.Stop();
-        var x = show ? 0 : -(_sidebarWidth + 4);
-        _navigation.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse(
-            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"translateX({x}px)"));
-    }
+    /// <summary>True while the theme editor is open over this window.</summary>
+    public bool IsEditingTheme { get; private set; }
 
     private const string SidebarWidthKey = "ui.sidebarWidth";
     private const int SidebarMin = 200;
@@ -338,9 +629,11 @@ public partial class MainWindow : Window
         if (Vm is not { } vm)
             return;
         BuildLayout();
+        vm.PinsChanged += (_, _) => BuildLayout();
         vm.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainViewModel.SidebarPinned))
+            // A free layout closes up around the featured game or the info pane while it has nothing to show.
+            if (e.PropertyName is nameof(MainViewModel.Detail) or nameof(MainViewModel.ShowSidePanel))
                 BuildLayout();
         };
         vm.ImportRequested += async (_, kind) =>
@@ -356,8 +649,7 @@ public partial class MainWindow : Window
         {
             if (Services is null)
                 return;
-            await new SettingsWindow { DataContext = new SettingsViewModel(Services) }.ShowDialog(this);
-            await vm.LibraryChangedAsync();
+            await ShowSettingsAsync();
         };
         vm.RowRevealed += (_, row) => _games.Reveal(row);
         vm.BigScreenRequested += (_, _) => ShowBigScreen();

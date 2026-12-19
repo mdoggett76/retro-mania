@@ -31,16 +31,33 @@ public static class ThemeService
 
     public static Color Colour(string key) => Color.Parse(Colours[key]);
 
-    public static void Apply(Theme theme, string? folder)
+    /// <summary>
+    /// True while the theme on screen is one being worked on in the theme editor. It is shown exactly as it
+    /// stands: panes not yet placed stay off the canvas, nothing is pinned away, and holes are not filled.
+    /// </summary>
+    public static bool IsDraft { get; private set; }
+
+    private static string _look = "";
+
+    public static void Apply(Theme theme, string? folder, bool draft = false)
     {
-        Current = theme.Clone().Normalise();
+        IsDraft = draft;
+        Current = draft ? theme.Clone() : theme.Clone().Normalise();
         Current.Id = theme.Id;
         Current.BuiltIn = theme.BuiltIn;
         CurrentFolder = folder is not null && Directory.Exists(folder) ? folder : null;
         Colours = ThemePalette.Resolve(Current.Colours);
         if (Application.Current is not { } app)
             return;
-        Fill(app.Resources, Current.Colours, Current.Fonts);
+        // Moving a pane in the editor applies the theme many times a second: the colours and fonts are only
+        // written again when they have changed.
+        var look = string.Join('|', Colours.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => c.Key + "=" + c.Value))
+            + "|" + Current.Fonts.Display + "|" + Current.Fonts.Body;
+        if (look != _look)
+        {
+            _look = look;
+            Fill(app.Resources, Current.Colours, Current.Fonts);
+        }
 
         if (app.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {

@@ -25,11 +25,62 @@ public partial class FeaturedPane : UserControl
     }
 
     private Shape? _shape;
+    private string _picture = "auto";
+    private bool _showSaves = true;
+    private RetroMania.App.ViewModels.GameDetailViewModel? _detail;
 
     public FeaturedPane()
     {
         InitializeComponent();
         SizeChanged += (_, e) => Fit(e.NewSize.Width);
+        Parts.DataContextChanged += (_, _) =>
+        {
+            if (_detail is not null)
+                _detail.PropertyChanged -= OnDetailChanged;
+            _detail = Parts.DataContext as RetroMania.App.ViewModels.GameDetailViewModel;
+            if (_detail is not null)
+                _detail.PropertyChanged += OnDetailChanged;
+            ShowPicture();
+        };
+    }
+
+    private void OnDetailChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(RetroMania.App.ViewModels.GameDetailViewModel.HasBoxArt))
+            ShowPicture();
+    }
+
+    /// <summary>
+    /// Takes the pane's options from the theme: which picture it shows (the usual mix, the screenshot or video
+    /// alone, or the box art alone) and whether the save states are listed.
+    /// </summary>
+    public void ApplyOptions(RetroMania.Core.Themes.Theme theme)
+    {
+        var picture = theme.Option(RetroMania.Core.Themes.PaneId.Featured, RetroMania.Core.Themes.Theme.PictureOption) switch
+        {
+            "screenshot" => "screenshot",
+            "box" => "box",
+            _ => "auto",
+        };
+        var saves = theme.Option(RetroMania.Core.Themes.PaneId.Featured, RetroMania.Core.Themes.Theme.SavesOption) != "hide";
+        if (picture == _picture && saves == _showSaves)
+            return;
+        (_picture, _showSaves) = (picture, saves);
+        ShowPicture();
+        // Lay the parts out again with or without the save states.
+        _shape = null;
+        Fit(Bounds.Width);
+    }
+
+    private void ShowPicture()
+    {
+        // Box art alone only for a game that has some; otherwise the pane shows what it has.
+        var boxOnly = _picture == "box" && _detail?.HasBoxArt == true;
+        ShotLayer.IsVisible = !boxOnly;
+        Video.IsVisible = !boxOnly;
+        BoxOverLayer.IsVisible = _picture == "auto";
+        BoxAloneLayer.IsVisible = !boxOnly;
+        BoxOnly.IsVisible = boxOnly;
     }
 
     /// <summary>The shape in use, for tests and the theme editor.</summary>
@@ -57,17 +108,18 @@ public partial class FeaturedPane : UserControl
         var upright = shape == Shape.Upright;
         Parts.ColumnDefinitions = new ColumnDefinitions(shape switch
         {
-            Shape.Wide => "390,28,*,24,260",
-            Shape.Compact => "260,24,*,20,220",
-            Shape.Narrow => "260,24,*",
-            _ => "*",
+            // Every shape keeps the same number of columns, so no part is ever left in a column that isn't there.
+            Shape.Wide => _showSaves ? "390,28,*,24,260" : "390,28,*,0,0",
+            Shape.Compact => _showSaves ? "260,24,*,20,220" : "260,24,*,0,0",
+            Shape.Narrow => "260,24,*,0,0",
+            _ => "*,0,0,0,0",
         });
         Parts.RowDefinitions = new RowDefinitions(upright ? "Auto,20,Auto,24,Auto" : "*");
         Grid.SetColumn(DetailsPart, upright ? 0 : 2);
         Grid.SetRow(DetailsPart, upright ? 2 : 0);
         Grid.SetColumn(SavesPart, upright ? 0 : 4);
         Grid.SetRow(SavesPart, upright ? 4 : 0);
-        SavesPart.IsVisible = shape != Shape.Narrow;
+        SavesPart.IsVisible = shape != Shape.Narrow && _showSaves;
         if (!upright)
             PicturePart.Height = double.NaN;
         Scroller.VerticalScrollBarVisibility = upright ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;

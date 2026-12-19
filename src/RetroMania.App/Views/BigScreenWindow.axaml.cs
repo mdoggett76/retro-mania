@@ -18,7 +18,11 @@ public partial class BigScreenWindow : Window
         InitializeComponent();
         // Tunnel, so Tab and the arrows reach Big Screen before focus navigation takes them.
         AddHandler(KeyDownEvent, OnKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        Opened += (_, _) => WindowState = WindowState.FullScreen;
+        Opened += (_, _) =>
+        {
+            if (!IsPreview)
+                WindowState = WindowState.FullScreen;
+        };
         ThemeService.Changed += ApplyTheme;
         Closed += (_, _) => ThemeService.Changed -= ApplyTheme;
         ApplyTheme();
@@ -98,6 +102,12 @@ public partial class BigScreenWindow : Window
 
     private BigScreenViewModel? Vm => DataContext as BigScreenViewModel;
 
+    /// <summary>
+    /// True for the theme editor's preview of Big Screen: an ordinary window that shows the screen without
+    /// being steered by keys or a pad.
+    /// </summary>
+    public bool IsPreview { get; init; }
+
     public void Attach(AppServices services)
     {
         _services = services;
@@ -151,6 +161,8 @@ public partial class BigScreenWindow : Window
     /// <summary>The keyboard works like a pad: arrows, Enter, Escape, Tab to change tab.</summary>
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
+        if (IsPreview)
+            return;
         PadButton? button = e.Key switch
         {
             Key.Left => PadButton.Left,

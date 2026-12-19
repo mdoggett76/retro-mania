@@ -13,6 +13,7 @@ using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
 using RetroMania.Core.Lists;
 using RetroMania.Core.Platforms;
+using RetroMania.Core.Themes;
 
 namespace RetroMania.App.ViewModels;
 
@@ -63,6 +64,11 @@ public partial class MainViewModel : ViewModelBase
         _services = services;
         MachineInfoHidden = services?.Db.GetSetting("ui.machineInfoHidden") == "1";
         SidebarPinned = services?.Db.GetSetting("ui.sidebarPinned") != "0";
+        foreach (var pane in new[] { PaneId.Featured, PaneId.Info, PaneId.TitleBar })
+        {
+            if (services?.Db.GetSetting("ui.unpinned." + pane) == "1")
+                _unpinned.Add(pane);
+        }
         SideTab = services?.Db.GetSetting("ui.sideTab") == "machine" ? "machine" : "achievements";
         VersionText = services?.Updates?.CurrentVersion is { } v ? $"v{v}" : "dev build";
 
@@ -140,6 +146,31 @@ public partial class MainViewModel : ViewModelBase
     public partial bool SidebarPinned { get; set; } = true;
 
     public string PinTip => SidebarPinned ? "Unpin: let the sidebar slide away" : "Pin: keep the sidebar in view";
+
+    partial void OnSidebarPinnedChanged(bool value) => PinsChanged?.Invoke(this, EventArgs.Empty);
+
+    // A pane at an edge of the window can be unpinned: it slides away and comes back when the pointer reaches that edge.
+    private readonly HashSet<PaneId> _unpinned = [];
+
+    /// <summary>Raised when a pane is pinned or unpinned.</summary>
+    public event EventHandler? PinsChanged;
+
+    public bool IsPaneUnpinned(PaneId pane) => pane == PaneId.Navigation ? !SidebarPinned : _unpinned.Contains(pane);
+
+    public void TogglePanePin(PaneId pane)
+    {
+        if (pane == PaneId.Navigation)
+        {
+            TogglePinSidebar();
+            return;
+        }
+        if (pane == PaneId.Games)
+            return;
+        if (!_unpinned.Remove(pane))
+            _unpinned.Add(pane);
+        _services?.Db.SetSetting("ui.unpinned." + pane, _unpinned.Contains(pane) ? "1" : "0");
+        PinsChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     [RelayCommand]
     private void TogglePinSidebar()

@@ -8,6 +8,8 @@
     <Grid ColumnDefinitions="240,16,*" Margin="0,12,8,0">
         <DockPanel Grid.Column="0">
             <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+                <Button Classes="primary" Content="New theme…" Command="{Binding NewThemeCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        AutomationProperties.Name="New theme" />
                 <Button Classes="outline" Content="Import a theme…" Command="{Binding ImportCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
                 <Button Classes="outline" Content="Back to the default theme" Command="{Binding BackToDefaultCommand}" IsVisible="{Binding !DefaultInUse}"
                         HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
@@ -57,78 +59,15 @@
                             </StackPanel>
                         </DockPanel>
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Classes="outline" Content="New theme from this one" Command="{Binding CopyCommand}" />
+                            <Button Classes="outline" Content="Edit…" Command="{Binding EditCommand}" IsVisible="{Binding CanEdit}" AutomationProperties.Name="Edit this theme" />
                             <Button Classes="outline" Content="Export…" Command="{Binding ExportCommand}" />
                             <Button Classes="outline" Content="Delete…" Command="{Binding DeleteCommand}" IsVisible="{Binding CanEdit}" />
                         </StackPanel>
-                        <TextBlock Classes="hint" Text="{Binding Status}" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        <TextBlock Classes="hint" IsVisible="{Binding !CanEdit}"
-                                   Text="Built-in themes can't be changed. Press &quot;New theme from this one&quot; to make your own copy, then change its name, colours and fonts." />
-                    </StackPanel>
-                </Border>
-
-                <Border Classes="card" IsVisible="{Binding CanEdit}">
-                    <StackPanel Spacing="12">
-                        <TextBlock Classes="label" Text="NAME" />
-                        <Grid ColumnDefinitions="*,12,*">
-                            <TextBox Grid.Column="0" Text="{Binding Name}" PlaceholderText="The theme's name" MaxLength="40" AutomationProperties.Name="Theme name" />
-                            <TextBox Grid.Column="2" Text="{Binding Author}" PlaceholderText="Made by (optional)" MaxLength="40" AutomationProperties.Name="Theme author" />
-                        </Grid>
-
-                        <TextBlock Classes="label" Text="COLOURS" Margin="0,8,0,0" />
-                        <ItemsControl ItemsSource="{Binding Colours}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:ThemeColourField">
-                                    <Grid ColumnDefinitions="*,Auto,10,104" Margin="0,4">
-                                        <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Label}" FontSize="14" />
-                                            <TextBlock Classes="hint" Text="{Binding Hint}" />
-                                        </StackPanel>
-                                        <v:ColourPicker Grid.Column="1" Colour="{Binding Colour}" VerticalAlignment="Center"
-                                                        AutomationProperties.Name="{Binding Label, StringFormat='Pick the {0} colour'}" />
-                                        <TextBox Grid.Column="3" Text="{Binding Hex}" MaxLength="7" VerticalAlignment="Center" FontFamily="Consolas"
-                                                 AutomationProperties.Name="{Binding Label, StringFormat='{}{0} colour code'}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock Classes="hint" Text="{Binding ShadesNote}" IsVisible="{Binding ShadesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        <TextBlock Text="{Binding Warning}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource DangerBrush}"
-                                   IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-
-                        <TextBlock Classes="label" Text="FONTS" Margin="0,8,0,0" />
-                        <Grid ColumnDefinitions="*,220" RowDefinitions="Auto,8,Auto">
-                            <StackPanel Grid.Row="0" Grid.Column="0" VerticalAlignment="Center">
-                                <TextBlock Text="Headings" FontSize="14" />
-                                <TextBlock Classes="hint" Text="Page titles, game names, the logo" />
-                            </StackPanel>
-                            <ComboBox Grid.Row="0" Grid.Column="1" ItemsSource="{Binding Fonts}" SelectedItem="{Binding DisplayFont}" HorizontalAlignment="Stretch"
-                                      AutomationProperties.Name="Headings font">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:ThemeFontChoice">
-                                        <TextBlock Text="{Binding Name}" FontFamily="{Binding Family}" FontSize="15" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                            <StackPanel Grid.Row="2" Grid.Column="0" VerticalAlignment="Center">
-                                <TextBlock Text="Everything else" FontSize="14" />
-                                <TextBlock Classes="hint" Text="Lists, descriptions, buttons" />
-                            </StackPanel>
-                            <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{Binding Fonts}" SelectedItem="{Binding BodyFont}" HorizontalAlignment="Stretch"
-                                      AutomationProperties.Name="Body font">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:ThemeFontChoice">
-                                        <TextBlock Text="{Binding Name}" FontFamily="{Binding Family}" FontSize="15" />
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
-                        </Grid>
-
-                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-                            <Button Classes="primary" Content="Save changes" Command="{Binding SaveCommand}" IsEnabled="{Binding HasChanges}" />
-                            <Button Classes="outline" Content="Undo changes" Command="{Binding UndoCommand}" IsEnabled="{Binding HasChanges}" />
-                        </StackPanel>
-                        <TextBlock Classes="hint" Text="Moving and resizing the panes comes with the theme editor." />
+                        <TextBlock Classes="hint" Text="{Binding Status}" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        <TextBlock Classes="hint" IsVisible="{Binding !CanEdit}" TextWrapping="Wrap"
+                                   Text="Built-in themes can't be changed. Press &quot;New theme…&quot; to make your own, starting from this one or from a blank canvas." />
+                        <TextBlock Classes="hint" IsVisible="{Binding CanEdit}" TextWrapping="Wrap"
+                                   Text="Edit opens the theme editor on the main window, where you drag the panes about and change colours, fonts and pictures." />
                     </StackPanel>
                 </Border>
             </StackPanel>

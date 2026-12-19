@@ -169,6 +169,106 @@ public class ThemeTests
     }
 
     [Fact]
+    public void A_pane_that_is_away_gives_its_space_to_its_neighbours()
+    {
+        var classic = Theme.DefaultPlacement();
+        PaneRect Of(List<PaneRect> rects, PaneId pane) => rects.First(r => r.Pane == pane);
+
+        // Navigation slid off the left: everything beside it grows to the left edge.
+        var noNav = Theme.Reflow(classic, r => r.Pane == PaneId.Navigation);
+        Assert.Equal(4, noNav.Count);
+        Assert.All(noNav.Where(r => r.Pane != PaneId.Info), r => Assert.Equal(0, r.X));
+        Assert.Equal((0d, 30d + 8), (Of(noNav, PaneId.Games).X, Of(noNav, PaneId.Games).W));
+        Assert.Equal(38, Of(noNav, PaneId.Info).X);
+
+        // Machine info away: the games take its place. The featured game away: the two below move up.
+        var noInfo = Theme.Reflow(classic, r => r.Pane == PaneId.Info);
+        Assert.Equal(40, Of(noInfo, PaneId.Games).W);
+        var noFeatured = Theme.Reflow(classic, r => r.Pane == PaneId.Featured);
+        Assert.Equal((3d, 24d), (Of(noFeatured, PaneId.Games).Y, Of(noFeatured, PaneId.Games).H));
+        Assert.Equal((3d, 24d), (Of(noFeatured, PaneId.Info).Y, Of(noFeatured, PaneId.Info).H));
+
+        // A pane the theme hides is treated the same way, and nothing ends up overlapping.
+        var hidden = ThemeLayouts.All.First(a => a.Name == "Games only").Copy();
+        var shown = Theme.Reflow(hidden, _ => false);
+        Assert.Equal(3, shown.Count);
+        Assert.Empty(new Theme { Placed = shown }.Overlaps());
+        Assert.Equal(classic.Select(r => (r.X, r.W)), Theme.DefaultPlacement().Select(r => (r.X, r.W)));
+
+        // Two panes away at once: the games take the info pane's place first, and can then take all the
+        // space the featured game left. The menu bar never grows thicker to fill a space.
+        var two = Theme.Reflow(classic, r => r.Pane is PaneId.Featured or PaneId.Info);
+        Assert.Equal((8d, 3d, 40d, 24d), (Of(two, PaneId.Games).X, Of(two, PaneId.Games).Y, Of(two, PaneId.Games).W, Of(two, PaneId.Games).H));
+        Assert.Equal(3, Of(two, PaneId.TitleBar).H);
+    }
+
+    [Fact]
+    public void Panes_know_which_side_of_the_window_they_are_on()
+    {
+        var theme = new Theme { Placed = Theme.DefaultPlacement() }.Normalise();
+        Assert.Equal(PaneEdge.Left, theme.EdgeOf(PaneId.Navigation));
+        Assert.Equal(PaneEdge.Top, theme.EdgeOf(PaneId.TitleBar));
+        Assert.Equal(PaneEdge.Right, theme.EdgeOf(PaneId.Info));
+        Assert.Null(theme.EdgeOf(PaneId.Games));
+        Assert.Null(new PaneRect { X = 10, Y = 5, W = 10, H = 10 }.EdgeTouched());
+        // A wide pane straight under the menu bar counts as at the top, as the menu bar is part of the frame;
+        // touching the right edge with its short end does not put it on the right.
+        Assert.Equal(PaneEdge.Top, theme.EdgeOf(PaneId.Featured));
+        var docked = BuiltInThemes.NeonArcade();
+        Assert.Equal(PaneEdge.Top, docked.EdgeOf(PaneId.Featured));
+        Assert.Equal(PaneEdge.Right, docked.EdgeOf(PaneId.Info));
+    }
+
+    [Fact]
+    public void A_blank_theme_and_the_ready_made_arrangements_are_sound()
+    {
+        var blank = Theme.Blank("Mine");
+        Assert.All(blank.Placed!, r => Assert.False(r.Visible));
+        Assert.Contains("Still to be placed", blank.Problems()[0]);
+        foreach (var arrangement in ThemeLayouts.All)
+        {
+            var theme = new Theme { Placed = arrangement.Copy() };
+            Assert.Empty(theme.Problems());
+            var before = arrangement.Copy();
+            theme.Normalise();
+            // Nothing in an arrangement needs putting right.
+            Assert.Equal(before.Select(r => (r.Pane, r.X, r.Y, r.W, r.H)), theme.Placed!.Select(r => (r.Pane, r.X, r.Y, r.W, r.H)));
+        }
+        var overlapping = new Theme { Placed = Theme.DefaultPlacement() };
+        overlapping.Rect(PaneId.Info)!.X = 30;
+        Assert.Contains("lie over each other", overlapping.Problems()[0]);
+
+        // The classic docked layout turns into the same rectangles on the grid.
+        var snapped = BuiltInThemes.NeonArcade().AsSnapped(1456, 868);
+        Assert.Empty(new Theme { Placed = snapped }.Overlaps());
+        Assert.Equal(48 * 27, snapped.Sum(r => r.W * r.H));
+    }
+
+    [Fact]
+    public void Pane_options_and_a_background_picture_are_kept()
+    {
+        using var tmp = new TempDir();
+        var store = new ThemeStore(Path.Combine(tmp.Path, "Themes"));
+        var id = store.Reserve("With options");
+        Assert.DoesNotContain(store.List(), t => t.Id == id);
+        var picture = Path.Combine(tmp.Path, "stars.PNG");
+        File.WriteAllBytes(picture, [1, 2, 3]);
+        var theme = new Theme { Id = id, Name = "With options" };
+        theme.Panes[PaneId.Featured] = new() { [Theme.PictureOption] = "box", [Theme.SavesOption] = "hide" };
+        theme.BackgroundImage = store.AddPicture(id, picture);
+        var unused = store.AddPicture(id, picture);
+        store.Save(theme);
+        store.TidyPictures(theme);
+
+        var loaded = store.Load(id);
+        Assert.Equal("box", loaded.Option(PaneId.Featured, Theme.PictureOption));
+        Assert.Equal("hide", loaded.Option(PaneId.Featured, Theme.SavesOption));
+        Assert.True(File.Exists(Path.Combine(store.FolderOf(id), loaded.BackgroundImage)));
+        Assert.False(File.Exists(Path.Combine(store.FolderOf(id), unused)));
+        Assert.Throws<ThemeException>(() => store.AddPicture(id, Path.Combine(tmp.Path, "notes.txt")));
+    }
+
+    [Fact]
     public void Themes_are_saved_copied_listed_and_deleted()
     {
         using var tmp = new TempDir();

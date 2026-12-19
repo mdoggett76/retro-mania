@@ -298,6 +298,9 @@
                     </StackPanel>
                 </Border>
             </Border>
+
+            <!-- The theme editor's frames, over the parts while Big Screen is being edited -->
+            <Panel x:Name="EditLayer" IsVisible="False" ZIndex="100" />
         </Panel>
     </Viewbox>
 </Window>

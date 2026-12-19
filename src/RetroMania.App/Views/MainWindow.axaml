@@ -27,6 +27,9 @@
 
     <!-- The window is laid out from the theme: see BuildLayout in the code behind. -->
     <Panel x:Name="Layout">
+        <!-- The theme's background picture, faint, behind everything -->
+        <Image x:Name="Backdrop" Stretch="UniformToFill" Opacity="0.35" IsHitTestVisible="False" IsVisible="False" />
+
         <!-- Custom title bar: Windows treats this strip as the caption (drag, snap, double-click to maximise).
              It lies under the panes, and shows through wherever a pane has no background. -->
         <Border x:Name="Caption" Height="36" VerticalAlignment="Top" Background="Transparent"
@@ -36,18 +39,25 @@
              docks only the status line here and places the panes on the grid inside. -->
         <DockPanel x:Name="Host" />
 
-        <!-- The navigation pane while unpinned: it slides over the other panes -->
+        <!-- Unpinned panes: each side of the window has a drawer that slides over the other panes, and a strip
+             along the edge that brings it out. Both are made in the code behind. -->
         <Panel x:Name="Floating" />
 
-        <!-- With the sidebar unpinned: a strip along the left edge brings it back -->
-        <Border x:Name="SidebarEdge" Width="10" HorizontalAlignment="Left" Margin="0,36,0,0"
-                Background="Transparent" IsVisible="False" />
-        <!-- The pin, at the top left: pinned, the sidebar stays; unpinned, it slides away -->
+        <!-- The pin of a navigation pane on the left, at the window's top left corner: pinned, it stays; unpinned, it slides away -->
         <Button x:Name="SidebarHandle" Classes="viewtoggle" Classes.on="{Binding SidebarPinned}"
                 HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,6,0,0" Padding="7" ZIndex="20"
                 Command="{Binding TogglePinSidebarCommand}" ToolTip.Tip="{Binding PinTip}" AutomationProperties.Name="Pin the sidebar">
             <Path Width="14" Height="14" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8"
                   StrokeLineCap="Round" StrokeJoin="Round" Data="M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8" />
         </Button>
+        <!-- The pin of any other pane at an edge of the window: it shows in the pane's corner while the pointer is over the pane -->
+        <Button x:Name="HoverPin" Classes="viewtoggle" IsVisible="False" HorizontalAlignment="Left" VerticalAlignment="Top"
+                Padding="5" ZIndex="21" Background="{DynamicResource SidebarBrush}" AutomationProperties.Name="Pin this pane">
+            <Path Width="12" Height="12" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8"
+                  StrokeLineCap="Round" StrokeJoin="Round" Data="M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8" />
+        </Button>
+
+        <!-- The theme editor's frames and handles, over the panes while a theme is being edited -->
+        <Panel x:Name="EditLayer" IsVisible="False" ZIndex="30" />
     </Panel>
 </Window>

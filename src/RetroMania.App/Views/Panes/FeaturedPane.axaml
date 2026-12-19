@@ -25,9 +25,11 @@
                         </Canvas>
                     </Viewbox>
                     <!-- Screenshot, dimmed, with the box art in front; or the box art alone -->
+                    <!-- The theme can ask for the screenshot alone or the box art alone: see ApplyOptions -->
+                    <Panel x:Name="ShotLayer">
                     <Image Source="{Binding Screenshot}" Stretch="UniformToFill" IsVisible="{Binding HasScreenshot}"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
-                    <views:VideoSnap Source="{Binding VideoPath}" IsMuted="{Binding VideoMuted}" />
+                    <views:VideoSnap x:Name="Video" Source="{Binding VideoPath}" IsMuted="{Binding VideoMuted}" />
                     <Border IsVisible="{Binding HasScreenshot}">
                         <Border.Background>
                             <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
@@ -37,10 +39,17 @@
                             </LinearGradientBrush>
                         </Border.Background>
                     </Border>
+                    </Panel>
+                    <Panel x:Name="BoxOverLayer">
                     <Image Source="{Binding BoxArt}" IsVisible="{Binding ShowBoxOverScreenshot}" Stretch="Uniform"
                            HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="18,40,18,18" MaxWidth="170"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    </Panel>
+                    <Panel x:Name="BoxAloneLayer">
                     <Image Source="{Binding BoxArt}" IsVisible="{Binding ShowBoxAlone}" Stretch="Uniform" Margin="18,36,18,18"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    </Panel>
+                    <Image x:Name="BoxOnly" Source="{Binding BoxArt}" IsVisible="False" Stretch="Uniform" Margin="18,36,18,18"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                     <TextBlock Text="{Binding Tile.PlatformName}" Margin="16,14" FontSize="11" FontWeight="SemiBold"
                                LetterSpacing="1.4" Foreground="{DynamicResource CyanBrush}" />

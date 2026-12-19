@@ -178,6 +178,70 @@ public sealed class ThemeStore(string folder)
         }
     }
 
+    /// <summary>
+    /// Sets aside a folder for a theme that is being made and hasn't been saved yet, so pictures can go in it.
+    /// Returns the theme's id. Until the theme is saved the folder holds no theme file and isn't listed.
+    /// </summary>
+    public string Reserve(string name)
+    {
+        var id = NewId(string.IsNullOrWhiteSpace(name) ? "theme" : name);
+        try
+        {
+            Directory.CreateDirectory(FolderOf(id));
+            return id;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new ThemeException($"The theme couldn't be made: {e.Message}", e);
+        }
+    }
+
+    /// <summary>
+    /// Copies a picture into a theme's folder to be drawn behind the panes. Returns the file's name in the
+    /// folder, which is what the theme stores.
+    /// </summary>
+    public string AddPicture(string id, string file)
+    {
+        if (!IsSafeId(id))
+            throw new ThemeException("Save the theme before giving it a picture.");
+        if (!IsPicture(file))
+            throw new ThemeException("A background picture must be a PNG, JPEG or WebP file.");
+        try
+        {
+            if (new FileInfo(file).Length > MaxPictureBytes)
+                throw new ThemeException("That picture is too large. Pick one under 20 MB.");
+            Directory.CreateDirectory(FolderOf(id));
+            var name = "background-" + DateTime.UtcNow.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                + Path.GetExtension(file).ToLowerInvariant();
+            File.Copy(file, Path.Combine(FolderOf(id), name), overwrite: true);
+            return name;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new ThemeException($"The picture couldn't be copied: {e.Message}", e);
+        }
+    }
+
+    /// <summary>Removes pictures in a theme's folder that the theme no longer uses.</summary>
+    public void TidyPictures(Theme theme)
+    {
+        if (!IsSafeId(theme.Id) || !Directory.Exists(FolderOf(theme.Id)))
+            return;
+        foreach (var picture in Directory.EnumerateFiles(FolderOf(theme.Id), "background-*").Where(IsPicture))
+        {
+            if (!Path.GetFileName(picture).Equals(theme.BackgroundImage, StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    File.Delete(picture);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+    }
+
     /// <summary>A copy of a theme under a new name, with its pictures, saved as a user theme.</summary>
     public Theme Copy(Theme source, string name)
     {
