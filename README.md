@@ -223,6 +223,16 @@ Version 1.25.1:
 - Soundtracks play with sound. Windows keeps one mute switch for the whole app, and the muted video previews left it on, so albums played silently. The music player now turns it off as each track starts, and video previews pause while an album plays.
 - Themes groundwork: a theme can place each pane freely on a grid over the window. Nothing to see yet.
 
+Version 1.26:
+
+- Themes tab in Settings: pick a theme, see a preview, use it, export it to a file, import one, or delete your own. Three themes come built in. `--default-theme` on the command line brings the default look back.
+- Theme editor: it works on the main window itself. Drag a pane to move it and drag its edge to resize it; change colours, single shades and fonts and see them at once; undo and redo the last 10 steps. A new theme starts from a blank canvas or from an existing theme.
+- Describe a design to the AI inside the editor ("a warm 1980s arcade look with the navigation along the top"), then keep asking to adjust it. It uses the AI chosen in Settings, Game lists.
+- Panes come in shapes to suit where they are put: navigation as a row along the top or bottom, the featured game stacked when narrow, machine info side by side when wide and short.
+- Any pane along an edge of the window has a pin, and slides away when unpinned. Its neighbours take the space.
+- Big Screen can have colours, fonts and a layout of its own in a theme, edited on a preview in the editor.
+- The featured game pane can show the screenshot alone or the box art alone, and can leave out save states. A theme can have a background picture.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
