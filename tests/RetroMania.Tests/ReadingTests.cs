@@ -101,6 +101,64 @@ public class ReadingTests
     }
 
     [Fact]
+    public void The_exodos_media_pack_is_unpacked_and_added_from_its_lists()
+    {
+        using var tmp = new TempDir();
+        static string Entry(string path, string title, string genre) => $"""
+              <Game>
+                <ApplicationPath>{System.Security.SecurityElement.Escape(path)}</ApplicationPath>
+                <Notes>About {System.Security.SecurityElement.Escape(title)}.</Notes>
+                <Publisher>Future</Publisher>
+                <ReleaseDate>1987-10-01T00:00:00-06:00</ReleaseDate>
+                <Title>{System.Security.SecurityElement.Escape(title)}</Title>
+                <Genre>{System.Security.SecurityElement.Escape(genre)}</Genre>
+              </Game>
+            """;
+        var list = "<?xml version=\"1.0\" standalone=\"yes\"?><LaunchBox>"
+            + Entry(@"eXo\Magazines\ACE\ACE_01_10_1987.pdf", "ACE: Issue 01", "Magazine / ACE")
+            + Entry(@"eXo\Magazines\Big Blue Disk.bat", "Big Blue Disk 004", "Magazine / Big Blue Disk")
+            + Entry(@"eXo\Magazines\ACE\Lost.pdf", "ACE: Lost", "Magazine / ACE")
+            + "</LaunchBox>";
+        var pdf = System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 test");
+        tmp.Write(@"dl\Media Pack\eXoDOS\Content\DOSMagazines.zip", Cbz(
+            (@"eXo/Magazines/ACE/ACE_01_10_1987.pdf", pdf),
+            (@"eXo/Magazines/BBD/BBD004/RUN.EXE", [1, 2, 3]),
+            (@"eXo/Magazines/../../escape.pdf", pdf),
+            (@"Data/Platforms/MS-DOS Magazines & Newsletters.xml", System.Text.Encoding.UTF8.GetBytes(list)),
+            (@"Images/MS-DOS Magazines & Newsletters/Box - Front/ACE_ Issue 01-01.png", Png(SKColors.Green)),
+            (@"Images/MS-DOS Magazines & Newsletters/Box - Back/ACE_ Issue 01-01.png", Png(SKColors.Green))));
+
+        var parts = ExoMediaPack.Find(Path.Combine(tmp.Path, "dl"));
+        Assert.Equal(("DOSMagazines.zip", "magazines"), (Path.GetFileName(Assert.Single(parts).Zip), parts[0].PlatformId));
+        Assert.Equal(parts, ExoMediaPack.Find(Path.Combine(tmp.Path, @"dl\Media Pack")));
+        Assert.Empty(ExoMediaPack.Find(tmp.Path));
+        Assert.Null(ExoMediaPack.Target("eXo/Magazines/BBD/RUN.EXE"));
+        Assert.Null(ExoMediaPack.Target("eXo/eXoDOS/game.pdf"));
+        Assert.Equal("Programming", ExoMediaPack.Subject("Books / Programming; Books / Graphics", "Books"));
+        Assert.Equal("Software Catalog", ExoMediaPack.Subject("Software Catalog", "x"));
+
+        var pack = Path.Combine(tmp.Path, @"lib\Media Pack");
+        var progress = new Progress<CollectionProgress>();
+        ExoMediaPack.Install(parts, pack, progress, default);
+        Assert.Equal(["ACE_ Issue 01-01.png", "ACE_01_10_1987.pdf", "MS-DOS Magazines & Newsletters.xml"],
+            Directory.EnumerateFiles(pack, "*", SearchOption.AllDirectories).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.False(File.Exists(Path.Combine(tmp.Path, "escape.pdf")));
+        ExoMediaPack.Install(parts, pack, progress, default); // nothing left to do
+
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var images = new ImageStore(new AppPaths(tmp.Path));
+        var result = ExoMediaPack.Import(db, images, pack, progress, default);
+        Assert.Equal((1, 0, 1), (result.Added, result.AlreadyInLibrary, result.WithArtwork));
+        Assert.Contains("ACE: Lost", Assert.Single(result.Problems));
+        var ace = db.GetGame(db.QueryGames(new GameQuery()).Single().Id)!;
+        Assert.Equal(("magazines", "ACE: Issue 01", "ACE", 1987, "Future", "About ACE: Issue 01."),
+            (ace.PlatformId, ace.Title, ace.Genre, ace.Year, ace.Publisher, ace.Description));
+        Assert.Equal(@"Magazines\ACE\ACE_01_10_1987.pdf", Assert.Single(db.GetFiles(ace.Id)).RelativePath);
+        Assert.Equal("boxfront", Assert.Single(db.GetMedia(ace.Id)).Type);
+        Assert.Equal((0, 1), (ExoMediaPack.Import(db, images, pack, progress, default) is var again ? (again.Added, again.AlreadyInLibrary) : default));
+    }
+
+    [Fact]
     public void Reading_shelves_are_left_out_of_duplicate_checks()
     {
         Assert.False(Duplicates.Applies("magazines"));

@@ -87,6 +87,7 @@ public sealed partial class GameDetailViewModel : ViewModelBase
         Tags = g.Tags ?? "";
 
         Description = !string.IsNullOrWhiteSpace(g.Description) ? g.Description!.ReplaceLineEndings(" ")
+            : tile.Platform is { IsReading: true } ? "Press Read to open it."
             : g.MetaState == MetadataState.Pending && fetching ? "Looking up artwork and game info…"
             : g.MetaState == MetadataState.Skipped ? "Artwork downloads were cancelled before this game was looked up. Press \"Look up artwork and info again\" below to fetch it."
             : g.MetaState == MetadataState.NotFound ? "Retro Mania couldn't find this game online. Add your own tags with the + button."

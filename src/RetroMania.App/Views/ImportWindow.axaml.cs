@@ -49,7 +49,7 @@ public partial class ImportWindow : Window
             return;
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Choose the folder you downloaded eXoDOS to (the one with Content and eXo in it)",
+            Title = "Choose the folder you downloaded eXoDOS to (the one with Content and eXo in it), or the folder with its Media Pack",
         });
         if (folders.Select(f => f.TryGetLocalPath()).OfType<string>().FirstOrDefault() is { } path)
             await vm.ImportExoDosAsync(path);

@@ -302,8 +302,8 @@ public partial class ImportViewModel : ViewModelBase
     public bool ShowReadingChoice => IsC64Dreams || IsExoDos;
 
     public string ReadingHint => IsExoDos
-        ? "eXoDOS's own catalogue and manual are added as books. If you also downloaded its Media Pack, the magazines, books and catalogues in it are added too and left where they are. They appear under Magazines and Books in the sidebar."
-        : "The magazines (Zzap!64, Commodore Format, Commodore Force, Your 64 and Commodore Power-Play) come in the separate \"C64 Dreams - Magazine Module\" download, about 11 GB. Keep it in the same folder as C64 Dreams. They are unpacked into your library and appear under Magazines and Books in the sidebar.";
+        ? "eXoDOS's own catalogue and manual are added as books. If you downloaded its Media Pack, choose the folder that holds it (or the eXoDOS folder, with the Media Pack folder inside): its books, catalogues and magazines, about 117 GB of PDFs, are unpacked into your library. This takes a while, and running it again carries on where it stopped. The pack's disk magazines, soundtracks and videos are not imported. Everything appears under Magazines & Books in the sidebar."
+        : "The magazines (Zzap!64, Commodore Format, Commodore Force, Your 64 and Commodore Power-Play) come in the separate \"C64 Dreams - Magazine Module\" download, about 11 GB. Keep it in the same folder as C64 Dreams. They are unpacked into your library and appear under Magazines & Books in the sidebar.";
 
     private bool NothingTicked()
     {
@@ -319,9 +319,24 @@ public partial class ImportViewModel : ViewModelBase
         IProgress<CollectionProgress> progress, CancellationToken ct)
     {
         var source = ReadingMaterial.Find(folder, collection, looseBooks);
+        // eXoDOS's Media Pack comes as zips, wherever it was downloaded to: beside eXoDOS or on its own.
+        var pack = looseBooks ? ExoMediaPack.Find(folder) : [];
+        var packText = "";
+        if (pack.Count > 0)
+        {
+            var packFolder = System.IO.Path.Combine(_services.CollectionFolder(collection), ExoMediaPack.FolderName);
+            ExoMediaPack.Install(pack, packFolder, progress, ct);
+            var packed = ExoMediaPack.Import(_services.Db, new RetroMania.Core.Metadata.ImageStore(_services.Paths), packFolder, progress, ct);
+            packText = $" Added {packed.Added:N0} books, catalogues and magazines from the Media Pack"
+                + (packed.AlreadyInLibrary > 0 ? $" ({packed.AlreadyInLibrary:N0} were already there)" : "")
+                + ". They are under Magazines & Books in the sidebar."
+                + (packed.Problems.Count > 0 ? $" {packed.Problems.Count} could not be added: {packed.Problems[0]}." : "");
+            if (source.IsEmpty)
+                return packText;
+        }
         if (source.IsEmpty)
             return looseBooks
-                ? " No magazines or books were found there. eXoDOS's come in its separate Media Pack download."
+                ? " No magazines or books were found there. eXoDOS's come in its separate Media Pack download: choose the folder that holds it, or the eXoDOS folder with the Media Pack folder inside."
                 : " No magazines were found there. They come in the separate \"C64 Dreams - Magazine Module\" download: put it in the same folder and run the import again.";
         var destination = _services.CollectionFolder(collection);
         var sevenZip = SevenZip.Find(System.IO.Path.Combine(_services.Paths.Emulators, "7-Zip"));
@@ -342,9 +357,9 @@ public partial class ImportViewModel : ViewModelBase
             source = source with { LooseBooks = copies };
         }
         var result = ReadingMaterial.Import(_services.Db, new RetroMania.Core.Metadata.ImageStore(_services.Paths), source, progress, ct);
-        return $" Added {result.Added:N0} magazines and books"
+        return packText + $" Added {result.Added:N0} {(pack.Count > 0 ? "of eXoDOS's own guides" : "magazines and books")}"
             + (result.AlreadyInLibrary > 0 ? $" ({result.AlreadyInLibrary:N0} were already there)" : "")
-            + ". They are under Magazines and Books in the sidebar."
+            + (pack.Count > 0 ? "." : ". They are under Magazines & Books in the sidebar.")
             + (result.Problems.Count > 0 ? $" {result.Problems.Count} could not be added: {result.Problems[0]}." : "");
     }
 

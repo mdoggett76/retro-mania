@@ -204,6 +204,10 @@ Version 1.23:
 - Import C64 Dreams and Import eXoDOS can also import the magazines and books that come with them (C64 Dreams' Magazine Module; eXoDOS's catalogue and manual, and its Media Pack if you have it). They appear in a new Magazines & Books section above Stores.
 - Scanned magazines (.cbz) open in Retro Mania's own reader, which remembers the page you were on. PDFs open in your PC's PDF reader.
 
+Version 1.23.1:
+
+- Import eXoDOS reads the eXoDOS Media Pack. Tick the magazines and books and choose the folder that holds the pack (or the eXoDOS folder with the Media Pack folder inside): its books, catalogues and magazines, about 117 GB of PDFs, are unpacked into the library with their titles, dates, notes and covers. The pack's disk magazines, soundtracks and videos are not imported.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
