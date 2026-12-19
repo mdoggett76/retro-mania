@@ -132,6 +132,43 @@ public class ThemeTests
     }
 
     [Fact]
+    public void A_theme_can_carry_a_Big_Screen_section_of_its_own()
+    {
+        Assert.Null(BuiltInThemes.NeonArcade().BigScreen);
+        var theme = new Theme
+        {
+            Name = "Sofa",
+            BigScreen = new BigScreenTheme
+            {
+                Colours = new ThemeColours { Background = "nope", Accent = "#ffaa00" },
+                Fonts = new ThemeFonts { Display = "georgia", Body = "Wingdings" },
+                Panes =
+                [
+                    new() { Pane = BigPaneId.Shelves, X = 30, Y = 2, W = 40, H = 3, Visible = false },
+                    new() { Pane = BigPaneId.Hints, X = 0, Y = 30, W = 48, H = 1.5 },
+                ],
+            },
+        }.Normalise();
+        var big = theme.BigScreen!;
+        Assert.Equal((new ThemeColours().Background, "#FFAA00"), (big.Colours!.Background, big.Colours.Accent));
+        Assert.Equal(("Georgia", ThemeFonts.DefaultBody), (big.Fonts!.Display, big.Fonts.Body));
+        Assert.Equal([BigPaneId.Shelves, BigPaneId.Hints, BigPaneId.Game, BigPaneId.Tabs], big.Panes!.Select(r => r.Pane));
+        var shelves = big.Panes![0];
+        Assert.Equal((8d, 2d, 40d, 9.5, true), (shelves.X, shelves.Y, shelves.W, shelves.H, shelves.Visible));
+        Assert.Equal(25.5, big.Panes[1].Y);
+
+        using var tmp = new TempDir();
+        var store = new ThemeStore(Path.Combine(tmp.Path, "Themes"));
+        var saved = store.Copy(theme, "Sofa two");
+        var loaded = store.Load(saved.Id);
+        Assert.Equal("#FFAA00", loaded.BigScreen!.Colours!.Accent);
+        Assert.Equal(4, loaded.BigScreen.Panes!.Count);
+        // A copy is its own: changing it leaves the theme it came from alone.
+        loaded.BigScreen.Panes[0].X = 0;
+        Assert.Equal(8d, theme.BigScreen!.Panes![0].X);
+    }
+
+    [Fact]
     public void Themes_are_saved_copied_listed_and_deleted()
     {
         using var tmp = new TempDir();

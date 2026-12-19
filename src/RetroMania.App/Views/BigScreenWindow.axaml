@@ -94,15 +94,17 @@
         </Style>
     </Window.Styles>
 
-    <!-- Laid out at 1600×900 and scaled to the screen, so it looks the same on a laptop and a TV. -->
+    <!-- Laid out at 1600×900 and scaled to the screen, so it looks the same on a laptop and a TV.
+         The four parts (the game, the tabs, the shelves, the hints) sit where they always have unless the theme's
+         Big Screen section places them: see BigScreenWindow.ApplyTheme. -->
     <Viewbox Stretch="Uniform">
         <Panel Width="1600" Height="900" Background="{DynamicResource BackgroundBrush}">
             <!-- The selected game's artwork -->
-            <Panel Height="560" VerticalAlignment="Top" DataContext="{Binding Hero}" x:DataType="vm:GameDetailViewModel">
-                <Image Source="{Binding Screenshot}" Stretch="UniformToFill" HorizontalAlignment="Right" Width="1100"
+            <Panel x:Name="GamePart" Height="560" VerticalAlignment="Top" ClipToBounds="True" DataContext="{Binding Hero}" x:DataType="vm:GameDetailViewModel">
+                <Image x:Name="GameShot" Source="{Binding Screenshot}" Stretch="UniformToFill" HorizontalAlignment="Right" Width="1100"
                        IsVisible="{Binding HasScreenshot}" RenderOptions.BitmapInterpolationMode="HighQuality" />
-                <views:VideoSnap Source="{Binding VideoPath}" IsMuted="{Binding VideoMuted}" HorizontalAlignment="Right" Width="1100" />
-                <Image Source="{Binding BoxArt}" Stretch="Uniform" HorizontalAlignment="Right" Margin="0,90,140,60"
+                <views:VideoSnap x:Name="GameVideo" Source="{Binding VideoPath}" IsMuted="{Binding VideoMuted}" HorizontalAlignment="Right" Width="1100" />
+                <Image x:Name="GameBox" Source="{Binding BoxArt}" Stretch="Uniform" HorizontalAlignment="Right" Margin="0,90,140,60"
                        IsVisible="{Binding ShowBoxAlone}" RenderOptions.BitmapInterpolationMode="HighQuality" />
                 <Border>
                     <Border.Background>
@@ -121,7 +123,7 @@
                         </LinearGradientBrush>
                     </Border.Background>
                 </Border>
-                <StackPanel Margin="64,130,0,0" Width="700" HorizontalAlignment="Left" Spacing="14">
+                <StackPanel x:Name="GameText" Margin="64,130,0,0" Width="700" HorizontalAlignment="Left" Spacing="14">
                     <TextBlock Text="{Binding Kicker}" Foreground="{DynamicResource CyanBrush}" FontSize="15" FontWeight="SemiBold" LetterSpacing="2" />
                     <TextBlock Text="{Binding Title}" FontFamily="{DynamicResource DisplayFont}" FontSize="58" FontWeight="Bold"
                                TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" LineHeight="62" />
@@ -155,7 +157,7 @@
             </Panel>
 
             <!-- Header: logo, tabs, controller -->
-            <DockPanel Height="52" Margin="56,32,56,0" VerticalAlignment="Top">
+            <DockPanel x:Name="TabsPart" Height="52" Margin="56,32,56,0" VerticalAlignment="Top">
                 <TextBlock DockPanel.Dock="Left" FontFamily="{DynamicResource DisplayFont}" FontSize="22" FontWeight="Bold" VerticalAlignment="Center">
                     <Run Text="RETRO " /><Run Text="MANIA" Foreground="{DynamicResource MagentaBrush}" />
                 </TextBlock>
@@ -187,7 +189,8 @@
             </DockPanel>
 
             <!-- Shelves -->
-            <ScrollViewer x:Name="ShelfScroller" Margin="0,520,0,56" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+            <Panel x:Name="ShelvesPart" Margin="0,520,0,56">
+            <ScrollViewer x:Name="ShelfScroller" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
                 <ItemsControl x:Name="ShelfList" ItemsSource="{Binding Shelves}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:Shelf">
@@ -228,10 +231,11 @@
                 </ItemsControl>
             </ScrollViewer>
             <TextBlock IsVisible="{Binding IsEmpty}" Text="Nothing here yet. Mark games as favourites with Y." FontSize="20"
-                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="64,600,0,0" />
+                       Foreground="{DynamicResource TextSecondaryBrush}" Margin="64,80,0,0" />
+            </Panel>
 
             <!-- Footer: button hints, and a message on the left -->
-            <Border Height="56" VerticalAlignment="Bottom" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource SidebarBorderBrush}" BorderThickness="0,1,0,0" Padding="56,0">
+            <Border x:Name="HintsPart" Height="56" VerticalAlignment="Bottom" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource SidebarBorderBrush}" BorderThickness="0,1,0,0" Padding="56,0">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="26">
                         <StackPanel Orientation="Horizontal" Spacing="8"><Border Classes="glyph"><TextBlock Classes="glyph" Text="A" /></Border><TextBlock Text="Play" VerticalAlignment="Center" Foreground="{DynamicResource TextNavBrush}" /></StackPanel>

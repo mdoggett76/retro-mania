@@ -92,6 +92,32 @@ public sealed class ThemeColours
     public string Accent { get; set; } = "#FF3EA5";
     public string Accent2 { get; set; } = "#22E4F2";
     public Dictionary<string, string> Overrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Puts right anything that isn't a colour, and drops shades that don't exist.</summary>
+    public ThemeColours Normalise()
+    {
+        var defaults = new ThemeColours();
+        Background = ThemePalette.Valid(Background) ?? defaults.Background;
+        Panel = ThemePalette.Valid(Panel) ?? defaults.Panel;
+        Text = ThemePalette.Valid(Text) ?? defaults.Text;
+        Accent = ThemePalette.Valid(Accent) ?? defaults.Accent;
+        Accent2 = ThemePalette.Valid(Accent2) ?? defaults.Accent2;
+        Overrides = (Overrides ?? [])
+            .Where(o => ThemePalette.Keys.Contains(o.Key, StringComparer.OrdinalIgnoreCase) && ThemePalette.Valid(o.Value) is not null)
+            .ToDictionary(o => ThemePalette.Keys.First(k => k.Equals(o.Key, StringComparison.OrdinalIgnoreCase)), o => ThemePalette.Valid(o.Value)!,
+                StringComparer.OrdinalIgnoreCase);
+        return this;
+    }
+
+    public ThemeColours Clone() => new()
+    {
+        Background = Background,
+        Panel = Panel,
+        Text = Text,
+        Accent = Accent,
+        Accent2 = Accent2,
+        Overrides = new Dictionary<string, string>(Overrides, StringComparer.OrdinalIgnoreCase),
+    };
 }
 
 /// <summary>A theme's fonts, by the names in <see cref="ThemeFonts.Choices"/>, and the text size.</summary>
@@ -111,6 +137,123 @@ public sealed class ThemeFonts
 
     /// <summary>Text size as a multiple of the normal size, between 0.85 and 1.3.</summary>
     public double Scale { get; set; } = 1;
+
+    public ThemeFonts Normalise()
+    {
+        Display = Pick(Display, DefaultDisplay);
+        Body = Pick(Body, DefaultBody);
+        Scale = double.IsFinite(Scale) ? Math.Clamp(Scale, 0.85, 1.3) : 1;
+        return this;
+    }
+
+    public ThemeFonts Clone() => new() { Display = Display, Body = Body, Scale = Scale };
+
+    private static string Pick(string? name, string fallback) =>
+        Choices.FirstOrDefault(c => c.Equals((name ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) ?? fallback;
+}
+
+/// <summary>The parts of the Big Screen view that a theme can place.</summary>
+public enum BigPaneId
+{
+    /// <summary>The selected game: its artwork or video, name, description and buttons.</summary>
+    Game,
+
+    /// <summary>The logo, the tabs and the controller's status.</summary>
+    Tabs,
+
+    /// <summary>The rows of covers.</summary>
+    Shelves,
+
+    /// <summary>The button hints and messages.</summary>
+    Hints,
+}
+
+/// <summary>
+/// Where one part of Big Screen sits: a rectangle on the same grid as the main window's panes, laid over the
+/// whole screen. Big Screen is drawn at 1600 by 900 and scaled to the screen, so a cell is a third of a hundred
+/// pixels each way. Parts are drawn in the order listed and may lie over each other, as the tabs lie over the artwork.
+/// </summary>
+public sealed class BigPaneRect
+{
+    public BigPaneId Pane { get; set; }
+    public double X { get; set; }
+    public double Y { get; set; }
+    public double W { get; set; }
+    public double H { get; set; }
+    public bool Visible { get; set; } = true;
+
+    public BigPaneRect Clone() => (BigPaneRect)MemberwiseClone();
+
+    /// <summary>The smallest a part may be, in cells.</summary>
+    public static (double W, double H) Smallest(BigPaneId pane) => pane switch
+    {
+        BigPaneId.Game => (24, 10),
+        BigPaneId.Tabs => (24, 1.5),
+        BigPaneId.Shelves => (16, 9.5),
+        _ => (24, 1.5),
+    };
+}
+
+/// <summary>
+/// A theme's Big Screen section. Each part is optional: without colours or fonts Big Screen uses the theme's
+/// own, and without rectangles it keeps the layout it has always had.
+/// </summary>
+public sealed class BigScreenTheme
+{
+    public ThemeColours? Colours { get; set; }
+    public ThemeFonts? Fonts { get; set; }
+    public List<BigPaneRect>? Panes { get; set; }
+
+    /// <summary>The layout Big Screen has always had, as rectangles: where a changed layout starts from.</summary>
+    public static List<BigPaneRect> DefaultPanes() =>
+    [
+        new() { Pane = BigPaneId.Game, X = 0, Y = 0, W = 48, H = 17 },
+        new() { Pane = BigPaneId.Shelves, X = 0, Y = 15.5, W = 48, H = 10 },
+        new() { Pane = BigPaneId.Tabs, X = 0, Y = 0.5, W = 48, H = 2 },
+        new() { Pane = BigPaneId.Hints, X = 0, Y = 25.5, W = 48, H = 1.5 },
+    ];
+
+    public BigScreenTheme Normalise()
+    {
+        Colours?.Normalise();
+        Fonts?.Normalise();
+        if (Panes is null)
+            return this;
+        var panes = new List<BigPaneRect>();
+        foreach (var rect in Panes)
+        {
+            if (rect is null || !Enum.IsDefined(rect.Pane) || panes.Any(r => r.Pane == rect.Pane)
+                || !double.IsFinite(rect.X) || !double.IsFinite(rect.Y) || !double.IsFinite(rect.W) || !double.IsFinite(rect.H))
+                continue;
+            panes.Add(rect);
+        }
+        foreach (var rect in DefaultPanes())
+        {
+            if (panes.All(r => r.Pane != rect.Pane))
+                panes.Add(rect);
+        }
+        foreach (var rect in panes)
+        {
+            static double Half(double v) => Math.Round(v * 2) / 2;
+            var (minW, minH) = BigPaneRect.Smallest(rect.Pane);
+            rect.W = Math.Clamp(Half(rect.W), minW, PaneRect.Columns);
+            rect.H = Math.Clamp(Half(rect.H), minH, PaneRect.Rows);
+            rect.X = Math.Clamp(Half(rect.X), 0, PaneRect.Columns - rect.W);
+            rect.Y = Math.Clamp(Half(rect.Y), 0, PaneRect.Rows - rect.H);
+            // Without the covers there is nothing to pick a game from.
+            if (rect.Pane == BigPaneId.Shelves)
+                rect.Visible = true;
+        }
+        Panes = panes;
+        return this;
+    }
+
+    public BigScreenTheme Clone() => new()
+    {
+        Colours = Colours?.Clone(),
+        Fonts = Fonts?.Clone(),
+        Panes = Panes?.Select(r => r.Clone()).ToList(),
+    };
 }
 
 /// <summary>
@@ -145,6 +288,13 @@ public sealed class Theme
     /// set it is used in place of <see cref="Layout"/>, which keeps each pane against an edge at a fixed size.
     /// </summary>
     public List<PaneRect>? Placed { get; set; }
+
+    /// <summary>
+    /// How Big Screen looks under this theme, where that differs from the desktop view: its own colours, its
+    /// own fonts, and where its parts sit. Without it Big Screen follows the theme's colours and fonts and keeps
+    /// its usual layout.
+    /// </summary>
+    public BigScreenTheme? BigScreen { get; set; }
 
     /// <summary>Each pane's options, such as the picture the featured pane shows: pane, then option name, then value.</summary>
     public Dictionary<PaneId, Dictionary<string, string>> Panes { get; set; } = [];
@@ -257,22 +407,9 @@ public sealed class Theme
     /// </summary>
     public Theme Normalise()
     {
-        var defaults = new ThemeColours();
-        Colours ??= new ThemeColours();
-        Colours.Background = ThemePalette.Valid(Colours.Background) ?? defaults.Background;
-        Colours.Panel = ThemePalette.Valid(Colours.Panel) ?? defaults.Panel;
-        Colours.Text = ThemePalette.Valid(Colours.Text) ?? defaults.Text;
-        Colours.Accent = ThemePalette.Valid(Colours.Accent) ?? defaults.Accent;
-        Colours.Accent2 = ThemePalette.Valid(Colours.Accent2) ?? defaults.Accent2;
-        Colours.Overrides = (Colours.Overrides ?? [])
-            .Where(o => ThemePalette.Keys.Contains(o.Key, StringComparer.OrdinalIgnoreCase) && ThemePalette.Valid(o.Value) is not null)
-            .ToDictionary(o => ThemePalette.Keys.First(k => k.Equals(o.Key, StringComparison.OrdinalIgnoreCase)), o => ThemePalette.Valid(o.Value)!,
-                StringComparer.OrdinalIgnoreCase);
-
-        Fonts ??= new ThemeFonts();
-        Fonts.Display = Font(Fonts.Display, ThemeFonts.DefaultDisplay);
-        Fonts.Body = Font(Fonts.Body, ThemeFonts.DefaultBody);
-        Fonts.Scale = double.IsFinite(Fonts.Scale) ? Math.Clamp(Fonts.Scale, 0.85, 1.3) : 1;
+        Colours = (Colours ?? new ThemeColours()).Normalise();
+        Fonts = (Fonts ?? new ThemeFonts()).Normalise();
+        BigScreen?.Normalise();
 
         var layout = new List<PaneDock>();
         foreach (var dock in Layout ?? [])
@@ -354,22 +491,12 @@ public sealed class Theme
         _ => (0, 0),
     };
 
-    private static string Font(string? name, string fallback) =>
-        ThemeFonts.Choices.FirstOrDefault(c => c.Equals((name ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) ?? fallback;
-
     public Theme Clone()
     {
         var copy = (Theme)MemberwiseClone();
-        copy.Colours = new ThemeColours
-        {
-            Background = Colours.Background,
-            Panel = Colours.Panel,
-            Text = Colours.Text,
-            Accent = Colours.Accent,
-            Accent2 = Colours.Accent2,
-            Overrides = new Dictionary<string, string>(Colours.Overrides, StringComparer.OrdinalIgnoreCase),
-        };
-        copy.Fonts = new ThemeFonts { Display = Fonts.Display, Body = Fonts.Body, Scale = Fonts.Scale };
+        copy.Colours = Colours.Clone();
+        copy.Fonts = Fonts.Clone();
+        copy.BigScreen = BigScreen?.Clone();
         copy.Layout = Layout.Select(d => d.Clone()).ToList();
         copy.Placed = Placed?.Select(r => r.Clone()).ToList();
         copy.Panes = Panes.ToDictionary(p => p.Key, p => new Dictionary<string, string>(p.Value));

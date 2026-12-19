@@ -40,8 +40,26 @@ public static class ThemeService
         Colours = ThemePalette.Resolve(Current.Colours);
         if (Application.Current is not { } app)
             return;
-        var r = app.Resources;
-        foreach (var (key, hex) in Colours)
+        Fill(app.Resources, Current.Colours, Current.Fonts);
+
+        if (app.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            foreach (var window in desktop.Windows.ToList())
+                TitleBar.Apply(window);
+        }
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Writes a set of colours and fonts into a resource dictionary under the names every screen looks up.
+    /// The app's own dictionary themes everything; a window's own dictionary themes that window alone,
+    /// which is how Big Screen can have colours of its own.
+    /// </summary>
+    public static void Fill(IResourceDictionary r, ThemeColours themeColours, ThemeFonts fonts)
+    {
+        var colours = ThemePalette.Resolve(themeColours);
+        Color Colour(string key) => Color.Parse(colours[key]);
+        foreach (var (key, hex) in colours)
             r[key + "Brush"] = new SolidColorBrush(Color.Parse(hex)).ToImmutable();
 
         // Shades of the window's colour laid over pictures, and faint washes of the text colour.
@@ -65,19 +83,12 @@ public static class ThemeService
         r["SystemAccentColor"] = accent;
         foreach (var n in new[] { 1, 2, 3 })
         {
-            r[$"SystemAccentColorLight{n}"] = Color.Parse(ThemePalette.Mix(Colours["Magenta"], "#FFFFFF", 0.15 * n));
-            r[$"SystemAccentColorDark{n}"] = Color.Parse(ThemePalette.Mix(Colours["Magenta"], "#000000", 0.15 * n));
+            r[$"SystemAccentColorLight{n}"] = Color.Parse(ThemePalette.Mix(colours["Magenta"], "#FFFFFF", 0.15 * n));
+            r[$"SystemAccentColorDark{n}"] = Color.Parse(ThemePalette.Mix(colours["Magenta"], "#000000", 0.15 * n));
         }
 
-        r["DisplayFont"] = Font(Current.Fonts.Display);
-        r["BodyFont"] = Font(Current.Fonts.Body);
-
-        if (app.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
-            foreach (var window in desktop.Windows.ToList())
-                TitleBar.Apply(window);
-        }
-        Changed?.Invoke();
+        r["DisplayFont"] = Font(fonts.Display);
+        r["BodyFont"] = Font(fonts.Body);
     }
 
     private static Color Faded(Color c, byte alpha) => new(alpha, c.R, c.G, c.B);
