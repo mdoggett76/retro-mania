@@ -2,63 +2,66 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:RetroMania.App.ViewModels"
         xmlns:p="using:RetroMania.Core.Platforms"
+        xmlns:v="using:RetroMania.App.Views"
         x:Class="RetroMania.App.Views.ImportWindow"
         x:Name="Dialog"
         x:DataType="vm:ImportViewModel"
         Icon="/Assets/retro-mania.ico"
-        Title="Import ROMs"
-        Width="820" Height="680" MinWidth="720" MinHeight="560"
+        Title="{Binding Title}"
+        Width="820" Height="700" MinWidth="720" MinHeight="560"
         WindowStartupLocation="CenterOwner">
 
     <Grid Margin="28,24" RowDefinitions="Auto,*,Auto">
         <StackPanel Grid.Row="0" Spacing="6" Margin="0,0,0,20">
-            <TextBlock Text="Import ROMs" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="Bold" />
-            <TextBlock Classes="hint" FontSize="13"
-                       Text="Retro Mania checks every file, works out its platform from its contents, extension and folder, and names it from RetroArch's libretro database. Nothing changes on disk until you press Import." />
+            <TextBlock Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="Bold" />
+            <TextBlock Classes="hint" FontSize="13" TextWrapping="Wrap" Text="{Binding Intro}" />
         </StackPanel>
 
         <!-- Footer buttons -->
         <DockPanel Grid.Row="2" Margin="0,20,0,0">
             <Button DockPanel.Dock="Left" Classes="outline" Content="Back" Command="{Binding BackCommand}" IsVisible="{Binding IsReview}" />
             <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-                <Button Classes="outline" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding !IsDone}" />
-                <Button Classes="primary" Content="Scan folders" Command="{Binding ScanCommand}" IsVisible="{Binding IsChoosing}" />
+                <Button Classes="outline" Content="Cancel" Command="{Binding CancelCommand}" IsVisible="{Binding CanCancel}" />
+                <Button Classes="primary" Content="Scan folders" Command="{Binding ScanCommand}" IsVisible="{Binding ChoosingRoms}" />
+                <Button Classes="primary" Content="Choose the C64 Dreams folder…" Click="ImportCollection_Click" IsVisible="{Binding ChoosingC64Dreams}" />
+                <Button Classes="primary" Content="Choose the eXoDOS folder…" Click="ImportExoDos_Click" IsVisible="{Binding ChoosingExoDos}" />
+                <Button Classes="primary" Content="Done" Command="{Binding CloseCommand}" IsVisible="{Binding IsMame}" />
                 <Button Classes="primary" Content="Import" Command="{Binding ImportCommand}" IsVisible="{Binding IsReview}" />
                 <Button Classes="primary" Content="Done" Command="{Binding CloseCommand}" IsVisible="{Binding IsDone}" />
             </StackPanel>
         </DockPanel>
 
         <Panel Grid.Row="1">
-            <!-- 1. Choose folders and where files go -->
-            <ScrollViewer IsVisible="{Binding IsChoosing}" HorizontalScrollBarVisibility="Disabled">
+            <!-- Import MAME: the sets, the filters and the check, on every step -->
+            <v:ArcadeView DataContext="{Binding Arcade}" IsVisible="{Binding #Dialog.((vm:ImportViewModel)DataContext).IsMame}" />
+
+            <!-- 1. The options for this screen's job -->
+            <ScrollViewer IsVisible="{Binding ChoosingArtwork}" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="16" Margin="0,0,12,0">
-                <Border Classes="card">
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" Spacing="8" Margin="16,0,0,0" VerticalAlignment="Center">
-                            <Button Classes="outline" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                    Content="Import C64 Dreams…" Click="ImportCollection_Click" />
-                            <Button Classes="outline" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                                    Content="Import eXoDOS…" Click="ImportExoDos_Click" />
-                        </StackPanel>
-                        <StackPanel Spacing="6">
-                            <TextBlock Classes="label" Text="GAME COLLECTIONS" />
-                            <TextBlock Classes="hint" TextWrapping="Wrap"
-                                       Text="Already downloaded C64 Dreams or eXoDOS? Choose its folder (C64 Dreams' .7z files are fine). Retro Mania sets it up in your library with its info, artwork and per-game settings. With eXoDOS Lite, each game is downloaded the first time you play it." />
-                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,4,0,0">
-                                <TextBlock Classes="hint" Text="eXoDOS game files:" VerticalAlignment="Center" />
-                                <ComboBox ItemsSource="{Binding ExoDosChoices}" SelectedIndex="{Binding ExoDosChoice}" MinWidth="280" />
-                            </StackPanel>
-                        </StackPanel>
-                    </DockPanel>
+                <Border Classes="card" IsVisible="{Binding IsC64Dreams}">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="label" Text="WHAT HAPPENS" />
+                        <TextBlock Classes="hint" TextWrapping="Wrap"
+                                   Text="The collection is unpacked into your library (7-Zip is needed for the .7z files), and its games appear under Commodore 64. Your download is left as it is. Running the import again carries on where it stopped." />
+                    </StackPanel>
                 </Border>
-                <Border Classes="card">
+                <Border Classes="card" IsVisible="{Binding IsExoDos}">
+                    <StackPanel Spacing="10">
+                        <TextBlock Classes="label" Text="WHERE SHOULD THE GAME FILES LIVE?" />
+                        <ComboBox ItemsSource="{Binding ExoDosChoices}" SelectedIndex="{Binding ExoDosChoice}" MinWidth="360" />
+                        <TextBlock Classes="hint" TextWrapping="Wrap"
+                                   Text="Copying or moving needs room in your library for the whole collection. Leaving them keeps the games in the download folder, so that folder must stay where it is. The games appear under MS-DOS, and each one is unpacked the first time you play it." />
+                    </StackPanel>
+                </Border>
+                <Border Classes="card" IsVisible="{Binding IsRoms}">
                     <StackPanel Spacing="12">
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Classes="outline" Content="Add folder…" Click="AddFolder_Click" />
                             <TextBlock Classes="label" Text="FOLDERS TO SCAN" VerticalAlignment="Center" />
                         </DockPanel>
                         <TextBlock Classes="hint" Text="Add a whole drive (such as E:\) or individual platform folders. Sub-folders are included." />
-                        <ItemsControl ItemsSource="{Binding Folders}">
+<ScrollViewer MaxHeight="150">
+                                                <ItemsControl ItemsSource="{Binding Folders}" Margin="0,0,14,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
                                     <DockPanel Margin="0,4">
@@ -70,10 +73,23 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        </ScrollViewer>
                     </StackPanel>
                 </Border>
 
-                <Border Classes="card">
+                <Border Classes="card" IsVisible="{Binding IsRoms}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Classes="outline" Content="Add a remake I downloaded…" Click="AddRemake_Click"
+                                VerticalAlignment="Center" Margin="16,0,0,0" />
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="label" Text="RETRO REMAKES" />
+                            <TextBlock Classes="hint" TextWrapping="Wrap"
+                                       Text="Downloaded a remake yourself? Choose its zip or 7z, or the game's program. A zip or 7z is unpacked into your library; a program stays where it is. The game appears under Retro Remakes." />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <Border Classes="card" IsVisible="{Binding IsRoms}">
                     <StackPanel Spacing="10">
                         <TextBlock Classes="label" Text="WHERE SHOULD THE FILES LIVE?" />
                         <RadioButton GroupName="mode" IsChecked="{Binding LeaveInPlace}">
@@ -195,8 +211,7 @@
             <!-- 5. Done -->
             <StackPanel IsVisible="{Binding IsDone}" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Text="{Binding ResultText}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="600" />
-                <TextBlock Classes="hint" HorizontalAlignment="Center" FontSize="13"
-                           Text="Your games are ready to play. Artwork and descriptions arrive in a later update." />
+                <TextBlock Classes="hint" HorizontalAlignment="Center" FontSize="13" Text="{Binding DoneHint}" />
             </StackPanel>
         </Panel>
     </Grid>

@@ -110,19 +110,6 @@ public partial class MainWindow : Window
     private MainViewModel? Vm => DataContext as MainViewModel;
 
     /// <summary>Picks a remake the user downloaded themselves: an archive to unpack, or the game's program.</summary>
-    private async void AddRemake_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        if (Vm?.Remakes is not { } remakes)
-            return;
-        var files = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
-        {
-            Title = "Add a remake you downloaded",
-            FileTypeFilter = [new Avalonia.Platform.Storage.FilePickerFileType("A zip or 7z of the game, or the game's program") { Patterns = ["*.zip", "*.7z", "*.exe"] }],
-        });
-        if (files.Count > 0 && Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) is { } path)
-            await remakes.AddLocalAsync(path);
-    }
-
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
@@ -140,11 +127,11 @@ public partial class MainWindow : Window
             if (e.PropertyName == nameof(MainViewModel.SidebarPinned))
                 ApplySidebarPin();
         };
-        vm.ImportRequested += async (_, _) =>
+        vm.ImportRequested += async (_, kind) =>
         {
             if (Services is null)
                 return;
-            var dialog = new ImportWindow { DataContext = new ImportViewModel(Services) };
+            var dialog = new ImportWindow { DataContext = new ImportViewModel(Services, kind) };
             await dialog.ShowDialog(this);
             if (dialog.Imported)
                 await vm.LibraryChangedAsync();

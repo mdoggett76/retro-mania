@@ -175,29 +175,6 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
         return letter == "0-9" ? !isLetter : isLetter && char.ToUpperInvariant(first) == letter[0];
     }
 
-    /// <summary>Adds a remake from a file the user picked: a zip or 7z to unpack, or the game's own program.</summary>
-    public async Task AddLocalAsync(string path)
-    {
-        Busy = true;
-        StatusIsError = false;
-        Status = "Adding " + System.IO.Path.GetFileName(path) + "…";
-        try
-        {
-            var remake = await Task.Run(() => services.Remakes.AddLocal(path));
-            Status = $"{remake.Title} was added. It starts with {remake.Program}.";
-            await ChangedAsync();
-        }
-        catch (Exception e) when (e is RemakeException or System.IO.IOException or UnauthorizedAccessException)
-        {
-            Status = e is RemakeException ? e.Message : "That couldn't be added: " + e.Message;
-            StatusIsError = true;
-        }
-        finally
-        {
-            Busy = false;
-        }
-    }
-
     internal RemakeLibrary Library => services.Remakes;
 
     /// <summary>Tells the library a remake came or went. The list is only rebuilt when a row has to leave it.</summary>

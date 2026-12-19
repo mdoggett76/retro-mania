@@ -58,6 +58,20 @@
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
+    <!-- Maker headings (Nintendo, Sega…): a panel of their own, so the machines beneath read as a group -->
+    <Style Selector="Button.navheading.maker">
+        <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="8,7,8,7" />
+    </Style>
+    <Style Selector="Button.navheading.maker TextBlock.headingtext">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    </Style>
+    <Style Selector="Button.navheading.maker:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
+    </Style>
     <!-- Category headings (Platforms, Retro Remakes, Stores): a rule above and bright capitals -->
     <Style Selector="Button.navheading.category">
         <Setter Property="BorderBrush" Value="{StaticResource PanelBorderBrush}" />
@@ -420,9 +434,17 @@
     </Style>
     <!-- Settings tabs -->
     <Style Selector="TabControl.settings TabItem">
-        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontSize" Value="14" />
         <Setter Property="MinHeight" Value="40" />
-        <Setter Property="Padding" Value="0,0,24,0" />
+        <Setter Property="MinWidth" Value="170" />
+        <Setter Property="Padding" Value="14,0,24,0" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="TabControl.settings TabItem:selected /template/ Border#PART_LayoutRoot">
+        <Setter Property="Background" Value="{StaticResource HoverBrush}" />
+    </Style>
+    <Style Selector="TabControl.settings /template/ ContentPresenter#PART_SelectedContentHost">
+        <Setter Property="Margin" Value="24,0,0,0" />
     </Style>
     <!-- Category chips on the featured panel -->
     <Style Selector="Border.tag">

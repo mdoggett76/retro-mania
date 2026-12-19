@@ -56,7 +56,60 @@ public sealed class Machines(HttpClient http, string cacheFolder)
         ["c64"] = new("1982 to 1994", "Commodore", "Over 10,000", "Commodore 64", "Commodore-64-Computer-FL.jpg"),
     };
 
+    /// <summary>
+    /// Each maker's logo on Wikimedia Commons, shown beside the maker's name in the sidebar.
+    /// These are plain wordmarks, in the public domain as far as copyright goes; they stay the makers' trade marks
+    /// and are only used to name the maker. They are downloaded once, never shipped with Retro Mania.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> MakerLogos = new Dictionary<string, string>
+    {
+        ["Nintendo"] = "Nintendo.svg",
+        ["Sega"] = "SEGA logo.svg",
+        ["Sony"] = "Sony logo.svg",
+        ["NEC"] = "NEC logo.svg",
+        ["Atari"] = "Atari Official 2012 Logo.svg",
+        ["Commodore"] = "Commodore logo.svg",
+        ["Microsoft"] = "Microsoft logo.svg",
+    };
+
     private readonly ConcurrentDictionary<string, Lazy<Task<bool>>> _fetching = new();
+
+    public string LogoPath(string maker) =>
+        Path.Combine(cacheFolder, "maker-" + Regex.Replace(maker.ToLowerInvariant(), "[^a-z0-9]+", "-") + ".png");
+
+    /// <summary>Downloads a maker's logo once. True when it is on disk.</summary>
+    public Task<bool> EnsureLogoAsync(string maker, CancellationToken ct = default)
+    {
+        if (File.Exists(LogoPath(maker)))
+            return Task.FromResult(true);
+        if (!MakerLogos.TryGetValue(maker, out var file))
+            return Task.FromResult(false);
+        var key = "maker:" + maker;
+        var task = _fetching.GetOrAdd(key, _ => new Lazy<Task<bool>>(() => FetchLogoAsync(maker, file, ct))).Value;
+        _ = task.ContinueWith(t => { if (!t.IsCompletedSuccessfully || !t.Result) _fetching.TryRemove(key, out _); }, TaskScheduler.Default);
+        return task;
+    }
+
+    private async Task<bool> FetchLogoAsync(string maker, string file, CancellationToken ct)
+    {
+        try
+        {
+            Directory.CreateDirectory(cacheFolder);
+            var query = "https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&prop=imageinfo"
+                + "&iiprop=url&iiurlwidth=250&titles=" + Uri.EscapeDataString("File:" + file);
+            using var doc = await GetJsonAsync(query, ct).ConfigureAwait(false);
+            var url = doc.RootElement.GetProperty("query").GetProperty("pages")[0].GetProperty("imageinfo")[0].GetProperty("thumburl").GetString()!;
+            var bytes = await http.GetByteArrayAsync(url, ct).ConfigureAwait(false);
+            await File.WriteAllBytesAsync(LogoPath(maker) + ".part", bytes, ct).ConfigureAwait(false);
+            File.Move(LogoPath(maker) + ".part", LogoPath(maker), overwrite: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or KeyNotFoundException
+                                       or InvalidOperationException or IndexOutOfRangeException or TaskCanceledException)
+        {
+            return false; // offline: tried again next time
+        }
+    }
 
     public static MachineFacts? For(string platformId) => Facts.GetValueOrDefault(platformId);
 

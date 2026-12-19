@@ -32,6 +32,17 @@ public sealed partial class NavHeading(string key, string name, bool isCategory)
     [NotifyPropertyChangedFor(nameof(ArrowAngle), nameof(ToggleName))]
     public partial bool IsExpanded { get; set; } = true;
 
+    /// <summary>The maker's logo, once downloaded; a tile with the maker's first letter shows until then.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIcon), nameof(ShowInitial))]
+    public partial Avalonia.Media.Imaging.Bitmap? Icon { get; set; }
+
+    public bool HasIcon => Icon is not null;
+
+    public bool ShowInitial => IsMaker && Icon is null;
+
+    public string Initial { get; } = name.Length > 0 ? name[..1].ToUpperInvariant() : "";
+
     /// <summary>Games under a maker, shown beside its name.</summary>
     [ObservableProperty]
     public partial string CountText { get; set; } = "";
@@ -43,9 +54,13 @@ public sealed partial class NavHeading(string key, string name, bool isCategory)
 }
 
 /// <summary>A part of the library that isn't a machine: everything, favourites, recently played.</summary>
-public sealed class SectionItem(string name, Core.Data.LibrarySection section) : NavRow
+public sealed partial class SectionItem(string name, Core.Data.LibrarySection section) : NavRow
 {
     public string Name { get; } = name;
+
+    /// <summary>How many games the row holds, where that is shown (the All row).</summary>
+    [ObservableProperty]
+    public partial string CountText { get; set; } = "";
 
     public Core.Data.LibrarySection Section { get; } = section;
 }

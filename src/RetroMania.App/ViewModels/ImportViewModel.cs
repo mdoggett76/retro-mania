@@ -14,6 +14,16 @@ using RetroMania.Core.Platforms;
 
 namespace RetroMania.App.ViewModels;
 
+/// <summary>What an import screen is for; each one does that job only.</summary>
+public enum ImportKind
+{
+    /// <summary>ROM files for the emulated machines, and remakes downloaded by hand.</summary>
+    Roms,
+    Mame,
+    C64Dreams,
+    ExoDos,
+}
+
 public enum ImportStage
 {
     Choose,
@@ -46,9 +56,12 @@ public partial class ImportViewModel : ViewModelBase
     private IReadOnlyList<ScannedGame> _scanned = [];
     private CancellationTokenSource? _cts;
 
-    public ImportViewModel(AppServices services)
+    public ImportViewModel(AppServices services, ImportKind kind = ImportKind.Roms)
     {
         _services = services;
+        Kind = kind;
+        if (kind == ImportKind.Mame)
+            Arcade = new ArcadeSettingsViewModel(services);
         ManagedFolder = services.Paths.ManagedRoms;
         foreach (var f in (services.Db.GetSetting(LastFoldersKey) ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries))
             if (Directory.Exists(f))
@@ -56,6 +69,42 @@ public partial class ImportViewModel : ViewModelBase
         AssignablePlatforms = PlatformCatalog.All.Where(p => p.ImportSupported).ToList();
         MediaTypes = new MediaTypeChoices(services);
     }
+
+    public ImportKind Kind { get; }
+
+    /// <summary>The MAME sets screen, when this is Import MAME.</summary>
+    public ArcadeSettingsViewModel? Arcade { get; }
+
+    public bool IsRoms => Kind == ImportKind.Roms;
+    public bool IsMame => Kind == ImportKind.Mame;
+    public bool IsC64Dreams => Kind == ImportKind.C64Dreams;
+    public bool IsExoDos => Kind == ImportKind.ExoDos;
+
+    public string Title => Kind switch
+    {
+        ImportKind.Mame => "Import MAME",
+        ImportKind.C64Dreams => "Import C64 Dreams",
+        ImportKind.ExoDos => "Import eXoDOS",
+        _ => "Import ROMs",
+    };
+
+    public string Intro => Kind switch
+    {
+        ImportKind.Mame => "Arcade games come from your MAME sets. Say where the sets are and which games to show, then check them: complete sets are added to Arcade.",
+        ImportKind.C64Dreams => "C64 Dreams is a ready-made Commodore 64 collection. Choose the folder you downloaded it to (its .7z files are fine) and Retro Mania sets it up in your library with its info, artwork and per-game settings.",
+        ImportKind.ExoDos => "eXoDOS is a ready-made MS-DOS collection. Choose the folder the download went to, the one with Content and eXo in it. The full collection and eXoDOS Lite both work; with Lite, each game is downloaded the first time you play it.",
+        _ => "Retro Mania checks every file, works out its platform from its contents, extension and folder, and names it from RetroArch's libretro database. Nothing changes on disk until you press Import.",
+    };
+
+    // What the first step shows: only the options for this screen's job.
+    public bool ChoosingRoms => IsChoosing && IsRoms;
+    public bool ChoosingC64Dreams => IsChoosing && IsC64Dreams;
+    public bool ChoosingExoDos => IsChoosing && IsExoDos;
+    public bool ChoosingArtwork => IsChoosing && !IsMame;
+    public bool CanCancel => !IsDone && !IsMame;
+
+    /// <summary>Shown under the result once games were added.</summary>
+    public string DoneHint => Imported && !IsMame ? "Your games are ready to play." : "";
 
     /// <summary>The kinds of artwork and video to fetch for the imported games.</summary>
     public MediaTypeChoices MediaTypes { get; }
@@ -66,13 +115,18 @@ public partial class ImportViewModel : ViewModelBase
     public IReadOnlyList<PlatformInfo> AssignablePlatforms { get; }
     public string ManagedFolder { get; }
 
-    /// <summary>Set when the window closes after an import, so the library refreshes.</summary>
-    public bool Imported { get; private set; }
+    /// <summary>Set when the window closes after an import, so the library refreshes. Checking MAME sets always refreshes it.</summary>
+    public bool Imported
+    {
+        get => field || IsMame;
+        private set;
+    }
 
     public event EventHandler? CloseRequested;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsChoosing), nameof(IsBusy), nameof(IsReview), nameof(IsDone))]
+    [NotifyPropertyChangedFor(nameof(IsChoosing), nameof(IsBusy), nameof(IsReview), nameof(IsDone), nameof(ChoosingRoms),
+        nameof(ChoosingC64Dreams), nameof(ChoosingExoDos), nameof(ChoosingArtwork), nameof(CanCancel), nameof(DoneHint))]
     [NotifyCanExecuteChangedFor(nameof(ScanCommand), nameof(ImportCommand))]
     public partial ImportStage Stage { get; set; } = ImportStage.Choose;
 
@@ -122,7 +176,7 @@ public partial class ImportViewModel : ViewModelBase
         ScanCommand.NotifyCanExecuteChanged();
     }
 
-    private bool CanScan() => Stage == ImportStage.Choose && Folders.Count > 0;
+    private bool CanScan() => Stage == ImportStage.Choose && IsRoms && Folders.Count > 0;
 
     [RelayCommand(CanExecute = nameof(CanScan))]
     private async Task ScanAsync()
@@ -212,6 +266,26 @@ public partial class ImportViewModel : ViewModelBase
         {
             Imported = true;
             ResultText = "Import cancelled. Games added before you cancelled are in your library.";
+        }
+        Stage = ImportStage.Done;
+    }
+
+    /// <summary>Adds a remake the user downloaded: a zip or 7z is unpacked into the library, a program stays where it is.</summary>
+    public async Task ImportRemakeAsync(string path)
+    {
+        Stage = ImportStage.Importing;
+        ProgressMax = 1;
+        ProgressValue = 0;
+        ProgressText = "Adding " + Path.GetFileName(path);
+        try
+        {
+            var remake = await Task.Run(() => _services.Remakes.AddLocal(path));
+            Imported = true;
+            ResultText = $"{remake.Title} was added to Retro Remakes. It starts with {remake.Program}.";
+        }
+        catch (Exception e) when (e is RetroMania.Core.Remakes.RemakeException or IOException or UnauthorizedAccessException)
+        {
+            ResultText = e is RetroMania.Core.Remakes.RemakeException ? e.Message : "That couldn't be added: " + e.Message;
         }
         Stage = ImportStage.Done;
     }

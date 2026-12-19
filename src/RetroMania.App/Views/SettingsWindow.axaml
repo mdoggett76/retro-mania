@@ -1,16 +1,18 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:RetroMania.App.ViewModels"
+        xmlns:v="using:RetroMania.App.Views"
         x:Class="RetroMania.App.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         Icon="/Assets/retro-mania.ico"
         Title="Settings"
-        Width="860" Height="760"
+        Width="1060" Height="760" MinWidth="860" MinHeight="560"
         WindowStartupLocation="CenterOwner">
     <DockPanel Margin="28,24">
         <TextBlock DockPanel.Dock="Top" Text="Settings" FontFamily="{StaticResource DisplayFont}" FontSize="28" FontWeight="Bold" Margin="0,0,0,12" />
         <Button DockPanel.Dock="Bottom" Classes="primary" Content="Done" HorizontalAlignment="Right" Margin="0,16,0,0" Click="Done_Click" />
-        <TabControl Classes="settings">
+        <!-- The sections run down the left, so there is room for more of them -->
+        <TabControl Classes="settings" TabStripPlacement="Left">
             <TabItem Header="Emulators">
                 <ScrollViewer>
                     <StackPanel Spacing="16" Margin="0,12,8,0">
@@ -76,80 +78,7 @@
                 </ScrollViewer>
             </TabItem>
             <TabItem Header="Arcade">
-                <ScrollViewer>
-                    <StackPanel Spacing="16" Margin="0,12,8,0" DataContext="{Binding Arcade}" x:DataType="vm:ArcadeSettingsViewModel">
-                        <Border Classes="card">
-                            <StackPanel Spacing="10">
-                                <TextBlock Classes="label" Text="YOUR MAME SETS" />
-                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding FoldersHint}" />
-                                <ItemsControl ItemsSource="{Binding RomFolders}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <DockPanel Margin="0,2">
-                                                <Button DockPanel.Dock="Right" Classes="link" Content="Remove"
-                                                        Command="{Binding $parent[ItemsControl].((vm:ArcadeSettingsViewModel)DataContext).RemoveFolderCommand}"
-                                                        CommandParameter="{Binding}" />
-                                                <TextBlock Text="{Binding}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button Classes="outline" Content="Add folder…" Command="{Binding AddFolderCommand}" IsEnabled="{Binding !IsBusy}" />
-                                    <Button Classes="outline" Content="Find" Command="{Binding FindFoldersCommand}" IsEnabled="{Binding !IsBusy}" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-                        <Border Classes="card">
-                            <StackPanel Spacing="6">
-                                <TextBlock Classes="label" Text="WHICH GAMES TO SHOW" />
-                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="MAME runs far more than arcade games. These leave out what most people don't want in their arcade list. Change them, then check your sets again." />
-                                <UniformGrid Columns="2" Margin="0,4,0,0">
-                                    <CheckBox IsChecked="{Binding HideClones}" Content="One version of each game" />
-                                    <CheckBox IsChecked="{Binding HideNotWorking}" Content="Hide games that don't work" />
-                                    <CheckBox IsChecked="{Binding HideIncomplete}" Content="Hide incomplete sets" />
-                                    <CheckBox IsChecked="{Binding HideImperfect}" Content="Hide games with known faults" />
-                                    <CheckBox IsChecked="{Binding HideCasino}" Content="Hide fruit machines and casino" />
-                                    <CheckBox IsChecked="{Binding HideMechanical}" Content="Hide mechanical games" />
-                                    <CheckBox IsChecked="{Binding HideMahjong}" Content="Hide mahjong" />
-                                    <CheckBox IsChecked="{Binding HideQuiz}" Content="Hide quiz games" />
-                                    <CheckBox IsChecked="{Binding HideMature}" Content="Hide adult games" />
-                                    <CheckBox IsChecked="{Binding HideNonArcade}" Content="Hide consoles, computers and devices" />
-                                </UniformGrid>
-                            </StackPanel>
-                        </Border>
-                        <Border Classes="card">
-                            <StackPanel Spacing="10">
-                                <Button Classes="primary" Content="{Binding CheckLabel}" Command="{Binding CheckCommand}" HorizontalAlignment="Left" />
-                                <ProgressBar Value="{Binding Progress}" Maximum="1" IsVisible="{Binding IsBusy}" Height="4" />
-                                <TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="13" />
-                                <TextBlock Classes="hint" Text="{Binding Summary}" TextWrapping="Wrap" />
-                                <TextBlock Classes="hint" Text="{Binding HiddenSummary}" TextWrapping="Wrap" />
-                                <TextBlock Classes="hint" TextWrapping="Wrap" FontSize="12"
-                                           Text="Sets are checked by their checksums, so merged, split and non-merged collections all work. Retro Mania never downloads ROMs or CHDs." />
-                            </StackPanel>
-                        </Border>
-                        <Border Classes="card" IsVisible="{Binding HasProblems}">
-                            <StackPanel Spacing="8">
-                                <TextBlock Classes="label" Text="INCOMPLETE SETS" />
-                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="These are in your folders but MAME won't start them as they are." />
-                                <ItemsControl ItemsSource="{Binding Problems}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:ArcadeProblem">
-                                            <DockPanel Margin="0,3">
-                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="12" Foreground="{StaticResource MagentaBrush}" Margin="12,0,0,0" />
-                                                <TextBlock FontSize="13" TextTrimming="CharacterEllipsis">
-                                                    <Run Text="{Binding Title}" />
-                                                    <Run Text="{Binding Set, StringFormat=' ({0})'}" Foreground="{StaticResource TextMutedBrush}" />
-                                                </TextBlock>
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
+                <v:ArcadeView DataContext="{Binding Arcade}" />
             </TabItem>
             <TabItem Header="BIOS">
                 <DockPanel Margin="0,12,0,0">

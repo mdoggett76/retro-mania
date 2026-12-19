@@ -184,6 +184,13 @@ Version 1.21:
 - The Platforms, Retro Remakes and Stores headings stand out more.
 - Fixed: long "Remake of" lines ran under the Install button, web markup showed in some notes, and Clear filters sat under the sort order in a narrow window.
 
+Version 1.22:
+
+- Import Games, at the top right, is now a menu with a screen for each job: Import ROMs (ROM files, and remakes you downloaded yourself), Import MAME, Import C64 Dreams and Import eXoDOS.
+- The makers under Platforms (Nintendo, Sega and the rest) each have a panel with the maker's logo, downloaded once from Wikimedia Commons.
+- The All row shows how many games are in the library.
+- Settings lists its sections down the left instead of along the top.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

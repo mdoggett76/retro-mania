@@ -330,6 +330,9 @@ public partial class MainViewModel : ViewModelBase
             if (platforms.IsExpanded)
             {
                 Sections[0].Indent = new Avalonia.Thickness(6, 0, 0, 0);
+                // All lists every game, the stores' and the remakes too, so its count is all of them.
+                Sections[0].CountText = (Platforms.Concat(Stores).Sum(p => p.Count) + (_remakesItem?.Count ?? 0))
+                    .ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
                 rows.Add(Sections[0]);
                 // Makers in the order their first machine comes in the catalogue.
                 foreach (var group in Platforms.GroupBy(p => p.Info.Maker))
@@ -351,7 +354,7 @@ public partial class MainViewModel : ViewModelBase
                         continue;
                     foreach (var p in group)
                     {
-                        p.Indent = new Avalonia.Thickness(14, 0, 0, 0);
+                        p.Indent = new Avalonia.Thickness(20, 0, 0, 0);
                         rows.Add(p);
                     }
                 }
@@ -483,7 +486,7 @@ public partial class MainViewModel : ViewModelBase
     public string VersionText { get; }
 
     /// <summary>Raised when the import wizard or settings should open; the view owns the windows.</summary>
-    public event EventHandler? ImportRequested;
+    public event EventHandler<ImportKind>? ImportRequested;
     public event EventHandler? SettingsRequested;
 
     /// <summary>Raised to switch to the full-screen controller view.</summary>
@@ -637,6 +640,13 @@ public partial class MainViewModel : ViewModelBase
     {
         if (_services is null)
             return;
+        foreach (var maker in Platforms.Select(p => p.Info.Maker).Distinct().ToList())
+        {
+            if (!_headings.TryGetValue("maker:" + maker, out var heading) || heading.Icon is not null)
+                continue;
+            if (await _services.Machines.EnsureLogoAsync(maker))
+                heading.Icon = await MachineViewModel.LoadPictureAsync(_services.Machines.LogoPath(maker), 160);
+        }
         foreach (var item in Platforms.Concat(Stores).ToList())
         {
             if (item.Icon is not null || Machines.For(item.Info.Id) is null)
@@ -1009,7 +1019,6 @@ public partial class MainViewModel : ViewModelBase
                 && (!p.IsStore || _services!.StoreEnabled(p.Id)))
                 (p.IsStore ? Stores : Platforms).Add(new PlatformNavItem(p, n) { Icon = icons.GetValueOrDefault(p.Id) });
         HasStores = Stores.Count > 0;
-        _ = LoadPlatformIconsAsync();
         if (selectedId is not null)
             SelectedPlatform = Platforms.FirstOrDefault(p => p.Info.Id == selectedId);
         if (selectedStoreId is not null)
@@ -1019,6 +1028,8 @@ public partial class MainViewModel : ViewModelBase
             SelectedSection = Sections[0];
         _suppressReload = false;
         RebuildNav();
+        // After the list is built, so the maker headings exist to take their logos.
+        _ = LoadPlatformIconsAsync();
 
         IsLibraryEmpty = Platforms.Count == 0 && Stores.Count == 0 && _remakesItem is null;
         OnPropertyChanged(nameof(ShowFilters));
@@ -1283,7 +1294,16 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void ImportRoms() => ImportRequested?.Invoke(this, EventArgs.Empty);
+    private void ImportRoms() => ImportRequested?.Invoke(this, ImportKind.Roms);
+
+    [RelayCommand]
+    private void ImportMame() => ImportRequested?.Invoke(this, ImportKind.Mame);
+
+    [RelayCommand]
+    private void ImportC64Dreams() => ImportRequested?.Invoke(this, ImportKind.C64Dreams);
+
+    [RelayCommand]
+    private void ImportExoDos() => ImportRequested?.Invoke(this, ImportKind.ExoDos);
 
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);

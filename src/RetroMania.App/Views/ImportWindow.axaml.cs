@@ -20,7 +20,15 @@ public partial class ImportWindow : Window
     {
         base.OnDataContextChanged(e);
         if (DataContext is ImportViewModel vm)
+        {
             vm.CloseRequested += (_, _) => Close();
+            if (vm.Arcade is { } arcade)
+                arcade.PickFolder = async title =>
+                {
+                    var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title });
+                    return picked.Select(f => f.TryGetLocalPath()).OfType<string>().FirstOrDefault();
+                };
+        }
     }
 
     private async void ImportCollection_Click(object? sender, RoutedEventArgs e)
@@ -45,6 +53,19 @@ public partial class ImportWindow : Window
         });
         if (folders.Select(f => f.TryGetLocalPath()).OfType<string>().FirstOrDefault() is { } path)
             await vm.ImportExoDosAsync(path);
+    }
+
+    private async void AddRemake_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not ImportViewModel vm)
+            return;
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Add a remake you downloaded",
+            FileTypeFilter = [new FilePickerFileType("A zip or 7z of the game, or the game's program") { Patterns = ["*.zip", "*.7z", "*.exe"] }],
+        });
+        if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
+            await vm.ImportRemakeAsync(path);
     }
 
     private async void AddFolder_Click(object? sender, RoutedEventArgs e)

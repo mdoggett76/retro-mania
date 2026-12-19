@@ -75,7 +75,11 @@
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.DataTemplates>
                         <DataTemplate DataType="vm:SectionItem">
-                            <TextBlock Text="{Binding Name}" Margin="{Binding Indent}" />
+                            <DockPanel Margin="{Binding Indent}">
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="12" Margin="10,0,4,0"
+                                           Foreground="{StaticResource TextLabelBrush}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                            </DockPanel>
                         </DataTemplate>
                         <DataTemplate DataType="vm:PlatformNavItem">
                             <DockPanel Margin="{Binding Indent}">
@@ -91,12 +95,21 @@
                             </DockPanel>
                         </DataTemplate>
                         <DataTemplate DataType="vm:NavHeading">
-                            <Button Classes="navheading" Classes.category="{Binding IsCategory}" Margin="{Binding Indent}"
+                            <Button Classes="navheading" Classes.category="{Binding IsCategory}" Classes.maker="{Binding IsMaker}" Margin="{Binding Indent}"
                                     Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleGroupCommand}" CommandParameter="{Binding}"
                                     AutomationProperties.Name="{Binding ToggleName}" ToolTip.Tip="{Binding ToggleName}">
                                 <DockPanel>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="11" Margin="10,0,4,0"
-                                               IsVisible="{Binding IsMaker}" Foreground="{StaticResource TextLabelBrush}" VerticalAlignment="Center" />
+                                    <!-- A maker's logo on a light tile; its first letter until the logo is downloaded -->
+                                    <Border DockPanel.Dock="Left" IsVisible="{Binding IsMaker}" Width="38" Height="22" CornerRadius="5"
+                                            Background="#F2F2F8" Padding="4,4" Margin="0,0,8,0" VerticalAlignment="Center">
+                                        <Panel>
+                                            <Image Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                            <TextBlock Text="{Binding Initial}" IsVisible="{Binding ShowInitial}" FontSize="12" FontWeight="Bold"
+                                                       Foreground="#13132A" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Panel>
+                                    </Border>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="12" Margin="10,0,4,0"
+                                               IsVisible="{Binding IsMaker}" Foreground="{StaticResource TextNavBrush}" VerticalAlignment="Center" />
                                     <Path DockPanel.Dock="Right" Width="9" Height="9" Stretch="Uniform" Margin="8,0,0,0" VerticalAlignment="Center"
                                           Data="M0 0L5 6L10 0" Stroke="{StaticResource TextLabelBrush}" StrokeThickness="1.6"
                                           StrokeLineCap="Round" StrokeJoin="Round">
@@ -608,12 +621,9 @@
                     <DockPanel DataContext="{Binding Remakes}">
                         <TextBlock DockPanel.Dock="Top" Text="FIND A FREE REMAKE" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
                                    Foreground="{StaticResource TextLabelBrush}" Margin="0,0,0,12" />
-                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                            <Button DockPanel.Dock="Right" Classes="outline" Content="Add a remake I downloaded…" Click="AddRemake_Click" Margin="10,0,0,0" />
-                            <TextBox Text="{Binding SearchText}" VerticalContentAlignment="Center" MinHeight="46"
-                                     PlaceholderText="Search by the remake or the original game, for example Transport Tycoon"
-                                     AutomationProperties.Name="Search remakes" />
-                        </DockPanel>
+                        <TextBox DockPanel.Dock="Top" Text="{Binding SearchText}" VerticalContentAlignment="Center" MinHeight="46" Margin="0,0,0,12"
+                                 PlaceholderText="Search by the remake or the original game, for example Transport Tycoon"
+                                 AutomationProperties.Name="Search remakes" />
                         <!-- All, A to Z, 0-9 -->
                         <ListBox DockPanel.Dock="Top" Classes="chips letters" ItemsSource="{Binding Letters}" SelectedItem="{Binding SelectedLetter}"
                                  AutomationProperties.Name="Remakes starting with" Margin="0,0,0,10">
@@ -819,7 +829,23 @@
         <!-- The menu, at the top right beside the window buttons -->
         <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
                     Spacing="2" Margin="0,0,150,0">
-            <Button Classes="topmenu cta" Content="+ Import ROMs" Command="{Binding ImportRomsCommand}" />
+            <!-- Import Games: one screen for each kind of import -->
+            <Button Classes="topmenu cta" AutomationProperties.Name="Import Games">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="+ Import Games" VerticalAlignment="Center" />
+                    <Path Width="8" Height="5" Stretch="Uniform" VerticalAlignment="Center" Data="M0 0L5 6L10 0"
+                          Stroke="{StaticResource CyanBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" />
+                </StackPanel>
+                <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                        <MenuItem Header="Import ROMs" Command="{Binding ImportRomsCommand}"
+                                  ToolTip.Tip="ROM files for the emulated machines, and remakes you downloaded" />
+                        <MenuItem Header="Import MAME" Command="{Binding ImportMameCommand}" ToolTip.Tip="Arcade games from your MAME sets" />
+                        <MenuItem Header="Import C64 Dreams" Command="{Binding ImportC64DreamsCommand}" />
+                        <MenuItem Header="Import eXoDOS" Command="{Binding ImportExoDosCommand}" />
+                    </MenuFlyout>
+                </Button.Flyout>
+            </Button>
             <Button Classes="topmenu" Content="Settings" Command="{Binding OpenSettingsCommand}" />
             <Button Classes="topmenu" Content="Big Screen" Command="{Binding OpenBigScreenCommand}"
                     ToolTip.Tip="Full-screen view for playing with a controller (F11, or the View button on a pad)" />
