@@ -23,8 +23,10 @@ public sealed partial class AchievementRowViewModel : ObservableObject
 {
     public AchievementRowViewModel(RaAchievement a, int players)
     {
-        Achievement = a;
+        Title = a.Title;
+        Description = a.Description;
         IsEarned = a.Earned is not null || a.EarnedHardcore is not null;
+        BadgeUrl = RaClient.BadgeUrl(a.BadgeName, IsEarned);
         var when = a.EarnedHardcore ?? a.Earned;
         EarnedText = when is { } d
             ? "Earned " + d.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture) + (a.EarnedHardcore is not null ? " in hardcore" : "")
@@ -42,9 +44,22 @@ public sealed partial class AchievementRowViewModel : ObservableObject
         };
     }
 
-    public RaAchievement Achievement { get; }
-    public string Title => Achievement.Title;
-    public string Description => Achievement.Description;
+    /// <summary>One of a Steam game's achievements. Steam has no points; a hidden one keeps its secret until earned.</summary>
+    public AchievementRowViewModel(RetroMania.Core.Stores.SteamAchievement a)
+    {
+        IsEarned = a.Earned;
+        Title = a.Title;
+        Description = a.Description.Length > 0 ? a.Description : a.Hidden && !a.Earned ? "Hidden until you earn it." : "";
+        EarnedText = !a.Earned ? "Not earned yet"
+            : a.EarnedOn is { } d ? "Earned " + d.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture) : "Earned";
+        PointsText = "";
+        RarityText = a.Percent is { } p ? string.Format(CultureInfo.CurrentCulture, "{0:0.#}% of players have it", p) : "";
+        Type = "";
+        BadgeUrl = (a.Earned ? a.Icon : a.IconGray ?? a.Icon) ?? "";
+    }
+
+    public string Title { get; }
+    public string Description { get; }
     public bool IsEarned { get; }
 
     /// <summary>Achievements still to earn are dimmed.</summary>
@@ -54,21 +69,36 @@ public sealed partial class AchievementRowViewModel : ObservableObject
     public string RarityText { get; }
     public string Type { get; }
     public bool HasType => Type.Length > 0;
-    public string BadgeUrl => RaClient.BadgeUrl(Achievement.BadgeName, IsEarned);
+    public string BadgeUrl { get; }
 
     [ObservableProperty]
     public partial Bitmap? Badge { get; set; }
+}
+
+/// <summary>A news item for the game: its title, when it was posted, and a link to read it.</summary>
+public sealed partial class NewsRowViewModel(RetroMania.Core.Stores.SteamNews news)
+{
+    public string Title => news.Title;
+
+    public string When => string.Join(" · ", new[] { news.Date?.ToLocalTime().ToString("d MMM yyyy", CultureInfo.CurrentCulture), news.Feed }
+        .Where(s => !string.IsNullOrWhiteSpace(s)));
+
+    [RelayCommand]
+    private void Open() => Process.Start(new ProcessStartInfo(news.Url) { UseShellExecute = true })?.Dispose();
 }
 
 /// <summary>The RetroAchievements box for the selected game: its extra details, the set, and the user's progress.</summary>
 public sealed partial class AchievementsViewModel : ObservableObject
 {
     private readonly RaClient _client;
+    private readonly string? _iconUrl;
 
     public AchievementsViewModel(RaGameInfo info, bool matchedByFile, bool fileHashed, RaClient client)
     {
         _client = client;
         Info = info;
+        Title = info.Title;
+        PageUrl = info.PageUrl;
         SetLine = string.Format(CultureInfo.CurrentCulture, "{0:N0} achievements · {1:N0} points", info.Achievements.Count, info.TotalPoints);
         var facts = new List<RaFact>();
         if (info.Players > 0)
@@ -106,8 +136,55 @@ public sealed partial class AchievementsViewModel : ObservableObject
         Rows = new ObservableCollection<AchievementRowViewModel>(info.Achievements.Select(a => new AchievementRowViewModel(a, info.Players)));
     }
 
-    public RaGameInfo Info { get; }
-    public string Title => Info.Title;
+    /// <summary>
+    /// The same box for a Steam game: its achievements with what the account has earned, and Steam's latest
+    /// news for it. Either part may be missing: a game with no achievements, or no Web API key to ask with.
+    /// </summary>
+    public AchievementsViewModel(string title, string appId, RetroMania.Core.Stores.SteamAchievements? set,
+        IReadOnlyList<RetroMania.Core.Stores.SteamNews> news, string? note, RaClient pictures)
+    {
+        _client = pictures;
+        Title = title;
+        Source = "STEAM";
+        PageUrl = $"https://steamcommunity.com/stats/{Uri.EscapeDataString(appId)}/achievements";
+        OpenPageText = "Open on Steam";
+        _iconUrl = RetroMania.Core.Stores.SteamStore.ArtworkUrls(appId)["boxfront"];
+        Facts = [];
+        var all = set?.Achievements ?? [];
+        var earned = all.Count(a => a.Earned);
+        Earned = earned;
+        Percent = all.Count == 0 ? 0 : 100.0 * earned / all.Count;
+        SetLine = all.Count == 0 ? "" : string.Format(CultureInfo.CurrentCulture, all.Count == 1 ? "{0:N0} achievement" : "{0:N0} achievements", all.Count);
+        ProgressText = set is { ProgressKnown: false }
+            ? "Steam wouldn't say what you have earned. In Steam, set Profile > Edit Profile > Privacy Settings > Game details to Public."
+            : earned == 0 ? "You haven't earned any of these yet."
+            : string.Format(CultureInfo.CurrentCulture, "You have {0:N0} of {1:N0} ({2:0}%).", earned, all.Count, Percent);
+        AwardText = all.Count > 0 && earned == all.Count ? "Completed" : "";
+        MatchNote = note ?? "From your Steam account.";
+        EmptyText = note is not null ? "" : "This game has no achievements.";
+        // Earned first, then the ones most players have.
+        Rows = new ObservableCollection<AchievementRowViewModel>(all
+            .OrderByDescending(a => a.Earned).ThenByDescending(a => a.Percent ?? 0).Select(a => new AchievementRowViewModel(a)));
+        News = news.Select(n => new NewsRowViewModel(n)).ToList();
+    }
+
+    /// <summary>The game's page on RetroAchievements; null for a Steam game.</summary>
+    public RaGameInfo? Info { get; }
+    public string Title { get; }
+
+    /// <summary>Where the achievements are from, as the small heading over the game's name.</summary>
+    public string Source { get; } = "RETROACHIEVEMENTS";
+    public string PageUrl { get; }
+    public string OpenPageText { get; } = "Open on RetroAchievements";
+
+    /// <summary>What to say when there are no achievements to list.</summary>
+    public string EmptyText { get; } = "This game has no achievements yet.";
+    public bool ShowEmptyText => !HasAchievements && EmptyText.Length > 0;
+    public bool HasSetLine => SetLine.Length > 0;
+
+    /// <summary>Steam's latest news for the game.</summary>
+    public IReadOnlyList<NewsRowViewModel> News { get; } = [];
+    public bool HasNews => News.Count > 0;
     public string SetLine { get; }
     public IReadOnlyList<RaFact> Facts { get; }
     public int Earned { get; }
@@ -123,12 +200,13 @@ public sealed partial class AchievementsViewModel : ObservableObject
     public partial Bitmap? Icon { get; set; }
 
     [RelayCommand]
-    private void OpenPage() => Process.Start(new ProcessStartInfo(Info.PageUrl) { UseShellExecute = true });
+    private void OpenPage() => Process.Start(new ProcessStartInfo(PageUrl) { UseShellExecute = true })?.Dispose();
 
     /// <summary>Fetches the game's icon and the badges, a few at a time, keeping each on disk.</summary>
     public async Task LoadPicturesAsync(CancellationToken ct)
     {
-        if (Info.ImageIcon is { } icon && await _client.CachedImageAsync(RaClient.ImageUrl(icon), ct) is { } iconFile)
+        var iconUrl = Info?.ImageIcon is { } icon ? RaClient.ImageUrl(icon) : _iconUrl;
+        if (iconUrl is not null && await _client.CachedImageAsync(iconUrl, ct) is { } iconFile)
             Dispatcher.UIThread.Post(() => Icon = Open(iconFile, 96));
         using var slots = new SemaphoreSlim(4);
         await Task.WhenAll(Rows.Select(async row =>
@@ -136,7 +214,7 @@ public sealed partial class AchievementsViewModel : ObservableObject
             await slots.WaitAsync(ct);
             try
             {
-                if (await _client.CachedImageAsync(row.BadgeUrl, ct) is { } file)
+                if (row.BadgeUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && await _client.CachedImageAsync(row.BadgeUrl, ct) is { } file)
                     Dispatcher.UIThread.Post(() => row.Badge = Open(file, 64));
             }
             finally

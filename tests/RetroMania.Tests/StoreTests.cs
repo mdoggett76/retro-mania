@@ -277,4 +277,48 @@ public class StoreTests : IDisposable
         File.WriteAllText(cache, "not base64 at all !!");
         Assert.Empty(store.Owned());
     }
+
+    [Fact]
+    public void Steam_achievements_join_the_list_what_was_earned_and_how_rare_each_is()
+    {
+        using var schema = System.Text.Json.JsonDocument.Parse("""
+            { "game": { "gameName": "Game", "availableGameStats": { "achievements": [
+              { "name": "A1", "displayName": "First Steps", "description": "Start the game", "hidden": 0, "icon": "https://x/a1.jpg", "icongray": "https://x/a1g.jpg" },
+              { "name": "A2", "displayName": "Secret", "hidden": 1, "icon": "https://x/a2.jpg", "icongray": "https://x/a2g.jpg" } ] } } }
+            """);
+        using var player = System.Text.Json.JsonDocument.Parse("""
+            { "playerstats": { "achievements": [ { "apiname": "A1", "achieved": 1, "unlocktime": 1700000000 }, { "apiname": "A2", "achieved": 0, "unlocktime": 0 } ] } }
+            """);
+        using var rarity = System.Text.Json.JsonDocument.Parse("""
+            { "achievementpercentages": { "achievements": [ { "name": "A1", "percent": "45.1" }, { "name": "A2", "percent": 3.5 } ] } }
+            """);
+
+        var set = SteamStore.ParseAchievements(schema.RootElement, player.RootElement, rarity.RootElement)!;
+        Assert.True(set.ProgressKnown);
+        Assert.Equal(["First Steps", "Secret"], set.Achievements.Select(a => a.Title));
+        Assert.Equal((true, 2023, 45.1), (set.Achievements[0].Earned, set.Achievements[0].EarnedOn!.Value.Year, set.Achievements[0].Percent));
+        Assert.Equal((false, true, 3.5), (set.Achievements[1].Earned, set.Achievements[1].Hidden, set.Achievements[1].Percent));
+
+        // A private profile: the list still shows, with nothing known about what was earned.
+        var hidden = SteamStore.ParseAchievements(schema.RootElement, null, null)!;
+        Assert.False(hidden.ProgressKnown);
+        Assert.All(hidden.Achievements, a => Assert.False(a.Earned));
+
+        using var none = System.Text.Json.JsonDocument.Parse("""{ "game": { "gameName": "Game" } }""");
+        Assert.Null(SteamStore.ParseAchievements(none.RootElement, null, null));
+    }
+
+    [Fact]
+    public void Steam_news_keeps_titled_items_with_safe_links()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse("""
+            { "appnews": { "newsitems": [
+              { "title": "Patch 1.2", "url": "https://store.steampowered.com/news/1", "date": 1797290064, "feedlabel": "Community Announcements" },
+              { "title": "Odd link", "url": "javascript:alert(1)", "date": 1 },
+              { "title": "", "url": "https://store.steampowered.com/news/2" } ] } }
+            """);
+
+        var item = Assert.Single(SteamStore.ParseNews(doc.RootElement));
+        Assert.Equal(("Patch 1.2", "Community Announcements", 2026), (item.Title, item.Feed, item.Date!.Value.Year));
+    }
 }

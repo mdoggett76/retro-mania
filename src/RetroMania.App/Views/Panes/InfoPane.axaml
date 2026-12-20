@@ -35,11 +35,11 @@
                             <Image Source="{Binding Icon}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
                         </Border>
                         <StackPanel VerticalAlignment="Center" Spacing="2">
-                            <TextBlock Text="RETROACHIEVEMENTS" FontSize="10" FontWeight="SemiBold" LetterSpacing="1.4"
+                            <TextBlock Text="{Binding Source}" FontSize="10" FontWeight="SemiBold" LetterSpacing="1.4"
                                        Foreground="{DynamicResource CyanBrush}" />
                             <TextBlock Text="{Binding Title}" FontFamily="{DynamicResource DisplayFont}" FontSize="17" FontWeight="SemiBold"
                                        TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding SetLine}" FontSize="12" Foreground="{DynamicResource TextNavBrush}" />
+                            <TextBlock Text="{Binding SetLine}" FontSize="12" Foreground="{DynamicResource TextNavBrush}" IsVisible="{Binding HasSetLine}" />
                         </StackPanel>
                     </DockPanel>
 
@@ -75,14 +75,34 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock Text="{Binding MatchNote}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextLabelBrush}" />
+
+                    <!-- The store's latest news for the game -->
+                    <StackPanel Spacing="8" IsVisible="{Binding HasNews}">
+                        <TextBlock Text="LATEST NEWS" FontSize="10" FontWeight="SemiBold" LetterSpacing="1.4"
+                                   Foreground="{DynamicResource TextLabelBrush}" />
+                        <ItemsControl ItemsSource="{Binding News}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:NewsRowViewModel">
+                                    <Button Classes="link" Padding="0" Margin="0,0,0,8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                            Command="{Binding OpenCommand}" ToolTip.Tip="Opens in your browser"
+                                            AutomationProperties.Name="{Binding Title, StringFormat='News: {0}'}">
+                                        <StackPanel Spacing="1">
+                                            <TextBlock Text="{Binding Title}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource CyanBrush}" />
+                                            <TextBlock Text="{Binding When}" FontSize="11" Foreground="{DynamicResource TextLabelBrush}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
                   </StackPanel>
 
                   <StackPanel x:Name="AchievementList" Grid.Row="2" Spacing="14">
                     <!-- The achievements -->
                     <TextBlock Text="ACHIEVEMENTS" FontSize="10" FontWeight="SemiBold" LetterSpacing="1.4"
                                Foreground="{DynamicResource TextLabelBrush}" IsVisible="{Binding HasAchievements}" />
-                    <TextBlock Text="This game has no achievements yet." FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
-                               IsVisible="{Binding !HasAchievements}" />
+                    <TextBlock Text="{Binding EmptyText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
+                               IsVisible="{Binding ShowEmptyText}" />
                     <ItemsControl x:Name="AchievementRows" ItemsSource="{Binding Rows}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:AchievementRowViewModel">
@@ -111,7 +131,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Button Classes="link" Padding="0" Content="Open on RetroAchievements" FontSize="12" HorizontalAlignment="Left"
+                    <Button Classes="link" Padding="0" Content="{Binding OpenPageText}" FontSize="12" HorizontalAlignment="Left"
                             Command="{Binding OpenPageCommand}" />
                   </StackPanel>
                 </Grid>

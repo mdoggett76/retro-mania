@@ -143,6 +143,8 @@ public sealed partial class GameDetailViewModel : ViewModelBase
             _ = LoadSimilarAsync(services, _cancel.Token);
             if (services.HasRetroAchievements && RaConsoles.Id(g.PlatformId) is not null)
                 _ = LoadAchievementsAsync(services, _cancel.Token);
+            else if (g.PlatformId == RetroMania.Core.Stores.SteamStore.StoreId && g.Serial is { Length: > 0 })
+                _ = LoadSteamAsync(services, _cancel.Token);
         }
     }
 
@@ -255,6 +257,65 @@ public sealed partial class GameDetailViewModel : ViewModelBase
             OnPropertyChanged(nameof(HasSimilar));
         }
         catch (Exception e) when (e is OperationCanceledException or Microsoft.Data.Sqlite.SqliteException)
+        {
+        }
+    }
+
+    // ---------- Steam's achievements and news ----------
+
+    private static readonly Dictionary<string, (DateTime At, RetroMania.Core.Stores.SteamAchievements? Set, IReadOnlyList<RetroMania.Core.Stores.SteamNews> News, string? Note)> SteamAnswers = [];
+
+    /// <summary>
+    /// Fills the achievements box for a Steam game: the news needs nothing, the achievements need the user's
+    /// Web API key from Settings. Answers are kept for ten minutes so going back to a game doesn't ask again.
+    /// </summary>
+    private async Task LoadSteamAsync(AppServices services, CancellationToken ct)
+    {
+        var game = Tile.Game;
+        var app = game.Serial!;
+        try
+        {
+            if (!SteamAnswers.TryGetValue(app, out var answer) || DateTime.UtcNow - answer.At > TimeSpan.FromMinutes(10))
+            {
+                // Wait a moment so running through the list doesn't ask Steam about every game passed.
+                await Task.Delay(600, ct);
+                IReadOnlyList<RetroMania.Core.Stores.SteamNews> news = [];
+                try
+                {
+                    news = await RetroMania.Core.Stores.SteamStore.NewsAsync(services.Http, app, 3, ct);
+                }
+                catch (System.Net.Http.HttpRequestException)
+                {
+                }
+                RetroMania.Core.Stores.SteamAchievements? set = null;
+                string? note = null;
+                var key = services.SteamApiKey;
+                var account = services.Stores.Steam?.SignedInAccount();
+                if (string.IsNullOrWhiteSpace(key))
+                    note = "Add your Steam Web API key in Settings to see your achievements here.";
+                else if (account is null)
+                    note = "Sign in to Steam on this PC once, so Retro Mania knows whose achievements to show.";
+                else
+                {
+                    try
+                    {
+                        set = await RetroMania.Core.Stores.SteamStore.AchievementsAsync(services.Http, key.Trim(), account, app, ct);
+                    }
+                    catch (System.Net.Http.HttpRequestException e)
+                    {
+                        note = "Steam's achievements could not be read: " + e.Message;
+                    }
+                }
+                answer = (DateTime.UtcNow, set, news, note);
+                SteamAnswers[app] = answer;
+            }
+            if (ct.IsCancellationRequested || (answer.Set is null && answer.News.Count == 0))
+                return;
+            var panel = new AchievementsViewModel(game.Title, app, answer.Set, answer.News, answer.Note, services.RetroAchievements);
+            Achievements = panel;
+            _ = panel.LoadPicturesAsync(ct);
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or System.Text.Json.JsonException)
         {
         }
     }

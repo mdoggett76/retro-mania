@@ -9,6 +9,18 @@ namespace RetroMania.Core.Stores;
 public sealed record SteamDetails(string? Description, string? Developer, string? Publisher, string? Genre, int? Year,
     int? Rating, string? HeaderImage, IReadOnlyList<string> Screenshots);
 
+/// <summary>One of a Steam game's achievements, with whether the account has it.</summary>
+/// <param name="Percent">The share of all players who have it, when Steam says.</param>
+public sealed record SteamAchievement(string ApiName, string Title, string Description, bool Hidden, string? Icon, string? IconGray,
+    bool Earned, DateTime? EarnedOn, double? Percent);
+
+/// <summary>A Steam game's achievements.</summary>
+/// <param name="ProgressKnown">False when Steam wouldn't say what the account has earned (a private profile).</param>
+public sealed record SteamAchievements(string? GameName, bool ProgressKnown, IReadOnlyList<SteamAchievement> Achievements);
+
+/// <summary>A news item Steam lists for a game.</summary>
+public sealed record SteamNews(string Title, string Url, DateTime? Date, string? Feed);
+
 /// <summary>
 /// Steam. Installed games come from the files Steam keeps beside them (libraryfolders.vdf and one
 /// appmanifest per game). Every game the account owns comes from Steam's Web API (IPlayerService/GetOwnedGames),
@@ -273,6 +285,129 @@ public sealed class SteamStore(string? folder = null) : IGameStore
         ["fanart"] = $"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{id}/library_hero.jpg",
         ["logo"] = $"https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{id}/logo.png",
     };
+
+    // ---------- Achievements and news ----------
+
+    /// <summary>
+    /// A game's achievements with what the account has earned. The list and the rarity are public; what the
+    /// account has earned needs the user's Web API key and a profile whose game details are public. Null when
+    /// the game has no achievements. Throws <see cref="HttpRequestException"/> when Steam can't be reached.
+    /// </summary>
+    public static async Task<SteamAchievements?> AchievementsAsync(HttpClient http, string apiKey, string steamId, string appId, CancellationToken ct)
+    {
+        var key = Uri.EscapeDataString(apiKey);
+        var app = Uri.EscapeDataString(appId);
+        using var schema = await GetAsync(http, $"https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/?format=json&l=english&key={key}&appid={app}", ct).ConfigureAwait(false);
+        if (schema is null)
+            throw new HttpRequestException("Steam refused the Web API key.");
+        JsonDocument? player = null, rarity = null;
+        try
+        {
+            // Steam answers 400 or 403 here for a private profile or a game with no achievements: carry on without.
+            player = await GetAsync(http, $"https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v1/?format=json&key={key}&steamid={Uri.EscapeDataString(steamId)}&appid={app}", ct).ConfigureAwait(false);
+            rarity = await GetAsync(http, $"https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2/?format=json&gameid={app}", ct).ConfigureAwait(false);
+            return ParseAchievements(schema.RootElement, player?.RootElement, rarity?.RootElement);
+        }
+        finally
+        {
+            player?.Dispose();
+            rarity?.Dispose();
+        }
+    }
+
+    /// <summary>The answer as JSON; null when Steam says no (a 4xx answer).</summary>
+    private static async Task<JsonDocument?> GetAsync(HttpClient http, string url, CancellationToken ct)
+    {
+        using var response = await http.GetAsync(url, ct).ConfigureAwait(false);
+        if ((int)response.StatusCode is >= 400 and < 500)
+            return null;
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException($"Steam answered {(int)response.StatusCode}.", null, response.StatusCode);
+        await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    internal static SteamAchievements? ParseAchievements(JsonElement schema, JsonElement? player, JsonElement? rarity)
+    {
+        static string? Text(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v)
+            && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } s ? s : null;
+        static JsonElement? At(JsonElement? e, params string[] path)
+        {
+            foreach (var name in path)
+            {
+                if (e is not { ValueKind: JsonValueKind.Object } o || !o.TryGetProperty(name, out var next))
+                    return null;
+                e = next;
+            }
+            return e;
+        }
+
+        if (At(schema, "game", "availableGameStats", "achievements") is not { ValueKind: JsonValueKind.Array } list)
+            return null;
+        var earned = new Dictionary<string, DateTime?>(StringComparer.OrdinalIgnoreCase);
+        var known = At(player, "playerstats", "achievements") is { ValueKind: JsonValueKind.Array };
+        if (At(player, "playerstats", "achievements") is { ValueKind: JsonValueKind.Array } mine)
+            foreach (var a in mine.EnumerateArray())
+                if (Text(a, "apiname") is { } name && a.TryGetProperty("achieved", out var got) && got.ValueKind == JsonValueKind.Number && got.GetInt32() == 1)
+                    earned[name] = a.TryGetProperty("unlocktime", out var t) && t.TryGetInt64(out var unix) && unix > 0
+                        ? DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime : null;
+        var percents = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        if (At(rarity, "achievementpercentages", "achievements") is { ValueKind: JsonValueKind.Array } all)
+            foreach (var a in all.EnumerateArray())
+                if (Text(a, "name") is { } name && a.TryGetProperty("percent", out var p))
+                {
+                    // Steam has sent this as a number and as text.
+                    if (p.ValueKind == JsonValueKind.Number)
+                        percents[name] = p.GetDouble();
+                    else if (double.TryParse(p.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+                        percents[name] = value;
+                }
+
+        var achievements = new List<SteamAchievement>();
+        foreach (var a in list.EnumerateArray())
+        {
+            if (Text(a, "name") is not { } name)
+                continue;
+            var has = earned.TryGetValue(name, out var when);
+            achievements.Add(new SteamAchievement(name, Text(a, "displayName") ?? name, Text(a, "description") ?? "",
+                a.TryGetProperty("hidden", out var hidden) && hidden.ValueKind == JsonValueKind.Number && hidden.GetInt32() == 1,
+                Text(a, "icon"), Text(a, "icongray"), has, when, percents.TryGetValue(name, out var percent) ? percent : null));
+        }
+        return achievements.Count == 0 ? null : new SteamAchievements(Text(At(schema, "game") ?? default, "gameName"), known, achievements);
+    }
+
+    /// <summary>The latest news Steam has for a game: updates and announcements, newest first. No key needed.</summary>
+    public static async Task<IReadOnlyList<SteamNews>> NewsAsync(HttpClient http, string appId, int count, CancellationToken ct)
+    {
+        using var doc = await GetAsync(http, $"https://api.steampowered.com/ISteamNews/GetNewsForApp/v2/?format=json&maxlength=1&count={count}&appid={Uri.EscapeDataString(appId)}", ct).ConfigureAwait(false);
+        return doc is null ? [] : ParseNews(doc.RootElement);
+    }
+
+    internal static IReadOnlyList<SteamNews> ParseNews(JsonElement root)
+    {
+        var news = new List<SteamNews>();
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("appnews", out var app)
+            || !app.TryGetProperty("newsitems", out var items) || items.ValueKind != JsonValueKind.Array)
+            return news;
+        foreach (var n in items.EnumerateArray())
+        {
+            if (!n.TryGetProperty("title", out var title) || title.GetString() is not { Length: > 0 } text
+                || !n.TryGetProperty("url", out var url) || url.GetString() is not { } link
+                || !link.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                continue;
+            DateTime? date = n.TryGetProperty("date", out var d) && d.TryGetInt64(out var unix) && unix > 0
+                ? DateTimeOffset.FromUnixTimeSeconds(unix).UtcDateTime : null;
+            news.Add(new SteamNews(text, link, date, n.TryGetProperty("feedlabel", out var feed) ? feed.GetString() : null));
+        }
+        return news;
+    }
 
     /// <summary>The store page's details for a game (no key needed). Null when Steam has no page for it.</summary>
     public static async Task<SteamDetails?> DetailsAsync(HttpClient http, string id, CancellationToken ct)
