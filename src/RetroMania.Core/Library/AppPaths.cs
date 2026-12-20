@@ -10,8 +10,11 @@ namespace RetroMania.Core.Library;
 /// </summary>
 public sealed class AppPaths
 {
-    private static readonly string PointerFile = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RetroMania", "location.json");
+    // RETROMANIA_LOCATION_FILE names another pointer file, so a test copy can be moved about without
+    // touching the installed copy's.
+    private static readonly string PointerFile = Environment.GetEnvironmentVariable("RETROMANIA_LOCATION_FILE") is { Length: > 0 } named
+        ? named
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "RetroMania", "location.json");
 
     public static string DefaultDataFolder { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RetroMania Library");

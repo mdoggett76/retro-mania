@@ -88,6 +88,8 @@ public partial class App : Application
                 await MessageWindow.ShowAsync(window, "Restore complete",
                     restored.Manifest is null ? "The backup could not be restored" : "Your library has been restored",
                     DescribeRestore(restored));
+            if (services.Db.GetSetting(LibraryMove.MovedFromSetting) is { Length: > 0 } movedFrom)
+                await OfferToDeleteOldLibraryAsync(window, services, movedFrom);
             // The first run after installing: the setup wizard. --setup shows it whatever the library holds.
             if (args.Contains("--setup", StringComparer.OrdinalIgnoreCase) || services.NeedsSetupWizard())
                 await window.ShowSetupWizardAsync();
@@ -115,6 +117,31 @@ public partial class App : Application
             // The Ollama Retro Mania started is closed with it; one the user runs themselves is left alone.
             services.Ollama.Dispose();
         };
+    }
+
+    /// <summary>After a library move: says where the library is now, and offers to delete the copy left behind.</summary>
+    private static async Task OfferToDeleteOldLibraryAsync(Window window, AppServices services, string movedFrom)
+    {
+        services.Db.SetSetting(LibraryMove.MovedFromSetting, null);
+        var now = services.Paths.DataFolder;
+        if (!Directory.Exists(movedFrom))
+            return;
+        var delete = await MessageWindow.AskAsync(window, "Library moved", "Your library has moved",
+            $"Retro Mania is now using the library in:\n{now}\n\nThe old copy is still in:\n{movedFrom}\n\n"
+            + "Look through your games to check everything is there. The old copy can be deleted now to free its disk space, or kept until you are sure and deleted in File Explorer later.",
+            "Delete the old copy", "Keep it for now");
+        if (!delete)
+            return;
+        try
+        {
+            await Task.Run(() => LibraryMove.DeleteOld(movedFrom, now));
+            await MessageWindow.ShowAsync(window, "Library moved", "The old copy is deleted", $"{movedFrom} has been removed.");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            await MessageWindow.ShowAsync(window, "Library moved", "The old copy could not all be deleted",
+                $"{e.Message}\n\nWhat is left is in {movedFrom}. It can be deleted in File Explorer once nothing is using it.");
+        }
     }
 
     /// <summary>

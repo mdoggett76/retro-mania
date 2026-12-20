@@ -288,6 +288,9 @@ public sealed class AppServices
     /// <summary>"1" once the setup wizard has been shown, or wasn't needed because the library already had games.</summary>
     public const string SetupDoneSetting = "setup.done";
 
+    /// <summary>"1" when the wizard should open once more at the next start, because the library moved during it.</summary>
+    public const string SetupResumeSetting = "setup.resume";
+
     /// <summary>The games in the library that are the user's own files, not ones listed from a store.</summary>
     public int OwnGames() => Db.GetPlatformCounts()
         .Where(c => PlatformCatalog.All.FirstOrDefault(p => p.Id == c.PlatformId) is not { IsStore: true })
@@ -299,6 +302,12 @@ public sealed class AppServices
     /// </summary>
     public bool NeedsSetupWizard()
     {
+        // The library was moved from inside the wizard: it carries on in the new place.
+        if (Db.GetSetting(SetupResumeSetting) == "1")
+        {
+            Db.SetSetting(SetupResumeSetting, null);
+            return true;
+        }
         if (Db.GetSetting(SetupDoneSetting) == "1")
             return false;
         if (OwnGames() == 0)

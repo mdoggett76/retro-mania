@@ -559,11 +559,15 @@
                                 <TextBlock Text="{Binding DataFolder}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
                             <TextBlock Classes="hint" TextWrapping="Wrap" Text="The catalogue, artwork, save states, copied games and the emulators Retro Mania installs live here. It can grow to many gigabytes, so choose a drive with room." />
-                            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanMoveLibrary}">
-                                <Button Classes="outline" Content="Change location…" Command="{Binding ChangeLibraryLocationCommand}"
-                                        ToolTip.Tip="Choose another folder for the library. Retro Mania restarts to use it." />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Classes="outline" Content="Move the library…" Command="{Binding ChangeLibraryLocationCommand}"
+                                        ToolTip.Tip="Moves the library, with all its games and files, to another folder or drive. Retro Mania restarts to use it." />
+                                <Button Classes="outline" Content="Stop" Command="{Binding StopLibraryMoveCommand}" IsVisible="{Binding LibraryMoving}" />
                             </StackPanel>
-                            <TextBlock Text="{Binding LibraryLocationNote}" FontSize="13" TextWrapping="Wrap" />
+                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding LibraryMoveProgress}" IsVisible="{Binding LibraryMoving}" Height="6" />
+                            <TextBlock Classes="hint" TextWrapping="Wrap" Text="Running out of room? Move the library to a bigger drive. Everything is copied across, the old folder is kept until you choose to delete it, and games on your own drives stay where they are." />
+                            <TextBlock Text="{Binding LibraryLocationNote}" FontSize="13" TextWrapping="Wrap"
+                                       IsVisible="{Binding LibraryLocationNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         </StackPanel>
                     </Border>
                     <Border Classes="card">

@@ -240,7 +240,7 @@ public static class LibraryBackup
             db.SetSetting(RelinkSetting, null);
     }
 
-    private static void Rebind(SqliteConnection c, long rootId, VolumeIdentity vol, string pathOnVolume)
+    internal static void Rebind(SqliteConnection c, long rootId, VolumeIdentity vol, string pathOnVolume)
     {
         // Another root may already use that serial and path (the same folder imported twice): leave it be.
         var clash = c.ExecuteScalar<long>(

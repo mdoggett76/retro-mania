@@ -23,8 +23,6 @@ public partial class SettingsViewModel : ViewModelBase
     public SettingsViewModel(AppServices services)
     {
         _services = services;
-        LibraryLocationNote = CanMoveLibrary ? ""
-            : "The location is chosen in the setup wizard, before any games are added, so it can't be changed now that the library has games.";
         AutoResume = services.AutoResume;
         StartInBigScreen = services.StartInBigScreen;
         Emulators = [
@@ -192,17 +190,33 @@ public partial class SettingsViewModel : ViewModelBase
 
     // ---------- Where the library is kept ----------
 
-    /// <summary>The library can move while it holds none of the user's own games: nothing has to be carried over.</summary>
-    public bool CanMoveLibrary => _services.OwnGames() == 0;
+    /// <summary>True when this is the setup wizard, so a move of the library carries on with the wizard afterwards.</summary>
+    public bool InWizard { get; init; }
 
     [ObservableProperty]
     public partial string LibraryLocationNote { get; set; } = "";
 
-    [RelayCommand]
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ChangeLibraryLocationCommand))]
+    public partial bool LibraryMoving { get; set; }
+
+    [ObservableProperty]
+    public partial double LibraryMoveProgress { get; set; }
+
+    private CancellationTokenSource? _moveCancel;
+
+    private bool CanChangeLibraryLocation() => !LibraryMoving;
+
+    /// <summary>
+    /// Moves the library to another folder or drive. Everything is copied across, games and all, the saved
+    /// paths are pointed at the new folder, and Retro Mania restarts there. The old folder is left whole.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanChangeLibraryLocation))]
     private async Task ChangeLibraryLocation()
     {
         if (PickFolder is null || Confirm is null || await PickFolder("Choose the folder for Retro Mania's library") is not { } folder)
             return;
+        var wasPaused = false;
         try
         {
             folder = Path.GetFullPath(folder);
@@ -213,32 +227,87 @@ public partial class SettingsViewModel : ViewModelBase
                 folder = Path.Combine(folder, "Retro Mania Library");
                 existing = File.Exists(Path.Combine(folder, "library.db"));
             }
-            if (string.Equals(folder.TrimEnd('\\'), DataFolder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            if (existing)
             {
-                LibraryLocationNote = "The library is already in that folder.";
+                if (string.Equals(folder.TrimEnd('\\'), DataFolder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                {
+                    LibraryLocationNote = "The library is already in that folder.";
+                    return;
+                }
+                // Another library is already there: it is opened, and this one is left where it is.
+                if (!await Confirm("Library location", "Open the library in this folder?",
+                        $"{folder}\n\nThat folder already holds a Retro Mania library. Retro Mania restarts and opens it. Nothing is copied into it.\n\nThe library used until now ({DataFolder}) is left as it is.",
+                        "Yes, open that library"))
+                    return;
+                RetroMania.Core.Library.AppPaths.SaveLocation(folder);
+                Program.Restart();
                 return;
             }
-            Directory.CreateDirectory(folder);
-            // It must be a folder Retro Mania can write to.
-            var probe = Path.Combine(folder, ".retromania-write-test");
-            File.WriteAllText(probe, "");
-            File.Delete(probe);
-            var sure = await Confirm("Library location", "Keep the library in this folder?",
-                $"{folder}\n\n" + (existing
-                    ? "That folder already holds a Retro Mania library, which will be opened. Retro Mania restarts to use it."
-                    : "A new, empty library is started there. Retro Mania restarts to use it, and the setup wizard starts again from the first step.")
-                + $"\n\nThe folder used until now ({DataFolder}) is left as it is.",
-                "Yes, use this folder");
-            if (!sure)
+            if (RetroMania.Core.Library.LibraryMove.Problem(DataFolder, folder) is { } problem)
+            {
+                LibraryLocationNote = problem;
                 return;
-            RetroMania.Core.Library.AppPaths.SaveLocation(folder);
+            }
+            if (!await Confirm("Move the library", "Move the library to this folder?",
+                    $"{folder}\n\nEverything in the library is copied there: the games list, artwork, save states, BIOS files, games copied into Retro Mania, collections and the emulators Retro Mania installed. A big library can take a long time, and the new drive needs room for all of it.\n\n"
+                    + $"When the copy is finished Retro Mania restarts in the new folder. The old folder ({DataFolder}) is left whole until you choose to delete it, so nothing is lost if the move is stopped.\n\nDon't play a game or import while it runs.",
+                    "Yes, move the library"))
+                return;
+
+            LibraryMoving = true;
+            LibraryMoveProgress = 0;
+            _moveCancel = new CancellationTokenSource();
+            var progress = new Progress<RetroMania.Core.Library.MoveProgress>(p =>
+            {
+                LibraryMoveProgress = p.TotalBytes > 0 ? 100.0 * p.DoneBytes / p.TotalBytes : 0;
+                LibraryLocationNote = p.TotalBytes > 0
+                    ? $"{p.Stage}: {RetroMania.Core.Library.LibraryBackup.Size(p.DoneBytes)} of {RetroMania.Core.Library.LibraryBackup.Size(p.TotalBytes)}"
+                    : p.Stage;
+            });
+            // Nothing new is fetched into the old folder while it is being copied.
+            wasPaused = _services.Metadata.IsPaused;
+            _services.Metadata.IsPaused = true;
+            // Typed but unsaved settings go with the library.
+            SaveMetadataSettings();
+            var result = await RetroMania.Core.Library.LibraryMove.CopyAsync(_services.Paths, _services.Db, folder, progress, _moveCancel.Token);
+            if (InWizard)
+            {
+                // The wizard carries on in the new place after the restart.
+                using var moved = new Microsoft.Data.Sqlite.SqliteConnection(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+                { DataSource = Path.Combine(result.Target, "library.db"), Pooling = false }.ToString());
+                moved.Open();
+                using var command = moved.CreateCommand();
+                command.CommandText = "INSERT OR REPLACE INTO Setting (Key, Value) VALUES ($key, '1')";
+                command.Parameters.AddWithValue("$key", AppServices.SetupResumeSetting);
+                command.ExecuteNonQuery();
+            }
+            RetroMania.Core.Library.AppPaths.SaveLocation(result.Target);
+            if (result.Skipped.Count > 0)
+                await Confirm("Move the library", "Some linked folders were not copied",
+                    "These folders in the library are links to somewhere else, so they were left where they are:\n\n"
+                    + string.Join("\n", result.Skipped.Take(12)) + "\n\nRetro Mania restarts in the new folder now.", "Continue");
             Program.Restart();
+        }
+        catch (OperationCanceledException)
+        {
+            LibraryLocationNote = "The move was stopped. Nothing has changed, and what had been copied was removed.";
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {
-            LibraryLocationNote = $"That folder can't be used: {e.Message}";
+            LibraryLocationNote = $"The library wasn't moved: {e.Message}";
+        }
+        finally
+        {
+            if (LibraryMoving)
+                _services.Metadata.IsPaused = wasPaused;
+            LibraryMoving = false;
+            _moveCancel?.Dispose();
+            _moveCancel = null;
         }
     }
+
+    [RelayCommand]
+    private void StopLibraryMove() => _moveCancel?.Cancel();
 
     private async Task LoadBiosAsync()
     {
@@ -356,7 +425,12 @@ public partial class SettingsViewModel : ViewModelBase
         _services.PlayerPads = PlayerSlots.Select(s => s.Selected?.Guid ?? "").ToList();
 
     /// <summary>Stops listening for controllers when the window closes.</summary>
-    public void Detach() => _services.Controllers.PadsChanged -= OnPadsChanged;
+    public void Detach()
+    {
+        _services.Controllers.PadsChanged -= OnPadsChanged;
+        // Closing the window stops a library move; what it had copied is removed.
+        _moveCancel?.Cancel();
+    }
 
     public sealed record RegionOption(string Name, string Value)
     {

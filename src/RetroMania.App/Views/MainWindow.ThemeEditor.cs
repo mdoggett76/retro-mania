@@ -51,10 +51,11 @@ public partial class MainWindow
     {
         if (Services is null || _editor is not null)
             return;
-        var window = new SettingsWindow { DataContext = new SettingsViewModel(Services) };
+        // Marked as shown before it opens: the wizard runs by itself on the first launch only, however that launch ends.
+        Services.Db.SetSetting(RetroMania.App.Services.AppServices.SetupDoneSetting, "1");
+        var window = new SettingsWindow { DataContext = new SettingsViewModel(Services) { InWizard = true } };
         window.BeWizard();
         await window.ShowDialog(this);
-        Services.Db.SetSetting(RetroMania.App.Services.AppServices.SetupDoneSetting, "1");
         if (Vm is { } vm)
         {
             await vm.LibraryChangedAsync();
