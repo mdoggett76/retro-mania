@@ -306,10 +306,10 @@ public class ReadingTests
         Assert.Contains("remakes", platforms);
         Assert.DoesNotContain("magazines", platforms);
         Assert.DoesNotContain("videos", platforms);
-        Assert.Equal(["catalogs"], SearchKinds.Platforms(SearchKinds.Parse("catalogs|nonsense")));
+        Assert.Equal(["books", "catalogs", "magazines", "soundtracks", "videos"], SearchKinds.Platforms(SearchKinds.Parse("extras|nonsense"))!.Order());
         Assert.Empty(SearchKinds.Platforms(SearchKinds.Parse(""))!);
         Assert.Null(SearchKinds.Platforms(SearchKinds.All.Select(k => k.Key).ToHashSet()));
-        Assert.Equal("roms|videos", SearchKinds.Format(new HashSet<string> { "videos", "roms" }));
+        Assert.Equal("roms|extras", SearchKinds.Format(new HashSet<string> { "extras", "roms" }));
 
         using var tmp = new TempDir();
         var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));

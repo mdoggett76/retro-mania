@@ -19,16 +19,15 @@ public static class SearchKinds
     public const string Stores = "stores";
     public const string Remakes = "remakes";
 
+    /// <summary>Everything under Extras in the sidebar: magazines, books, catalogs, soundtracks and videos.</summary>
+    public const string Extras = "extras";
+
     public static readonly IReadOnlyList<SearchKind> All =
     [
         new(Roms, "Retro ROMs", true),
         new(Stores, "Storefront Games", true),
         new(Remakes, "Retro Remakes", true),
-        new("magazines", "Magazines", false),
-        new("books", "Books", false),
-        new("soundtracks", "Soundtracks", false),
-        new("catalogs", "Catalogs", false),
-        new("videos", "Videos", false),
+        new(Extras, "Extras", false),
     ];
 
     /// <summary>The kinds a setting's value turns on: the defaults when it was never saved.</summary>
@@ -43,7 +42,7 @@ public static class SearchKinds
     public static string KindOf(PlatformInfo platform) =>
         platform.Id == RemakeLibrary.PlatformId ? Remakes
         : platform.IsStore ? Stores
-        : platform.IsReading ? platform.Id
+        : platform.IsReading ? Extras
         : Roms;
 
     /// <summary>The platforms a search looks in, or null when every kind is on and nothing is left out.</summary>
