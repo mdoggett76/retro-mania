@@ -207,4 +207,74 @@ public class StoreTests : IDisposable
         Assert.Equal(StoreLibrary.NotInstalled, games["220"].Tags);
         Assert.Equal(5400, games["220"].PlaySeconds);
     }
+
+    [Theory]
+    [InlineData("4", "100", "100", true, false, false, "Installed · 2 GB · updated")]
+    [InlineData("6", "100", "100", true, true, false, "Update available · 2 GB")]
+    [InlineData("4", "100", "120", true, true, false, "Update available")]
+    [InlineData("1026", "100", "120", false, false, true, "Downloading 25%")]
+    [InlineData("1048578", "100", "120", false, false, true, "Downloading 25%")]
+    public void Steam_says_when_a_game_needs_an_update_or_is_downloading(string flags, string build, string target,
+        bool installed, bool update, bool busy, string says)
+    {
+        var state = SteamStore.ReadState(Vdf.Parse($$"""
+            "AppState"
+            {
+                "appid" "10"
+                "StateFlags" "{{flags}}"
+                "lastupdated" "1797009081"
+                "SizeOnDisk" "2147483648"
+                "buildid" "{{build}}"
+                "TargetBuildID" "{{target}}"
+                "BytesToDownload" "400"
+                "BytesDownloaded" "100"
+            }
+            """).Child("AppState")!);
+
+        Assert.Equal((installed, update, busy), (state.Installed, state.UpdateNeeded, state.Busy));
+        Assert.StartsWith(says, state.Describe(System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal("Not installed", new StoreInstallState(false).Describe());
+    }
+
+    [Fact]
+    public void Stores_offer_what_their_own_links_allow()
+    {
+        var steam = new SteamStore(_root);
+        Assert.Equal("steam://install/10", steam.Actions("10", "Game", installed: false)[0].Target);
+        var installed = steam.Actions("10", "Game", installed: true);
+        Assert.Contains(installed, a => a.Target == "steam://uninstall/10" && a.Changes);
+        Assert.Contains(installed, a => a.Target == "steam://validate/10");
+        Assert.Contains(installed, a => a.Target == "steam://store/10" && !a.Changes);
+        Assert.DoesNotContain(installed, a => a.Label == "Install");
+
+        var xbox = new XboxStore([]).Actions("Publisher.Game_abc123!Game", "Game", installed: true);
+        Assert.Contains(xbox, a => a.Target == "ms-windows-store://pdp/?PFN=Publisher.Game_abc123");
+        Assert.Equal("ms-settings:appsfeatures", xbox[0].Target);
+    }
+
+    [Fact]
+    public void Epic_lists_the_library_the_launcher_has_noted_on_this_PC()
+    {
+        const string json = """
+            [
+              { "id": "item1", "namespace": "ns1", "title": "Owned Game", "categories": [{"path":"games"},{"path":"applications"}],
+                "releaseInfo": [{"appId":"App1","platform":["Windows"]}] },
+              { "id": "item2", "namespace": "ns1", "title": "Its Add-on", "categories": [{"path":"games"},{"path":"addons"}],
+                "mainGameItem": {"id":"item1"}, "releaseInfo": [{"appId":"App2","platform":["Windows"]}] },
+              { "id": "item3", "namespace": "ns3", "title": "An Engine", "categories": [{"path":"engines"}],
+                "releaseInfo": [{"appId":"App3","platform":["Windows"]}] },
+              { "id": "item4", "namespace": "ns4", "title": "Mac Only", "categories": [{"path":"games"}],
+                "releaseInfo": [{"appId":"App4","platform":["Mac"]}] }
+            ]
+            """;
+        var cache = Path.Combine(_root, "catcache.bin");
+        File.WriteAllText(cache, Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json)));
+        var store = new EpicStore(Path.Combine(_root, "none")) { CatalogueCache = cache };
+
+        var owned = Assert.Single(store.Owned());
+        Assert.Equal(("ns1:item1:App1", "Owned Game", false), (owned.Id, owned.Title, owned.Installed));
+
+        File.WriteAllText(cache, "not base64 at all !!");
+        Assert.Empty(store.Owned());
+    }
 }

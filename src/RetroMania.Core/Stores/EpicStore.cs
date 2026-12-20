@@ -57,6 +57,65 @@ public sealed class EpicStore(string? manifests = null) : IGameStore
         return games;
     }
 
+    /// <summary>The launcher's own note of the account's library: one file, written as base64 over a JSON list.</summary>
+    public string CatalogueCache { get; init; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic", "EpicGamesLauncher", "Data", "Catalog", "catcache.bin");
+
+    /// <summary>
+    /// The games in the account's library, from the list the launcher keeps on this PC. Add-ons, tools and
+    /// anything not for Windows are left out. Empty when the launcher hasn't written the list.
+    /// </summary>
+    public IReadOnlyList<StoreGame> Owned()
+    {
+        var games = new List<StoreGame>();
+        try
+        {
+            if (!File.Exists(CatalogueCache))
+                return games;
+            using var doc = JsonDocument.Parse(Convert.FromBase64String(File.ReadAllText(CatalogueCache).Trim()));
+            if (doc.RootElement.ValueKind != JsonValueKind.Array)
+                return games;
+            foreach (var item in doc.RootElement.EnumerateArray())
+            {
+                string? Text(JsonElement e, string name) => e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v)
+                    && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } s ? s : null;
+                if (Text(item, "id") is not { } id || Text(item, "namespace") is not { } ns || Text(item, "title") is not { } title)
+                    continue;
+                // An add-on names the game it belongs to.
+                if (item.TryGetProperty("mainGameItem", out var main) && main.ValueKind == JsonValueKind.Object)
+                    continue;
+                if (!item.TryGetProperty("categories", out var cats) || cats.ValueKind != JsonValueKind.Array
+                    || !cats.EnumerateArray().Any(c => Text(c, "path") == "games")
+                    || cats.EnumerateArray().Any(c => Text(c, "path") is "addons" or "digitalextras" or "engines" or "plugins"))
+                    continue;
+                if (!item.TryGetProperty("releaseInfo", out var releases) || releases.ValueKind != JsonValueKind.Array)
+                    continue;
+                var release = releases.EnumerateArray().FirstOrDefault(r => Text(r, "appId") is not null
+                    && (!r.TryGetProperty("platform", out var p) || p.ValueKind != JsonValueKind.Array
+                        || p.EnumerateArray().Any(x => x.GetString() is "Windows" or "Win32")));
+                if (Text(release, "appId") is { } app)
+                    games.Add(new StoreGame(StoreId, $"{ns}:{id}:{app}", title, null));
+            }
+        }
+        catch (Exception e) when (e is IOException or JsonException or FormatException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+        return games.GroupBy(g => g.Id).Select(g => g.First()).ToList();
+    }
+
+    public IReadOnlyList<StoreAction> Actions(string id, string title, bool installed)
+    {
+        var actions = new List<StoreAction>();
+        if (installed)
+            actions.Add(StoreLibrary.WindowsUninstall(Name));
+        else
+            actions.Add(new("Install", $"com.epicgames.launcher://apps/{Uri.EscapeDataString(id)}?action=install", null, "The Epic Games launcher asks where to install the game, then downloads it.", true));
+        actions.Add(new("Epic Games library", "com.epicgames.launcher://library", null, "Opens the launcher on your library, where updates are shown and started."));
+        actions.Add(new("Store page", "https://store.epicgames.com/browse?q=" + Uri.EscapeDataString(title), null, "Looks the game up in the Epic Games Store, in your browser."));
+        return actions;
+    }
+
     public StoreLaunch Launch(string id, string? installFolder) => installFolder is not null
         ? new(Name, $"com.epicgames.launcher://apps/{Uri.EscapeDataString(id)}?action=launch&silent=true", null, installFolder)
         : new(Name, $"com.epicgames.launcher://apps/{Uri.EscapeDataString(id)}?action=install", null, null);

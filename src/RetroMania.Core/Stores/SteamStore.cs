@@ -119,6 +119,62 @@ public sealed class SteamStore(string? folder = null) : IGameStore
     public StoreLaunch Launch(string id, string? installFolder) =>
         new(Name, installFolder is not null ? $"steam://rungameid/{id}" : $"steam://install/{id}", null, installFolder);
 
+    public IReadOnlyList<StoreAction> Actions(string id, string title, bool installed)
+    {
+        var actions = new List<StoreAction>();
+        if (installed)
+        {
+            actions.Add(new("Update or verify files", $"steam://validate/{id}", null, "Steam checks the game's files and downloads anything new or damaged.", true));
+            actions.Add(new("Properties in Steam", $"steam://gameproperties/{id}", null, "Updates, language, launch options and where it is installed."));
+            actions.Add(new("Uninstall", $"steam://uninstall/{id}", null, "Steam asks before removing the game from this PC. It stays in your library.", true));
+        }
+        else
+        {
+            actions.Add(new("Install", $"steam://install/{id}", null, "Steam asks where to install the game, then downloads it.", true));
+        }
+        actions.Add(new("Downloads in Steam", "steam://open/downloads", null, "What Steam is downloading or updating now."));
+        actions.Add(new("Library page", $"steam://nav/games/details/{id}", null, "The game's page in your Steam library."));
+        actions.Add(new("Store page", $"steam://store/{id}", null, "The game's page in the Steam store."));
+        actions.Add(new("Community hub", $"steam://url/GameHub/{id}", null, "Guides, discussions and screenshots from other players."));
+        return actions;
+    }
+
+    // Steam's flags for an app's state, as it writes them to StateFlags in the app's manifest.
+    private const int UpdateRequired = 2, FullyInstalled = 4, UpdateQueued = 8, UpdateRunning = 256, UpdateStarted = 1024,
+        Validating = 131072, AddingFiles = 262144, Preallocating = 524288, Downloading = 1048576, Staging = 2097152, Committing = 4194304;
+
+    public StoreInstallState? State(string id)
+    {
+        foreach (var library in Libraries())
+        {
+            var manifest = Path.Combine(library, "steamapps", $"appmanifest_{id}.acf");
+            if (!File.Exists(manifest))
+                continue;
+            try
+            {
+                if (Vdf.Parse(File.ReadAllText(manifest)).Child("AppState") is { } state)
+                    return ReadState(state);
+            }
+            catch (IOException)
+            {
+            }
+        }
+        return IsPresent ? new StoreInstallState(false) : null;
+    }
+
+    internal static StoreInstallState ReadState(Vdf state)
+    {
+        _ = int.TryParse(state["StateFlags"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var flags);
+        long Number(string key) => long.TryParse(state[key], NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
+        var busy = (flags & (UpdateRunning | UpdateStarted | Validating | AddingFiles | Preallocating | Downloading | Staging | Committing)) != 0;
+        var installed = (flags & FullyInstalled) != 0;
+        var needed = !busy && ((flags & (UpdateRequired | UpdateQueued)) != 0
+            || (state["TargetBuildID"] is { Length: > 0 } target && target != "0" && state["buildid"] is { Length: > 0 } build && target != build));
+        double? progress = busy && Number("BytesToDownload") is > 0 and var total ? Number("BytesDownloaded") / (double)total : null;
+        DateTime? updated = Number("lastupdated") is > 0 and var t ? DateTimeOffset.FromUnixTimeSeconds(t).UtcDateTime : null;
+        return new StoreInstallState(installed, needed, busy, progress, Number("SizeOnDisk") is > 0 and var size ? size : null, updated, state["buildid"]);
+    }
+
     /// <summary>The 64-bit id of the account last signed in to Steam on this PC, which the Web API asks for.</summary>
     public string? SignedInAccount()
     {

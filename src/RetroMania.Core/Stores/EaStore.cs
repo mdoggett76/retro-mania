@@ -85,6 +85,17 @@ public sealed class EaStore : IGameStore
         }
     }
 
+    public IReadOnlyList<StoreAction> Actions(string id, string title, bool installed)
+    {
+        var actions = new List<StoreAction>();
+        if (installed)
+            actions.Add(StoreLibrary.WindowsUninstall(Name));
+        else
+            actions.Add(new("Install", $"origin2://game/launch?offerIds={Uri.EscapeDataString(id)}&autoDownload=1", null, "The EA app downloads the game.", true));
+        actions.Add(new("EA app library", "origin2://library/open", null, "Opens the EA app on your library, where updates are shown and started."));
+        return actions;
+    }
+
     public StoreLaunch Launch(string id, string? installFolder) =>
         new(Name, $"origin2://game/launch?offerIds={Uri.EscapeDataString(id)}&autoDownload=1", null, installFolder);
 }

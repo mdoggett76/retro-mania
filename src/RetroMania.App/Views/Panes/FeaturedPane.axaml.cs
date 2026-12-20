@@ -151,4 +151,13 @@ public partial class FeaturedPane : UserControl
         // Room for the scroll bar beside the stacked parts.
         Parts.Margin = new Thickness(0, 0, upright ? 14 : 0, 0);
     }
+
+    /// <summary>A store action was picked from the list: run it and put the list away.</summary>
+    private void StoreAction_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: RetroMania.Core.Stores.StoreAction action }
+            && DataContext is ViewModels.MainViewModel { Detail: { } detail })
+            detail.RunStoreActionCommand.Execute(action);
+        StoreButton.Flyout?.Hide();
+    }
 }

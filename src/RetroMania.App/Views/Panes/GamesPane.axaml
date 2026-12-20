@@ -59,6 +59,8 @@
                           AutomationProperties.Name="Decade" />
                 <ComboBox Classes="filter" ItemsSource="{Binding PlayerCounts}" SelectedItem="{Binding SelectedPlayers}"
                           AutomationProperties.Name="Players" />
+                <ComboBox Classes="filter" ItemsSource="{Binding InstallOptions}" SelectedItem="{Binding SelectedInstall}"
+                          IsVisible="{Binding ShowInstallFilter}" AutomationProperties.Name="Installed or not" />
                 <Button Classes="link" Content="Clear filters" Command="{Binding ClearFiltersCommand}"
                         IsVisible="{Binding HasActiveFilter}" VerticalAlignment="Center" Foreground="{DynamicResource CyanBrush}" />
             </WrapPanel>

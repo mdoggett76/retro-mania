@@ -37,6 +37,22 @@ public sealed class StoreLibrary(LibraryDatabase db, IReadOnlyList<IGameStore> s
         return store.Launch(id, installed?.InstallFolder);
     }
 
+    /// <summary>What the store's app can do for a game, such as install it or show its store page.</summary>
+    public IReadOnlyList<StoreAction> Actions(GameRecord game)
+    {
+        if (Find(game.PlatformId) is not { } store || game.Serial is not { } id || store.Id == Remakes.RemakeLibrary.PlatformId)
+            return [];
+        return store.Actions(id, game.Title, game.Tags != NotInstalled);
+    }
+
+    /// <summary>What the store's files say about a game now. Null when the store doesn't say.</summary>
+    public StoreInstallState? State(GameRecord game) =>
+        Find(game.PlatformId) is { } store && game.Serial is { } id ? store.State(id) : null;
+
+    /// <summary>Windows' own list of installed apps, where a game from a store with no uninstall link is removed.</summary>
+    internal static StoreAction WindowsUninstall(string storeName) =>
+        new("Uninstall…", "ms-settings:appsfeatures", null, $"Opens Windows' list of installed apps, where the game can be removed. {storeName} has no link for this.", true);
+
     /// <summary>
     /// Reads every store and updates the library. Steam's owned games are asked for when a key and account id
     /// are given; a failure there is reported in the notes and the installed games are still read.
@@ -52,8 +68,9 @@ public sealed class StoreLibrary(LibraryDatabase db, IReadOnlyList<IGameStore> s
             if (enabled is not null && !enabled(store.Id))
                 continue;
             var installed = await Task.Run(store.Installed, ct).ConfigureAwait(false);
-            IReadOnlyList<StoreGame> owned = [];
-            var ownedKnown = false;
+            // What the store's app has noted about the account's library on this PC, where it keeps such a list.
+            IReadOnlyList<StoreGame> owned = await Task.Run(store.Owned, ct).ConfigureAwait(false);
+            var ownedKnown = owned.Count > 0;
             if (store is SteamStore steam && http is not null && !string.IsNullOrWhiteSpace(steamKey))
             {
                 var account = string.IsNullOrWhiteSpace(steamId) ? steam.SignedInAccount() : steamId.Trim();

@@ -131,6 +131,21 @@ public sealed class XboxStore(IReadOnlyList<string>? gameFolders = null) : IGame
         return id.ToString();
     }
 
+    public IReadOnlyList<StoreAction> Actions(string id, string title, bool installed)
+    {
+        // The id is the app's name for Windows: package family, "!", app. The Store finds its page by the family.
+        var family = id.Split('!')[0];
+        var actions = new List<StoreAction>
+        {
+            new("Updates in Microsoft Store", "ms-windows-store://downloadsandupdates", null, "The Store's list of updates, with a button to get them all.", true),
+            new("Store page", "ms-windows-store://pdp/?PFN=" + Uri.EscapeDataString(family), null, "The game's page in the Microsoft Store, where it is installed from."),
+            new("Open the Xbox app", "msxbox://", null, "Your Xbox library, with Game Pass."),
+        };
+        if (installed)
+            actions.Insert(0, StoreLibrary.WindowsUninstall(Name));
+        return actions;
+    }
+
     public StoreLaunch Launch(string id, string? installFolder) => installFolder is not null
         ? new(Name, "explorer.exe", $"shell:AppsFolder\\{id}", installFolder)
         : new(Name, "msxbox://", null, null);

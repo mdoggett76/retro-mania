@@ -40,7 +40,8 @@ public sealed record GameQuery(
     GameSort Sort = GameSort.Name,
     IReadOnlyList<long>? CategoryIds = null,
     RetroMania.Core.Lists.GameListRules? Rules = null,
-    IReadOnlyList<string>? PlatformIds = null);
+    IReadOnlyList<string>? PlatformIds = null,
+    bool? Installed = null);
 
 /// <summary>The SQLite catalogue (library.db). Safe to call from any thread; each call opens a pooled connection.</summary>
 public sealed class LibraryDatabase
@@ -200,6 +201,9 @@ public sealed class LibraryDatabase
             clauses.Add("g.PlatformId = @platform");
             args.Add("platform", q.PlatformId);
         }
+        // Store games not on this PC carry the "Not installed" tag.
+        if (q.Installed is { } installed)
+            clauses.Add(installed ? "IFNULL(g.Tags, '') <> 'Not installed'" : "g.Tags = 'Not installed'");
         // Only these platforms: an empty list finds nothing.
         if (q.PlatformIds is { } platforms)
         {

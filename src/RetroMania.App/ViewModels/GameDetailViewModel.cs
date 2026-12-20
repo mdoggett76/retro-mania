@@ -104,7 +104,17 @@ public sealed partial class GameDetailViewModel : ViewModelBase
             : tile.Platform is { IsRead: true } ? "NOT READ YET" : "NOT PLAYED YET";
 
         EmulatorSummary = emulator ?? "No emulator set up";
-        PlayLabel = tile.Platform is { IsRead: true } ? "Read" : "Play";
+        var notInstalled = tile.Platform is { IsStore: true } && g.Tags == RetroMania.Core.Stores.StoreLibrary.NotInstalled;
+        PlayLabel = tile.Platform is { IsRead: true } ? "Read" : notInstalled ? "Install" : "Play";
+        if (services is not null && tile.Platform is { IsStore: true })
+        {
+            StoreName = tile.Platform.Name;
+            StoreActions = services.Stores.Actions(g);
+            _storeState = services.Stores.State(g);
+            // A download already under way is followed, so its progress shows without asking.
+            if (_storeState is { Busy: true })
+                _ = WatchStoreAsync(services, _cancel.Token);
+        }
         SaveStateHint = emulator is null
             ? "Set up an emulator in Settings to play this game."
             : emulator switch
@@ -123,7 +133,7 @@ public sealed partial class GameDetailViewModel : ViewModelBase
                     $"This game saves in its own way, and {tile.Platform.Name} keeps cloud saves where the game supports them.",
                 _ => $"{emulator} keeps its own save states inside the game's package.",
             };
-        Location = location ?? "Drive not connected";
+        Location = _storeState?.Describe(CultureInfo.CurrentCulture) ?? location ?? "Drive not connected";
         IsAvailable = tile.IsAvailable;
         SaveStates = new ObservableCollection<SaveStateViewModel>(states.ConvertAll(s => new SaveStateViewModel(s)));
         LoadCategories();
@@ -133,6 +143,95 @@ public sealed partial class GameDetailViewModel : ViewModelBase
             _ = LoadSimilarAsync(services, _cancel.Token);
             if (services.HasRetroAchievements && RaConsoles.Id(g.PlatformId) is not null)
                 _ = LoadAchievementsAsync(services, _cancel.Token);
+        }
+    }
+
+    // ---------- What the store's app can do ----------
+
+    /// <summary>The store the game is from, for the store button's tooltip.</summary>
+    public string StoreName { get; } = "";
+
+    /// <summary>Install, uninstall, store page and the rest: whatever the store's own links allow for this game.</summary>
+    public IReadOnlyList<RetroMania.Core.Stores.StoreAction> StoreActions { get; } = [];
+
+    public bool HasStoreActions => StoreActions.Count > 0;
+
+    public string StoreActionsTip => $"More from {StoreName}";
+
+    private RetroMania.Core.Stores.StoreInstallState? _storeState;
+    private bool _watching;
+
+    /// <summary>Raised when the store has finished installing or removing the game, so the library is read again.</summary>
+    public event EventHandler? StoreChanged;
+
+    [RelayCommand]
+    private void RunStoreAction(RetroMania.Core.Stores.StoreAction? action)
+    {
+        if (action is null || _services is null)
+            return;
+        try
+        {
+            var start = new System.Diagnostics.ProcessStartInfo(action.Target) { UseShellExecute = true };
+            if (action.Arguments is not null)
+                start.Arguments = action.Arguments;
+            System.Diagnostics.Process.Start(start)?.Dispose();
+            StoreNote = "";
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or FileNotFoundException)
+        {
+            StoreNote = $"{StoreName} didn't answer. Is its app installed?";
+            return;
+        }
+        if (action.Changes)
+            _ = WatchStoreAsync(_services, _cancel.Token);
+    }
+
+    /// <summary>Said under the buttons when the store's app couldn't be reached.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStoreNote))]
+    public partial string StoreNote { get; set; } = "";
+
+    public bool HasStoreNote => StoreNote.Length > 0;
+
+    /// <summary>
+    /// Follows the store's work on the game for up to two hours: shows how far a download has got, and says
+    /// when the game has been installed or removed. Stops when another game is picked.
+    /// </summary>
+    private async Task WatchStoreAsync(AppServices services, CancellationToken ct)
+    {
+        if (_watching)
+            return;
+        _watching = true;
+        try
+        {
+            var game = Tile.Game;
+            var was = _storeState;
+            var listed = game.Tags != RetroMania.Core.Stores.StoreLibrary.NotInstalled;
+            for (var i = 0; i < 1800 && !ct.IsCancellationRequested; i++)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(4), ct);
+                var now = await Task.Run(() => services.Stores.State(game), ct);
+                if (now is not null && now != was)
+                {
+                    was = now;
+                    Location = now.Describe(CultureInfo.CurrentCulture);
+                }
+                // Stores that keep no state file are asked what is installed instead.
+                var installed = now is not null ? now.Installed && !now.Busy
+                    : i % 4 == 3 ? await Task.Run(() => services.Stores.Launch(game)?.Installed ?? listed, ct) : listed;
+                if (installed != listed && now is not { Busy: true })
+                {
+                    StoreChanged?.Invoke(this, EventArgs.Empty);
+                    return;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            _watching = false;
         }
     }
 
@@ -361,7 +460,11 @@ public sealed partial class GameDetailViewModel : ViewModelBase
     /// <summary>What the main button says: Play, or Read for a magazine or book.</summary>
     public string PlayLabel { get; }
     public string SaveStateHint { get; }
-    public string Location { get; }
+
+    /// <summary>The game's file, or for a store game whether it is installed, its size, and any update or download.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlaysWith), nameof(PlaysWithTip))]
+    public partial string Location { get; set; } = "";
     public bool IsAvailable { get; }
     public ObservableCollection<SaveStateViewModel> SaveStates { get; }
     public bool HasSaveStates => SaveStates.Count > 0;

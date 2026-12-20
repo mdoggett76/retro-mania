@@ -56,5 +56,16 @@ public sealed class UbisoftStore : IGameStore
         return games;
     }
 
+    public IReadOnlyList<StoreAction> Actions(string id, string title, bool installed)
+    {
+        var actions = new List<StoreAction>();
+        if (installed)
+            actions.Add(StoreLibrary.WindowsUninstall(Name));
+        else
+            actions.Add(new("Install", $"uplay://launch/{id}/0", null, "Ubisoft Connect offers to download the game.", true));
+        actions.Add(new("Open Ubisoft Connect", "uplay://", null, "Your Ubisoft library, where updates are shown and started."));
+        return actions;
+    }
+
     public StoreLaunch Launch(string id, string? installFolder) => new(Name, $"uplay://launch/{id}/0", null, installFolder);
 }

@@ -817,7 +817,26 @@ public partial class MainViewModel : ViewModelBase
     public partial FilterOption? SelectedPlayers { get; set; }
 
     public bool HasActiveFilter =>
-        SelectedGenre?.CategoryId is not null || SelectedDecade?.CategoryId is not null || SelectedPlayers?.CategoryId is not null;
+        SelectedGenre?.CategoryId is not null || SelectedDecade?.CategoryId is not null || SelectedPlayers?.CategoryId is not null
+        || (ShowInstallFilter && SelectedInstall != InstallOptions[0]);
+
+    // On a store's page: every game, only those on this PC, or only those still to install.
+    public IReadOnlyList<string> InstallOptions { get; } = ["Installed or not", "Installed", "Not installed"];
+
+    [ObservableProperty]
+    public partial string SelectedInstall { get; set; } = "Installed or not";
+
+    /// <summary>The installed filter belongs to the PC game stores; remakes and extras are always installed.</summary>
+    public bool ShowInstallFilter => ActivePlatform is { Info.IsStore: true } && ActivePlatform != _remakesItem;
+
+    partial void OnSelectedInstallChanged(string value)
+    {
+        // The drop-down briefly reports nothing picked while it is rebuilt.
+        if (value is null)
+            SelectedInstall = InstallOptions[0];
+        else if (!_suppressReload)
+            FilterChanged();
+    }
 
     partial void OnSelectedGenreChanged(FilterOption? value) => FilterChanged();
 
@@ -838,6 +857,7 @@ public partial class MainViewModel : ViewModelBase
         SelectedGenre = Genres[0];
         SelectedDecade = Decades[0];
         SelectedPlayers = PlayerCounts[0];
+        SelectedInstall = InstallOptions[0];
         _suppressReload = false;
         OnPropertyChanged(nameof(HasActiveFilter));
         _ = ReloadAsync();
@@ -942,6 +962,7 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShowListsAboveInfo));
         OnPropertyChanged(nameof(ShowListsWithGames));
         OnPropertyChanged(nameof(IsRemakesPage));
+        OnPropertyChanged(nameof(ShowInstallFilter));
         OnPropertyChanged(nameof(ShowGames));
         OnPropertyChanged(nameof(ShowFilters));
         if (value is null)
@@ -965,6 +986,7 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnSelectedPlatformChanged(PlatformNavItem? value)
     {
+        OnPropertyChanged(nameof(ShowInstallFilter));
         if (value is null && SelectedStore is not null)
             return;
         _ = ShowMachineAsync(value);
@@ -982,6 +1004,8 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnSelectedStoreChanged(PlatformNavItem? value)
     {
+        OnPropertyChanged(nameof(ShowInstallFilter));
+        OnPropertyChanged(nameof(HasActiveFilter));
         if (value is null && SelectedPlatform is not null)
             return;
         _ = ShowMachineAsync(value);
@@ -1354,7 +1378,8 @@ public partial class MainViewModel : ViewModelBase
                 CategoryIds: new[] { SelectedGenre, SelectedDecade, SelectedPlayers }
                     .Select(f => f?.CategoryId).OfType<long>().ToList(),
                 Rules: !searching && SelectedSection?.Section == LibrarySection.GameLists ? SelectedGameList?.Rules : null,
-                PlatformIds: searching ? SearchPlatforms() : null);
+                PlatformIds: searching ? SearchPlatforms() : null,
+                Installed: !searching && ShowInstallFilter && SelectedInstall != InstallOptions[0] ? SelectedInstall == InstallOptions[1] : null);
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
                 ? ActivePlatform?.Info.Name ?? (IsListsPage && IsIdeas ? "Gaming Ideas" : IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"
@@ -1529,7 +1554,7 @@ public partial class MainViewModel : ViewModelBase
         {
             emulator = _services.Launcher.Describe(tile.Game);
             if (tile.Platform is { IsStore: true })
-                location = tile.Game.Tags == RetroMania.Core.Stores.StoreLibrary.NotInstalled ? "Play opens the store to install it" : "Installed";
+                location = tile.Game.Tags == RetroMania.Core.Stores.StoreLibrary.NotInstalled ? RetroMania.Core.Stores.StoreLibrary.NotInstalled : "Installed";
             else if (tile.IsAvailable)
                 location = string.Join(", ", _services.Launcher.ResolveFiles(tile.Game).Select(System.IO.Path.GetFileName));
         }
@@ -1543,6 +1568,8 @@ public partial class MainViewModel : ViewModelBase
             _services.Metadata.Prioritise(tile.Game.Id);
         var detail = new GameDetailViewModel(tile, states, emulator, location, _services, fetching);
         detail.CategoriesEdited += (_, _) => _ = RefreshFiltersAsync();
+        // The store finished installing or removing the game: read the stores again, which reloads the page.
+        detail.StoreChanged += (_, _) => _ = SyncStoresAsync();
         Detail = detail;
     }
 
