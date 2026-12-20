@@ -22,4 +22,22 @@ public sealed record SaveState(int Slot, string Path, DateTime SavedAt, string? 
     public string Label => IsAuto ? "Auto save" : $"Slot {Slot}";
 }
 
-public sealed class LaunchException(string message) : Exception(message);
+public class LaunchException(string message) : Exception(message);
+
+/// <summary>A game's own program can't start because parts it needs aren't on this PC.</summary>
+public sealed class MissingPartsException(string title, IReadOnlyList<MissingPart> parts)
+    : LaunchException(MissingPartsException.Describe(title, parts))
+{
+    public string Title { get; } = title;
+
+    public IReadOnlyList<MissingPart> Parts { get; } = parts;
+
+    /// <summary>The first part that has somewhere to get it from.</summary>
+    public MissingPart? Fixable => Parts.FirstOrDefault(p => p.DownloadUrl is not null);
+
+    private static string Describe(string title, IReadOnlyList<MissingPart> parts) =>
+        $"{title} can't start: it needs " + string.Join(", and ", parts.Select(p =>
+            p.DownloadUrl is null
+                ? $"{string.Join(", ", p.Files)} ({(p.Files.Count == 1 ? "a file" : "files")} that should have come with the game)"
+                : $"{p.Name}, which isn't on this PC")) + ".";
+}

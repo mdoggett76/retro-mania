@@ -360,7 +360,18 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         // A game started by its own program (a remake) expects to run from its own folder, and is watched directly.
         var ownProgram = File.Exists(launch.Target);
         if (ownProgram)
+        {
             start.WorkingDirectory = Path.GetDirectoryName(launch.Target)!;
+            // Old games often leave out a runtime they need. Say so here, where Windows would show an error box for each missing file.
+            var program = launch.Target;
+            var missing = await Task.Run(() => ProgramNeeds.MissingFiles(program), ct);
+            if (missing.Count > 0)
+            {
+                // Name what the libraries beside it lack as well, so everything can be put right in one go.
+                var all = missing.Concat(ProgramNeeds.MissingForLibrariesBeside(program)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                throw new MissingPartsException(game.Title, ProgramNeeds.Explain(all, ProgramNeeds.Read(program)?.Is64Bit ?? true));
+            }
+        }
         Process? own;
         try
         {

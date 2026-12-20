@@ -651,6 +651,30 @@ public partial class MainWindow : Window
                 return;
             await ShowSettingsAsync();
         };
+        vm.AskToGetMissingParts = async problem =>
+        {
+            var lines = problem.Parts.Select(p => p.DownloadUrl is null
+                ? $"• {string.Join(", ", p.Files)}: {(p.Files.Count == 1 ? "this file" : "these files")} should have come with the game, so its download is incomplete. The game's own page may have a fuller download."
+                : $"• {p.Name} ({string.Join(", ", p.Files)}).");
+            var heading = $"{problem.Title} needs something that isn't on this PC";
+            if (problem.Fixable is not { DownloadUrl: { } url } part)
+            {
+                await MessageWindow.ShowAsync(this, "Something is missing", heading, string.Join("\n\n", lines));
+                return;
+            }
+            var body = string.Join("\n\n", lines) + $"\n\n{part.Name} is free. Install it, then press Play again.";
+            if (await MessageWindow.AskAsync(this, "Something is missing", heading, body, "Get it"))
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
+                }
+                catch (System.ComponentModel.Win32Exception)
+                {
+                    vm.StatusText = "Couldn't open " + url;
+                }
+            }
+        };
         vm.SummaryRequested += async (_, _) =>
         {
             if (Services is not null)

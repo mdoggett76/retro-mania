@@ -1418,6 +1418,12 @@ public partial class MainViewModel : ViewModelBase
                 ? $"Played {tile.Title} for {AppServices.FormatPlayTime((long)result.Duration.TotalSeconds)} in {result.Emulator}."
                 : $"{result.Emulator} closed straight away. Check the core and any BIOS files it needs.");
         }
+        catch (MissingPartsException ex)
+        {
+            StatusText = ex.Message;
+            if (AskToGetMissingParts is { } ask)
+                await ask(ex);
+        }
         catch (LaunchException ex)
         {
             StatusText = ex.Message;
@@ -1465,6 +1471,9 @@ public partial class MainViewModel : ViewModelBase
 
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Tells the user what a game's program needs that isn't on this PC, and offers the page to get it from.</summary>
+    public Func<MissingPartsException, Task>? AskToGetMissingParts { get; set; }
 
     /// <summary>Asks the window to show the Summary screen of play statistics.</summary>
     public event EventHandler? SummaryRequested;
