@@ -13,6 +13,11 @@ public sealed class BiosGroupViewModel(BiosGroupStatus status, int games)
     public string? Note { get; } = status.Group.Note;
     public bool HasNote => Note is not null;
     public bool Satisfied { get; } = status.Satisfied;
+
+    /// <summary>Asks for the folder with this machine's files. Set by the Settings page; this row is its parameter.</summary>
+    public System.Windows.Input.ICommand? AddCommand { get; init; }
+
+    public string AddName => $"Add {Platform} BIOS files";
     public bool Required { get; } = status.Group.Required;
     public int Games { get; } = games;
 

@@ -39,7 +39,7 @@ public partial class StoreRowViewModel : ObservableObject
     public partial bool Enabled { get; set; }
 
     public string Status => IsMissing
-        ? "Not installed on this PC."
+        ? "Not installed on this PC, so it is switched off. Install it, then switch it on here."
         : !Enabled ? "Installed on this PC. Switched off, so its games are hidden."
         : _games == 0 ? "Installed on this PC. No games found yet."
         : $"Installed on this PC. {_games:N0} {(_games == 1 ? "game" : "games")} in your library.";

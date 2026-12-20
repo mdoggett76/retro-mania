@@ -248,8 +248,12 @@ public partial class ImportViewModel : ViewModelBase
         try
         {
             var games = _scanned;
+            var started = DateTime.UtcNow.AddSeconds(-2);
             var result = await Task.Run(() => importer.ImportAsync(games, mode, progress, _cts.Token));
             Imported = result.Added > 0;
+            // The new games' bezels are fetched now, in the background, ready for when they are played.
+            if (result.Added > 0)
+                _ = _services.PrefetchBezelsAsync(started, CancellationToken.None);
             ResultText = $"Added {result.Added:N0} games to your library."
                 + (result.Errors.Count > 0 ? $" {result.Errors.Count} could not be imported: {result.Errors[0]}" : "");
             if (result.Added > 0 && _services.RemoveDuplicatesOnImport)

@@ -34,8 +34,8 @@ public partial class SettingsViewModel : ViewModelBase
         Arcade = new ArcadeSettingsViewModel(services);
         Themes = new ThemesViewModel(services);
         DataFolder = services.Paths.DataFolder;
-        AmigaForever = RetroPlatformAdapter.FindAmigaForever() ?? "Not installed";
-        C64Forever = RetroPlatformAdapter.FindC64Forever() ?? "Not installed";
+        ScanRetroPlatform();
+        RetroPlatformStatus = "";
 
         var m = services.MetadataSettings;
         MetadataEnabled = m.Enabled;
@@ -86,7 +86,6 @@ public partial class SettingsViewModel : ViewModelBase
         var counts = services.Db.GetPlatformCounts().Where(c => c.Games > 0).Select(c => c.PlatformId).ToHashSet();
         var withBezels = PlatformCatalog.All.Where(p => counts.Contains(p.Id) && RetroMania.Core.Emulators.BezelProject.Supports(p.Id)).Select(p => p.Name).ToList();
         BezelPlatforms = withBezels.Count == 0 ? "None of the platforms in your library yet." : string.Join(", ", withBezels) + ".";
-        _ = RefreshBezelCacheAsync();
     }
 
     // ---------- Bezels ----------
@@ -105,9 +104,6 @@ public partial class SettingsViewModel : ViewModelBase
 
     public string BezelPlatforms { get; }
 
-    [ObservableProperty]
-    public partial string BezelCache { get; set; } = "";
-
     partial void OnBezelsEnabledChanged(bool value) => _services.BezelsEnabled = value;
 
     partial void OnBezelSystemStyleChanged(bool value)
@@ -124,18 +120,6 @@ public partial class SettingsViewModel : ViewModelBase
 
     partial void OnBezelSystemFallbackChanged(bool value) => _services.BezelSystemFallback = value;
 
-    private async Task RefreshBezelCacheAsync()
-    {
-        var bytes = await Task.Run(_services.Bezels.CacheBytes);
-        BezelCache = bytes == 0 ? "None downloaded yet." : $"{RetroMania.Core.Library.LibraryBackup.Size(bytes)} of bezels kept in the library folder.";
-    }
-
-    [RelayCommand]
-    private async Task ClearBezelsAsync()
-    {
-        await Task.Run(_services.Bezels.ClearCache);
-        await RefreshBezelCacheAsync();
-    }
 
     // ---------- Start-up checks ----------
 
@@ -213,7 +197,7 @@ public partial class SettingsViewModel : ViewModelBase
         var counts = _services.Db.GetPlatformCounts().ToDictionary(c => c.PlatformId, c => c.Games);
         var order = PlatformCatalog.All.Select((p, i) => (p.Id, i)).ToDictionary(x => x.Id, x => x.i);
         var rows = _services.Bios.Check()
-            .Select(s => new BiosGroupViewModel(s, counts.GetValueOrDefault(s.Group.PlatformId)))
+            .Select(s => new BiosGroupViewModel(s, counts.GetValueOrDefault(s.Group.PlatformId)) { AddCommand = AddBiosCommand })
             .OrderByDescending(r => r.Games > 0)
             .ThenBy(r => r.Satisfied)
             .ThenByDescending(r => r.Required)
@@ -225,13 +209,18 @@ public partial class SettingsViewModel : ViewModelBase
         var missing = rows.Where(r => r.Games > 0 && r.Required && !r.Satisfied).Select(r => r.Platform).ToList();
         BiosStatus = missing.Count == 0
             ? "Every platform in your library has the BIOS files it needs."
-            : $"Missing for {string.Join(", ", missing)}. Choose a folder with your BIOS files and Retro Mania will find them by checksum, whatever they're called.";
+            : $"Missing for {string.Join(", ", missing)}. Press Add on a machine and choose the folder with its files: Retro Mania finds them by checksum, whatever they're called.";
     }
 
+    /// <summary>
+    /// Adds BIOS files from a folder the user picks, for the machine whose Add button was pressed. Every known
+    /// file in the folder is taken, whatever it is called, and copied to where each emulator looks for it.
+    /// </summary>
     [RelayCommand]
-    private async Task AddBios()
+    private async Task AddBios(BiosGroupViewModel? group)
     {
-        if (PickFolder is null || await PickFolder("Choose a folder with your BIOS files") is not { } folder)
+        var what = group is null ? "your BIOS files" : $"the {group.Platform} BIOS files";
+        if (BiosBusy || PickFolder is null || await PickFolder($"Choose the folder with {what}") is not { } folder)
             return;
         BiosBusy = true;
         try
@@ -239,9 +228,13 @@ public partial class SettingsViewModel : ViewModelBase
             var progress = new Progress<string>(name => BiosStatus = $"Checking {name}…");
             var result = await _services.Bios.ImportFolderAsync(folder, progress);
             RefreshBios();
-            BiosStatus = result.Added.Count == 0
-                ? $"No known BIOS files in that folder ({result.Scanned:N0} files of the right size checked). " + BiosStatus
-                : $"Added {result.Added.Count}: {string.Join(", ", result.Added.Take(8))}{(result.Added.Count > 8 ? "…" : "")}. " + BiosStatus;
+            var now = group is null ? null : BiosGroups.FirstOrDefault(g => g.Platform == group.Platform && g.Label == group.Label);
+            var forGroup = now is null ? "" : now.Satisfied
+                ? $"✓ {now.Platform} now has what it needs, copied to its emulator's folder. "
+                : $"The {now.Platform} files weren't in that folder. ";
+            BiosStatus = forGroup + (result.Added.Count == 0
+                ? $"No known BIOS files were found there ({result.Scanned:N0} files of the right size checked). "
+                : $"Added {result.Added.Count}: {string.Join(", ", result.Added.Take(8))}{(result.Added.Count > 8 ? "…" : "")}. ") + BiosStatus;
         }
         catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
         {
@@ -1073,8 +1066,48 @@ public partial class SettingsViewModel : ViewModelBase
 
 
     public string DataFolder { get; }
-    public string AmigaForever { get; }
-    public string C64Forever { get; }
+
+    // ---------- Amiga Forever and C64 Forever ----------
+
+    [ObservableProperty]
+    public partial string AmigaForever { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string C64Forever { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool AmigaForeverMissing { get; set; }
+
+    [ObservableProperty]
+    public partial bool C64ForeverMissing { get; set; }
+
+    [ObservableProperty]
+    public partial string RetroPlatformStatus { get; set; } = "";
+
+    /// <summary>Looks for Amiga Forever and C64 Forever again, for when they were installed after Retro Mania.</summary>
+    [RelayCommand]
+    private void ScanRetroPlatform()
+    {
+        var amiga = RetroPlatformAdapter.FindAmigaForever();
+        var c64 = RetroPlatformAdapter.FindC64Forever();
+        AmigaForever = amiga ?? "Not installed";
+        C64Forever = c64 ?? "Not installed";
+        AmigaForeverMissing = amiga is null;
+        C64ForeverMissing = c64 is null;
+        RetroPlatformStatus = (amiga, c64) switch
+        {
+            (not null, not null) => "✓ Both found. Their RP9 games can be played and imported.",
+            (null, null) => "Neither was found. Install one from the links, then press Scan again.",
+            (not null, null) => "✓ Amiga Forever found. C64 Forever wasn't.",
+            _ => "✓ C64 Forever found. Amiga Forever wasn't.",
+        };
+    }
+
+    [RelayCommand]
+    private static void GetAmigaForever() => Process.Start(new ProcessStartInfo("https://www.amigaforever.com/") { UseShellExecute = true });
+
+    [RelayCommand]
+    private static void GetC64Forever() => Process.Start(new ProcessStartInfo("https://www.c64forever.com/") { UseShellExecute = true });
 
     partial void OnAutoResumeChanged(bool value) => _services.AutoResume = value;
 

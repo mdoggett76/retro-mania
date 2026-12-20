@@ -32,6 +32,8 @@
                                                     <Button Classes="outline" Content="Browse…" Command="{Binding BrowseCommand}" IsEnabled="{Binding CanInstall}" />
                                                     <Button Classes="outline" Content="{Binding InstallLabel}" Command="{Binding InstallCommand}" IsVisible="{Binding ShowInstall}"
                                                             AutomationProperties.Name="{Binding Name, StringFormat='Install {0}'}" />
+                                                    <Button Classes="outline" Content="Download page…" Command="{Binding OpenWebsiteCommand}" IsVisible="{Binding !IsInstalled}"
+                                                            ToolTip.Tip="Opens the emulator's own download page, for installing it yourself." />
                                                     <Button Classes="outline" Content="Check for a new version" Command="{Binding CheckMameCommand}"
                                                             IsVisible="{Binding CanCheckMame}" IsEnabled="{Binding CanInstall}" />
                                                 </StackPanel>
@@ -71,7 +73,15 @@
                                 <TextBlock Classes="label" Text="AMIGA AND C64 (RP9 PACKAGES)" />
                                 <TextBlock Text="{Binding AmigaForever, StringFormat='Amiga Forever: {0}'}" FontSize="13" />
                                 <TextBlock Text="{Binding C64Forever, StringFormat='C64 Forever: {0}'}" FontSize="13" />
-                                <TextBlock Classes="hint" Text="Retro Mania finds these automatically. Loose Amiga and C64 disk images use RetroArch's PUAE and VICE cores." />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Classes="outline" Content="Scan again" Command="{Binding ScanRetroPlatformCommand}"
+                                            ToolTip.Tip="Looks for Amiga Forever and C64 Forever again, for when they were installed after Retro Mania." />
+                                    <Button Classes="outline" Content="Get Amiga Forever…" Command="{Binding GetAmigaForeverCommand}" IsVisible="{Binding AmigaForeverMissing}" />
+                                    <Button Classes="outline" Content="Get C64 Forever…" Command="{Binding GetC64ForeverCommand}" IsVisible="{Binding C64ForeverMissing}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding RetroPlatformStatus}" FontSize="13" TextWrapping="Wrap"
+                                           IsVisible="{Binding RetroPlatformStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="These are bought from Cloanto and install themselves, so Retro Mania links to them rather than installing them. Loose Amiga and C64 disk images don't need them: they use RetroArch's PUAE and VICE cores." />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -85,9 +95,8 @@
                     <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,8,16">
                         <StackPanel Spacing="10">
                             <TextBlock Classes="hint" TextWrapping="Wrap" FontSize="13"
-                                       Text="Some systems need files copied from the real console. Retro Mania never downloads them: point it at a folder with yours and it matches them by checksum, then copies each one where the emulators look for it." />
+                                       Text="Some systems need files copied from the real console. Retro Mania never downloads them. Press Add on a machine that is missing its files and choose the folder that holds yours: they are matched by checksum, whatever they are called, and copied to where that machine's emulator looks for them." />
                             <StackPanel Orientation="Horizontal" Spacing="8">
-                                <Button Classes="primary" Content="Add BIOS files from a folder…" Command="{Binding AddBiosCommand}" IsEnabled="{Binding !BiosBusy}" />
                                 <Button Classes="outline" Content="Open RetroArch's system folder" Command="{Binding OpenBiosFolderCommand}" />
                             </StackPanel>
                             <TextBlock Text="{Binding BiosStatus}" TextWrapping="Wrap" FontSize="13" />
@@ -104,10 +113,14 @@
                                 <DataTemplate x:DataType="vm:BiosGroupViewModel">
                                     <Border Classes="card" Padding="16,12">
                                         <DockPanel>
-                                            <Border DockPanel.Dock="Right" Classes="badge" Classes.found="{Binding Satisfied}" Classes.missing="{Binding Required}"
-                                                    VerticalAlignment="Top">
-                                                <TextBlock Text="{Binding StateText}" FontSize="12" FontWeight="SemiBold" />
-                                            </Border>
+                                            <StackPanel DockPanel.Dock="Right" Spacing="8" VerticalAlignment="Top">
+                                                <Border Classes="badge" Classes.found="{Binding Satisfied}" Classes.missing="{Binding Required}" HorizontalAlignment="Right">
+                                                    <TextBlock Text="{Binding StateText}" FontSize="12" FontWeight="SemiBold" />
+                                                </Border>
+                                                <Button Classes="outline" Content="Add BIOS files…" Command="{Binding AddCommand}" CommandParameter="{Binding}"
+                                                        IsVisible="{Binding !Satisfied}" AutomationProperties.Name="{Binding AddName}"
+                                                        ToolTip.Tip="Choose the folder that holds this machine's BIOS files. They are copied to its emulator's folder." />
+                                            </StackPanel>
                                             <StackPanel Spacing="3">
                                                 <TextBlock FontSize="14" FontWeight="SemiBold">
                                                     <Run Text="{Binding Platform}" />
@@ -268,7 +281,7 @@
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="label" Text="PC GAME STORES" />
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
-                                           Text="Switch on the stores you want in Retro Mania. Their games appear under Stores in the sidebar, and Retro Mania looks at each store when it starts. Playing a game starts it through its store, so sign-in, updates and cloud saves work as usual. A store that isn't on this PC has a link to download it: install it and a game, then press Refresh stores now." />
+                                           Text="Switch on the stores you want in Retro Mania. Their games appear under Stores in the sidebar, and Retro Mania looks at each store when it starts. Playing a game starts it through its store, so sign-in, updates and cloud saves work as usual. A store that isn't on this PC is switched off and has a link to download it: install it, open Settings again, switch it on, then press Refresh stores now." />
                                 <ItemsControl ItemsSource="{Binding StoreList}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:StoreRowViewModel">
@@ -277,7 +290,7 @@
                                                           IsEnabled="{Binding Enabled}" Margin="0,2,0,4"
                                                           Content="I have PC Game Pass: list its games, ready to install"
                                                           ToolTip.Tip="Lists every game in PC Game Pass under Xbox as not installed. The list is Microsoft's public one for your country and changes as games come and go. Press Refresh stores now after changing this." />
-                                                <ToggleSwitch Grid.Column="0" IsChecked="{Binding Enabled}" OnContent="" OffContent="" MinWidth="0" Margin="0,0,8,0"
+                                                <ToggleSwitch Grid.Column="0" IsChecked="{Binding Enabled}" IsEnabled="{Binding !IsMissing}" OnContent="" OffContent="" MinWidth="0" Margin="0,0,8,0"
                                                               VerticalAlignment="Center" AutomationProperties.Name="{Binding SwitchName}" />
                                                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
                                                 <TextBlock Grid.Column="2" Text="{Binding Status}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap"
@@ -323,9 +336,11 @@
                     <StackPanel Spacing="16" Margin="0,12,8,0">
                         <Border Classes="card">
                             <StackPanel Spacing="10">
-                                <TextBlock Classes="label" Text="WHICH AI MAKES YOUR LISTS" />
+                                <TextBlock Classes="label" Text="AI ENGINE" />
+                                <TextBlock FontSize="14" TextWrapping="Wrap"
+                                           Text="The AI engine chosen here is used in two places: Intelligent Game Lists, and the theme designer in the theme editor." />
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
-                                           Text="Intelligent Game Lists turn a description such as &quot;driving games where I shoot people&quot; into rules. The AI is asked once, when you make or edit a list; after that Retro Mania checks the rules against your library itself, so lists stay up to date as you add games." />
+                                           Text="Intelligent Game Lists turn a description such as &quot;driving games where I shoot people&quot; into rules. The AI is asked once, when you make or edit a list; after that Retro Mania checks the rules against your library itself, so lists stay up to date as you add games. The theme designer turns a description of colours and layout into a theme." />
                                 <RadioButton GroupName="listai" IsChecked="{Binding ListAiOllama}"
                                              Content="Ollama on this PC: free, private and works offline" />
                                 <RadioButton GroupName="listai" IsChecked="{Binding ListAiClaude}"
@@ -336,7 +351,6 @@
                                              Content="OpenRouter, with your own API key: one account for models from many makers" />
                                 <RadioButton GroupName="listai" IsChecked="{Binding ListAiCustom}"
                                              Content="Another service or program: Mistral, Groq, DeepSeek, xAI, LM Studio and others" />
-                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="The same choice designs themes from a description in the theme editor." />
                             </StackPanel>
                         </Border>
                         <Border Classes="card" IsVisible="{Binding ListAiOllama}">
@@ -467,7 +481,7 @@
                                 <CheckBox IsChecked="{Binding BezelsEnabled}">
                                     <StackPanel>
                                         <TextBlock Text="Frame games with bezels" FontSize="14" />
-                                        <TextBlock Classes="hint" Text="Artwork from The Bezel Project fills the sides of a widescreen around RetroArch games. Each game's bezel downloads the first time you play it and is kept for next time." />
+                                        <TextBlock Classes="hint" TextWrapping="Wrap" Text="Artwork from The Bezel Project fills the sides of a widescreen around RetroArch games. Bezels download by themselves, in the style chosen here, when games are imported, and are kept in the library folder. A game imported before this, or while offline, gets its bezel the first time it is played." />
                                     </StackPanel>
                                 </CheckBox>
                                 <StackPanel Spacing="6" IsEnabled="{Binding BezelsEnabled}">
@@ -491,23 +505,14 @@
                                         </StackPanel>
                                     </CheckBox>
                                 </StackPanel>
-                                <TextBlock Classes="hint" Text="Bezels show for games played in RetroArch. A game can be left without one in its own settings. Whole-number scaling is switched off while a bezel shows, so the picture fills the bezel's window." />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="Bezels show for games played in RetroArch. A game can be left without one in its own settings. Whole-number scaling is switched off while a bezel shows, so the picture fills the bezel's window." />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="Bezel artwork is by The Bezel Project (github.com/thebezelproject) and its contributors." />
                             </StackPanel>
                         </Border>
                         <Border Classes="card">
                             <StackPanel Spacing="8">
                                 <TextBlock Classes="label" Text="PLATFORMS WITH BEZELS" />
                                 <TextBlock Text="{Binding BezelPlatforms}" FontSize="13" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </Border>
-                        <Border Classes="card">
-                            <StackPanel Spacing="8">
-                                <TextBlock Classes="label" Text="DOWNLOADED BEZELS" />
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right" Classes="outline" Content="Delete downloaded bezels" Command="{Binding ClearBezelsCommand}" />
-                                    <TextBlock Text="{Binding BezelCache}" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" />
-                                </DockPanel>
-                                <TextBlock Classes="hint" Text="Bezel artwork is by The Bezel Project (github.com/thebezelproject) and its contributors." />
                             </StackPanel>
                         </Border>
                     </StackPanel>

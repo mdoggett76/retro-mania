@@ -399,7 +399,22 @@ public sealed class AppServices
         set => Db.SetSetting(GamePassCatalog.Setting, value ? "1" : "0");
     }
 
-    public bool StoreEnabled(string storeId) => Db.GetSetting($"stores.{storeId}.enabled") != "0";
+    /// <summary>
+    /// Whether a store's games are shown. A store whose app isn't on this PC is switched off, and stays off
+    /// after it is installed until the user switches it on in Settings.
+    /// </summary>
+    public bool StoreEnabled(string storeId)
+    {
+        var key = $"stores.{storeId}.enabled";
+        if (Db.GetSetting(key) == "0")
+            return false;
+        if (Stores.Apps.FirstOrDefault(s => s.Id == storeId) is { IsPresent: false })
+        {
+            Db.SetSetting(key, "0");
+            return false;
+        }
+        return true;
+    }
 
     public void SetStoreEnabled(string storeId, bool enabled) => Db.SetSetting($"stores.{storeId}.enabled", enabled ? "1" : "0");
 
@@ -557,6 +572,38 @@ public sealed class AppServices
     {
         get => Db.GetSetting("bezels.fallback") != "0";
         set => Db.SetSetting("bezels.fallback", value ? "1" : "0");
+    }
+
+    /// <summary>
+    /// Downloads the bezels for games added since a time, by the bezel settings, so they are there before a
+    /// game is first played. Quiet: a bezel that can't be had now is fetched when the game is played instead.
+    /// </summary>
+    public async Task PrefetchBezelsAsync(DateTime sinceUtc, CancellationToken ct)
+    {
+        if (!BezelsEnabled)
+            return;
+        try
+        {
+            var region = MetadataSettings.Region;
+            var style = BezelStyle;
+            var fallback = BezelSystemFallback;
+            foreach (var platform in PlatformCatalog.All.Where(p => BezelProject.Supports(p.Id)))
+            {
+                var games = await Task.Run(() => Db.QueryGames(new GameQuery(PlatformId: platform.Id, Limit: int.MaxValue)), ct).ConfigureAwait(false);
+                foreach (var game in games)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (!DateTime.TryParse(game.AddedAt, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var added)
+                        || added.ToUniversalTime() < sinceUtc || DisplaySettings.FromJson(game.Display) is { Bezel: false }
+                        || Db.GetFiles(game.Id).FirstOrDefault() is not { } first)
+                        continue;
+                    await Bezels.OverlayForAsync(game, platform.Id, Path.GetFileNameWithoutExtension(first.RelativePath), region, style, fallback, ct).ConfigureAwait(false);
+                }
+            }
+        }
+        catch (Exception e) when (e is OperationCanceledException or IOException or Microsoft.Data.Sqlite.SqliteException)
+        {
+        }
     }
 
     private async Task<IReadOnlyList<string>> BezelLinesAsync(GameRecord game, PlatformInfo platform, string fileStem, CancellationToken ct)

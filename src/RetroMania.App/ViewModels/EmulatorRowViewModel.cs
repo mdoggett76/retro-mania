@@ -92,7 +92,7 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
         if (IsBusy)
             return;
         Status = folder is null
-            ? $"Not found. Install it here, or choose the folder if you already have it."
+            ? $"Not found. Install downloads it into {_services.Installer.FolderFor(Kind)}. If you would rather install it yourself, use its download page, then press Find or Browse."
             : Kind switch
             {
                 EmulatorKind.RetroArch => CoreSummary(),
@@ -168,6 +168,17 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
         _services.SetEmulatorFolder(Kind, path);
         Refresh();
     }
+
+    /// <summary>The emulator's own download page, for installing it by hand.</summary>
+    [RelayCommand]
+    private void OpenWebsite() => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Kind switch
+    {
+        EmulatorKind.RetroArch => "https://www.retroarch.com/?page=platforms",
+        EmulatorKind.Dolphin => "https://dolphin-emu.org/download/",
+        EmulatorKind.Mame => "https://www.mamedev.org/release.html",
+        _ => "https://pcsx2.net/downloads",
+    })
+    { UseShellExecute = true });
 
     [RelayCommand]
     private void Find()
