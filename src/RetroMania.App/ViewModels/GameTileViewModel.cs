@@ -89,7 +89,9 @@ public partial class GameTileViewModel : ViewModelBase
         }
     }
 
-    public bool HasCover => _cover is not null;
+    // Asked through Cover, so a picture already in memory counts from the first look: otherwise the drawn
+    // placeholder stayed on show behind covers narrower than the tile.
+    public bool HasCover => Cover is not null;
 
     private void RequestCover()
     {

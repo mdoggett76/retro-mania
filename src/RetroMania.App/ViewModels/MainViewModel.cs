@@ -1449,6 +1449,11 @@ public partial class MainViewModel : ViewModelBase
                 ? "Nothing found. The button in the search box chooses what a search looks for."
                 : searching ? (_tiles.Count == 1 ? "1 found in your library" : $"{_tiles.Count:N0} found in your library")
                 : IsRemakesPage ? ""
+                // A store page with nothing left to install says why, rather than only "0 games".
+                : _tiles.Count == 0 && ShowInstallFilter && SelectedInstall == InstallOptions[2]
+                    ? ActivePlatform is { Info.Id: "steam" } && string.IsNullOrWhiteSpace(services.SteamApiKey)
+                        ? "Nothing to install is listed. Steam shows only installed games until your free Steam Web API key is added in Settings > Stores."
+                        : "Nothing to install: every game listed for this store is on this PC."
                 : ActivePlatform is { Info.IsMusic: true } ? (_tiles.Count == 1 ? "1 album" : $"{_tiles.Count:N0} albums")
                 : ActivePlatform is { Info.IsVideo: true } ? (_tiles.Count == 1 ? "1 video" : $"{_tiles.Count:N0} videos")
                 : ActivePlatform is { Info.IsReading: true } ? (_tiles.Count == 1 ? "1 to read" : $"{_tiles.Count:N0} to read")
