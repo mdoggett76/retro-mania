@@ -224,8 +224,10 @@ public partial class MainViewModel : ViewModelBase
         SelectedGameList = ideas ? null : GameLists.FirstOrDefault(l => l.Id == wanted) ?? GameLists.FirstOrDefault();
         // With no list made yet, the page opens on Gaming Ideas.
         IsIdeas = ideas || SelectedGameList is null;
-        if (int.TryParse(_services.Db.GetSetting(RetroMania.Core.Library.GamingIdeas.CountSetting), out var count) && RetroMania.Core.Library.GamingIdeas.Counts.Contains(count))
+        if (int.TryParse(_services.Db.GetSetting(RetroMania.Core.Library.GamingIdeas.CountSetting), out var count)
+            && (count == 0 || RetroMania.Core.Library.GamingIdeas.Counts.Contains(count)))
             IdeaCount = count;
+        IdeaCountChoice = IdeaCount == 0 ? AllGames : IdeaCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
         _suppressListReload = false;
     }
 
@@ -254,9 +256,29 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial string IdeasBasis { get; set; } = "";
 
-    public IReadOnlyList<int> IdeaCounts => RetroMania.Core.Library.GamingIdeas.Counts;
+    private const string AllGames = "All";
 
-    /// <summary>How many games Gaming Ideas suggests.</summary>
+    /// <summary>The choices for the number of games: each count, then All.</summary>
+    public IReadOnlyList<string> IdeaCountChoices { get; } =
+        [.. RetroMania.Core.Library.GamingIdeas.Counts.Select(c => c.ToString(System.Globalization.CultureInfo.InvariantCulture)), AllGames];
+
+    /// <summary>The choice picked in the Number of games box.</summary>
+    [ObservableProperty]
+    public partial string IdeaCountChoice { get; set; } =
+        RetroMania.Core.Library.GamingIdeas.DefaultCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    partial void OnIdeaCountChoiceChanged(string value)
+    {
+        if (value == AllGames)
+            IdeaCount = 0;
+        else if (int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var count))
+            IdeaCount = count;
+    }
+
+    /// <summary>
+    /// How many games Gaming Ideas suggests and a saved list shows; 0 is All, which shows every game in a
+    /// list and as many ideas as Gaming Ideas ever gives.
+    /// </summary>
     [ObservableProperty]
     public partial int IdeaCount { get; set; } = RetroMania.Core.Library.GamingIdeas.DefaultCount;
 
@@ -265,7 +287,7 @@ public partial class MainViewModel : ViewModelBase
         if (_services is null || _suppressListReload)
             return;
         _services.Db.SetSetting(RetroMania.Core.Library.GamingIdeas.CountSetting, value.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        if (IsIdeas && IsListsPage)
+        if (IsListsPage)
             _ = ReloadAsync();
     }
 
@@ -1389,7 +1411,10 @@ public partial class MainViewModel : ViewModelBase
                 : "Search results";
             IsLoading = true;
             var services = _services;
-            var ideas = !searching && IsListsPage && IsIdeas ? IdeaCount : 0;
+            var ideas = !searching && IsListsPage && IsIdeas ? (IdeaCount > 0 ? IdeaCount : RetroMania.Core.Library.GamingIdeas.Counts[^1]) : 0;
+            // A saved list shows the first so many of its games, in the order chosen.
+            var most = !searching && IsListsPage && !IsIdeas && SelectedGameList is not null ? IdeaCount : 0;
+            var inList = 0;
             string? basis = null;
             var (games, featured) = await Task.Run(() =>
             {
@@ -1399,6 +1424,9 @@ public partial class MainViewModel : ViewModelBase
                     (list, basis) = services.Db.GetGamingIdeas(ideas, query.CategoryIds is { Count: > 0 } ? query with { Rules = null } : null);
                 else
                     list = services.Db.QueryGames(query);
+                inList = list.Count;
+                if (most > 0 && list.Count > most)
+                    list = list.Take(most).ToList();
                 var last = query.Section == LibrarySection.All && query.PlatformId is null && string.IsNullOrWhiteSpace(query.Search) &&
                            query.CategoryIds is not { Count: > 0 }
                     ? services.Db.GetLastPlayed()
@@ -1424,6 +1452,7 @@ public partial class MainViewModel : ViewModelBase
                 : ActivePlatform is { Info.IsMusic: true } ? (_tiles.Count == 1 ? "1 album" : $"{_tiles.Count:N0} albums")
                 : ActivePlatform is { Info.IsVideo: true } ? (_tiles.Count == 1 ? "1 video" : $"{_tiles.Count:N0} videos")
                 : ActivePlatform is { Info.IsReading: true } ? (_tiles.Count == 1 ? "1 to read" : $"{_tiles.Count:N0} to read")
+                : most > 0 && inList > _tiles.Count ? $"{_tiles.Count:N0} of {inList:N0} games"
                 : _tiles.Count == 1 ? "1 game" : $"{_tiles.Count:N0} games";
 
             // A game asked for by name (from Similar Games) comes first, and is brought into view.

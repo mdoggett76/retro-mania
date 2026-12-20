@@ -17,8 +17,11 @@
                     ToolTip.Tip="Games you haven't played yet, picked from what you have been playing" />
             <TextBlock Text="Number of games" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"
                        Foreground="{DynamicResource TextSecondaryBrush}" />
-            <ComboBox Classes="filter" ItemsSource="{Binding IdeaCounts}" SelectedItem="{Binding IdeaCount}" MinWidth="84"
-                      VerticalAlignment="Center" AutomationProperties.Name="Number of games" />
+            <ComboBox Classes="filter" ItemsSource="{Binding IdeaCountChoices}" SelectedItem="{Binding IdeaCountChoice}" MinWidth="84"
+                      VerticalAlignment="Center" AutomationProperties.Name="Number of games"
+                      ToolTip.Tip="How many games Gaming Ideas suggests, and how many each of your lists shows, in the order chosen. All shows every game in a list." />
+            <TextBlock Text="for Gaming Ideas and your lists" FontSize="12" VerticalAlignment="Center" Margin="8,0,0,0"
+                       Foreground="{DynamicResource TextMutedBrush}" />
         </WrapPanel>
         <TextBlock Text="{Binding IdeasBasis}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextNavBrush}"
                    IsVisible="{Binding IsIdeas}" />
