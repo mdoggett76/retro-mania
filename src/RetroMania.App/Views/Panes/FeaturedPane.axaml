@@ -17,14 +17,7 @@
         <Grid x:Name="Parts" ColumnDefinitions="390,28,*,24,260" DataContext="{Binding Detail}" x:DataType="vm:GameDetailViewModel">
             <Border x:Name="PicturePart" CornerRadius="12" Background="{Binding Tile.CoverBackground}" ClipToBounds="True">
                 <Panel>
-                    <Viewbox Stretch="UniformToFill" IsVisible="{Binding !HasArt}">
-                        <Canvas Width="390" Height="252">
-                            <Ellipse Canvas.Left="117" Canvas.Top="72" Width="156" Height="156" Fill="{Binding Tile.CoverSun}" />
-                            <Rectangle Canvas.Top="150" Width="390" Height="102" Fill="{Binding Tile.CoverBackground}" />
-                            <Path Data="M0 170H390M0 190H390M0 214H390M0 242H390M195 150 40 252M195 150 350 252M195 150 120 252M195 150 270 252"
-                                  Stroke="{Binding Tile.CoverLines}" StrokeThickness="1.5" Opacity="0.7" />
-                        </Canvas>
-                    </Viewbox>
+                    <Image Source="/Assets/placeholder-wide.png" Stretch="UniformToFill" IsVisible="{Binding !HasArt}" />
                     <!-- Screenshot, dimmed, with the box art in front; or the box art alone -->
                     <!-- The theme can ask for the screenshot alone or the box art alone: see ApplyOptions -->
                     <Panel x:Name="ShotLayer">
@@ -53,9 +46,11 @@
                     <Image x:Name="BoxOnly" Source="{Binding BoxArt}" IsVisible="False" Stretch="Uniform" Margin="18,36,18,18"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                     <!-- Along the top of the picture: the machine, then what plays the game and the game's file -->
-                    <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Top" Margin="16,12,12,0">
-                        <TextBlock Text="{Binding Tile.PlatformName}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"
-                                   LetterSpacing="1.4" Foreground="{DynamicResource CyanBrush}" />
+                    <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Top" Margin="12,12,12,0">
+                        <Border Padding="8,3" CornerRadius="6" Background="{DynamicResource ScrimLabelBrush}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Tile.PlatformName}" FontSize="11" FontWeight="SemiBold"
+                                       LetterSpacing="1.4" Foreground="{DynamicResource CyanBrush}" />
+                        </Border>
                         <Border Grid.Column="1" HorizontalAlignment="Right" Margin="12,0,0,0" Padding="8,3" CornerRadius="6"
                                 Background="{DynamicResource ScrimLabelBrush}" ToolTip.Tip="{Binding PlaysWithTip}">
                             <TextBlock Text="{Binding PlaysWith}" FontSize="11" Foreground="{DynamicResource TextNavBrush}"
@@ -233,8 +228,7 @@
                                 <StackPanel Spacing="4">
                                     <Border Height="56" CornerRadius="6" ClipToBounds="True" Background="{Binding CoverBackground}">
                                         <Panel>
-                                            <Ellipse Width="30" Height="30" Fill="{Binding CoverSun}" Opacity="0.85"
-                                                     IsVisible="{Binding !HasCover}" />
+                                            <Image Source="/Assets/placeholder-wide.png" Stretch="UniformToFill" IsVisible="{Binding !HasCover}" />
                                             <Image Source="{Binding Cover}" Stretch="Uniform" Margin="3"
                                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
                                         </Panel>
@@ -271,8 +265,7 @@
                                 <StackPanel Spacing="4">
                                     <Border Height="56" CornerRadius="6" ClipToBounds="True" Background="{Binding CoverBackground}">
                                         <Panel>
-                                            <Ellipse Width="30" Height="30" Fill="{Binding CoverSun}" Opacity="0.85"
-                                                     IsVisible="{Binding !HasCover}" />
+                                            <Image Source="/Assets/placeholder-wide.png" Stretch="UniformToFill" IsVisible="{Binding !HasCover}" />
                                             <Image Source="{Binding Cover}" Stretch="Uniform" Margin="3"
                                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
                                         </Panel>

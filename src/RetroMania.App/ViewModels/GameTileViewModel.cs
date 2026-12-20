@@ -18,7 +18,6 @@ namespace RetroMania.App.ViewModels;
 public partial class GameTileViewModel : ViewModelBase
 {
     private static readonly string[] Backgrounds = ["#1B0F3A", "#0E2238", "#2A1030", "#101A2E", "#23102A", "#0F2626", "#1A1030", "#0E1E33", "#260F24", "#0F2026", "#1E1530", "#2A0F18"];
-    private static readonly string[] Suns = ["#FF3EA5", "#22E4F2", "#F59E0B", "#8B7CF6", "#FF7CC4", "#34D399"];
     private static readonly Dictionary<string, IBrush> BrushCache = [];
     private Bitmap? _cover;
     private bool _coverRequested;
@@ -38,8 +37,6 @@ public partial class GameTileViewModel : ViewModelBase
 
         var h = (uint)StableHash(game.Title);
         CoverBackground = Brush(Backgrounds[h % (uint)Backgrounds.Length]);
-        CoverSun = Brush(platform?.Accent ?? Suns[(h / 7) % (uint)Suns.Length]);
-        CoverLines = Brush(Suns[(h / 13) % (uint)Suns.Length]);
     }
 
     public GameRecord Game { get; private set; }
@@ -126,8 +123,6 @@ public partial class GameTileViewModel : ViewModelBase
     }
 
     public IBrush CoverBackground { get; }
-    public IBrush CoverSun { get; }
-    public IBrush CoverLines { get; }
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; }

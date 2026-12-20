@@ -330,14 +330,10 @@
                                     <StackPanel Spacing="8">
                                         <Border Classes="tile" Background="{Binding CoverBackground}">
                                             <Panel>
-                                                <!-- A fixed 3:4 cover: the drawn placeholder, or the box art fitted inside it -->
+                                                <!-- A fixed 3:4 cover: the placeholder picture (the splash scene), or the box art fitted inside it -->
                                                 <Viewbox Stretch="Uniform">
                                                     <Panel Width="120" Height="160">
-                                                        <Canvas IsVisible="{Binding !HasCover}">
-                                                            <Ellipse Canvas.Left="30" Canvas.Top="40" Width="60" Height="60" Fill="{Binding CoverSun}" />
-                                                            <Path Data="M0 100H120M0 114H120M0 132H120M0 154H120"
-                                                                  Stroke="{Binding CoverLines}" StrokeThickness="1.2" />
-                                                        </Canvas>
+                                                        <Image Source="/Assets/placeholder.png" Stretch="UniformToFill" IsVisible="{Binding !HasCover}" />
                                                         <Image Source="{Binding Cover}" Stretch="Uniform"
                                                                RenderOptions.BitmapInterpolationMode="HighQuality" />
                                                     </Panel>

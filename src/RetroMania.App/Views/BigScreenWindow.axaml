@@ -207,14 +207,10 @@
                                             <StackPanel Width="160" Spacing="8" Tapped="Tile_Tapped">
                                                 <Border Classes="cover" Classes.selected="{Binding IsSelected}" Height="213" Background="{Binding CoverBackground}">
                                                     <Panel>
-                                                        <Viewbox Stretch="UniformToFill" IsVisible="{Binding !HasCover}">
-                                                            <Canvas Width="120" Height="160">
-                                                                <Ellipse Canvas.Left="30" Canvas.Top="40" Width="60" Height="60" Fill="{Binding CoverSun}" />
-                                                                <Path Data="M0 100H120M0 114H120M0 132H120M0 154H120" Stroke="{Binding CoverLines}" StrokeThickness="1.2" />
-                                                            </Canvas>
-                                                        </Viewbox>
-                                                        <TextBlock Text="{Binding Title}" IsVisible="{Binding !HasCover}" TextWrapping="Wrap" FontWeight="SemiBold"
-                                                                   FontSize="15" Margin="12" VerticalAlignment="Top" />
+                                                        <Image Source="/Assets/placeholder.png" Stretch="UniformToFill" IsVisible="{Binding !HasCover}" />
+                                                        <Border IsVisible="{Binding !HasCover}" VerticalAlignment="Top" Background="#B0000000" Padding="12,8">
+                                                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="15" Foreground="White" />
+                                                        </Border>
                                                         <Image Source="{Binding Cover}" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="HighQuality" />
                                                     </Panel>
                                                 </Border>

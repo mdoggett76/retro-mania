@@ -74,6 +74,9 @@ public partial class App : Application
         // For making a video of the splash: RETROMANIA_SPLASH_FRAMES names a folder to draw its frames into.
         if (Environment.GetEnvironmentVariable("RETROMANIA_SPLASH_FRAMES") is { Length: > 0 } frames)
             splash.SaveFrames(frames, seconds: 14, perSecond: 30);
+        // For remaking the placeholder pictures: RETROMANIA_SPLASH_STILLS names a folder to draw stills into.
+        if (Environment.GetEnvironmentVariable("RETROMANIA_SPLASH_STILLS") is { Length: > 0 } stills)
+            SplashScene.SaveStills(stills);
         if (shown.Elapsed < MinimumSplash)
             await Task.Delay(MinimumSplash - shown.Elapsed);
 

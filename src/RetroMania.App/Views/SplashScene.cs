@@ -23,6 +23,31 @@ public sealed class SplashScene : Control
     /// <summary>Draws the scene as it is at this many seconds, in place of the clock: for saving frames.</summary>
     public double? FixedTime { get; set; }
 
+    /// <summary>False leaves the logo off, for the still pictures that stand in for a missing cover.</summary>
+    public bool ShowTitle { get; set; } = true;
+
+    /// <summary>
+    /// Draws stills of the scene (sky, land and cube, no logo) into a folder at several moments. One is kept in
+    /// Assets as placeholder-wide.png, and its middle as placeholder.png, for games with no cover.
+    /// </summary>
+    public static void SaveStills(string folder)
+    {
+        System.IO.Directory.CreateDirectory(folder);
+        foreach (var (name, width, height) in new[] { ("wide", 780, 504) })
+        {
+            for (var i = 0; i < 12; i++)
+            {
+                var scene = new SplashScene { ShowTitle = false, FixedTime = 1 + i * 0.7 };
+                scene.Measure(new Size(width, height));
+                scene.Arrange(new Rect(0, 0, width, height));
+                using var target = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(width, height));
+                target.Render(scene);
+                using var file = System.IO.File.Create(System.IO.Path.Combine(folder, $"{name}{i:00}.png"));
+                target.Save(file, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+            }
+        }
+    }
+
     private static readonly Color SkyTop = Color.Parse("#02D2D4");
     private static readonly Color SkyMid = Color.Parse("#B1D2D9");
     private static readonly Color SkyLow = Color.Parse("#F9D2D5");
@@ -126,7 +151,8 @@ public sealed class SplashScene : Control
         dc.DrawEllipse(new SolidColorBrush(Color.Parse("#5A3A22"), 0.35), null, shadow, focal * 0.9 / 6.4, focal * 0.9 / 6.4 * 0.22);
 
         DrawCube(dc, t, Project, _faces);
-        DrawTitle(dc, w, h);
+        if (ShowTitle)
+            DrawTitle(dc, w, h);
     }
 
     /// <summary>
