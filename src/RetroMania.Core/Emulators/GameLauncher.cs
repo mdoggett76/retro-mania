@@ -314,7 +314,8 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
 
     private static string ReaderName(string path) =>
         Collections.ComicBook.IsComicBook(path) ? "Retro Mania's reader"
-        : IsPlaylist(path) ? "Retro Mania's music player" : "Your PC's PDF reader";
+        : IsPlaylist(path) ? "Retro Mania's music player"
+        : Collections.ExoMediaPack.IsVideo(path) ? "Your PC's video player" : "Your PC's PDF reader";
 
     /// <summary>Opens a magazine or book: a comic-book archive in Retro Mania's reader, anything else in the PC's own app for it.</summary>
     private async Task<PlayResult> ReadAsync(GameRecord game)
@@ -337,10 +338,11 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         }
         catch (System.ComponentModel.Win32Exception)
         {
-            throw new LaunchException($"Windows has no app set to open {Path.GetExtension(path)} files. Install a reader for them, then try again.");
+            throw new LaunchException($"Windows has no app set to open {Path.GetExtension(path)} files. Install an app for them, then try again.");
         }
         db.RecordPlay(game.Id, started, 0, name);
-        return new PlayResult(TimeSpan.Zero, name, IsPlaylist(path) ? $"Opened {game.Title} in your PC's music player." : $"Opened {game.Title} in your PC's reader.");
+        return new PlayResult(TimeSpan.Zero, name, IsPlaylist(path) ? $"Opened {game.Title} in your PC's music player."
+            : Collections.ExoMediaPack.IsVideo(path) ? $"Opened {game.Title} in your PC's video player." : $"Opened {game.Title} in your PC's reader.");
     }
 
     /// <summary>

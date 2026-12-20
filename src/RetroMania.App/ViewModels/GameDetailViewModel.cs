@@ -88,6 +88,7 @@ public sealed partial class GameDetailViewModel : ViewModelBase
 
         Description = !string.IsNullOrWhiteSpace(g.Description) ? g.Description!.ReplaceLineEndings(" ")
             : tile.Platform is { IsMusic: true } ? "Press Play to listen."
+            : tile.Platform is { IsVideo: true } ? "Press Play to watch."
             : tile.Platform is { IsReading: true } ? "Press Read to open it."
             : g.MetaState == MetadataState.Pending && fetching ? "Looking up artwork and game info…"
             : g.MetaState == MetadataState.Skipped ? "Artwork downloads were cancelled before this game was looked up. Press \"Look up artwork and info again\" below to fetch it."
@@ -98,12 +99,12 @@ public sealed partial class GameDetailViewModel : ViewModelBase
                 : "No description found for this game.";
 
         Kicker = g.LastPlayed is { } lp && DateTime.TryParse(lp, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var when)
-            ? tile.Platform is { IsReading: true, IsMusic: false } ? $"LAST READ {Ago(when)}"
+            ? tile.Platform is { IsRead: true } ? $"LAST READ {Ago(when)}"
                 : $"LAST PLAYED {Ago(when)} · {AppServices.FormatPlayTime(g.PlaySeconds).ToUpperInvariant()} IN TOTAL"
-            : tile.Platform is { IsReading: true, IsMusic: false } ? "NOT READ YET" : "NOT PLAYED YET";
+            : tile.Platform is { IsRead: true } ? "NOT READ YET" : "NOT PLAYED YET";
 
         EmulatorSummary = emulator ?? "No emulator set up";
-        PlayLabel = tile.Platform is { IsReading: true, IsMusic: false } ? "Read" : "Play";
+        PlayLabel = tile.Platform is { IsRead: true } ? "Read" : "Play";
         SaveStateHint = emulator is null
             ? "Set up an emulator in Settings to play this game."
             : emulator switch
@@ -115,7 +116,7 @@ public sealed partial class GameDetailViewModel : ViewModelBase
                 "MAME" => "None yet. While playing, press Shift+F7 then a number to save, and F7 then the number to load. Saves show here.",
                 _ when tile.Platform is { Id: RetroMania.Core.Remakes.RemakeLibrary.PlatformId } =>
                     "This game keeps its own saves, in its folder or your Windows profile.",
-                _ when tile.Platform is { IsMusic: true } => "Nothing to save here.",
+                _ when tile.Platform is { IsMusic: true } or { IsVideo: true } => "Nothing to save here.",
                 _ when tile.Platform is { IsReading: true } =>
                     "Nothing to save here. Retro Mania's reader opens at the page you were on.",
                 _ when tile.Platform is { IsStore: true } =>

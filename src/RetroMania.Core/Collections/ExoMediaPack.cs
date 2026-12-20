@@ -13,8 +13,9 @@ namespace RetroMania.Core.Collections;
 /// The eXoDOS Media Pack: a separate download of MS-DOS books, company catalogues and magazines. Each kind comes
 /// as one zip (DOSBooks.zip, DOSCatalogs.zip, DOSMagazines.zip) holding the PDFs under eXo\, a LaunchBox list
 /// with each one's title, date, publisher and notes, and a cover picture for each. DOSSoundtracks.zip holds one
-/// zip of music files per album, with the same kind of list and covers. Only the PDFs, the albums, the lists and
-/// the covers are unpacked; the disk magazines (DOS programs) and the pack's videos are left.
+/// zip of music files per album, and DOSVideos.zip a folder of video files per title, with the same kind of list
+/// and covers. Only the PDFs, the albums, the video files, the lists and the covers are unpacked; the disk
+/// magazines (DOS programs) and the videos that come as disc images are left.
 /// </summary>
 public static class ExoMediaPack
 {
@@ -28,9 +29,14 @@ public static class ExoMediaPack
     [
         ("DOSMagazines.zip", ReadingMaterial.MagazinesId, "Magazines"),
         ("DOSBooks.zip", ReadingMaterial.BooksId, "Books"),
-        ("DOSCatalogs.zip", ReadingMaterial.BooksId, "Catalogues"),
+        ("DOSCatalogs.zip", ReadingMaterial.CatalogsId, "Catalogues"),
         ("DOSSoundtracks.zip", ReadingMaterial.SoundtracksId, "Soundtracks"),
+        ("DOSVideos.zip", ReadingMaterial.VideosId, "Videos"),
     ];
+
+    private static readonly string[] VideoExtensions = [".mp4", ".mkv", ".avi", ".webm", ".mov", ".m4v"];
+
+    public static bool IsVideo(string name) => VideoExtensions.Contains(Path.GetExtension(name).ToLowerInvariant());
 
     /// <summary>The playlist written into each unpacked album's folder; it is the album's file in the library.</summary>
     public const string PlaylistName = "album.m3u";
@@ -81,6 +87,10 @@ public static class ExoMediaPack
         if (name.EndsWith('/') || name.Split('/').Any(p => p is ".." or ""))
             return null;
         if (DocumentRoots.Any(r => name.StartsWith(r, StringComparison.OrdinalIgnoreCase)) && IsDocument(name))
+            return name["eXo/".Length..];
+        // Videos\<title>\<file>.mp4, with any subtitles beside it.
+        if (name.StartsWith("eXo/Videos/", StringComparison.OrdinalIgnoreCase)
+            && (IsVideo(name) || Path.GetExtension(name).ToLowerInvariant() is ".srt" or ".vtt"))
             return name["eXo/".Length..];
         // One zip per album, unpacked into a folder of its own.
         if (name.StartsWith("eXo/Soundtracks/", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
@@ -227,8 +237,9 @@ public static class ExoMediaPack
         [
             ("MS-DOS Magazines & Newsletters", ReadingMaterial.MagazinesId, "Magazines"),
             ("MS-DOS Books", ReadingMaterial.BooksId, "Books"),
-            ("MS-DOS Catalogs", ReadingMaterial.BooksId, "Software catalogues"),
+            ("MS-DOS Catalogs", ReadingMaterial.CatalogsId, "Software catalogues"),
             ("Soundtracks", ReadingMaterial.SoundtracksId, "Soundtracks"),
+            ("MS-DOS Videos", ReadingMaterial.VideosId, "Videos"),
         ];
         var problems = new List<string>();
         int added = 0, already = 0, withArt = 0;
@@ -258,67 +269,91 @@ public static class ExoMediaPack
                 var title = ((string?)e.Element("Title") ?? "").Trim();
                 if (title.Length == 0)
                     continue;
-                string relative;
+                // What the entry adds: one thing, except a video title of several files, which adds each file.
+                var items = new List<(string Relative, string Title)>();
                 if (platformId == ReadingMaterial.SoundtracksId)
                 {
                     // The list starts a music player with the album's zip: "..\..\..\Soundtracks\Dune- Spice Opera.zip".
                     var zip = Path.GetFileName(((string?)e.Element("CommandLine") ?? "").Trim().Trim('"').Replace('/', '\\'));
                     if (!zip.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                         continue;
-                    relative = Path.Combine("Soundtracks", zip[..^4].TrimEnd(' ', '.'), PlaylistName);
+                    items.Add((Path.Combine("Soundtracks", zip[..^4].TrimEnd(' ', '.'), PlaylistName), title));
+                }
+                else if (platformId == ReadingMaterial.VideosId)
+                {
+                    // The list starts a script in the title's folder: "eXo\Videos\<title>\<title>.bat". The folder's video files are what is added.
+                    if (!path.StartsWith(@"eXo\Videos\", StringComparison.OrdinalIgnoreCase) || path.Split('\\').Contains(".."))
+                        continue;
+                    var folder = Path.GetDirectoryName(path[@"eXo\".Length..]) ?? "";
+                    var full = Path.Combine(packFolder, folder);
+                    var files = folder.Length > "Videos".Length && Directory.Exists(full)
+                        ? Directory.EnumerateFiles(full).Where(IsVideo).Select(Path.GetFileName).OfType<string>().Order(ComicBook.ByNumber).ToList()
+                        : [];
+                    // Titles that come as disc images have no video file: they are left.
+                    foreach (var file in files)
+                    {
+                        // "G4 Icons Episode 09 Will Wright" under "G4 Icons" is "G4 Icons: Episode 09 Will Wright".
+                        var part = Path.GetFileNameWithoutExtension(file);
+                        if (part.StartsWith(title, StringComparison.OrdinalIgnoreCase) && part.Length > title.Length)
+                            part = part[title.Length..].TrimStart(' ', '-', ':');
+                        items.Add((Path.Combine(folder, file), files.Count == 1 ? title : $"{title}: {part}"));
+                    }
                 }
                 else
                 {
                     // Disk magazines start a DOS program; only documents are added.
                     if (!IsDocument(path) || !path.StartsWith(@"eXo\", StringComparison.OrdinalIgnoreCase))
                         continue;
-                    relative = path[@"eXo\".Length..];
+                    items.Add((path[@"eXo\".Length..], title));
                 }
-                if (relative.Split('\\').Contains(".."))
-                    continue;
-                if (known.Contains(LibraryDatabase.FileKey(root.Id, relative)))
+                foreach (var (relative, itemTitle) in items)
                 {
-                    already++;
-                    continue;
-                }
-                var full = Path.Combine(packFolder, relative);
-                if (!File.Exists(full))
-                {
-                    problems.Add($"{title}: {relative} is missing");
-                    continue;
-                }
-                var game = new GameRecord
-                {
-                    PlatformId = platformId,
-                    Title = title,
-                    SortTitle = GameName.MakeSortTitle((string?)e.Element("SortTitle") is { Length: > 0 } sort ? sort : title),
-                    Year = DateTimeOffset.TryParse((string?)e.Element("ReleaseDate"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date.Year : null,
-                    Publisher = Text(e, "Publisher"),
-                    Developer = Text(e, "Developer"),
-                    Genre = Subject((string?)e.Element("Genre"), fallback),
-                    Description = Text(e, "Notes"),
-                };
-                db.AddGames([(game, [new GameFileRecord { RootId = root.Id, RelativePath = relative, Size = new FileInfo(full).Length }])]);
-                known.Add(LibraryDatabase.FileKey(root.Id, relative));
-                db.AddUserCategory(game.Id, CategoryKind.Tag, ExoDos.Name);
-                var media = new List<MediaRecord>();
-                if (Cover(covers, title) is { } cover)
-                {
-                    try
+                    if (relative.Split('\\').Contains(".."))
+                        continue;
+                    if (known.Contains(LibraryDatabase.FileKey(root.Id, relative)))
                     {
-                        if (images.Save(File.ReadAllBytes(cover), platformId, MediaType.BoxFront, ExoDos.Name) is { } saved)
+                        already++;
+                        continue;
+                    }
+                    var full = Path.Combine(packFolder, relative);
+                    if (!File.Exists(full))
+                    {
+                        problems.Add($"{itemTitle}: {relative} is missing");
+                        continue;
+                    }
+                    var game = new GameRecord
+                    {
+                        PlatformId = platformId,
+                        Title = itemTitle,
+                        SortTitle = GameName.MakeSortTitle((string?)e.Element("SortTitle") is { Length: > 0 } sort && items.Count == 1 ? sort : itemTitle),
+                        Year = DateTimeOffset.TryParse((string?)e.Element("ReleaseDate"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date.Year : null,
+                        Publisher = Text(e, "Publisher"),
+                        Developer = Text(e, "Developer"),
+                        Genre = Subject((string?)e.Element("Genre"), fallback),
+                        Description = Text(e, "Notes"),
+                    };
+                    db.AddGames([(game, [new GameFileRecord { RootId = root.Id, RelativePath = relative, Size = new FileInfo(full).Length }])]);
+                    known.Add(LibraryDatabase.FileKey(root.Id, relative));
+                    db.AddUserCategory(game.Id, CategoryKind.Tag, ExoDos.Name);
+                    var media = new List<MediaRecord>();
+                    if (Cover(covers, title) is { } cover)
+                    {
+                        try
                         {
-                            media.Add(saved);
-                            withArt++;
+                            if (images.Save(File.ReadAllBytes(cover), platformId, MediaType.BoxFront, ExoDos.Name) is { } saved)
+                            {
+                                media.Add(saved);
+                                withArt++;
+                            }
+                        }
+                        catch (IOException)
+                        {
                         }
                     }
-                    catch (IOException)
-                    {
-                    }
+                    game.MetaState = MetadataState.Done;
+                    db.SaveMetadata(game, media);
+                    added++;
                 }
-                game.MetaState = MetadataState.Done;
-                db.SaveMetadata(game, media);
-                added++;
             }
         }
         progress.Report(new CollectionProgress($"Added {added:N0} from the Media Pack", 1));

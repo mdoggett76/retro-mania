@@ -8,7 +8,7 @@ namespace RetroMania.Core.Collections;
 /// <summary>
 /// The magazines and books that come with a game collection: C64 Dreams' Magazine Module, and eXoDOS's own
 /// guides plus the Magazines, Books and Catalogs folders of its media pack. They are added to the library as
-/// things to read, under Magazines and Books, and are opened in Retro Mania's reader (comic-book archives) or
+/// things to read, under Magazines, Books and Catalogs, and are opened in Retro Mania's reader (comic-book archives) or
 /// the PC's own reader (PDFs).
 /// </summary>
 public static class ReadingMaterial
@@ -16,6 +16,8 @@ public static class ReadingMaterial
     public const string MagazinesId = "magazines";
     public const string BooksId = "books";
     public const string SoundtracksId = "soundtracks";
+    public const string CatalogsId = "catalogs";
+    public const string VideosId = "videos";
 
     /// <summary>The kinds of file that count as something to read.</summary>
     public static readonly IReadOnlyList<string> Extensions = [".pdf", ".cbz", ".cbr", ".cb7"];
@@ -25,8 +27,8 @@ public static class ReadingMaterial
     {
         ["Magazines"] = MagazinesId,
         ["Books"] = BooksId,
-        ["Catalogs"] = BooksId,
-        ["Catalogues"] = BooksId,
+        ["Catalogs"] = CatalogsId,
+        ["Catalogues"] = CatalogsId,
     };
 
     /// <summary>A folder of reading material and the shelf it goes on.</summary>

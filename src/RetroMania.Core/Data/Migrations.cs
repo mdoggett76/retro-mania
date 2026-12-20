@@ -231,5 +231,14 @@ internal static class Migrations
         );
         CREATE INDEX IX_RemovedFile ON RemovedFile (RemovedId);
         """,
+
+        // 8: catalogs get a shelf of their own: the Media Pack's were filed under Books
+        """
+        INSERT OR IGNORE INTO Platform (Id, Name, Maker, Year, Accent, SortOrder)
+            VALUES ('catalogs', 'Catalogs', 'Reading', 1981, '#FB923C', 0);
+        UPDATE Game SET PlatformId = 'catalogs'
+        WHERE PlatformId = 'books'
+          AND Id IN (SELECT GameId FROM GameFile WHERE RelativePath LIKE 'Catalogs\%' ESCAPE '|');
+        """,
     ];
 }

@@ -236,4 +236,114 @@ public class ReadingTests
         Assert.Equal("https://itch.io/games/newest/free/platform-windows/tag-retro.xml?page=3", ItchFeed.Address("retro", "newest/", 3));
         Assert.ThrowsAny<System.Xml.XmlException>(() => ItchFeed.Parse("<!DOCTYPE x [<!ENTITY a \"b\">]><rss/>"));
     }
+
+    [Fact]
+    public void The_media_packs_videos_are_unpacked_and_added_and_catalogs_get_their_own_shelf()
+    {
+        using var tmp = new TempDir();
+        static string Entry(string path, string title) => $"""
+              <Game>
+                <ApplicationPath>{System.Security.SecurityElement.Escape(path)}</ApplicationPath>
+                <Developer>GVMERS</Developer>
+                <ReleaseDate>2021-01-01T00:00:00-06:00</ReleaseDate>
+                <Title>{System.Security.SecurityElement.Escape(title)}</Title>
+                <Genre>Documentary</Genre>
+              </Game>
+            """;
+        var videos = "<?xml version=\"1.0\" standalone=\"yes\"?><LaunchBox>"
+            + Entry(@"eXo\Videos\Duke (2021)\Duke.bat", "The Rise and Fall of Duke Nukem")
+            + Entry(@"eXo\Videos\Series (1990)\Series.bat", "A Series")
+            + Entry(@"eXo\Videos\Disc (2005)\Disc.bat", "On Disc")
+            + "</LaunchBox>";
+        var catalogs = "<?xml version=\"1.0\" standalone=\"yes\"?><LaunchBox>"
+            + Entry(@"eXo\Catalogs\Access (1990).pdf", "Access Software Catalog") + "</LaunchBox>";
+        tmp.Write(@"dl\Content\DOSVideos.zip", Cbz(
+            ("eXo/Videos/Duke (2021)/Duke.bat", [1]),
+            ("eXo/Videos/Duke (2021)/Duke.mp4", [1, 2]),
+            ("eXo/Videos/Duke (2021)/Duke.srt", [3]),
+            ("eXo/Videos/Series (1990)/Part 10.mp4", [1]),
+            ("eXo/Videos/Series (1990)/Part 2.mp4", [1]),
+            ("eXo/Videos/Disc (2005)/Disc 1.cdr", [1]),
+            ("Data/Platforms/MS-DOS Videos.xml", System.Text.Encoding.UTF8.GetBytes(videos)),
+            ("Images/MS-DOS Videos/Box - Front/The Rise and Fall of Duke Nukem-01.png", Png(SKColors.Blue))));
+        tmp.Write(@"dl\Content\DOSCatalogs.zip", Cbz(
+            ("eXo/Catalogs/Access (1990).pdf", System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 test")),
+            ("Data/Platforms/MS-DOS Catalogs.xml", System.Text.Encoding.UTF8.GetBytes(catalogs))));
+
+        var parts = ExoMediaPack.Find(Path.Combine(tmp.Path, "dl"));
+        Assert.Equal([("Catalogues", "catalogs"), ("Videos", "videos")], parts.Select(p => (p.Kind, p.PlatformId)));
+        var pack = Path.Combine(tmp.Path, @"lib\Media Pack");
+        var progress = new Progress<CollectionProgress>();
+        ExoMediaPack.Install(parts, pack, progress, default);
+        Assert.True(File.Exists(Path.Combine(pack, @"Videos\Duke (2021)\Duke.srt")));
+        Assert.Empty(Directory.EnumerateFiles(pack, "*.bat", SearchOption.AllDirectories));
+        Assert.Empty(Directory.EnumerateFiles(pack, "*.cdr", SearchOption.AllDirectories));
+
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var result = ExoMediaPack.Import(db, new ImageStore(new AppPaths(tmp.Path)), pack, progress, default);
+        Assert.Equal((4, 1), (result.Added, result.WithArtwork));
+        Assert.Empty(result.Problems);
+        var all = db.QueryGames(new GameQuery());
+        Assert.Equal(
+            [("catalogs", "Access Software Catalog"), ("videos", "A Series: Part 2"), ("videos", "A Series: Part 10"), ("videos", "The Rise and Fall of Duke Nukem")],
+            all.Select(g => (g.PlatformId, g.Title)).OrderBy(g => g.PlatformId).ThenBy(g => g.Title.Length));
+        var duke = db.GetGame(all.Single(g => g.Title.Contains("Duke")).Id)!;
+        Assert.Equal(("Documentary", 2021, "GVMERS"), (duke.Genre, duke.Year, duke.Developer));
+        Assert.Equal(@"Videos\Duke (2021)\Duke.mp4", Assert.Single(db.GetFiles(duke.Id)).RelativePath);
+        Assert.Equal(0, ExoMediaPack.Import(db, new ImageStore(new AppPaths(tmp.Path)), pack, progress, default).Added);
+        Assert.True(RetroMania.Core.Platforms.PlatformCatalog.Find("videos") is { IsReading: true, IsVideo: true, IsRead: false });
+        Assert.False(Duplicates.Applies("videos"));
+    }
+
+    [Fact]
+    public void A_search_looks_for_games_by_default_and_for_extras_once_they_are_turned_on()
+    {
+        var defaults = SearchKinds.Parse(null);
+        Assert.Equal(["remakes", "roms", "stores"], defaults.Order());
+        var platforms = SearchKinds.Platforms(defaults)!;
+        Assert.Contains("snes", platforms);
+        Assert.Contains("steam", platforms);
+        Assert.Contains("remakes", platforms);
+        Assert.DoesNotContain("magazines", platforms);
+        Assert.DoesNotContain("videos", platforms);
+        Assert.Equal(["catalogs"], SearchKinds.Platforms(SearchKinds.Parse("catalogs|nonsense")));
+        Assert.Empty(SearchKinds.Platforms(SearchKinds.Parse(""))!);
+        Assert.Null(SearchKinds.Platforms(SearchKinds.All.Select(k => k.Key).ToHashSet()));
+        Assert.Equal("roms|videos", SearchKinds.Format(new HashSet<string> { "videos", "roms" }));
+
+        using var tmp = new TempDir();
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("S", "L", "p", @"C:\", true);
+        foreach (var (platform, i) in new[] { "snes", "magazines" }.Select((p, i) => (p, i)))
+            db.AddGames([(new GameRecord { PlatformId = platform, Title = "Zelda " + platform, SortTitle = "zelda" },
+                [new GameFileRecord { RootId = root.Id, RelativePath = $"f{i}", Size = 1 }])]);
+        Assert.Equal(2, db.QueryGames(new GameQuery(Search: "zelda")).Count);
+        Assert.Equal("snes", Assert.Single(db.QueryGames(new GameQuery(Search: "zelda", PlatformIds: platforms))).PlatformId);
+        Assert.Empty(db.QueryGames(new GameQuery(Search: "zelda", PlatformIds: [])));
+    }
+
+    [Fact]
+    public void Catalogs_filed_under_books_by_an_older_version_move_to_their_own_shelf()
+    {
+        using var tmp = new TempDir();
+        var file = Path.Combine(tmp.Path, "library.db");
+        var db = new LibraryDatabase(file);
+        var root = db.GetOrCreateRoot("S", "L", "p", @"C:\", true);
+        db.AddGames([(new GameRecord { PlatformId = "books", Title = "Access Catalog", SortTitle = "access" },
+            [new GameFileRecord { RootId = root.Id, RelativePath = @"Catalogs\Access (1990).pdf", Size = 1 }])]);
+        db.AddGames([(new GameRecord { PlatformId = "books", Title = "A Book", SortTitle = "book" },
+            [new GameFileRecord { RootId = root.Id, RelativePath = @"Books\Catalogs of Old.pdf", Size = 1 }])]);
+        // As an older version left it: before catalogs had a shelf.
+        using (var c = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={file}"))
+        {
+            c.Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = "PRAGMA user_version = 7; DELETE FROM Platform WHERE Id = 'catalogs';";
+            cmd.ExecuteNonQuery();
+        }
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        db = new LibraryDatabase(file);
+        Assert.Equal([("A Book", "books"), ("Access Catalog", "catalogs")],
+            db.QueryGames(new GameQuery()).Select(g => (g.Title, g.PlatformId)).Order());
+    }
 }

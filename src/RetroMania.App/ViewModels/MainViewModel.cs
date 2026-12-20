@@ -64,6 +64,7 @@ public partial class MainViewModel : ViewModelBase
         _services = services;
         MachineInfoHidden = services?.Db.GetSetting("ui.machineInfoHidden") == "1";
         SidebarPinned = services?.Db.GetSetting("ui.sidebarPinned") != "0";
+        LoadSearchKinds();
         foreach (var pane in new[] { PaneId.Featured, PaneId.Info, PaneId.TitleBar })
         {
             if (services?.Db.GetSetting("ui.unpinned." + pane) == "1")
@@ -918,6 +919,47 @@ public partial class MainViewModel : ViewModelBase
 
     private bool _keepSearch;
 
+    /// <summary>What a search looks for: games of each kind, and the extras that come with collections.</summary>
+    public ObservableCollection<SearchKindItem> SearchKinds { get; } = [];
+
+    /// <summary>Says which kinds a search looks for, for the button beside the search box.</summary>
+    [ObservableProperty]
+    public partial string SearchKindsTip { get; set; } = "";
+
+    /// <summary>True when a search leaves something out that it looks for when the app is first installed, or looks for more.</summary>
+    [ObservableProperty]
+    public partial bool SearchKindsChanged { get; set; }
+
+    private void LoadSearchKinds()
+    {
+        var on = RetroMania.Core.Library.SearchKinds.Parse(_services?.Db.GetSetting(RetroMania.Core.Library.SearchKinds.SettingKey));
+        foreach (var kind in RetroMania.Core.Library.SearchKinds.All)
+        {
+            var item = new SearchKindItem(kind.Key, kind.Name, on.Contains(kind.Key));
+            item.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(SearchKindItem.IsOn))
+                    return;
+                _services?.Db.SetSetting(RetroMania.Core.Library.SearchKinds.SettingKey,
+                    RetroMania.Core.Library.SearchKinds.Format(SearchKinds.Where(k => k.IsOn).Select(k => k.Key).ToHashSet()));
+                DescribeSearchKinds();
+                if (!string.IsNullOrWhiteSpace(SearchText))
+                    _ = ReloadAsync();
+            };
+            SearchKinds.Add(item);
+        }
+        DescribeSearchKinds();
+    }
+
+    private void DescribeSearchKinds()
+    {
+        var on = SearchKinds.Where(k => k.IsOn).Select(k => k.Name).ToList();
+        SearchKindsTip = on.Count == 0 ? "A search looks for nothing: tick what to look for"
+            : on.Count == SearchKinds.Count ? "A search looks for everything"
+            : "A search looks for: " + string.Join(", ", on);
+        SearchKindsChanged = RetroMania.Core.Library.SearchKinds.All.Any(k => k.OnByDefault != SearchKinds.First(i => i.Key == k.Key).IsOn);
+    }
+
     /// <summary>Picking a machine, a store or a section by hand leaves a search: the box is cleared so the pick shows.</summary>
     private void LeaveSearch()
     {
@@ -1137,7 +1179,10 @@ public partial class MainViewModel : ViewModelBase
                 Sort: SelectedSort?.Sort ?? GameSort.Name,
                 CategoryIds: new[] { SelectedGenre, SelectedDecade, SelectedPlayers }
                     .Select(f => f?.CategoryId).OfType<long>().ToList(),
-                Rules: !searching && SelectedSection?.Section == LibrarySection.GameLists ? SelectedGameList?.Rules : null);
+                Rules: !searching && SelectedSection?.Section == LibrarySection.GameLists ? SelectedGameList?.Rules : null,
+                PlatformIds: searching
+                    ? RetroMania.Core.Library.SearchKinds.Platforms(SearchKinds.Where(k => k.IsOn).Select(k => k.Key).ToHashSet())
+                    : null);
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
                 ? ActivePlatform?.Info.Name ?? (IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"
@@ -1163,9 +1208,12 @@ public partial class MainViewModel : ViewModelBase
             }).ToList();
             _tileById = _tiles.ToDictionary(t => t.Game.Id);
             BuildRows();
-            CountText = searching ? (_tiles.Count == 1 ? "1 found in your library" : $"{_tiles.Count:N0} found in your library")
+            CountText = searching && _tiles.Count == 0 && SearchKinds.Any(k => !k.IsOn)
+                ? "Nothing found. The button in the search box chooses what a search looks for."
+                : searching ? (_tiles.Count == 1 ? "1 found in your library" : $"{_tiles.Count:N0} found in your library")
                 : IsRemakesPage ? ""
                 : ActivePlatform is { Info.IsMusic: true } ? (_tiles.Count == 1 ? "1 album" : $"{_tiles.Count:N0} albums")
+                : ActivePlatform is { Info.IsVideo: true } ? (_tiles.Count == 1 ? "1 video" : $"{_tiles.Count:N0} videos")
                 : ActivePlatform is { Info.IsReading: true } ? (_tiles.Count == 1 ? "1 to read" : $"{_tiles.Count:N0} to read")
                 : _tiles.Count == 1 ? "1 game" : $"{_tiles.Count:N0} games";
 
@@ -1343,7 +1391,7 @@ public partial class MainViewModel : ViewModelBase
             _services.Metadata.IsPaused = true;
             // A magazine or book opens in a window over this one, so the library stays where it is.
             var reading = tile.Platform is { IsReading: true };
-            StatusText = reading && tile.Platform is { IsMusic: false } ? $"Reading {tile.Title}…" : $"Playing {tile.Title}…";
+            StatusText = tile.Platform is { IsRead: true } ? $"Reading {tile.Title}…" : $"Playing {tile.Title}…";
             if (!reading)
                 GameStarting?.Invoke(this, EventArgs.Empty);
             var result = await _services.Launcher.PlayAsync(tile.Game, state, default, new Progress<string>(s => StatusText = s));

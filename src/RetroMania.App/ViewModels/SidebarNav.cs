@@ -53,6 +53,17 @@ public sealed partial class NavHeading(string key, string name, bool isCategory)
     public string ToggleName => (IsExpanded ? "Fold away " : "Show ") + Name;
 }
 
+/// <summary>One kind of thing a search looks for, with its tick box.</summary>
+public sealed partial class SearchKindItem(string key, string name, bool isOn) : ObservableObject
+{
+    public string Key { get; } = key;
+
+    public string Name { get; } = name;
+
+    [ObservableProperty]
+    public partial bool IsOn { get; set; } = isOn;
+}
+
 /// <summary>A part of the library that isn't a machine: everything, favourites, recently played.</summary>
 public sealed partial class SectionItem(string name, Core.Data.LibrarySection section) : NavRow
 {

@@ -39,7 +39,8 @@ public sealed record GameQuery(
     int Limit = 200,
     GameSort Sort = GameSort.Name,
     IReadOnlyList<long>? CategoryIds = null,
-    RetroMania.Core.Lists.GameListRules? Rules = null);
+    RetroMania.Core.Lists.GameListRules? Rules = null,
+    IReadOnlyList<string>? PlatformIds = null);
 
 /// <summary>The SQLite catalogue (library.db). Safe to call from any thread; each call opens a pooled connection.</summary>
 public sealed class LibraryDatabase
@@ -198,6 +199,13 @@ public sealed class LibraryDatabase
         {
             clauses.Add("g.PlatformId = @platform");
             args.Add("platform", q.PlatformId);
+        }
+        // Only these platforms: an empty list finds nothing.
+        if (q.PlatformIds is { } platforms)
+        {
+            clauses.Add(platforms.Count == 0 ? "0" : "g.PlatformId IN @platforms");
+            if (platforms.Count > 0)
+                args.Add("platforms", platforms);
         }
         if (q.Section == LibrarySection.Favourites)
             clauses.Add("g.IsFavourite = 1");

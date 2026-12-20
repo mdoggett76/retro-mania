@@ -48,7 +48,8 @@
                             <CheckBox Content="Magazines (68 GB)" IsChecked="{Binding PackMagazines}" Margin="0,0,22,0" />
                             <CheckBox Content="Books (48 GB)" IsChecked="{Binding PackBooks}" Margin="0,0,22,0" />
                             <CheckBox Content="Catalogs (2 GB)" IsChecked="{Binding PackCatalogs}" Margin="0,0,22,0" />
-                            <CheckBox Content="Soundtracks (39 GB)" IsChecked="{Binding PackSoundtracks}" />
+                            <CheckBox Content="Soundtracks (39 GB)" IsChecked="{Binding PackSoundtracks}" Margin="0,0,22,0" />
+                            <CheckBox Content="Videos (53 GB)" IsChecked="{Binding PackVideos}" />
                         </WrapPanel>
                         <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding ReadingHint}" />
                     </StackPanel>

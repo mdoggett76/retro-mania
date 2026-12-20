@@ -54,6 +54,8 @@ public sealed class Machines(HttpClient http, string cacheFolder)
         ["ubisoft"] = new("2020 to today (Uplay from 2009)", "Ubisoft", "Hundreds", "Ubisoft Connect", "Ubisoft_Connect_logo.svg"),
         ["magazines"] = new("1981 to today", "Publishers such as Newsfield, Future, EMAP and Ziff Davis", "Not games: issues to read", "Video game journalism", "Zeitschriften.JPG"),
         ["books"] = new("1980s to today", "Game publishers and guide writers", "Not games: books to read", "Strategy guide", "Old book bindings.jpg"),
+        ["catalogs"] = new("1980s to today", "Game publishers and mail-order sellers", "Not games: catalogs to read", "Mail order", "Central Scientific Co catalog cover.png"),
+        ["videos"] = new("1980s to today", "Documentary makers, publishers and fans", "Not games: videos to watch", "Videotape", "Assorted video tapes.JPG"),
         ["soundtracks"] = new("1980s to today", "Game composers and record labels", "Not games: albums to listen to", "Video game music", "CD autolev crop.jpg"),
         ["remakes"] = new("1990s to today", "Hobbyist developers", "Thousands", "Video game remake", "OpenTTD-15.3-en.png"),
         ["c64"] = new("1982 to 1994", "Commodore", "Over 10,000", "Commodore 64", "Commodore-64-Computer-FL.jpg"),

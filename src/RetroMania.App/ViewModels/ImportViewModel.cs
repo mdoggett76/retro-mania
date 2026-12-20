@@ -316,17 +316,22 @@ public partial class ImportViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool PackSoundtracks { get; set; } = true;
 
+    // The videos are big and few, so they are left unless asked for.
+    [ObservableProperty]
+    public partial bool PackVideos { get; set; }
+
     private bool PackWanted(ExoMediaPack.Part part) => part.Kind switch
     {
         "Magazines" => PackMagazines,
         "Books" => PackBooks,
         "Catalogues" => PackCatalogs,
         "Soundtracks" => PackSoundtracks,
+        "Videos" => PackVideos,
         _ => false,
     };
 
     public string ReadingHint => IsExoDos
-        ? "eXoDOS's own catalogue and manual are added as books. The Media Pack is a separate download of zip files: keep them in eXoDOS's Content folder, or choose the folder that holds them. The parts you tick are unpacked into your library, which takes a while; running it again carries on where it stopped, and adds any part you left out before. The pack's disk magazines and videos are not imported. Everything appears under Extras in the sidebar."
+        ? "eXoDOS's own catalogue and manual are added as books. The Media Pack is a separate download of zip files: keep them in eXoDOS's Content folder, or choose the folder that holds them. The parts you tick are unpacked into your library, which takes a while; running it again carries on where it stopped, and adds any part you left out before. Videos open in your PC's video player. The pack's disk magazines, and the few videos that come as disc images, are not imported. Everything appears under Extras in the sidebar."
         : "The magazines (Zzap!64, Commodore Format, Commodore Force, Your 64 and Commodore Power-Play) come in the separate \"C64 Dreams - Magazine Module\" download, about 11 GB. Keep it in the same folder as C64 Dreams. They are unpacked into your library and appear under Extras in the sidebar.";
 
     private bool NothingTicked()
@@ -352,7 +357,7 @@ public partial class ImportViewModel : ViewModelBase
             var packFolder = System.IO.Path.Combine(_services.CollectionFolder(collection), ExoMediaPack.FolderName);
             ExoMediaPack.Install(pack, packFolder, progress, ct);
             var packed = ExoMediaPack.Import(_services.Db, new RetroMania.Core.Metadata.ImageStore(_services.Paths), packFolder, progress, ct);
-            var missing = new[] { (PackMagazines, "Magazines"), (PackBooks, "Books"), (PackCatalogs, "Catalogues"), (PackSoundtracks, "Soundtracks") }
+            var missing = new[] { (PackMagazines, "Magazines"), (PackBooks, "Books"), (PackCatalogs, "Catalogues"), (PackSoundtracks, "Soundtracks"), (PackVideos, "Videos") }
                 .Where(w => w.Item1 && found.All(p => p.Kind != w.Item2)).Select(w => w.Item2.ToLowerInvariant()).ToList();
             packText = $" Added {packed.Added:N0} from the Media Pack"
                 + (packed.AlreadyInLibrary > 0 ? $" ({packed.AlreadyInLibrary:N0} were already there)" : "")

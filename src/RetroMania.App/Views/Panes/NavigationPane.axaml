@@ -38,6 +38,28 @@
                               Data="M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14M20 20l-4-4"
                               Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="2" StrokeLineCap="Round" />
                     </TextBox.InnerLeftContent>
+                    <!-- What a search looks for: games by default, the extras once ticked -->
+                    <TextBox.InnerRightContent>
+                        <Button Classes="searchkinds" Classes.changed="{Binding SearchKindsChanged}" Margin="0,0,6,0"
+                                ToolTip.Tip="{Binding SearchKindsTip}" AutomationProperties.Name="What to search for">
+                            <Path Width="15" Height="15" Stretch="Uniform" Data="M3 5h18l-7 8v6l-4 2v-8z"
+                                  StrokeThickness="2" StrokeJoin="Round" />
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="nav">
+                                    <StackPanel Spacing="2" MinWidth="200">
+                                        <TextBlock Classes="label" Text="SEARCH FOR" Margin="4,2,0,6" />
+                                        <ItemsControl ItemsSource="{Binding SearchKinds}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="vm:SearchKindItem">
+                                                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsOn}" Margin="4,0" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </TextBox.InnerRightContent>
                 </TextBox>
 
                 <!-- One list: favourites, then Platforms (All and each maker's machines), then Stores. Headings fold their group away. -->
