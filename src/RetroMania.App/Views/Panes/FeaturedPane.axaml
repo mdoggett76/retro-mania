@@ -111,7 +111,8 @@
                                Foreground="{DynamicResource TextSecondaryBrush}" />
                 </StackPanel>
                 <!-- In a row when the parts are side by side; the notes go under the buttons when the parts are stacked -->
-                <StackPanel x:Name="ButtonsRow" Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
+                <!-- A grid, so the notes keep to the room beside the buttons and their links wrap instead of running on -->
+                <Grid x:Name="ButtonsRow" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" VerticalAlignment="Bottom">
                     <StackPanel Orientation="Horizontal" Spacing="10">
                     <Button Classes="primary" Command="{Binding #Root.((vm:MainViewModel)DataContext).PlayCommand}"
                             IsEnabled="{Binding IsAvailable}">
@@ -134,12 +135,12 @@
                         </Panel>
                     </Button>
                     </StackPanel>
-                    <StackPanel x:Name="SummaryPart" Spacing="4" Margin="8,0,0,0" VerticalAlignment="Center">
+                    <StackPanel x:Name="SummaryPart" Grid.Column="1" Spacing="3" Margin="18,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding EmulatorSummary}" FontSize="12" Foreground="{DynamicResource TextNavBrush}"
                                    TextTrimming="CharacterEllipsis" MaxWidth="420" />
                         <TextBlock Text="{Binding Location}" FontSize="11" Foreground="{DynamicResource TextLabelBrush}"
                                    TextTrimming="CharacterEllipsis" MaxWidth="420" />
-                        <WrapPanel Orientation="Horizontal" ItemSpacing="14" LineSpacing="4">
+                        <WrapPanel Orientation="Horizontal" ItemSpacing="14" LineSpacing="2">
                             <Button Classes="link" Padding="0" FontSize="11" Content="Game settings"
                                     Foreground="{DynamicResource CyanBrush}"
                                     Command="{Binding #Root.((vm:MainViewModel)DataContext).OpenGameSettingsCommand}" />
@@ -151,11 +152,50 @@
                                     Command="{Binding ToggleVideoSoundCommand}" />
                         </WrapPanel>
                     </StackPanel>
-                </StackPanel>
+                </Grid>
             </DockPanel>
 
-            <!-- Save states -->
-            <DockPanel x:Name="SavesPart" Grid.Column="4">
+            <!-- Save states, with the similar games under them -->
+            <DockPanel x:Name="SidePart" Grid.Column="4">
+            <StackPanel x:Name="SimilarPart" DockPanel.Dock="Bottom" IsVisible="{Binding HasSimilar}" Margin="0,12,0,0">
+                <TextBlock Text="SIMILAR GAMES" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                           Foreground="{DynamicResource TextLabelBrush}" Margin="0,0,0,8" />
+                <ItemsControl ItemsSource="{Binding Similar}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="3" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:GameTileViewModel">
+                            <Button Classes="similar"
+                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).OpenGameCommand}"
+                                    CommandParameter="{Binding}"
+                                    AutomationProperties.Name="{Binding Title, StringFormat='Similar game: {0}'}">
+                                <ToolTip.Tip>
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding PlatformName}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                                    </StackPanel>
+                                </ToolTip.Tip>
+                                <StackPanel Spacing="4">
+                                    <Border Height="56" CornerRadius="6" ClipToBounds="True" Background="{Binding CoverBackground}">
+                                        <Panel>
+                                            <Ellipse Width="30" Height="30" Fill="{Binding CoverSun}" Opacity="0.85"
+                                                     IsVisible="{Binding !HasCover}" />
+                                            <Image Source="{Binding Cover}" Stretch="Uniform" Margin="3"
+                                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                        </Panel>
+                                    </Border>
+                                    <TextBlock Text="{Binding Title}" FontSize="11" LineHeight="14" TextWrapping="Wrap" MaxLines="2"
+                                               TextTrimming="CharacterEllipsis" TextAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+            <DockPanel x:Name="SavesPart">
                 <TextBlock DockPanel.Dock="Top" Text="SAVE STATES" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
                            Foreground="{DynamicResource TextLabelBrush}" Margin="0,0,0,8" />
                 <TextBlock DockPanel.Dock="Top" IsVisible="{Binding !HasSaveStates}" TextWrapping="Wrap" FontSize="12" LineHeight="18"
@@ -184,6 +224,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+            </DockPanel>
             </DockPanel>
         </Grid>
         </ScrollViewer>

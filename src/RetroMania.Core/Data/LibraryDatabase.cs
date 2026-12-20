@@ -364,6 +364,41 @@ public sealed class LibraryDatabase
             $"SELECT {GameSelect} FROM Game g WHERE g.LastPlayed IS NOT NULL ORDER BY g.LastPlayed DESC LIMIT 1");
     }
 
+    /// <summary>
+    /// Up to <paramref name="count"/> games in the library most like this one (see <see cref="SimilarGames"/>),
+    /// best first. Looks among games only: not the magazines, books, soundtracks and videos.
+    /// </summary>
+    public IReadOnlyList<GameRecord> GetSimilarGames(GameRecord game, int count = SimilarGames.Shown)
+    {
+        if (Platforms.PlatformCatalog.Find(game.PlatformId) is { IsReading: true })
+            return [];
+        var genres = SplitList(game.Genre).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToList();
+        var series = string.IsNullOrWhiteSpace(game.Series) ? null : game.Series.Trim();
+        if (genres.Count == 0 && series is null)
+            return [];
+
+        var args = new DynamicParameters();
+        args.Add("id", game.Id);
+        args.Add("series", series);
+        args.Add("extras", Platforms.PlatformCatalog.All.Where(p => p.IsReading).Select(p => p.Id).ToList());
+        var alike = new List<string> { "(@series IS NOT NULL AND g.Series = @series COLLATE NOCASE)" };
+        for (var i = 0; i < genres.Count; i++)
+        {
+            alike.Add($"g.Genre LIKE @genre{i} ESCAPE '|'");
+            args.Add($"genre{i}", "%" + genres[i].Replace("|", "||").Replace("%", "|%").Replace("_", "|_") + "%");
+        }
+        using var c = Open();
+        var candidates = c.Query<SimilarCandidate>(
+            "SELECT g.Id, g.PlatformId, g.SortTitle, g.Genre, g.Series, g.Year, g.Players, g.Rating, g.Developer, " +
+            "EXISTS (SELECT 1 FROM Media m WHERE m.GameId = g.Id AND m.Type = 'boxfront') AS HasBox " +
+            $"FROM Game g WHERE g.Id <> @id AND g.PlatformId NOT IN @extras AND ({string.Join(" OR ", alike)})", args);
+        var ids = SimilarGames.Pick(game, candidates, count);
+        if (ids.Count == 0)
+            return [];
+        var found = c.Query<GameRecord>($"SELECT {GameSelect} FROM Game g WHERE g.Id IN @ids", new { ids }).ToDictionary(g => g.Id);
+        return ids.Where(found.ContainsKey).Select(id => found[id]).ToList();
+    }
+
     public GameRecord? GetGame(long id)
     {
         using var c = Open();

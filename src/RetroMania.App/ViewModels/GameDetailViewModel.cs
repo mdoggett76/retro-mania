@@ -130,8 +130,33 @@ public sealed partial class GameDetailViewModel : ViewModelBase
         if (services is not null)
         {
             _ = LoadArtAsync(services);
+            _ = LoadSimilarAsync(services, _cancel.Token);
             if (services.HasRetroAchievements && RaConsoles.Id(g.PlatformId) is not null)
                 _ = LoadAchievementsAsync(services, _cancel.Token);
+        }
+    }
+
+    // ---------- Similar games ----------
+
+    /// <summary>Up to three games in the library most like this one, each shown with its box art and name.</summary>
+    public ObservableCollection<GameTileViewModel> Similar { get; } = [];
+
+    public bool HasSimilar => Similar.Count > 0;
+
+    private async Task LoadSimilarAsync(AppServices services, CancellationToken ct)
+    {
+        try
+        {
+            var game = Tile.Game;
+            var games = await Task.Run(() => services.Db.GetSimilarGames(game), ct);
+            if (ct.IsCancellationRequested)
+                return;
+            foreach (var g in games)
+                Similar.Add(new GameTileViewModel(g, RetroMania.Core.Platforms.PlatformCatalog.Find(g.PlatformId), services.IsAvailable(g)));
+            OnPropertyChanged(nameof(HasSimilar));
+        }
+        catch (Exception e) when (e is OperationCanceledException or Microsoft.Data.Sqlite.SqliteException)
+        {
         }
     }
 

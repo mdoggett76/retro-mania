@@ -41,13 +41,24 @@ public partial class FeaturedPane : UserControl
             if (_detail is not null)
                 _detail.PropertyChanged += OnDetailChanged;
             ShowPicture();
+            if (!_showSaves)
+                Refit();
         };
+    }
+
+    private void Refit()
+    {
+        _shape = null;
+        Fit(Bounds.Width);
     }
 
     private void OnDetailChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(RetroMania.App.ViewModels.GameDetailViewModel.HasBoxArt))
             ShowPicture();
+        // The side column is there for the similar games even where the theme hides the save states.
+        if (e.PropertyName == nameof(RetroMania.App.ViewModels.GameDetailViewModel.HasSimilar) && !_showSaves)
+            Refit();
     }
 
     /// <summary>
@@ -106,20 +117,26 @@ public partial class FeaturedPane : UserControl
             return;
         _shape = shape;
         var upright = shape == Shape.Upright;
+        // The side column holds the save states and, under them, the similar games.
+        var side = _showSaves || _detail?.HasSimilar == true;
         Parts.ColumnDefinitions = new ColumnDefinitions(shape switch
         {
             // Every shape keeps the same number of columns, so no part is ever left in a column that isn't there.
-            Shape.Wide => _showSaves ? "390,28,*,24,260" : "390,28,*,0,0",
-            Shape.Compact => _showSaves ? "260,24,*,20,220" : "260,24,*,0,0",
+            Shape.Wide => side ? "390,28,*,24,260" : "390,28,*,0,0",
+            Shape.Compact => side ? "260,24,*,20,220" : "260,24,*,0,0",
             Shape.Narrow => "260,24,*,0,0",
             _ => "*,0,0,0,0",
         });
         Parts.RowDefinitions = new RowDefinitions(upright ? "Auto,20,Auto,24,Auto" : "*");
         Grid.SetColumn(DetailsPart, upright ? 0 : 2);
         Grid.SetRow(DetailsPart, upright ? 2 : 0);
-        Grid.SetColumn(SavesPart, upright ? 0 : 4);
-        Grid.SetRow(SavesPart, upright ? 4 : 0);
-        SavesPart.IsVisible = shape != Shape.Narrow && _showSaves;
+        Grid.SetColumn(SidePart, upright ? 0 : 4);
+        Grid.SetRow(SidePart, upright ? 4 : 0);
+        SidePart.IsVisible = shape != Shape.Narrow && side;
+        SavesPart.IsVisible = _showSaves;
+        // Without the save states above them, the similar games sit at the top of the column.
+        DockPanel.SetDock(SimilarPart, _showSaves && !upright ? Dock.Bottom : Dock.Top);
+        SimilarPart.Margin = new Thickness(0, _showSaves && !upright ? 12 : 0, 0, upright && _showSaves ? 16 : 0);
         if (!upright)
             PicturePart.Height = double.NaN;
         Scroller.VerticalScrollBarVisibility = upright ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
@@ -130,8 +147,10 @@ public partial class FeaturedPane : UserControl
         TitleText.MaxLines = upright ? 2 : 1;
         DescriptionText.MaxLines = upright ? 5 : 2;
         ButtonsRow.Margin = new Thickness(0, upright ? 16 : 0, 0, 0);
-        ButtonsRow.Orientation = upright ? Avalonia.Layout.Orientation.Vertical : Avalonia.Layout.Orientation.Horizontal;
-        SummaryPart.Margin = new Thickness(upright ? 0 : 8, 0, 0, 0);
+        Grid.SetColumn(SummaryPart, upright ? 0 : 1);
+        Grid.SetColumnSpan(SummaryPart, upright ? 2 : 1);
+        Grid.SetRow(SummaryPart, upright ? 1 : 0);
+        SummaryPart.Margin = new Thickness(upright ? 0 : 18, upright ? 10 : 0, 0, 0);
         // Room for the scroll bar beside the stacked parts.
         Parts.Margin = new Thickness(0, 0, upright ? 14 : 0, 0);
     }

@@ -397,6 +397,23 @@
         <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
     </Style>
 
+    <!-- A similar game in the game info box: its picture with its name under it -->
+    <Style Selector="Button.similar">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="4" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.similar:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+    </Style>
+
     <!-- Dialog sections -->
     <Style Selector="Border.card">
         <Setter Property="Background" Value="{DynamicResource PanelBrush}" />

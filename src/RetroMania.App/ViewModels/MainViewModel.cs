@@ -1236,10 +1236,18 @@ public partial class MainViewModel : ViewModelBase
                 : ActivePlatform is { Info.IsReading: true } ? (_tiles.Count == 1 ? "1 to read" : $"{_tiles.Count:N0} to read")
                 : _tiles.Count == 1 ? "1 game" : $"{_tiles.Count:N0} games";
 
-            var select = _tiles.FirstOrDefault(t => t.Game.Id == previous)
+            // A game asked for by name (from Similar Games) comes first, and is brought into view.
+            var wanted = _wantedGame is { } want ? _tiles.FirstOrDefault(t => t.Game.Id == want) : null;
+            var select = wanted
+                ?? _tiles.FirstOrDefault(t => t.Game.Id == previous)
                 ?? (featured is not null ? _tiles.FirstOrDefault(t => t.Game.Id == featured.Id) : null)
                 ?? _tiles.FirstOrDefault();
             Select(select);
+            if (wanted is not null)
+            {
+                _wantedGame = null;
+                Dispatcher.UIThread.Post(() => Reveal(wanted), DispatcherPriority.Background);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -1372,6 +1380,55 @@ public partial class MainViewModel : ViewModelBase
         var detail = new GameDetailViewModel(tile, states, emulator, location, _services, fetching);
         detail.CategoriesEdited += (_, _) => _ = RefreshFiltersAsync();
         Detail = detail;
+    }
+
+    private long? _wantedGame;
+
+    /// <summary>
+    /// Goes to a game's own entry: picks it where it is already listed, and otherwise opens its machine (or
+    /// store) with no search or filters in the way, then picks it there and brings it into view.
+    /// </summary>
+    [RelayCommand]
+    private void OpenGame(GameTileViewModel? game)
+    {
+        if (game is null || _services is null)
+            return;
+        var id = game.Game.Id;
+        if (_tileById.TryGetValue(id, out var listed))
+        {
+            Select(listed);
+            Reveal(listed);
+            return;
+        }
+        var platformId = game.Game.PlatformId;
+        var machine = Platforms.FirstOrDefault(p => p.Info.Id == platformId);
+        var other = machine is not null ? null
+            : platformId == RetroMania.Core.Remakes.RemakeLibrary.PlatformId ? _remakesItem
+            : Stores.Concat(_reading).FirstOrDefault(p => p.Info.Id == platformId);
+        if (machine is null && other is null)
+            return;
+        _wantedGame = id;
+        _suppressReload = true;
+        SearchText = string.Empty;
+        SelectedGenre = Genres[0];
+        SelectedDecade = Decades[0];
+        SelectedPlayers = PlayerCounts[0];
+        _suppressReload = false;
+        OnPropertyChanged(nameof(HasActiveFilter));
+        if (machine is not null)
+            SelectedPlatform = machine;
+        else
+            SelectedStore = other;
+        // Picking the machine loads its games; this covers the machine that was already open.
+        _ = RefreshFiltersThenReloadAsync();
+    }
+
+    private void Reveal(GameTileViewModel tile)
+    {
+        if (IsListView)
+            TileRevealed?.Invoke(this, tile);
+        else if (Rows.FirstOrDefault(r => r.Tiles.Contains(tile)) is { } row)
+            RowRevealed?.Invoke(this, row);
     }
 
     [RelayCommand]
