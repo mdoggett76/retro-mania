@@ -70,6 +70,8 @@ public partial class MainWindow : Window
         };
         ThemeService.Changed += BuildLayout;
         Closed += (_, _) => ThemeService.Changed -= BuildLayout;
+        // Remember the open page and game, so the next start carries on from there.
+        Closing += (_, _) => Vm?.RememberPlace();
         BuildLayout();
     }
 

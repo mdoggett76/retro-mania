@@ -1086,8 +1086,12 @@ public partial class MainViewModel : ViewModelBase
             return;
         progress?.Report("Loading platforms…");
         await RefreshPlatformsAsync();
-        // Open on the first machine, with its details beside the games.
-        if (Platforms.Count > 0 && SelectedPlatform is null)
+        // Carry on from the page that was open when Retro Mania last closed, on the game that was picked there.
+        if (RestorePlace())
+        {
+        }
+        // Otherwise open on the first machine, with its details beside the games.
+        else if (Platforms.Count > 0 && SelectedPlatform is null)
         {
             _suppressReload = true;
             SelectedPlatform = Platforms[0];
@@ -1101,12 +1105,73 @@ public partial class MainViewModel : ViewModelBase
         }
         progress?.Report("Loading games…");
         await ReloadAsync();
+        _placeReady = true;
         progress?.Report("Sorting games into categories…");
         await Task.Run(_services.Db.EnsureCategoriesBuilt);
         progress?.Report("Loading filters…");
         await RefreshFiltersAsync();
         _services.Metadata.Start();
         _ = SyncStoresAsync();
+    }
+
+    // ---------- Carrying on where the last session ended ----------
+
+    private const string LastPageKey = "ui.lastPage";
+    private const string LastGameKey = "ui.lastGame";
+    private bool _placeReady;
+
+    /// <summary>The open page as saved text: "section:Favourites" for a sidebar section, "platform:nes" for a machine, store or extras row.</summary>
+    private string? CurrentPlace() =>
+        ActivePlatform is { } platform ? "platform:" + platform.Info.Id
+        : SelectedSection is { } section ? "section:" + section.Section
+        : null;
+
+    /// <summary>
+    /// Saves the page that is open and the game picked on it, so the next start opens there. Called as the
+    /// window closes; a search isn't kept, so the page under it is what comes back.
+    /// </summary>
+    public void RememberPlace()
+    {
+        if (_services is null || !_placeReady || CurrentPlace() is not { } place)
+            return;
+        _services.Db.SetSetting(LastPageKey, place);
+        _services.Db.SetSetting(LastGameKey, Detail?.Tile.Game.Id.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "");
+    }
+
+    /// <summary>Opens the page saved by <see cref="RememberPlace"/>. False when there is none, or it has gone (its last game was removed).</summary>
+    private bool RestorePlace()
+    {
+        var place = _services?.Db.GetSetting(LastPageKey);
+        if (string.IsNullOrEmpty(place))
+            return false;
+        var at = place.IndexOf(':');
+        if (at < 0)
+            return false;
+        var (kind, value) = (place[..at], place[(at + 1)..]);
+        PlatformNavItem? machine = null, other = null;
+        SectionItem? section = null;
+        if (kind == "platform")
+        {
+            machine = Platforms.FirstOrDefault(p => p.Info.Id == value);
+            other = machine is not null ? null
+                : value == RetroMania.Core.Remakes.RemakeLibrary.PlatformId ? _remakesItem
+                : Stores.Concat(_reading).FirstOrDefault(p => p.Info.Id == value);
+        }
+        else if (kind == "section" && Enum.TryParse<LibrarySection>(value, out var wanted))
+            section = Sections.FirstOrDefault(s => s.Section == wanted);
+        if (machine is null && other is null && section is null)
+            return false;
+        if (long.TryParse(_services!.Db.GetSetting(LastGameKey), out var game))
+            _wantedGame = game;
+        _suppressReload = true;
+        if (machine is not null)
+            SelectedPlatform = machine;
+        else if (other is not null)
+            SelectedStore = other;
+        else
+            SelectedSection = section;
+        _suppressReload = false;
+        return true;
     }
 
     /// <summary>Looks at the PC game stores in the background and shows what changed.</summary>
@@ -1340,9 +1405,10 @@ public partial class MainViewModel : ViewModelBase
                 ?? (featured is not null ? _tiles.FirstOrDefault(t => t.Game.Id == featured.Id) : null)
                 ?? _tiles.FirstOrDefault();
             Select(select);
+            // Asked for once: a game that isn't on this page isn't looked for on the next.
+            _wantedGame = null;
             if (wanted is not null)
             {
-                _wantedGame = null;
                 Dispatcher.UIThread.Post(() => Reveal(wanted), DispatcherPriority.Background);
             }
         }
