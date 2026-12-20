@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -39,8 +38,19 @@ public sealed class SplashScene : Control
     /// <summary>The pictures on the cube: the four sides in order round it, then the top, then the bottom. A missing one leaves a plain face.</summary>
     private readonly Bitmap?[] _faces = new Bitmap?[6];
 
+    private readonly Bitmap? _logo;
+
     public SplashScene()
     {
+        try
+        {
+            using var stream = AssetLoader.Open(new Uri("avares://RetroMania/Assets/logo.png"));
+            _logo = new Bitmap(stream);
+        }
+        catch (Exception)
+        {
+            _logo = null;
+        }
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
         for (var i = 0; i < _faces.Length; i++)
         {
@@ -116,7 +126,7 @@ public sealed class SplashScene : Control
         dc.DrawEllipse(new SolidColorBrush(Color.Parse("#5A3A22"), 0.35), null, shadow, focal * 0.9 / 6.4, focal * 0.9 / 6.4 * 0.22);
 
         DrawCube(dc, t, Project, _faces);
-        DrawTitle(dc, w, h, t);
+        DrawTitle(dc, w, h);
     }
 
     /// <summary>
@@ -330,31 +340,15 @@ public sealed class SplashScene : Control
             }
     }
 
-    private void DrawTitle(DrawingContext dc, double w, double h, double t)
+    /// <summary>The Retro Mania logo: pixel art, so it is enlarged a whole number of times and kept sharp-edged.</summary>
+    private void DrawTitle(DrawingContext dc, double w, double h)
     {
-        var font = this.TryFindResource("DisplayFont", out var f) && f is FontFamily ff ? ff : FontFamily.Default;
-        var face = new Typeface(font, FontStyle.Normal, FontWeight.Bold);
-        var pulse = 0.75 + Math.Sin(t * 3) * 0.25;
-        var size = h * 0.13;
-        var text = new FormattedText("RETRO MANIA", CultureInfo.CurrentCulture, FlowDirection.LeftToRight, face, size, null) { TextAlignment = TextAlignment.Left };
-        var origin = new Point((w - text.Width) / 2, h * 0.06);
-        // On the bright sky the name needs a dark edge: drawn several times in deep blue, offset, then crisp on top.
-        var edge = Color.Parse("#12305A");
-        for (var r = 5; r >= 1; r -= 2)
-            foreach (var (dx, dy) in new[] { (-r, 0), (r, 0), (0, -r), (0, r), (-r, -r), (r, r), (-r, r), (r, -r) })
-            {
-                text.SetForegroundBrush(new SolidColorBrush(edge, r == 1 ? 0.9 : 0.22 * pulse));
-                dc.DrawText(text, origin + new Point(dx, dy));
-            }
-        text.SetForegroundBrush(new SolidColorBrush(edge, 0.55));
-        dc.DrawText(text, origin + new Point(0, size * 0.06));
-        text.SetForegroundBrush(new LinearGradientBrush
-        {
-            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
-            GradientStops = { new GradientStop(Colors.White, 0), new GradientStop(Color.Parse("#FFE27A"), 0.55), new GradientStop(Color.Parse("#FF9A3E"), 1) },
-        });
-        dc.DrawText(text, origin);
+        if (_logo is null)
+            return;
+        var scale = Math.Max(1, Math.Round(w * 0.66 / _logo.Size.Width));
+        double width = _logo.Size.Width * scale, height = _logo.Size.Height * scale;
+        using (dc.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+            dc.DrawImage(_logo, new Rect(Math.Round((w - width) / 2), Math.Round(h * 0.035), width, height));
     }
 
     private static (double X, double Y, double Z) Cross((double X, double Y, double Z) a, (double X, double Y, double Z) b) =>

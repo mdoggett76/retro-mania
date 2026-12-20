@@ -21,18 +21,9 @@
             <Panel>
             <DockPanel x:Name="Column">
                 <DockPanel x:Name="LogoHost" DockPanel.Dock="Top" Margin="8,0,0,20">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                    <Canvas Width="30" Height="30">
-                        <Rectangle Canvas.Left="2" Canvas.Top="2" Width="26" Height="26" RadiusX="7" RadiusY="7"
-                                   Stroke="{DynamicResource MagentaBrush}" StrokeThickness="2.5" />
-                        <Path Data="M10 20V10h6a3 3 0 0 1 0 6h-6m6 0 4 4" Stroke="{DynamicResource CyanBrush}"
-                              StrokeThickness="2.5" StrokeLineCap="Round" />
-                    </Canvas>
-                    <TextBlock FontFamily="{DynamicResource DisplayFont}" FontWeight="Bold" FontSize="20"
-                               LetterSpacing="1.5" VerticalAlignment="Center">
-                        <Run Text="RETRO" /><Run Text=" MANIA" Foreground="{DynamicResource MagentaBrush}" />
-                    </TextBlock>
-                </StackPanel>
+                <!-- The logo is pixel art at 32 high: shown a little smaller so it fits the side bar. -->
+                <Image Source="/Assets/logo.png" Height="28" Stretch="Uniform" HorizontalAlignment="Left"
+                       RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="Retro Mania" />
                 </DockPanel>
 
                 <TextBox x:Name="SearchBox" DockPanel.Dock="Top" Margin="0,0,0,20"

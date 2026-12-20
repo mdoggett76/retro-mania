@@ -158,9 +158,8 @@
 
             <!-- Header: logo, tabs, controller -->
             <DockPanel x:Name="TabsPart" Height="52" Margin="56,32,56,0" VerticalAlignment="Top">
-                <TextBlock DockPanel.Dock="Left" FontFamily="{DynamicResource DisplayFont}" FontSize="22" FontWeight="Bold" VerticalAlignment="Center">
-                    <Run Text="RETRO " /><Run Text="MANIA" Foreground="{DynamicResource MagentaBrush}" />
-                </TextBlock>
+                <Image DockPanel.Dock="Left" Source="/Assets/logo.png" Height="32" Stretch="Uniform" VerticalAlignment="Center"
+                       RenderOptions.BitmapInterpolationMode="None" AutomationProperties.Name="Retro Mania" />
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                     <Border Classes="glyph wide" Background="{DynamicResource HoverBrush}"><TextBlock Classes="glyph" Text="Start" FontSize="11" /></Border>
                     <TextBlock Text="{Binding PadStatus}" Foreground="{DynamicResource TextNavBrush}" FontSize="15" VerticalAlignment="Center" />
