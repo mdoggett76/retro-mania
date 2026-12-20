@@ -207,7 +207,47 @@
 
             <!-- Save states, with the similar games under them -->
             <DockPanel x:Name="SidePart" Grid.Column="4">
-            <StackPanel x:Name="SimilarPart" DockPanel.Dock="Bottom" IsVisible="{Binding HasSimilar}" Margin="0,12,0,0">
+            <StackPanel x:Name="SimilarPart" DockPanel.Dock="Bottom" IsVisible="{Binding HasSideGames}" Margin="0,12,0,0">
+                <!-- The same game on other machines: a click goes to that version -->
+                <StackPanel IsVisible="{Binding HasAlsoOn}" Margin="0,0,0,12">
+                <TextBlock Text="ALSO ON" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                           Foreground="{DynamicResource TextLabelBrush}" Margin="0,0,0,8" />
+                <ItemsControl ItemsSource="{Binding AlsoOn}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Columns="3" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:GameTileViewModel">
+                            <Button Classes="similar"
+                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).OpenGameCommand}"
+                                    CommandParameter="{Binding}"
+                                    AutomationProperties.Name="{Binding PlatformName, StringFormat='Also on {0}'}">
+                                <ToolTip.Tip>
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding PlatformName}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                                    </StackPanel>
+                                </ToolTip.Tip>
+                                <StackPanel Spacing="4">
+                                    <Border Height="56" CornerRadius="6" ClipToBounds="True" Background="{Binding CoverBackground}">
+                                        <Panel>
+                                            <Ellipse Width="30" Height="30" Fill="{Binding CoverSun}" Opacity="0.85"
+                                                     IsVisible="{Binding !HasCover}" />
+                                            <Image Source="{Binding Cover}" Stretch="Uniform" Margin="3"
+                                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                        </Panel>
+                                    </Border>
+                                    <TextBlock Text="{Binding PlatformName}" FontSize="11" LineHeight="14" TextWrapping="Wrap" MaxLines="2"
+                                               TextTrimming="CharacterEllipsis" TextAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+                <StackPanel IsVisible="{Binding HasSimilar}">
                 <TextBlock Text="SIMILAR GAMES" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
                            Foreground="{DynamicResource TextLabelBrush}" Margin="0,0,0,8" />
                 <ItemsControl ItemsSource="{Binding Similar}">
@@ -244,6 +284,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+            </StackPanel>
             </StackPanel>
             <DockPanel x:Name="SavesPart">
                 <TextBlock DockPanel.Dock="Top" Text="SAVE STATES" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"

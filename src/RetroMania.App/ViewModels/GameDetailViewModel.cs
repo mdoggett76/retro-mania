@@ -244,17 +244,29 @@ public sealed partial class GameDetailViewModel : ViewModelBase
 
     public bool HasSimilar => Similar.Count > 0;
 
+    /// <summary>The same game on other machines in the library, each shown with its artwork and its machine's name.</summary>
+    public ObservableCollection<GameTileViewModel> AlsoOn { get; } = [];
+
+    public bool HasAlsoOn => AlsoOn.Count > 0;
+
+    /// <summary>True when the side column has games to show: other versions of this one, or ones like it.</summary>
+    public bool HasSideGames => HasSimilar || HasAlsoOn;
+
     private async Task LoadSimilarAsync(AppServices services, CancellationToken ct)
     {
         try
         {
             var game = Tile.Game;
-            var games = await Task.Run(() => services.Db.GetSimilarGames(game), ct);
+            var (games, versions) = await Task.Run(() => (services.Db.GetSimilarGames(game), services.Db.GetAlsoOn(game)), ct);
             if (ct.IsCancellationRequested)
                 return;
+            foreach (var g in versions)
+                AlsoOn.Add(new GameTileViewModel(g, RetroMania.Core.Platforms.PlatformCatalog.Find(g.PlatformId), services.IsAvailable(g)));
             foreach (var g in games)
                 Similar.Add(new GameTileViewModel(g, RetroMania.Core.Platforms.PlatformCatalog.Find(g.PlatformId), services.IsAvailable(g)));
             OnPropertyChanged(nameof(HasSimilar));
+            OnPropertyChanged(nameof(HasAlsoOn));
+            OnPropertyChanged(nameof(HasSideGames));
         }
         catch (Exception e) when (e is OperationCanceledException or Microsoft.Data.Sqlite.SqliteException)
         {

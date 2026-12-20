@@ -369,6 +369,53 @@ public sealed class LibraryDatabase
     }
 
     /// <summary>
+    /// The same game on other machines in the library, one for each machine (the copy with box art where
+    /// there is a choice), in the catalogue's order of machines. Names are compared loosely, so "The Legend
+    /// of Zelda" and "Legend of Zelda, The" are one game; regions and revisions don't count.
+    /// </summary>
+    public IReadOnlyList<GameRecord> GetAlsoOn(GameRecord game, int count = 6)
+    {
+        if (Platforms.PlatformCatalog.Find(game.PlatformId) is { IsReading: true })
+            return [];
+        var key = Metadata.TitleMatch.Key(game.Title);
+        if (key.Length < 2)
+            return [];
+        // Narrowed in the database by how the name starts (with and without a leading "The"), then compared properly.
+        var starts = new[] { game.SortTitle, game.Title }
+            .Select(t => new string(t.Trim().ToLowerInvariant().TakeWhile(ch => char.IsLetterOrDigit(ch) || ch == ' ').Take(3).ToArray()).TrimEnd())
+            .Where(s => s.Length > 0).Distinct().ToList();
+        if (starts.Count == 0)
+            return [];
+        var args = new DynamicParameters();
+        args.Add("id", game.Id);
+        args.Add("platform", game.PlatformId);
+        args.Add("extras", Platforms.PlatformCatalog.All.Where(p => p.IsReading).Select(p => p.Id).ToList());
+        var like = new List<string>();
+        for (var i = 0; i < starts.Count; i++)
+        {
+            like.Add($"g.SortTitle LIKE @start{i} OR g.Title LIKE @start{i} OR g.Title LIKE @the{i}");
+            args.Add($"start{i}", starts[i] + "%");
+            args.Add($"the{i}", "the " + starts[i] + "%");
+        }
+        using var c = Open();
+        var order = Platforms.PlatformCatalog.All.Select((p, i) => (p.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        var ids = c.Query<(long Id, string PlatformId, string Title, bool HasBox)>(
+                "SELECT g.Id, g.PlatformId, g.Title, EXISTS (SELECT 1 FROM Media m WHERE m.GameId = g.Id AND m.Type = 'boxfront') AS HasBox " +
+                $"FROM Game g WHERE g.Id <> @id AND g.PlatformId <> @platform AND g.PlatformId NOT IN @extras AND ({string.Join(" OR ", like)})", args)
+            .Where(g => Metadata.TitleMatch.Key(g.Title) == key)
+            .GroupBy(g => g.PlatformId)
+            .Select(g => g.OrderByDescending(x => x.HasBox).ThenBy(x => x.Id).First())
+            .OrderBy(g => order.GetValueOrDefault(g.PlatformId, int.MaxValue))
+            .Take(count)
+            .Select(g => g.Id)
+            .ToList();
+        if (ids.Count == 0)
+            return [];
+        var found = c.Query<GameRecord>($"SELECT {GameSelect} FROM Game g WHERE g.Id IN @ids", new { ids }).ToDictionary(g => g.Id);
+        return ids.Where(found.ContainsKey).Select(id => found[id]).ToList();
+    }
+
+    /// <summary>
     /// Up to <paramref name="count"/> games in the library most like this one (see <see cref="SimilarGames"/>),
     /// best first. Looks among games only: not the magazines, books, soundtracks and videos.
     /// </summary>

@@ -57,7 +57,7 @@ public partial class FeaturedPane : UserControl
         if (e.PropertyName == nameof(RetroMania.App.ViewModels.GameDetailViewModel.HasBoxArt))
             ShowPicture();
         // The side column is there for the similar games even where the theme hides the save states.
-        if (e.PropertyName == nameof(RetroMania.App.ViewModels.GameDetailViewModel.HasSimilar) && !_showSaves)
+        if (e.PropertyName == nameof(RetroMania.App.ViewModels.GameDetailViewModel.HasSideGames) && !_showSaves)
             Refit();
     }
 
@@ -119,7 +119,7 @@ public partial class FeaturedPane : UserControl
         _shape = shape;
         var upright = shape == Shape.Upright;
         // The side column holds the save states and, under them, the similar games.
-        var side = _showSaves || _detail?.HasSimilar == true;
+        var side = _showSaves || _detail?.HasSideGames == true;
         Parts.ColumnDefinitions = new ColumnDefinitions(shape switch
         {
             // Every shape keeps the same number of columns, so no part is ever left in a column that isn't there.
