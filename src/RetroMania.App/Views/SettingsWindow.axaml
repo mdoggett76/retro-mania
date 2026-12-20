@@ -9,10 +9,20 @@
         Width="1060" Height="760" MinWidth="860" MinHeight="560"
         WindowStartupLocation="CenterOwner">
     <DockPanel Margin="28,24">
-        <TextBlock DockPanel.Dock="Top" Text="Settings" FontFamily="{DynamicResource DisplayFont}" FontSize="28" FontWeight="Bold" Margin="0,0,0,12" />
-        <Button DockPanel.Dock="Bottom" Classes="primary" Content="Done" HorizontalAlignment="Right" Margin="0,16,0,0" Click="Done_Click" />
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="6">
+            <TextBlock x:Name="Heading" Text="Settings" FontFamily="{DynamicResource DisplayFont}" FontSize="28" FontWeight="Bold" />
+            <!-- Shown when this window is the first-run setup wizard -->
+            <TextBlock x:Name="WizardIntro" IsVisible="False" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"
+                       Text="A few steps to get Retro Mania ready. Every step can be left as it is and changed later in Settings. Games are added afterwards, from Import Games." />
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <Button x:Name="NextButton" DockPanel.Dock="Right" Classes="primary" Content="Next" IsVisible="False" Margin="8,0,0,0" Click="Next_Click" />
+            <Button x:Name="BackButton" DockPanel.Dock="Right" Classes="outline" Content="Back" IsVisible="False" Margin="8,0,0,0" Click="Back_Click" />
+            <Button x:Name="DoneButton" DockPanel.Dock="Right" Classes="primary" Content="Done" Click="Done_Click" />
+            <TextBlock x:Name="StepText" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
+        </DockPanel>
         <!-- The sections run down the left, so there is room for more of them -->
-        <TabControl Classes="settings" TabStripPlacement="Left">
+        <TabControl x:Name="Tabs" Classes="settings" TabStripPlacement="Left">
             <TabItem Header="Emulators">
                 <ScrollViewer>
                     <StackPanel Spacing="16" Margin="0,12,8,0">
@@ -328,7 +338,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem Header="Game lists">
+            <TabItem Header="AI Engine">
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Spacing="16" Margin="0,12,8,0">
                         <Border Classes="card">
@@ -401,8 +411,8 @@
                                 <TextBlock Text="{Binding AiModelNote}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"
                                            IsVisible="{Binding AiModelNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 <DockPanel>
-                                    <Button DockPanel.Dock="Left" Classes="outline" Content="Test it" Command="{Binding TestAiCommand}"
-                                            ToolTip.Tip="Asks for one small list with the key and model above, to show they work." />
+                                    <Button DockPanel.Dock="Left" Classes="outline" Content="Check login details" Command="{Binding TestAiCommand}"
+                                            ToolTip.Tip="Asks for one small list with the key and model above, to show they are valid and work." />
                                     <TextBlock Text="{Binding AiStatus}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" />
                                 </DockPanel>
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
@@ -430,6 +440,11 @@
                                               AutomationProperties.Name="Claude model" />
                                 </DockPanel>
                                 <TextBlock Text="{Binding ClaudeModelNote}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Left" Classes="outline" Content="Check login details" Command="{Binding CheckClaudeCommand}"
+                                            ToolTip.Tip="Asks Claude for one small list with the sign-in or key and the model above, to show they are valid and work." />
+                                    <TextBlock Text="{Binding ClaudeCheckStatus}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                </DockPanel>
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
                                            Text="Make a key in the Claude Console. Use is billed to that account. The key is stored encrypted for your Windows account and is never put in backups. Your request and the names of your machines and genres are sent to Claude; your games aren't." />
                             </StackPanel>
@@ -543,7 +558,12 @@
                                 <Button DockPanel.Dock="Right" Classes="outline" Content="Open" Command="{Binding OpenDataFolderCommand}" />
                                 <TextBlock Text="{Binding DataFolder}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </DockPanel>
-                            <TextBlock Classes="hint" Text="The catalogue, save states and copied games live here. Back up this one folder to back up your library." />
+                            <TextBlock Classes="hint" TextWrapping="Wrap" Text="The catalogue, artwork, save states, copied games and the emulators Retro Mania installs live here. It can grow to many gigabytes, so choose a drive with room." />
+                            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanMoveLibrary}">
+                                <Button Classes="outline" Content="Change location…" Command="{Binding ChangeLibraryLocationCommand}"
+                                        ToolTip.Tip="Choose another folder for the library. Retro Mania restarts to use it." />
+                            </StackPanel>
+                            <TextBlock Text="{Binding LibraryLocationNote}" FontSize="13" TextWrapping="Wrap" />
                         </StackPanel>
                     </Border>
                     <Border Classes="card">
@@ -558,7 +578,7 @@
                                 <ComboBox ItemsSource="{Binding DupesRegions}" SelectedItem="{Binding DupesRegion}" MinWidth="140" />
                             </StackPanel>
                             <CheckBox IsChecked="{Binding DupesOnImport}" Content="Remove duplicates automatically after importing games" />
-                            <DockPanel>
+                            <DockPanel x:Name="DupesScan">
                                 <Button DockPanel.Dock="Right" Classes="outline" Content="Find duplicates" Command="{Binding FindDuplicatesCommand}" Margin="8,0,0,0" />
                                 <ComboBox ItemsSource="{Binding DupesScopes}" SelectedItem="{Binding DupesScope}" MinWidth="220" MaxDropDownHeight="420"
                                           AutomationProperties.Name="Look for duplicates in" />
@@ -603,6 +623,14 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                             <Button Classes="outline" Content="Run the checks again" Command="{Binding RunChecksCommand}" HorizontalAlignment="Left" />
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="card">
+                        <StackPanel Spacing="10">
+                            <TextBlock Classes="label" Text="SETUP WIZARD" />
+                            <TextBlock Classes="hint" TextWrapping="Wrap"
+                                       Text="The steps shown the first time Retro Mania ran: library, emulators, artwork and info, stores, AI engine, achievements and bezels. Nothing is reset by running it again." />
+                            <Button Classes="outline" Content="Run the setup wizard…" Click="Wizard_Click" HorizontalAlignment="Left" />
                         </StackPanel>
                     </Border>
                     <Border Classes="card">

@@ -89,7 +89,7 @@
                                 <ProgressBar IsIndeterminate="True" IsVisible="{Binding AiBusy}" Height="3" Margin="0,0,0,4" />
                                 <TextBlock Classes="hint" Text="{Binding AiStatus}" TextWrapping="Wrap"
                                            IsVisible="{Binding AiStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding AiName, StringFormat='Answered by {0}. Choose the AI in Settings, Game lists.'}" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding AiName, StringFormat='Answered by {0}. Choose the AI in Settings, AI Engine.'}" />
                             </StackPanel>
                         </DockPanel>
                     </StackPanel>

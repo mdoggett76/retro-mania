@@ -76,7 +76,7 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
     public async Task<string> AskAsync(string system, string user, string schemaName, string schema, double temperature, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(model))
-            throw new AiChatException($"Choose a model for {serviceName} in Settings > Game lists.");
+            throw new AiChatException($"Choose a model for {serviceName} in Settings > AI Engine.");
         var uri = Endpoint(baseUrl, "/chat/completions") ?? throw BadAddress();
         // Said in words too, for services that can't be held to a schema.
         var instructions = system + "\n\nAnswer with one JSON object only, with no other text, matching this JSON schema:\n" + schema;
@@ -145,8 +145,8 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
 
     private string Explain(HttpStatusCode status, string? problem) => status switch
     {
-        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => $"{serviceName} refused the API key. Check it in Settings > Game lists.",
-        HttpStatusCode.NotFound => $"{serviceName} doesn't know the model {model}. Choose another in Settings > Game lists.",
+        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => $"{serviceName} refused the API key. Check it in Settings > AI Engine.",
+        HttpStatusCode.NotFound => $"{serviceName} doesn't know the model {model}. Choose another in Settings > AI Engine.",
         HttpStatusCode.PaymentRequired => $"Your {serviceName} account has no credit left.",
         HttpStatusCode.TooManyRequests => $"{serviceName} is busy, or your account has reached its limit. Try again in a minute.",
         _ => $"{serviceName} couldn't answer ({(int)status})" + (problem is null ? "." : ": " + problem),

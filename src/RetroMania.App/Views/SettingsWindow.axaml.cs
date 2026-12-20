@@ -20,6 +20,7 @@ public partial class SettingsWindow : Window
         if (DataContext is not SettingsViewModel vm)
             return;
         vm.PickFolder = PickFolderAsync;
+        vm.Confirm = (title, heading, body, yes) => MessageWindow.AskAsync(this, title, heading, body, yes);
         foreach (var row in vm.Emulators)
             row.PickFolder = PickFolderAsync;
         vm.Themes.Confirm = (title, heading, body, yes) => MessageWindow.AskAsync(this, title, heading, body, yes);
@@ -46,6 +47,79 @@ public partial class SettingsWindow : Window
             var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Import a theme", FileTypeFilter = [ThemeFiles] });
             return files.Select(f => f.TryGetLocalPath()).OfType<string>().FirstOrDefault();
         };
+    }
+
+    /// <summary>The wizard's steps, in order, by the name of the Settings section each one shows.</summary>
+    public static readonly string[] WizardSteps = ["Library", "Emulators", "Artwork and info", "Stores", "AI Engine", "Achievements", "Bezels"];
+
+    private bool _wizard;
+
+    /// <summary>Set when Settings closed because the setup wizard was asked for.</summary>
+    public bool WizardRequest { get; private set; }
+
+    /// <summary>
+    /// Turns this window into the first-run setup wizard: the same pages as Settings, only the basic ones,
+    /// in the wizard's order, with Back and Next. Call before showing it.
+    /// </summary>
+    public void BeWizard()
+    {
+        _wizard = true;
+        Title = "Set up Retro Mania";
+        Heading.Text = "Welcome to Retro Mania";
+        WizardIntro.IsVisible = true;
+        // There are no games to look through yet: only the choices are asked for.
+        DupesScan.IsVisible = false;
+        var pages = Tabs.Items.OfType<TabItem>().ToList();
+        Tabs.Items.Clear();
+        foreach (var step in WizardSteps)
+        {
+            if (pages.FirstOrDefault(p => p.Header as string == step) is { } page)
+                Tabs.Items.Add(page);
+        }
+        Tabs.SelectedIndex = 0;
+        Tabs.SelectionChanged += (_, _) => ShowStep();
+        BackButton.IsVisible = true;
+        NextButton.IsVisible = true;
+        DoneButton.Classes.Remove("primary");
+        DoneButton.Classes.Add("outline");
+        DoneButton.Content = "Skip the rest";
+        ToolTip.SetTip(DoneButton, "Closes the wizard. What you have set so far is kept, and everything is in Settings.");
+        ShowStep();
+    }
+
+    private void ShowStep()
+    {
+        if (!_wizard)
+            return;
+        var step = Tabs.SelectedIndex;
+        var count = Tabs.Items.Count;
+        if (step < 0)
+            return;
+        StepText.Text = $"Step {step + 1} of {count}: {(Tabs.SelectedItem as TabItem)?.Header}";
+        BackButton.IsEnabled = step > 0;
+        var last = step == count - 1;
+        NextButton.Content = last ? "Finish" : "Next";
+        DoneButton.IsVisible = !last;
+    }
+
+    private void Next_Click(object? sender, RoutedEventArgs e)
+    {
+        if (Tabs.SelectedIndex >= Tabs.Items.Count - 1)
+            Close();
+        else
+            Tabs.SelectedIndex++;
+    }
+
+    private void Back_Click(object? sender, RoutedEventArgs e)
+    {
+        if (Tabs.SelectedIndex > 0)
+            Tabs.SelectedIndex--;
+    }
+
+    private void Wizard_Click(object? sender, RoutedEventArgs e)
+    {
+        WizardRequest = true;
+        Close();
     }
 
     /// <summary>Set when Settings closed because a theme is to be opened in the theme editor.</summary>

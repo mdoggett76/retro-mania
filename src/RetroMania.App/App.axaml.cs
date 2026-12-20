@@ -88,6 +88,9 @@ public partial class App : Application
                 await MessageWindow.ShowAsync(window, "Restore complete",
                     restored.Manifest is null ? "The backup could not be restored" : "Your library has been restored",
                     DescribeRestore(restored));
+            // The first run after installing: the setup wizard. --setup shows it whatever the library holds.
+            if (args.Contains("--setup", StringComparer.OrdinalIgnoreCase) || services.NeedsSetupWizard())
+                await window.ShowSetupWizardAsync();
             await viewModel.CheckForUpdatesAsync();
             // A daily safety copy of a library that passed its check, for putting right a damaged one.
             if (databaseHealthy)

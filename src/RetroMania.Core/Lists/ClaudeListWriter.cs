@@ -32,8 +32,8 @@ public sealed class ClaudeListWriter(string? apiKey, string model = "claude-opus
         catch (AnthropicUnauthorizedException e)
         {
             throw new ListWriterException(string.IsNullOrWhiteSpace(apiKey)
-                ? "Claude needs you to sign in. Use Sign in in Settings > Game lists, or add an API key there."
-                : "Claude refused the API key. Check it in Settings > Game lists.", e);
+                ? "Claude needs you to sign in. Use Sign in in Settings > AI Engine, or add an API key there."
+                : "Claude refused the API key. Check it in Settings > AI Engine.", e);
         }
         catch (AnthropicRateLimitException e)
         {
@@ -49,7 +49,7 @@ public sealed class ClaudeListWriter(string? apiKey, string model = "claude-opus
         }
         catch (AnthropicException e) when (string.IsNullOrWhiteSpace(apiKey))
         {
-            throw new ListWriterException("Claude isn't set up yet. Sign in, or add an API key, in Settings > Game lists.", e);
+            throw new ListWriterException("Claude isn't set up yet. Sign in, or add an API key, in Settings > AI Engine.", e);
         }
         catch (HttpRequestException e)
         {

@@ -285,6 +285,28 @@ public sealed class AppServices
 
     public const string DefaultOllamaModel = RetroMania.Core.Ai.ModelGuide.DefaultOllama;
 
+    /// <summary>"1" once the setup wizard has been shown, or wasn't needed because the library already had games.</summary>
+    public const string SetupDoneSetting = "setup.done";
+
+    /// <summary>The games in the library that are the user's own files, not ones listed from a store.</summary>
+    public int OwnGames() => Db.GetPlatformCounts()
+        .Where(c => PlatformCatalog.All.FirstOrDefault(p => p.Id == c.PlatformId) is not { IsStore: true })
+        .Sum(c => c.Games);
+
+    /// <summary>
+    /// True when the setup wizard should open by itself: it never has, and there are no games yet. A library
+    /// that already has games (an update from an earlier version, or a restored backup) is past needing it.
+    /// </summary>
+    public bool NeedsSetupWizard()
+    {
+        if (Db.GetSetting(SetupDoneSetting) == "1")
+            return false;
+        if (OwnGames() == 0)
+            return true;
+        Db.SetSetting(SetupDoneSetting, "1");
+        return false;
+    }
+
     /// <summary>Ollama kept in Retro Mania's own folder, when the user had Retro Mania install it.</summary>
     public RetroMania.Core.Ai.OllamaLocal Ollama { get; }
 

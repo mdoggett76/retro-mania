@@ -34,7 +34,7 @@ public sealed class OllamaListWriter(HttpClient http, string model, string baseU
         }
         catch (HttpRequestException e)
         {
-            throw new ListWriterException("Ollama isn't running. Start Ollama, or install it from Settings > Game lists.", e);
+            throw new ListWriterException("Ollama isn't running. Start Ollama, or install it from Settings > AI Engine.", e);
         }
         catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
         {
@@ -46,7 +46,7 @@ public sealed class OllamaListWriter(HttpClient http, string model, string baseU
             if (!response.IsSuccessStatusCode)
             {
                 if (text.Contains("not found", StringComparison.OrdinalIgnoreCase))
-                    throw new ListWriterException($"Ollama doesn't have the model {model} yet. Download it from Settings > Game lists.");
+                    throw new ListWriterException($"Ollama doesn't have the model {model} yet. Download it from Settings > AI Engine.");
                 throw new ListWriterException($"Ollama couldn't answer ({(int)response.StatusCode}).");
             }
             try

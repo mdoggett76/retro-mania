@@ -23,6 +23,8 @@ public partial class SettingsViewModel : ViewModelBase
     public SettingsViewModel(AppServices services)
     {
         _services = services;
+        LibraryLocationNote = CanMoveLibrary ? ""
+            : "The location is chosen in the setup wizard, before any games are added, so it can't be changed now that the library has games.";
         AutoResume = services.AutoResume;
         StartInBigScreen = services.StartInBigScreen;
         Emulators = [
@@ -184,6 +186,59 @@ public partial class SettingsViewModel : ViewModelBase
 
     /// <summary>Asks the window for a folder. Set by the view.</summary>
     public Func<string, Task<string?>>? PickFolder { get; set; }
+
+    /// <summary>Asks a yes or no question (title, heading, body, the yes button). Set by the view.</summary>
+    public Func<string, string, string, string, Task<bool>>? Confirm { get; set; }
+
+    // ---------- Where the library is kept ----------
+
+    /// <summary>The library can move while it holds none of the user's own games: nothing has to be carried over.</summary>
+    public bool CanMoveLibrary => _services.OwnGames() == 0;
+
+    [ObservableProperty]
+    public partial string LibraryLocationNote { get; set; } = "";
+
+    [RelayCommand]
+    private async Task ChangeLibraryLocation()
+    {
+        if (PickFolder is null || Confirm is null || await PickFolder("Choose the folder for Retro Mania's library") is not { } folder)
+            return;
+        try
+        {
+            folder = Path.GetFullPath(folder);
+            var existing = File.Exists(Path.Combine(folder, "library.db"));
+            // A folder with other things in it gets a folder of the library's own inside it.
+            if (!existing && Directory.EnumerateFileSystemEntries(folder).Any())
+            {
+                folder = Path.Combine(folder, "Retro Mania Library");
+                existing = File.Exists(Path.Combine(folder, "library.db"));
+            }
+            if (string.Equals(folder.TrimEnd('\\'), DataFolder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+            {
+                LibraryLocationNote = "The library is already in that folder.";
+                return;
+            }
+            Directory.CreateDirectory(folder);
+            // It must be a folder Retro Mania can write to.
+            var probe = Path.Combine(folder, ".retromania-write-test");
+            File.WriteAllText(probe, "");
+            File.Delete(probe);
+            var sure = await Confirm("Library location", "Keep the library in this folder?",
+                $"{folder}\n\n" + (existing
+                    ? "That folder already holds a Retro Mania library, which will be opened. Retro Mania restarts to use it."
+                    : "A new, empty library is started there. Retro Mania restarts to use it, and the setup wizard starts again from the first step.")
+                + $"\n\nThe folder used until now ({DataFolder}) is left as it is.",
+                "Yes, use this folder");
+            if (!sure)
+                return;
+            RetroMania.Core.Library.AppPaths.SaveLocation(folder);
+            Program.Restart();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            LibraryLocationNote = $"That folder can't be used: {e.Message}";
+        }
+    }
 
     private async Task LoadBiosAsync()
     {
@@ -471,7 +526,35 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(FindAiModelsCommand))]
     [NotifyCanExecuteChangedFor(nameof(TestAiCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CheckClaudeCommand))]
     public partial bool AiBusy { get; set; }
+
+    [ObservableProperty]
+    public partial string ClaudeCheckStatus { get; set; } = "";
+
+    /// <summary>Asks Claude for one small list with the sign-in or key and the model shown, to prove they are valid.</summary>
+    [RelayCommand(CanExecute = nameof(AiIdle))]
+    private async Task CheckClaude()
+    {
+        AiBusy = true;
+        ClaudeCheckStatus = "Asking Claude for a test list…";
+        try
+        {
+            var key = string.IsNullOrWhiteSpace(ClaudeApiKey) ? null : ClaudeApiKey.Trim();
+            var model = ClaudeModel ?? RetroMania.Core.Ai.ModelGuide.DefaultClaude;
+            var rules = await new RetroMania.Core.Lists.ClaudeListWriter(key, model)
+                .WriteAsync("platform games from the 1990s", _services.ListContext(), CancellationToken.None);
+            ClaudeCheckStatus = $"✓ The login details are valid. Claude answered with a list called \u201c{rules.Name}\u201d.";
+        }
+        catch (RetroMania.Core.Lists.ListWriterException e)
+        {
+            ClaudeCheckStatus = e.Message;
+        }
+        finally
+        {
+            AiBusy = false;
+        }
+    }
 
     public ObservableCollection<string> AiModels { get; } = [];
 
@@ -566,7 +649,7 @@ public partial class SettingsViewModel : ViewModelBase
         try
         {
             var rules = await new RetroMania.Core.Ai.OpenAiListWriter(chat).WriteAsync("platform games from the 1990s", _services.ListContext(), CancellationToken.None);
-            AiStatus = $"✓ It works. It answered with a list called \u201c{rules.Name}\u201d.";
+            AiStatus = $"✓ The login details are valid. It answered with a list called \u201c{rules.Name}\u201d.";
         }
         catch (RetroMania.Core.Lists.ListWriterException e)
         {

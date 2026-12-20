@@ -426,8 +426,8 @@ public sealed class ClaudeThemeDesigner(string? apiKey, string model = "claude-o
         catch (AnthropicUnauthorizedException e)
         {
             throw new ThemeDesignException(string.IsNullOrWhiteSpace(apiKey)
-                ? "Claude needs you to sign in. Use Sign in in Settings > Game lists, or add an API key there."
-                : "Claude refused the API key. Check it in Settings > Game lists.", e);
+                ? "Claude needs you to sign in. Use Sign in in Settings > AI Engine, or add an API key there."
+                : "Claude refused the API key. Check it in Settings > AI Engine.", e);
         }
         catch (AnthropicRateLimitException e)
         {
@@ -443,7 +443,7 @@ public sealed class ClaudeThemeDesigner(string? apiKey, string model = "claude-o
         }
         catch (AnthropicException e) when (string.IsNullOrWhiteSpace(apiKey))
         {
-            throw new ThemeDesignException("Claude isn't set up yet. Sign in, or add an API key, in Settings > Game lists.", e);
+            throw new ThemeDesignException("Claude isn't set up yet. Sign in, or add an API key, in Settings > AI Engine.", e);
         }
         catch (HttpRequestException e)
         {
@@ -485,7 +485,7 @@ public sealed class OllamaThemeDesigner(HttpClient http, string model, string ba
         }
         catch (HttpRequestException e)
         {
-            throw new ThemeDesignException("Ollama isn't running. Start Ollama, or install it from Settings > Game lists.", e);
+            throw new ThemeDesignException("Ollama isn't running. Start Ollama, or install it from Settings > AI Engine.", e);
         }
         catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
         {
@@ -497,7 +497,7 @@ public sealed class OllamaThemeDesigner(HttpClient http, string model, string ba
             if (!response.IsSuccessStatusCode)
             {
                 if (text.Contains("not found", StringComparison.OrdinalIgnoreCase))
-                    throw new ThemeDesignException($"Ollama doesn't have the model {model} yet. Download it from Settings > Game lists.");
+                    throw new ThemeDesignException($"Ollama doesn't have the model {model} yet. Download it from Settings > AI Engine.");
                 throw new ThemeDesignException($"Ollama couldn't answer ({(int)response.StatusCode}).");
             }
             try

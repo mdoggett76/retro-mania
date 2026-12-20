@@ -34,8 +34,33 @@ public partial class MainWindow
             StartThemeEditor(edit.Theme, edit.IsNew);
             return;
         }
+        if (window.WizardRequest)
+        {
+            await ShowSetupWizardAsync();
+            return;
+        }
         if (Vm is { } vm)
             await vm.LibraryChangedAsync();
+    }
+
+    /// <summary>
+    /// The setup wizard: the basic Settings pages, one step at a time. Shown the first time Retro Mania
+    /// runs, and from Settings > Administration. However it is closed, it is not shown by itself again.
+    /// </summary>
+    public async Task ShowSetupWizardAsync()
+    {
+        if (Services is null || _editor is not null)
+            return;
+        var window = new SettingsWindow { DataContext = new SettingsViewModel(Services) };
+        window.BeWizard();
+        await window.ShowDialog(this);
+        Services.Db.SetSetting(RetroMania.App.Services.AppServices.SetupDoneSetting, "1");
+        if (Vm is { } vm)
+        {
+            await vm.LibraryChangedAsync();
+            // The stores switched on or off in the wizard are looked at now.
+            _ = vm.SyncStoresAsync();
+        }
     }
 
     /// <summary>Starts editing a theme on this window.</summary>
