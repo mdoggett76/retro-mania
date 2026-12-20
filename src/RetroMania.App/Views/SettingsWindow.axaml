@@ -358,8 +358,10 @@
                                 <TextBlock Classes="label" Text="OLLAMA" />
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Left" Classes="hint" Text="Model" VerticalAlignment="Center" Margin="0,0,10,0" />
-                                    <TextBox Text="{Binding OllamaModel}" AutomationProperties.Name="Ollama model" />
+                                    <ComboBox ItemsSource="{Binding OllamaModels}" SelectedItem="{Binding OllamaModel}" HorizontalAlignment="Stretch"
+                                              AutomationProperties.Name="Ollama model" />
                                 </DockPanel>
+                                <TextBlock Text="{Binding OllamaModelNote}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
                                 <TextBlock Text="{Binding OllamaStatus}" FontSize="13" TextWrapping="Wrap" Classes.ok="{Binding OllamaReady}" />
                                 <ProgressBar Value="{Binding OllamaProgress}" Maximum="100" Height="6" MinHeight="6" IsVisible="{Binding OllamaDownloading}"
                                              Foreground="{DynamicResource MagentaBrush}" />
@@ -367,9 +369,14 @@
                                     <Button Classes="outline" Content="Check again" Command="{Binding CheckOllamaCommand}" />
                                     <Button Classes="outline" Content="Download the model" Command="{Binding DownloadOllamaModelCommand}"
                                             IsVisible="{Binding OllamaMissingModel}" />
+                                    <Button Classes="primary" Content="Install Ollama in Retro Mania's folder" Command="{Binding InstallOllamaCommand}"
+                                            IsVisible="{Binding OllamaCanInstall}"
+                                            ToolTip.Tip="Downloads Ollama from its own releases into Retro Mania's folder, starts it, then downloads the model picked above." />
                                     <Button Classes="outline" Content="Get Ollama…" Command="{Binding OpenOllamaSiteCommand}"
-                                            IsVisible="{Binding OllamaNotRunning}" />
+                                            IsVisible="{Binding OllamaCanInstall}" ToolTip.Tip="Ollama's own download page, for installing it yourself instead." />
                                 </StackPanel>
+                                <TextBlock Text="{Binding OllamaStorage}" FontSize="13" TextWrapping="Wrap"
+                                           IsVisible="{Binding OllamaStorage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
                                            Text="The model runs on your PC, so nothing you type leaves it. A model of about 5 GB needs around 8 GB of memory; lists take a few seconds to make." />
                             </StackPanel>
@@ -391,9 +398,11 @@
                                 <DockPanel>
                                     <TextBlock DockPanel.Dock="Left" Classes="hint" Text="Model" VerticalAlignment="Center" Width="64" />
                                     <Button DockPanel.Dock="Right" Classes="outline" Content="Find models" Margin="12,0,0,0" Command="{Binding FindAiModelsCommand}" />
-                                    <AutoCompleteBox Text="{Binding AiModelText}" ItemsSource="{Binding AiModels}" FilterMode="Contains" MinimumPrefixLength="0"
-                                                     PlaceholderText="Press Find models, or type a model's name" AutomationProperties.Name="AI model" />
+                                    <ComboBox ItemsSource="{Binding AiModels}" SelectedItem="{Binding AiModelText}" HorizontalAlignment="Stretch"
+                                              PlaceholderText="Press Find models, then pick one" AutomationProperties.Name="AI model" />
                                 </DockPanel>
+                                <TextBlock Text="{Binding AiModelNote}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"
+                                           IsVisible="{Binding AiModelNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 <DockPanel>
                                     <Button DockPanel.Dock="Left" Classes="outline" Content="Test it" Command="{Binding TestAiCommand}"
                                             ToolTip.Tip="Asks for one small list with the key and model above, to show they work." />
@@ -418,6 +427,12 @@
                                     <Button DockPanel.Dock="Right" Classes="outline" Content="Get a key…" Margin="12,0,0,0" Command="{Binding OpenClaudeKeyPageCommand}" />
                                     <TextBox Text="{Binding ClaudeApiKey}" PasswordChar="●" PlaceholderText="Your Claude API key" AutomationProperties.Name="Claude API key" />
                                 </DockPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Classes="hint" Text="Model" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                    <ComboBox ItemsSource="{Binding ClaudeModels}" SelectedItem="{Binding ClaudeModel}" HorizontalAlignment="Stretch"
+                                              AutomationProperties.Name="Claude model" />
+                                </DockPanel>
+                                <TextBlock Text="{Binding ClaudeModelNote}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
                                            Text="Make a key in the Claude Console. Use is billed to that account. The key is stored encrypted for your Windows account and is never put in backups. Your request and the names of your machines and genres are sent to Claude; your games aren't." />
                             </StackPanel>

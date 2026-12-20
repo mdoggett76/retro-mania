@@ -208,7 +208,11 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
     }
 
     /// <summary>The models the service offers this key, by id, for the user to choose from.</summary>
-    public async Task<IReadOnlyList<string>> ModelsAsync(CancellationToken ct)
+    public async Task<IReadOnlyList<string>> ModelsAsync(CancellationToken ct) =>
+        (await ModelInfosAsync(ct).ConfigureAwait(false)).Select(m => m.Id).ToList();
+
+    /// <summary>The models the service offers this key, with what it says about each (OpenRouter gives prices).</summary>
+    public async Task<IReadOnlyList<AiModelInfo>> ModelInfosAsync(CancellationToken ct)
     {
         var uri = Endpoint(baseUrl, "/models") ?? throw BadAddress();
         HttpResponseMessage response;
@@ -230,7 +234,7 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
                 throw new AiChatException(response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
                     ? $"{serviceName} refused the API key."
                     : $"{serviceName} couldn't list its models ({(int)response.StatusCode}). You can still type a model's name.");
-            return ParseModels(text);
+            return ModelGuide.ParseModelInfos(text);
         }
     }
 

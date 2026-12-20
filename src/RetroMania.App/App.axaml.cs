@@ -109,6 +109,8 @@ public partial class App : Application
         {
             services.Metadata.Dispose();
             services.Controllers.Dispose();
+            // The Ollama Retro Mania started is closed with it; one the user runs themselves is left alone.
+            services.Ollama.Dispose();
         };
     }
 

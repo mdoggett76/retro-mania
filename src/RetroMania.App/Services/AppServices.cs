@@ -67,6 +67,7 @@ public sealed class AppServices
         };
         Launcher.ExtraRetroArchConfig = () => [.. RetroArchControllerLines(), .. RetroAchievementsLines()];
         Bezels = new BezelProject(Http, Path.Combine(paths.DataFolder, "bezels"));
+        Ollama = new RetroMania.Core.Ai.OllamaLocal(Http, Path.Combine(paths.DataFolder, "ollama"), paths.Downloads);
         Machines = new Machines(Http, Path.Combine(paths.DataFolder, "machines"));
         PrepareMediaLibrary();
         Launcher.GameRetroArchConfig = BezelLinesAsync;
@@ -282,7 +283,17 @@ public sealed class AppServices
         new(Http, service.Id == RetroMania.Core.Ai.AiService.Custom ? "The AI service" : service.Name,
             service.Id == RetroMania.Core.Ai.AiService.Custom ? url ?? CustomAiUrl : service.BaseUrl, key ?? AiKey(service.Id), model ?? AiModel(service.Id));
 
-    public const string DefaultOllamaModel = "qwen3:8b";
+    public const string DefaultOllamaModel = RetroMania.Core.Ai.ModelGuide.DefaultOllama;
+
+    /// <summary>Ollama kept in Retro Mania's own folder, when the user had Retro Mania install it.</summary>
+    public RetroMania.Core.Ai.OllamaLocal Ollama { get; }
+
+    /// <summary>The Claude model that writes lists and designs themes.</summary>
+    public string ClaudeModel
+    {
+        get => Blank(Db.GetSetting("lists.claude.model")) ?? RetroMania.Core.Ai.ModelGuide.DefaultClaude;
+        set => Db.SetSetting("lists.claude.model", Blank(value));
+    }
 
     /// <summary>The Ollama model that writes lists.</summary>
     public string OllamaModel
@@ -299,14 +310,15 @@ public sealed class AppServices
     }
 
     /// <summary>The AI chosen in Settings, or why it can't be used yet.</summary>
-    public IListWriter ListWriter() => ListAi == "claude" ? new ClaudeListWriter(ClaudeApiKey)
+    public IListWriter ListWriter() => ListAi == "claude" ? new ClaudeListWriter(ClaudeApiKey, ClaudeModel)
         : RetroMania.Core.Ai.AiService.Find(ListAi) is { } service ? new RetroMania.Core.Ai.OpenAiListWriter(AiChat(service))
-        : new OllamaListWriter(Http, OllamaModel);
+        // Retro Mania's own Ollama is started when it is needed and not already answering.
+        : new RetroMania.Core.Ai.StartedListWriter(new OllamaListWriter(Http, OllamaModel), ct => Ollama.EnsureRunningAsync(ct));
 
     /// <summary>The AI chosen in Settings, for designing themes from a description in the theme editor.</summary>
-    public RetroMania.Core.Themes.IThemeDesigner ThemeDesigner() => ListAi == "claude" ? new RetroMania.Core.Themes.ClaudeThemeDesigner(ClaudeApiKey)
+    public RetroMania.Core.Themes.IThemeDesigner ThemeDesigner() => ListAi == "claude" ? new RetroMania.Core.Themes.ClaudeThemeDesigner(ClaudeApiKey, ClaudeModel)
         : RetroMania.Core.Ai.AiService.Find(ListAi) is { } service ? new RetroMania.Core.Ai.OpenAiThemeDesigner(AiChat(service))
-        : new RetroMania.Core.Themes.OllamaThemeDesigner(Http, OllamaModel);
+        : new RetroMania.Core.Ai.StartedThemeDesigner(new RetroMania.Core.Themes.OllamaThemeDesigner(Http, OllamaModel), ct => Ollama.EnsureRunningAsync(ct));
 
     /// <summary>What the AI is told about the library: its machines and the genres its games use.</summary>
     public ListContext ListContext()
