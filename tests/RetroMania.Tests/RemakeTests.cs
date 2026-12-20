@@ -112,6 +112,83 @@ public class RemakeTests
         Assert.True(heroes.NeedsOriginal);
     }
 
+    private const string DatedGames = """
+        - name: Alpha Racer
+          originals:
+          - Road Race
+          type: remake
+          repo: https://github.com/a/alpha
+          development: complete
+          status: playable
+          content: open
+          multiplayer:
+          - Online
+          - Co-op
+          licenses:
+          - MIT
+          platforms:
+          - Windows
+          added: 2015-03-01
+          updated: 2024-06-10
+
+        - name: Beta Blocks
+          originals:
+          - Block Fall
+          type: clone
+          development: sporadic
+          status: playable
+          content: commercial
+          licenses:
+          - GPL3
+          platforms:
+          - Windows
+          added: 2023-04-22
+          updated: 2023-09-03
+
+        - name: Gamma Quest
+          originals:
+          - Old Quest
+          type: official
+          repo: https://github.com/g/gamma
+          development: halted
+          status: playable
+          licenses:
+          - MIT
+          platforms:
+          - Windows
+          updated: 2019-01-05
+        """;
+
+    [Fact]
+    public void Remakes_can_be_listed_newest_first_and_narrowed_by_what_the_catalogue_says()
+    {
+        var entries = RemakeCatalog.Build(Zip(("osgameclones-master/games/a.yaml", DatedGames)), Zip(("scoop-games-master/README.md", "x")));
+
+        Assert.Equal((new DateTime(2015, 3, 1), new DateTime(2024, 6, 10)), (entries[0].Added, entries[0].Updated));
+        Assert.Equal(["Online", "Co-op"], entries[0].Multiplayer);
+        Assert.Null(entries[2].Added);
+
+        static IEnumerable<string> Names(IEnumerable<RemakeEntry> list) => list.Select(e => e.Name);
+        Assert.Equal(["Alpha Racer", "Beta Blocks", "Gamma Quest"], Names(RemakeCatalog.Arrange(entries, null, RemakeSort.Name)));
+        // Newest by the day it was listed; a game with no such day comes last.
+        Assert.Equal(["Beta Blocks", "Alpha Racer", "Gamma Quest"], Names(RemakeCatalog.Arrange(entries, null, RemakeSort.Newest)));
+        Assert.Equal(["Alpha Racer", "Beta Blocks", "Gamma Quest"], Names(RemakeCatalog.Arrange(entries, "", RemakeSort.Updated)));
+        Assert.Equal(["Beta Blocks"], Names(RemakeCatalog.Arrange(entries, "block", RemakeSort.Newest)));
+
+        Assert.Equal(["Beta Blocks"], Names(RemakeCatalog.Arrange(entries, null, RemakeSort.Name, new RemakeFilter(Type: "clone"))));
+        Assert.Equal(["Gamma Quest"], Names(RemakeCatalog.Arrange(entries, null, RemakeSort.Name, new RemakeFilter(Type: "official"))));
+        Assert.Equal(["Beta Blocks"], Names(RemakeCatalog.Arrange(entries, null, RemakeSort.Name, new RemakeFilter(NeedsOriginal: true))));
+        Assert.Equal(["Alpha Racer", "Gamma Quest"], Names(RemakeCatalog.Arrange(entries, null, RemakeSort.Name, new RemakeFilter(NeedsOriginal: false))));
+        Assert.Equal(["Alpha Racer"], Names(RemakeCatalog.Arrange(entries, null, RemakeSort.Name, new RemakeFilter(Development: "complete"))));
+        Assert.Equal(["Beta Blocks"], Names(RemakeCatalog.Arrange(entries, null, RemakeSort.Name, new RemakeFilter(Development: "active"))));
+        Assert.Equal(["Gamma Quest"], Names(RemakeCatalog.Arrange(entries, null, RemakeSort.Name, new RemakeFilter(Development: "halted"))));
+        Assert.Equal(["Alpha Racer"], Names(RemakeCatalog.Arrange(entries, null, RemakeSort.Name, new RemakeFilter(Multiplayer: true))));
+        Assert.Equal(["Beta Blocks", "Gamma Quest"], Names(RemakeCatalog.Arrange(entries, null, RemakeSort.Name, new RemakeFilter(Multiplayer: false))));
+        // Beta Blocks has no source on GitHub and no recipe, so Retro Mania can't install it itself.
+        Assert.Equal(["Gamma Quest", "Alpha Racer"], Names(RemakeCatalog.Arrange(entries, null, RemakeSort.Updated, new RemakeFilter(CanInstall: true)).Reverse()));
+        Assert.Empty(RemakeCatalog.Arrange(entries, null, RemakeSort.Name, new RemakeFilter(Type: "clone", Multiplayer: true)));
+    }
+
     [Fact]
     public void Search_finds_a_remake_by_the_original_game()
     {

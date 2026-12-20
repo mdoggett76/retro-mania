@@ -26,6 +26,15 @@ public sealed record RemakeEntry
     public string? Development { get; init; }
     public string? Image { get; init; }
 
+    /// <summary>The day the game was first listed in the catalogue. Not the day the game came out.</summary>
+    public DateTime? Added { get; init; }
+
+    /// <summary>The day the catalogue last changed its entry for the game.</summary>
+    public DateTime? Updated { get; init; }
+
+    /// <summary>How it plays with others, in the catalogue's words: Online, LAN, Co-op, Split-screen and so on. Empty for one player.</summary>
+    public IReadOnlyList<string> Multiplayer { get; init; } = [];
+
     /// <summary>The install recipe from the Scoop games collection, when it has one for this game.</summary>
     public RemakeDownload? Recipe { get; init; }
 
@@ -33,6 +42,9 @@ public sealed record RemakeEntry
     public string? Notes { get; init; }
 
     public bool NeedsOriginal => Content == "commercial";
+
+    /// <summary>Retro Mania can download and install it: from a checked recipe, or the project's GitHub releases.</summary>
+    public bool CanInstall => Recipe is not null || GitHub is not null;
 
     /// <summary>The project's page: its own site, else its source code.</summary>
     public string? Page => Url ?? Repo;
@@ -42,7 +54,46 @@ public sealed record RemakeEntry
 }
 
 /// <summary>The catalogue with the day it was downloaded.</summary>
-public sealed record RemakeCatalogFile(DateTime Downloaded, IReadOnlyList<RemakeEntry> Entries);
+public sealed record RemakeCatalogFile(DateTime Downloaded, IReadOnlyList<RemakeEntry> Entries, int Version = 0)
+{
+    /// <summary>Raised when the catalogue keeps more about each game, so an older copy on disk is fetched again.</summary>
+    public const int Current = 2;
+}
+
+/// <summary>The order the remakes are listed in.</summary>
+public enum RemakeSort
+{
+    /// <summary>A to Z; a search puts its best matches first.</summary>
+    Name,
+
+    /// <summary>Most recently added to the catalogue first.</summary>
+    Newest,
+
+    /// <summary>Most recently changed in the catalogue first.</summary>
+    Updated,
+}
+
+/// <summary>What to narrow the remakes to. Null or false leaves a part alone.</summary>
+/// <param name="Type">"remake", "clone", "official" or "similar".</param>
+/// <param name="NeedsOriginal">True for games that need the original's files; false for ones that play on their own.</param>
+/// <param name="Development">"complete", "active" (any work in the past year) or "halted".</param>
+/// <param name="Multiplayer">True for games with a multiplayer mode; false for single player only.</param>
+/// <param name="CanInstall">Only games Retro Mania can install itself.</param>
+public sealed record RemakeFilter(string? Type = null, bool? NeedsOriginal = null, string? Development = null, bool? Multiplayer = null, bool CanInstall = false)
+{
+    public bool Allows(RemakeEntry e) =>
+        (Type is null || (e.Type ?? "remake") == Type)
+        && (NeedsOriginal is null || e.NeedsOriginal == NeedsOriginal)
+        && (Development is null || Development == (e.Development switch
+        {
+            "complete" => "complete",
+            "very active" or "active" or "sporadic" => "active",
+            "halted" => "halted",
+            _ => "",
+        }))
+        && (Multiplayer is null || e.Multiplayer.Count > 0 == Multiplayer)
+        && (!CanInstall || e.CanInstall);
+}
 
 /// <summary>
 /// The list of remakes Retro Mania can offer: playable Windows games from Open Source Game Clones
@@ -75,13 +126,14 @@ public sealed partial class RemakeCatalog(HttpClient http, string folder)
             {
             }
         }
-        if (!refresh && cached is not null && DateTime.UtcNow - cached.Downloaded < TimeSpan.FromDays(7))
+        // A copy written before the catalogue kept dates is fetched again, and still used if that fails.
+        if (!refresh && cached is { Version: >= RemakeCatalogFile.Current } && DateTime.UtcNow - cached.Downloaded < TimeSpan.FromDays(7))
             return _loaded = cached;
         try
         {
             using var clones = await DownloadAsync(ClonesZip, ct).ConfigureAwait(false);
             using var scoop = await DownloadAsync(ScoopZip, ct).ConfigureAwait(false);
-            var fresh = new RemakeCatalogFile(DateTime.UtcNow, Build(clones, scoop));
+            var fresh = new RemakeCatalogFile(DateTime.UtcNow, Build(clones, scoop), RemakeCatalogFile.Current);
             Directory.CreateDirectory(folder);
             await File.WriteAllTextAsync(CacheFile, JsonSerializer.Serialize(fresh, Json), ct).ConfigureAwait(false);
             return _loaded = fresh;
@@ -162,6 +214,9 @@ public sealed partial class RemakeCatalog(HttpClient http, string folder)
                     Type = Text(g, "type"),
                     Development = Text(g, "development"),
                     Image = Http(List(g, "images").FirstOrDefault()),
+                    Added = Date(g, "added"),
+                    Updated = Date(g, "updated"),
+                    Multiplayer = List(g, "multiplayer"),
                     Recipe = recipe?.Download,
                     Notes = recipe?.Notes,
                 });
@@ -192,6 +247,24 @@ public sealed partial class RemakeCatalog(HttpClient http, string folder)
                     .ThenBy(e => e.NeedsOriginal)
                     .ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
                     .Take(limit).ToList();
+    }
+
+    /// <summary>
+    /// The remakes a search and the filters leave, in the order asked for. By name, a search keeps its best
+    /// matches first and browsing runs from A to Z; by date, the latest come first and undated ones last.
+    /// </summary>
+    public static IReadOnlyList<RemakeEntry> Arrange(IReadOnlyList<RemakeEntry> entries, string? text, RemakeSort sort, RemakeFilter? filter = null)
+    {
+        var searching = !string.IsNullOrWhiteSpace(text);
+        IEnumerable<RemakeEntry> found = searching ? Search(entries, text, int.MaxValue) : entries;
+        if (filter is not null)
+            found = found.Where(filter.Allows);
+        return sort switch
+        {
+            RemakeSort.Newest => found.OrderByDescending(e => e.Added ?? DateTime.MinValue).ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+            RemakeSort.Updated => found.OrderByDescending(e => e.Updated ?? DateTime.MinValue).ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+            _ => searching ? found.ToList() : found.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList(),
+        };
     }
 
     // ---------- Scoop recipes ----------
@@ -308,6 +381,13 @@ public sealed partial class RemakeCatalog(HttpClient http, string folder)
 
     private static string? Http(string? url) =>
         url is not null && (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("http://", StringComparison.OrdinalIgnoreCase)) ? url : null;
+
+    private static DateTime? Date(Dictionary<string, object?> g, string key) =>
+        g.TryGetValue(key, out var v) && DateTime.TryParse(v?.ToString(), System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var when)
+            && when.Year is > 2000 and < 2200
+            ? when.Date
+            : null;
 
     private static string? Text(Dictionary<string, object?> g, string key) =>
         g.TryGetValue(key, out var v) && v is string s && s.Trim().Length > 0 ? s.Trim() : null;

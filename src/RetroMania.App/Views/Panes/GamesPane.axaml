@@ -105,6 +105,28 @@
                 <TextBlock DockPanel.Dock="Top" IsVisible="{Binding IsItch}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"
                            Foreground="{DynamicResource TextSecondaryBrush}"
                            Text="These are free Windows games from itch.io's own lists. itch.io doesn't let other apps search it or download from it, so open a game's page and download it there, then add it with Import Games, Import ROMs, Add a remake I downloaded. The box above filters the games listed." />
+                <!-- The order, then what to narrow the catalogue to -->
+                <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" IsVisible="{Binding IsCatalogue}" Margin="0,0,0,10">
+                    <ListBox Classes="chips" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"
+                             AutomationProperties.Name="Order of the remakes" Margin="0,0,6,6" VerticalAlignment="Center"
+                             ToolTip.Tip="Newest and Recently updated go by when the catalogue listed or changed a game, not when the game came out">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                    </ListBox>
+                    <ComboBox Classes="filter" ItemsSource="{Binding KindOptions}" SelectedItem="{Binding SelectedKind}" MinWidth="150"
+                              Margin="0,0,10,6" VerticalAlignment="Center" AutomationProperties.Name="Kind of remake" />
+                    <ComboBox Classes="filter" ItemsSource="{Binding NeedsOptions}" SelectedItem="{Binding SelectedNeeds}" MinWidth="190"
+                              Margin="0,0,10,6" VerticalAlignment="Center" AutomationProperties.Name="Game files needed" />
+                    <ComboBox Classes="filter" ItemsSource="{Binding DevelopmentOptions}" SelectedItem="{Binding SelectedDevelopment}" MinWidth="190"
+                              Margin="0,0,10,6" VerticalAlignment="Center" AutomationProperties.Name="State of development" />
+                    <ComboBox Classes="filter" ItemsSource="{Binding PlayersOptions}" SelectedItem="{Binding SelectedPlayers}" MinWidth="140"
+                              Margin="0,0,14,6" VerticalAlignment="Center" AutomationProperties.Name="Players" />
+                    <CheckBox Content="Ready to install" IsChecked="{Binding OnlyInstallable}" Margin="0,0,0,6" VerticalAlignment="Center"
+                              ToolTip.Tip="Only remakes Retro Mania can download and install itself" />
+                </WrapPanel>
                 <!-- All, A to Z, 0-9 -->
                 <ListBox DockPanel.Dock="Top" Classes="chips letters" ItemsSource="{Binding Letters}" SelectedItem="{Binding SelectedLetter}"
                          IsVisible="{Binding IsCatalogue}"
@@ -201,6 +223,8 @@
                                             <!-- The name, then what it remakes: cut short with the rest on hover, so it never runs under the buttons -->
                                             <DockPanel>
                                                 <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Margin="0,0,10,0" />
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Dates}" FontSize="11" VerticalAlignment="Center" Margin="12,0,0,0"
+                                                           IsVisible="{Binding HasDates}" Foreground="{DynamicResource TextNavBrush}" />
                                                 <TextBlock Text="{Binding Original}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                            ToolTip.Tip="{Binding Original}" Foreground="{DynamicResource TextSecondaryBrush}" />
                                             </DockPanel>

@@ -168,6 +168,69 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
         ItchResults = rows;
     }
 
+    // ---------- Order and filters for the catalogue ----------
+
+    private const string SortName = "A to Z";
+    private const string SortNewest = "Newest";
+    private const string SortUpdated = "Recently updated";
+
+    public IReadOnlyList<string> SortOptions { get; } = [SortName, SortNewest, SortUpdated];
+
+    [ObservableProperty]
+    public partial string SelectedSort { get; set; } = SortName;
+
+    public IReadOnlyList<string> KindOptions { get; } = ["All kinds", "Remakes", "Clones", "Official releases", "Inspired by"];
+
+    [ObservableProperty]
+    public partial string SelectedKind { get; set; } = "All kinds";
+
+    public IReadOnlyList<string> NeedsOptions { get; } = ["Any game files", "Plays on its own", "Needs the original game"];
+
+    [ObservableProperty]
+    public partial string SelectedNeeds { get; set; } = "Any game files";
+
+    public IReadOnlyList<string> DevelopmentOptions { get; } = ["Any state", "Finished", "Still being worked on", "No longer worked on"];
+
+    [ObservableProperty]
+    public partial string SelectedDevelopment { get; set; } = "Any state";
+
+    public IReadOnlyList<string> PlayersOptions { get; } = ["Any players", "Multiplayer", "Single player"];
+
+    [ObservableProperty]
+    public partial string SelectedPlayers { get; set; } = "Any players";
+
+    /// <summary>Only remakes Retro Mania can download and install itself.</summary>
+    [ObservableProperty]
+    public partial bool OnlyInstallable { get; set; }
+
+    // A chip list or drop-down briefly reports nothing picked while it is rebuilt: put the first choice back.
+    partial void OnSelectedSortChanged(string value) => Rearrange(value, SortName, v => SelectedSort = v);
+
+    partial void OnSelectedKindChanged(string value) => Rearrange(value, KindOptions[0], v => SelectedKind = v);
+
+    partial void OnSelectedNeedsChanged(string value) => Rearrange(value, NeedsOptions[0], v => SelectedNeeds = v);
+
+    partial void OnSelectedDevelopmentChanged(string value) => Rearrange(value, DevelopmentOptions[0], v => SelectedDevelopment = v);
+
+    partial void OnSelectedPlayersChanged(string value) => Rearrange(value, PlayersOptions[0], v => SelectedPlayers = v);
+
+    partial void OnOnlyInstallableChanged(bool value) => ShowResults();
+
+    private void Rearrange(string? value, string first, Action<string> reset)
+    {
+        if (value is null)
+            reset(first);
+        else
+            ShowResults();
+    }
+
+    private RemakeFilter Filter() => new(
+        Type: SelectedKind switch { "Remakes" => "remake", "Clones" => "clone", "Official releases" => "official", "Inspired by" => "similar", _ => null },
+        NeedsOriginal: SelectedNeeds switch { "Plays on its own" => false, "Needs the original game" => true, _ => null },
+        Development: SelectedDevelopment switch { "Finished" => "complete", "Still being worked on" => "active", "No longer worked on" => "halted", _ => null },
+        Multiplayer: SelectedPlayers switch { "Multiplayer" => true, "Single player" => false, _ => null },
+        CanInstall: OnlyInstallable);
+
     /// <summary>How many remakes are showing, such as "86 remakes starting with B".</summary>
     [ObservableProperty]
     public partial string ResultNote { get; set; } = "";
@@ -262,33 +325,37 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
         var searching = !string.IsNullOrWhiteSpace(SearchText);
         var letter = SelectedLetter;
         var rows = new List<RemakeRowViewModel>();
-        // A search keeps its best matches first; browsing is the whole list from A to Z.
-        var found = searching
-            ? RemakeCatalog.Search(entries, SearchText, int.MaxValue)
-            : entries.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        // By name a search keeps its best matches first and browsing runs from A to Z; by date the latest come first.
+        var sort = SelectedSort == SortNewest ? RemakeSort.Newest : SelectedSort == SortUpdated ? RemakeSort.Updated : RemakeSort.Name;
+        var filter = Filter();
+        var filtering = filter != new RemakeFilter();
+        var found = RemakeCatalog.Arrange(entries, SearchText, sort, filter);
         foreach (var e in found)
             if (StartsWith(e.Name, letter))
                 rows.Add(new RemakeRowViewModel(this, e, installed.GetValueOrDefault(e.Id)));
         // Remakes added by hand aren't in the catalogue: list them too, so they can be removed here.
         var known = entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
         var words = SearchText.Trim();
+        // They carry none of the catalogue's details, so a filter leaves them out.
         var own = installed.Values
-            .Where(r => !known.Contains(r.Id) && StartsWith(r.Title, letter)
+            .Where(r => !filtering && !known.Contains(r.Id) && StartsWith(r.Title, letter)
                         && (!searching || r.Title.Contains(words, StringComparison.OrdinalIgnoreCase)))
             .Select(r => new RemakeRowViewModel(this, null, r));
         rows.AddRange(own);
-        if (!searching)
+        if (!searching && sort == RemakeSort.Name)
             rows.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
         HasResults = rows.Count > 0;
         ResultNote = rows.Count == 0 ? ""
             : (rows.Count == 1 ? "1 remake" : $"{rows.Count:N0} remakes")
               + (letter == "All" ? "" : letter == "0-9" ? " starting with a number or symbol" : $" starting with {letter}")
-              + (searching ? $" for \"{words}\"" : "");
+              + (searching ? $" for \"{words}\"" : "")
+              + (filtering ? ", filtered" : "");
         if (_catalogue is not null)
         {
             CatalogueNote = $"{entries.Count:N0} remakes and clones for Windows · list fetched {_catalogue.Downloaded.ToLocalTime():d MMM yyyy}";
             if (rows.Count == 0 && !StatusIsError && !Busy)
-                Status = searching
+                Status = filtering ? "No remakes match these filters. Set one back to its first choice to see more."
+                    : searching
                     ? $"Nothing found for \"{SearchText.Trim()}\"{(letter == "All" ? "" : " under " + letter)}. Try the name of the original game."
                     : $"No remakes start with {letter}.";
             else if (!StatusIsError && !Busy)
@@ -368,13 +435,31 @@ public sealed partial class RemakeRowViewModel : ViewModelBase
         Name = entry?.Name ?? installed!.Title;
         IsInstalled = installed is not null;
         _installedVersion = installed?.Version;
-        var kind = entry?.Type is "clone" ? "Clone" : entry?.Type is "similar" ? "Inspired by" : "Remake";
+        var kind = entry?.Type is "clone" ? "Clone" : entry?.Type is "similar" ? "Inspired by" : entry?.Type is "official" ? "Official release" : "Remake";
         Original = entry is { Originals.Count: > 0 }
             ? $"{kind}{(kind == "Inspired by" ? "" : " of")} {string.Join(", ", entry.Originals)}"
             : installed?.Source is { } source ? "Added from " + source : "";
         // Some entries carry web markup in their notes; show the words only.
         Info = System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex.Replace(entry?.Info ?? "", "<[^>]+>", "")).Trim();
         var facts = new System.Collections.Generic.List<string>();
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        var dates = new System.Collections.Generic.List<string>();
+        if (entry?.Added is { } added)
+            dates.Add("Added " + added.ToString("d MMM yyyy", culture));
+        if (entry?.Updated is { } updated && updated != entry.Added)
+            dates.Add("Updated " + updated.ToString("d MMM yyyy", culture));
+        Dates = string.Join(" · ", dates);
+        if (entry?.Development is { } development)
+            facts.Add(development switch
+            {
+                "complete" => "Finished",
+                "very active" or "active" => "Being worked on",
+                "sporadic" => "Worked on now and then",
+                "halted" => "No longer worked on",
+                _ => development,
+            });
+        if (entry is { Multiplayer.Count: > 0 })
+            facts.Add("Multiplayer: " + string.Join(", ", entry.Multiplayer));
         if (entry is { Licenses.Count: > 0 })
             facts.Add("Licence: " + string.Join(", ", entry.Licenses));
         if (entry?.Recipe is { } recipe && installed?.Version is { } have && !SameVersion(have, recipe.Version))
@@ -449,6 +534,11 @@ public sealed partial class RemakeRowViewModel : ViewModelBase
     public string Notes { get; }
     public bool HasInfo => Info.Length > 0;
     public bool HasFacts => Facts.Length > 0;
+
+    /// <summary>When the catalogue first listed the game and last changed its entry.</summary>
+    public string Dates { get; }
+
+    public bool HasDates => Dates.Length > 0;
     public bool HasNotes => Notes.Length > 0;
     public bool NeedsOriginal { get; }
     public string? PageUrl { get; }
