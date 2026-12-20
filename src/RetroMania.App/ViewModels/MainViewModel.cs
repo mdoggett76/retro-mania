@@ -860,6 +860,7 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShowFilters));
         if (value is null)
             return;
+        LeaveSearch();
         if (value.Section == LibrarySection.Remakes)
             _ = Remakes?.OpenAsync();
         if (value.Section == LibrarySection.GameLists && GameLists.Count == 0)
@@ -880,6 +881,7 @@ public partial class MainViewModel : ViewModelBase
         _ = ShowMachineAsync(value);
         if (value is null)
             return;
+        LeaveSearch();
         var wasSuppressed = _suppressReload;
         _suppressReload = true;
         SelectedSection = null;
@@ -896,6 +898,7 @@ public partial class MainViewModel : ViewModelBase
         _ = ShowMachineAsync(value);
         if (value is null)
             return;
+        LeaveSearch();
         var wasSuppressed = _suppressReload;
         _suppressReload = true;
         SelectedSection = null;
@@ -913,7 +916,27 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnSelectedSortChanged(SortItem? value) => _ = ReloadAsync();
 
-    partial void OnSearchTextChanged(string value) => _ = ReloadAsync(debounce: true);
+    private bool _keepSearch;
+
+    /// <summary>Picking a machine, a store or a section by hand leaves a search: the box is cleared so the pick shows.</summary>
+    private void LeaveSearch()
+    {
+        if (!_suppressReload && !_keepSearch && SearchText.Length > 0)
+            SearchText = string.Empty;
+    }
+
+    partial void OnSearchTextChanged(string value)
+    {
+        // The page for finding remakes shows no games, so a library search from there opens the whole library.
+        if (!string.IsNullOrWhiteSpace(value) && IsRemakesPage)
+        {
+            _keepSearch = true;
+            SelectedSection = Sections[0];
+            _keepSearch = false;
+            return;
+        }
+        _ = ReloadAsync(debounce: true);
+    }
 
     /// <summary>Called by the view when the grid width changes.</summary>
     public void SetColumns(int columns)
@@ -1103,15 +1126,18 @@ public partial class MainViewModel : ViewModelBase
             if (debounce)
                 await Task.Delay(150, cts.Token);
 
+            // A search looks through the whole library: every machine, the store fronts and installed remakes,
+            // whichever of them is open. Clearing the box goes back to what was open.
+            var searching = !string.IsNullOrWhiteSpace(SearchText);
             var query = new GameQuery(
-                PlatformId: ActivePlatform?.Info.Id,
-                Section: SelectedSection?.Section ?? LibrarySection.All,
+                PlatformId: searching ? null : ActivePlatform?.Info.Id,
+                Section: searching ? LibrarySection.All : SelectedSection?.Section ?? LibrarySection.All,
                 Search: SearchText,
                 Limit: 200_000,
                 Sort: SelectedSort?.Sort ?? GameSort.Name,
                 CategoryIds: new[] { SelectedGenre, SelectedDecade, SelectedPlayers }
                     .Select(f => f?.CategoryId).OfType<long>().ToList(),
-                Rules: SelectedSection?.Section == LibrarySection.GameLists ? SelectedGameList?.Rules : null);
+                Rules: !searching && SelectedSection?.Section == LibrarySection.GameLists ? SelectedGameList?.Rules : null);
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
                 ? ActivePlatform?.Info.Name ?? (IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"
@@ -1137,7 +1163,8 @@ public partial class MainViewModel : ViewModelBase
             }).ToList();
             _tileById = _tiles.ToDictionary(t => t.Game.Id);
             BuildRows();
-            CountText = IsRemakesPage ? ""
+            CountText = searching ? (_tiles.Count == 1 ? "1 found in your library" : $"{_tiles.Count:N0} found in your library")
+                : IsRemakesPage ? ""
                 : ActivePlatform is { Info.IsMusic: true } ? (_tiles.Count == 1 ? "1 album" : $"{_tiles.Count:N0} albums")
                 : ActivePlatform is { Info.IsReading: true } ? (_tiles.Count == 1 ? "1 to read" : $"{_tiles.Count:N0} to read")
                 : _tiles.Count == 1 ? "1 game" : $"{_tiles.Count:N0} games";
