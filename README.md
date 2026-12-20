@@ -251,6 +251,19 @@ Version 1.28:
 - On the Intelligent Game Lists page the machine info box follows the highlighted game.
 - Search Retro Remakes can be ordered by newest or recently updated, shows those dates, and has filters for kind, game files needed, state of development, players and "ready to install".
 
+Version 1.29:
+
+- Resume where you left off: Retro Mania reopens on the page that was showing when it was closed.
+- Store games do more: games you own but haven't installed are listed and can be installed from Retro Mania, and each store game has a menu of what its store allows (update or verify, open its store page, news, achievements and more).
+- Xbox: subscribers can switch on a list of the PC Game Pass games, ready to install.
+- GOG is a store: installed games, the games on your account from GOG Galaxy, and GOG's own details and artwork.
+- More AI engines for Intelligent Game Lists and the theme designer: OpenAI, Google Gemini, OpenRouter, and any OpenAI-compatible service or local program, beside Ollama and Claude. Every engine's model is picked from a list with a line on its pros and cons, and has a check of its login details. When Ollama isn't on the PC, Retro Mania can install it into its own folder.
+- The number of games on the Intelligent Game Lists page applies to saved lists as well as Gaming Ideas, with an All choice.
+- A setup wizard on the first launch: library, emulators, artwork and info, stores, AI engine, achievements and bezels. It can be run again from Settings > Administration.
+- The library can be moved to another folder or drive, games and all, from Settings > Library. The old copy is kept until you choose to delete it.
+- Settings tidy-up: the Game lists tab is now AI Engine and the Arcade tab has gone (MAME is set up from Import Games); a missing emulator has a link to its download page; Amiga Forever and C64 Forever can be scanned for again; each machine missing its BIOS has its own Add button; a store that isn't installed is switched off; bezels download when games are imported.
+- Also on: when the same game is in the library on other machines, the game info shows each version's artwork, and a click goes to that version.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
