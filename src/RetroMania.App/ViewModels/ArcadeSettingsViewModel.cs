@@ -17,7 +17,7 @@ namespace RetroMania.App.ViewModels;
 /// <summary>A set that's in the collection but won't run as it is.</summary>
 public sealed record ArcadeProblem(string Title, string Set, string Detail);
 
-/// <summary>The Arcade tab: where the MAME sets are, which games to show, and checking the sets.</summary>
+/// <summary>The Import MAME screen: where the MAME sets are, which games to show, and checking the sets.</summary>
 public sealed partial class ArcadeSettingsViewModel : ViewModelBase
 {
     private readonly AppServices _services;

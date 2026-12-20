@@ -750,7 +750,7 @@ public sealed class AppServices
         if (Mame is not { } mame || mame.Version is not { } version)
             return null;
         if (Arcade.ImportedVersion is { } imported && MameAdapter.VersionNumber(version) > MameAdapter.VersionNumber(imported))
-            return $"MAME is now {version}. Check your arcade sets again in Settings → Arcade.";
+            return $"MAME is now {version}. Check your arcade sets again from Import Games, Import MAME.";
         if (LatestMame is { } latest && MameAdapter.VersionNumber(latest) > MameAdapter.VersionNumber(version))
             return $"MAME {latest} is out (you have {version}). Update it in Settings → Emulators.";
         return null;

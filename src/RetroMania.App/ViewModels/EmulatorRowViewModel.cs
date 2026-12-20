@@ -112,7 +112,7 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
         if (_services.LatestMame is { } latest && MameAdapter.VersionNumber(latest) > MameAdapter.VersionNumber(version))
             text += IsManaged
                 ? $" MAME {latest} is out: press Update, then check your arcade sets again."
-                : $" MAME {latest} is out. Update it from mamedev.org, then check your arcade sets again in the Arcade tab.";
+                : $" MAME {latest} is out. Update it from mamedev.org, then check your arcade sets again from Import Games, Import MAME.";
         return text;
     }
 

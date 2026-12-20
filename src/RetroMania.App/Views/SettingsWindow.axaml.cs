@@ -22,7 +22,6 @@ public partial class SettingsWindow : Window
         vm.PickFolder = PickFolderAsync;
         foreach (var row in vm.Emulators)
             row.PickFolder = PickFolderAsync;
-        vm.Arcade.PickFolder = PickFolderAsync;
         vm.Themes.Confirm = (title, heading, body, yes) => MessageWindow.AskAsync(this, title, heading, body, yes);
         vm.Themes.AskNewTheme = (themes, preferred) => NewThemeWindow.AskAsync(this, themes, preferred);
         vm.Themes.OpenEditor = (theme, isNew) =>

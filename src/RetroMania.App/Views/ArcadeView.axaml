@@ -3,7 +3,7 @@
              xmlns:vm="using:RetroMania.App.ViewModels"
              x:Class="RetroMania.App.Views.ArcadeView"
              x:DataType="vm:ArcadeSettingsViewModel">
-    <!-- Where the MAME sets are, which games to show, and checking them: on the Settings Arcade tab and the Import MAME screen -->
+    <!-- Where the MAME sets are, which games to show, and checking them: on the Import MAME screen -->
     <ScrollViewer>
     <StackPanel Spacing="16" Margin="0,12,8,0">
         <Border Classes="card">

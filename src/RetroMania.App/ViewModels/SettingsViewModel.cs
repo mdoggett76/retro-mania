@@ -31,7 +31,6 @@ public partial class SettingsViewModel : ViewModelBase
             new EmulatorRowViewModel(services, EmulatorKind.Pcsx2),
             new EmulatorRowViewModel(services, EmulatorKind.Mame),
         ];
-        Arcade = new ArcadeSettingsViewModel(services);
         Themes = new ThemesViewModel(services);
         DataFolder = services.Paths.DataFolder;
         ScanRetroPlatform();
@@ -166,7 +165,6 @@ public partial class SettingsViewModel : ViewModelBase
         ShowChecks(StartupChecks.Load(_services));
     }
 
-    public ArcadeSettingsViewModel Arcade { get; }
 
     public ThemesViewModel Themes { get; }
 
