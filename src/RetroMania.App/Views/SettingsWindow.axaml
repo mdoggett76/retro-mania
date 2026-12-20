@@ -312,7 +312,7 @@
                             <StackPanel Spacing="8">
                                 <TextBlock Classes="label" Text="THE OTHER STORES" />
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
-                                           Text="Xbox, Epic, EA and Ubisoft don't publish a way for an app like this to read the games on your account, so Retro Mania lists the games you have installed from them. Install a game in its store and it appears here the next time Retro Mania starts." />
+                                           Text="Epic and GOG keep a list of the games you own on this PC, so with the Epic Games Launcher or GOG Galaxy installed and signed in, every game on those accounts is listed, ready to install. Xbox, EA and Ubisoft don't publish a way for an app like this to read the games on your account, so Retro Mania lists the games you have installed from them. Install a game in its store and it appears here the next time Retro Mania starts." />
                             </StackPanel>
                         </Border>
                     </StackPanel>

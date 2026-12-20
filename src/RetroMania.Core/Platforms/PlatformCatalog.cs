@@ -188,6 +188,8 @@ public static class PlatformCatalog
             Emulator = EmulatorKind.Store, ImportSupported = false, IsStore = true },
         new() { Id = "epic", Name = "Epic Games", Maker = "Epic Games", Year = 2018, Accent = "#E5E5E5",
             Emulator = EmulatorKind.Store, ImportSupported = false, IsStore = true },
+        new() { Id = "gog", Name = "GOG", Maker = "CD Projekt", Year = 2008, Accent = "#A259FF",
+            Emulator = EmulatorKind.Store, ImportSupported = false, IsStore = true },
         new() { Id = "ea", Name = "EA app", Maker = "Electronic Arts", Year = 2022, Accent = "#FF4747",
             Emulator = EmulatorKind.Store, ImportSupported = false, IsStore = true },
         new() { Id = "ubisoft", Name = "Ubisoft Connect", Maker = "Ubisoft", Year = 2020, Accent = "#0070FF",

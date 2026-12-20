@@ -355,4 +355,73 @@ public class StoreTests : IDisposable
         Assert.Equal("ms-windows-store://pdp/?ProductId=9P8LR42PTRGJ", xbox.Launch(offered.Id, null).Target);
         Assert.Equal("Install", xbox.Actions(offered.Id, offered.Title, installed: false)[0].Label);
     }
+
+    [Fact]
+    public void Gog_lists_the_account_from_Galaxys_library_and_reads_its_catalogue()
+    {
+        var file = Path.Combine(Path.GetTempPath(), "rm-gog-" + Guid.NewGuid().ToString("N") + ".db");
+        try
+        {
+            using (var c = new Microsoft.Data.Sqlite.SqliteConnection(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder { DataSource = file, Pooling = false }.ToString()))
+            {
+                c.Open();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = """
+                    CREATE TABLE GamePieceTypes (id INTEGER PRIMARY KEY, type TEXT);
+                    CREATE TABLE GamePieces (releaseKey TEXT, gamePieceTypeId INTEGER, value TEXT);
+                    CREATE TABLE ProductPurchaseDates (gameReleaseKey TEXT, purchaseDate TEXT);
+                    CREATE TABLE GameTimes (releaseKey TEXT, minutesInGame INTEGER);
+                    CREATE TABLE LastPlayedDates (gameReleaseKey TEXT, lastPlayedDate TEXT);
+                    CREATE TABLE UserReleaseProperties (releaseKey TEXT, isHidden INTEGER);
+                    INSERT INTO GamePieceTypes VALUES (1, 'originalTitle'), (2, 'title'), (3, 'dlcs'), (4, 'meta'), (5, 'summary');
+                    INSERT INTO ProductPurchaseDates VALUES ('gog_100', ''), ('gog_101', ''), ('gog_102', ''), ('steam_7', ''), ('gog_103', '');
+                    INSERT INTO GamePieces VALUES
+                      ('gog_100', 1, '{"title":"Deus Ex™ GOTY Edition"}'),
+                      ('gog_100', 3, '{"dlcs":["gog_101"]}'),
+                      ('gog_100', 4, '{"developers":["Ion Storm"],"publishers":["Eidos"],"genres":["Role-playing","Shooter"],"releaseDate":961632000}'),
+                      ('gog_100', 5, '{"summary":"A <b>conspiracy</b> thriller."}'),
+                      ('gog_101', 1, '{"title":"Deus Ex Soundtrack"}'),
+                      ('gog_102', 1, '{"title":"Hidden Game"}'),
+                      ('gog_103', 1, '{"title":"Original Name"}'),
+                      ('gog_103', 2, '{"title":"My Name"}'),
+                      ('steam_7', 1, '{"title":"A Steam Game"}');
+                    INSERT INTO GameTimes VALUES ('gog_100', 90);
+                    INSERT INTO LastPlayedDates VALUES ('gog_100', '2026-11-02 20:15:00');
+                    INSERT INTO UserReleaseProperties VALUES ('gog_102', 1);
+                    """;
+                cmd.ExecuteNonQuery();
+            }
+            var store = new GogStore { DatabasePath = file };
+            var owned = store.Owned().OrderBy(g => g.Id).ToList();
+            // The add-on, the hidden game and the Steam game are left out.
+            Assert.Equal(["100", "103"], owned.Select(g => g.Id));
+            var deus = owned[0];
+            Assert.Equal(("Deus Ex GOTY Edition", false, 5400L, 2000, "Ion Storm", "Role-playing, Shooter", "A conspiracy thriller."),
+                (deus.Title, deus.Installed, deus.PlaySeconds, deus.Year, deus.Developer, deus.Genre, deus.Description));
+            Assert.Equal(new DateTime(2026, 11, 2, 20, 15, 0, DateTimeKind.Utc), deus.LastPlayed);
+            Assert.Equal("My Name", owned[1].Title);
+
+            Assert.Equal("goggalaxy://openGameView/100", store.Launch("100", null).Target);
+            Assert.Equal("goggalaxy://", store.Launch("1 & calc", null).Target);
+            Assert.Contains(store.Actions("100", "Deus Ex", installed: false), a => a.Target == "https://www.gog.com/en/games?query=Deus%20Ex");
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+        Assert.Empty(new GogStore { DatabasePath = Path.Combine(Path.GetTempPath(), "no-such-galaxy.db") }.Owned());
+
+        var details = GogStore.ParseDetails("""
+            { "overview": "<h4>Welcome</h4><p>The year is 2052 &amp; the world is dangerous.</p>",
+              "_links": { "store": { "href": "https://www.gog.com/en/game/deus_ex" }, "boxArtImage": { "href": "https://images.gog-statics.com/box.jpg" },
+                          "backgroundImage": { "href": "https://images.gog-statics.com/bg.jpg" }, "logo": { "href": "http://plain.example/logo.png" } },
+              "_embedded": { "product": { "globalReleaseDate": "2000-06-22T00:00:00+02:00" }, "publisher": { "name": "Eidos" },
+                             "developers": [ { "name": "Ion Storm Inc." } ], "tags": [ { "name": "Role-playing" }, { "name": "FPP" } ],
+                             "screenshots": [ { "_links": { "self": { "href": "https://images.gog-statics.com/shot_{formatter}.jpg" } } } ] } }
+            """)!;
+        Assert.Equal(("Welcome\n\nThe year is 2052 & the world is dangerous.", "Ion Storm Inc.", "Eidos", "Role-playing, FPP", 2000),
+            (details.Description, details.Developer, details.Publisher, details.Genre, details.Year));
+        Assert.Equal(("https://images.gog-statics.com/box.jpg", "https://images.gog-statics.com/bg.jpg", "https://images.gog-statics.com/shot_ggvgl_2x.jpg"),
+            (details.Cover, details.Background, details.Screenshot));
+    }
 }

@@ -308,6 +308,28 @@ public sealed class MetadataService : IDisposable
             }
         }
 
+        // GOG's own catalogue describes its games best, and needs no key.
+        if (platform.Id == Stores.GogStore.StoreId && game.Serial is { } gogId)
+        {
+            try
+            {
+                if (await Stores.GogStore.DetailsAsync(_http, gogId, ct).ConfigureAwait(false) is { } gog)
+                {
+                    game.Description ??= gog.Description;
+                    game.Developer ??= gog.Developer;
+                    game.Publisher ??= gog.Publisher;
+                    game.Genre ??= gog.Genre;
+                    game.Year ??= gog.Year;
+                    foreach (var (type, url) in new[] { (MediaType.BoxFront, gog.Cover), (MediaType.Fanart, gog.Background), (MediaType.Snap, gog.Screenshot) })
+                        if (url is not null && settings.MediaTypes.Contains(type))
+                            candidates.TryAdd(type, new MediaCandidate(type, url, "GOG"));
+                }
+            }
+            catch (HttpRequestException)
+            {
+                // GOG can't be reached just now: the other sources still get their turn.
+            }
+        }
         Merge(game, ss, igdb);
         // A store's own pictures of its game come first.
         if (platform.IsStore && StoreImages?.Invoke(game) is { } own)

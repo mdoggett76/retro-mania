@@ -26,7 +26,7 @@ public sealed class StoreLibrary(LibraryDatabase db, IReadOnlyList<IGameStore> s
     public IGameStore? Find(string platformId) => stores.FirstOrDefault(s => s.Id == platformId);
 
     /// <summary>The stores on this PC, as they are by default.</summary>
-    public static IReadOnlyList<IGameStore> Default() => [new SteamStore(), new XboxStore(), new EpicStore(), new EaStore(), new UbisoftStore()];
+    public static IReadOnlyList<IGameStore> Default() => [new SteamStore(), new XboxStore(), new EpicStore(), new GogStore(), new EaStore(), new UbisoftStore()];
 
     /// <summary>How to start a store game now, looking again at whether it is installed.</summary>
     public StoreLaunch? Launch(GameRecord game)

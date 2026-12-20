@@ -218,7 +218,7 @@ public sealed class AppServices
 
     // ---------- PC game stores ----------
 
-    /// <summary>Steam, the Xbox app, Epic, the EA app and Ubisoft Connect.</summary>
+    /// <summary>Steam, the Xbox app, Epic, GOG, the EA app and Ubisoft Connect.</summary>
     public StoreLibrary Stores { get; }
 
     /// <summary>The user's own Steam Web API key, stored encrypted for this Windows user. Lists every game they own.</summary>

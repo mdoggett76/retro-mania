@@ -50,6 +50,7 @@ public sealed class Machines(HttpClient http, string cacheFolder)
         ["steam"] = new("2003 to today", "Valve", "Over 100,000", "Steam (service)", "Steam_icon_logo.svg"),
         ["xbox"] = new("2019 to today (PC Game Pass and the Xbox app)", "Microsoft", "Hundreds on PC Game Pass, more to buy", "Xbox (app)", "Xbox_app_logo.svg"),
         ["epic"] = new("2018 to today", "Epic Games", "Thousands", "Epic Games Store", "Epic_games_store_logo.svg"),
+        ["gog"] = new("2008 to today (GOG Galaxy from 2014)", "CD Projekt", "Thousands, all free of copy protection", "GOG.com", "GOG.com logo.svg"),
         ["ea"] = new("2022 to today (Origin from 2011)", "Electronic Arts", "Hundreds", "EA App", "Electronic-Arts-Logo.svg"),
         ["ubisoft"] = new("2020 to today (Uplay from 2009)", "Ubisoft", "Hundreds", "Ubisoft Connect", "Ubisoft_Connect_logo.svg"),
         ["magazines"] = new("1981 to today", "Publishers such as Newsfield, Future, EMAP and Ziff Davis", "Not games: issues to read", "Video game journalism", "Zeitschriften.JPG"),

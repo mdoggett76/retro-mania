@@ -1,7 +1,7 @@
 namespace RetroMania.Core.Stores;
 
 /// <summary>A game a store knows about: installed on this PC, or owned on the account.</summary>
-/// <param name="Store">The platform id of the store: steam, xbox, epic, ea or ubisoft.</param>
+/// <param name="Store">The platform id of the store: steam, xbox, epic, gog, ea or ubisoft.</param>
 /// <param name="Id">The store's own id for the game, kept as the game's serial.</param>
 /// <param name="InstallFolder">Where it is installed, or null when it is only owned.</param>
 /// <param name="PlaySeconds">Play time the store has recorded, when it says.</param>
@@ -67,7 +67,7 @@ public sealed record StoreInstallState(bool Installed, bool UpdateNeeded = false
 /// <summary>One store: what is installed, and how to start a game through the store's own app.</summary>
 public interface IGameStore
 {
-    /// <summary>The platform id: steam, xbox, epic, ea or ubisoft.</summary>
+    /// <summary>The platform id: steam, xbox, epic, gog, ea or ubisoft.</summary>
     string Id { get; }
 
     string Name { get; }
