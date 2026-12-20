@@ -3,6 +3,7 @@
              xmlns:vm="using:RetroMania.App.ViewModels"
              xmlns:views="using:RetroMania.App.Views"
              xmlns:chrome="using:Avalonia.Controls.Chrome"
+             xmlns:local="using:RetroMania.App.Views.Panes"
              x:Class="RetroMania.App.Views.Panes.TitleBarPane"
              x:Name="Root"
              x:DataType="vm:MainViewModel">
@@ -52,5 +53,7 @@
             <TextBlock FontSize="12" Foreground="{DynamicResource TextLabelBrush}"
                        Text="{Binding MachineToggleText}" />
         </Button>
+        <!-- Intelligent game lists, above the game info when that pane comes next -->
+        <local:ListsPanel IsVisible="{Binding ShowListsAboveInfo}" Margin="32,0,32,20" />
     </StackPanel>
 </UserControl>

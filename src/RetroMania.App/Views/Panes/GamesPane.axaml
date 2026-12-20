@@ -3,6 +3,7 @@
              xmlns:vm="using:RetroMania.App.ViewModels"
              xmlns:views="using:RetroMania.App.Views"
              xmlns:chrome="using:Avalonia.Controls.Chrome"
+             xmlns:local="using:RetroMania.App.Views.Panes"
              x:Class="RetroMania.App.Views.Panes.GamesPane"
              x:Name="Root"
              x:DataType="vm:MainViewModel">
@@ -19,83 +20,8 @@
                 <Button Classes="primary" Content="Import ROMs" Command="{Binding ImportRomsCommand}" HorizontalAlignment="Left" />
             </StackPanel>
         </Border>
-        <!-- Intelligent game lists: describe a list, then switch between the ones made -->
-        <Border DockPanel.Dock="Top" IsVisible="{Binding IsListsPage}"
-                Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
-                BorderThickness="1" CornerRadius="18" Padding="20" Margin="0,0,0,20">
-            <StackPanel Spacing="12">
-                <TextBlock Text="DESCRIBE THE GAMES YOU WANT" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
-                           Foreground="{DynamicResource TextLabelBrush}" />
-                <DockPanel>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
-                        <Button Classes="primary" Content="{Binding MakeListText}" Command="{Binding MakeGameListCommand}" />
-                        <Button Classes="outline" Content="Cancel" Command="{Binding CancelEditGameListCommand}"
-                                IsVisible="{Binding IsEditingList}" />
-                    </StackPanel>
-                    <TextBox Text="{Binding ListPrompt}" VerticalContentAlignment="Center" MinHeight="46"
-                             PlaceholderText="For example: driving games where I get to shoot people, but not on the Sega Genesis"
-                             AutomationProperties.Name="Describe a game list">
-                        <TextBox.KeyBindings>
-                            <KeyBinding Gesture="Enter" Command="{Binding MakeGameListCommand}" />
-                        </TextBox.KeyBindings>
-                    </TextBox>
-                </DockPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ListBusy}">
-                    <ProgressBar IsIndeterminate="True" Width="80" Height="4" MinHeight="4" VerticalAlignment="Center"
-                                 Foreground="{DynamicResource MagentaBrush}" />
-                    <TextBlock Text="{Binding ListStatus}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
-                </StackPanel>
-                <TextBlock Text="{Binding ListStatus}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource MagentaSoftBrush}"
-                           IsVisible="{Binding ListStatusIsError}" />
-                <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding !HasGameLists}"
-                           Text="Describe the games you'd like and an AI turns it into a list. Lists stay up to date: games you add later appear in them when they match." />
-
-                <!-- The lists made so far -->
-                <ListBox Classes="chips" ItemsSource="{Binding GameLists}" SelectedItem="{Binding SelectedGameList}"
-                         IsVisible="{Binding HasGameLists}" AutomationProperties.Name="Your game lists">
-                    <ListBox.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel Orientation="Horizontal" />
-                        </ItemsPanelTemplate>
-                    </ListBox.ItemsPanel>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:GameListViewModel">
-                            <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Prompt}" />
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-
-                <!-- What the picked list looks for -->
-                <DockPanel IsVisible="{Binding HasSelectedGameList}">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Top" Margin="12,0,0,0">
-                        <Button Classes="link" Padding="0" FontSize="12" Content="Edit" Foreground="{DynamicResource CyanBrush}"
-                                Command="{Binding EditGameListCommand}" AutomationProperties.Name="Edit this list" />
-                        <Button Classes="link" Padding="0" FontSize="12" Content="Delete" Foreground="{DynamicResource MagentaSoftBrush}"
-                                Command="{Binding DeleteGameListCommand}" AutomationProperties.Name="Delete this list" />
-                    </StackPanel>
-                    <StackPanel Spacing="4" DataContext="{Binding SelectedGameList}" x:DataType="vm:GameListViewModel">
-                        <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}">
-                            <Run Text="“" /><Run Text="{Binding Prompt}" /><Run Text="”" />
-                        </TextBlock>
-                        <TextBlock Text="{Binding Summary}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextNavBrush}" />
-                        <ItemsControl ItemsSource="{Binding RuleLines}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="x:String">
-                                    <Border Classes="tag" Margin="0,4,6,0">
-                                        <TextBlock Text="{Binding}" FontSize="11" />
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </DockPanel>
-            </StackPanel>
-        </Border>
+        <!-- Intelligent game lists, when the layout doesn't put them above the game info -->
+        <local:ListsPanel DockPanel.Dock="Top" IsVisible="{Binding ShowListsWithGames}" Margin="0,0,0,20" />
         <!-- Filters, with the sort order and the covers or list choice on the right -->
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16" IsVisible="{Binding ShowFilters}">
             <!-- Grid or list -->

@@ -399,6 +399,30 @@ public sealed class LibraryDatabase
         return ids.Where(found.ContainsKey).Select(id => found[id]).ToList();
     }
 
+    /// <summary>
+    /// Gaming Ideas: up to <paramref name="count"/> unplayed games that fit how the user plays (see
+    /// <see cref="GamingIdeas"/>), best first, with what the picks go by in words. With
+    /// <paramref name="among"/>, only games that query finds are offered.
+    /// </summary>
+    public (IReadOnlyList<GameRecord> Games, string Basis) GetGamingIdeas(int count, GameQuery? among = null, DateTime? nowUtc = null)
+    {
+        using var c = Open();
+        HashSet<long>? allowed = null;
+        if (among is not null)
+        {
+            var (where, args) = BuildWhere(among);
+            allowed = c.Query<long>($"SELECT g.Id FROM Game g {where}", args).ToHashSet();
+        }
+        var library = c.Query<IdeaCandidate>(
+            "SELECT g.Id, g.PlatformId, g.SortTitle, g.Genre, g.Series, g.Year, g.Rating, g.Developer, g.PlayCount, g.PlaySeconds, " +
+            "g.IsFavourite, g.LastPlayed, EXISTS (SELECT 1 FROM Media m WHERE m.GameId = g.Id AND m.Type = 'boxfront') AS HasBox FROM Game g");
+        var ideas = GamingIdeas.Pick(library, count, nowUtc ?? DateTime.UtcNow, allowed is null ? null : allowed.Contains);
+        if (ideas.Ids.Count == 0)
+            return ([], ideas.Basis);
+        var found = c.Query<GameRecord>($"SELECT {GameSelect} FROM Game g WHERE g.Id IN @ids", new { ids = ideas.Ids }).ToDictionary(g => g.Id);
+        return (ideas.Ids.Where(found.ContainsKey).Select(id => found[id]).ToList(), ideas.Basis);
+    }
+
     public GameRecord? GetGame(long id)
     {
         using var c = Open();

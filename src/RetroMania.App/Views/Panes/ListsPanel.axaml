@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:RetroMania.App.ViewModels"
+             x:Class="RetroMania.App.Views.Panes.ListsPanel"
+             x:DataType="vm:MainViewModel">
+    <!-- The Intelligent Game Lists panel: Gaming Ideas, then describe a list and switch between the ones made.
+         It sits above the game info where the layout allows, and with the games otherwise. -->
+    <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
+            BorderThickness="1" CornerRadius="18" Padding="20">
+    <StackPanel Spacing="12">
+        <!-- Gaming Ideas: games not played yet that fit how the user plays -->
+        <TextBlock Text="GAMING IDEAS" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                   Foreground="{DynamicResource TextLabelBrush}" />
+        <WrapPanel Orientation="Horizontal">
+            <Button Classes="chip" Classes.on="{Binding IsIdeas}" Content="Gaming Ideas" Command="{Binding ShowIdeasCommand}"
+                    Margin="0,0,14,0" VerticalAlignment="Center" AutomationProperties.Name="Gaming Ideas"
+                    ToolTip.Tip="Games you haven't played yet, picked from what you have been playing" />
+            <TextBlock Text="Number of games" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
+            <ComboBox Classes="filter" ItemsSource="{Binding IdeaCounts}" SelectedItem="{Binding IdeaCount}" MinWidth="84"
+                      VerticalAlignment="Center" AutomationProperties.Name="Number of games" />
+        </WrapPanel>
+        <TextBlock Text="{Binding IdeasBasis}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextNavBrush}"
+                   IsVisible="{Binding IsIdeas}" />
+        <Border Height="1" Background="{DynamicResource PanelBorderBrush}" Margin="0,4" />
+        <TextBlock Text="DESCRIBE THE GAMES YOU WANT" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                   Foreground="{DynamicResource TextLabelBrush}" />
+        <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
+                <Button Classes="primary" Content="{Binding MakeListText}" Command="{Binding MakeGameListCommand}" />
+                <Button Classes="outline" Content="Cancel" Command="{Binding CancelEditGameListCommand}"
+                        IsVisible="{Binding IsEditingList}" />
+            </StackPanel>
+            <TextBox Text="{Binding ListPrompt}" VerticalContentAlignment="Center" MinHeight="46"
+                     PlaceholderText="For example: driving games where I get to shoot people, but not on the Sega Genesis"
+                     AutomationProperties.Name="Describe a game list">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding MakeGameListCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
+        </DockPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ListBusy}">
+            <ProgressBar IsIndeterminate="True" Width="80" Height="4" MinHeight="4" VerticalAlignment="Center"
+                         Foreground="{DynamicResource MagentaBrush}" />
+            <TextBlock Text="{Binding ListStatus}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+        </StackPanel>
+        <TextBlock Text="{Binding ListStatus}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource MagentaSoftBrush}"
+                   IsVisible="{Binding ListStatusIsError}" />
+        <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding !HasGameLists}"
+                   Text="Describe the games you'd like and an AI turns it into a list. Lists stay up to date: games you add later appear in them when they match." />
+
+        <!-- The lists made so far -->
+        <ListBox Classes="chips" ItemsSource="{Binding GameLists}" SelectedItem="{Binding SelectedGameList}"
+                 IsVisible="{Binding HasGameLists}" AutomationProperties.Name="Your game lists">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:GameListViewModel">
+                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Prompt}" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- What the picked list looks for -->
+        <DockPanel IsVisible="{Binding HasSelectedGameList}">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Top" Margin="12,0,0,0">
+                <Button Classes="link" Padding="0" FontSize="12" Content="Edit" Foreground="{DynamicResource CyanBrush}"
+                        Command="{Binding EditGameListCommand}" AutomationProperties.Name="Edit this list" />
+                <Button Classes="link" Padding="0" FontSize="12" Content="Delete" Foreground="{DynamicResource MagentaSoftBrush}"
+                        Command="{Binding DeleteGameListCommand}" AutomationProperties.Name="Delete this list" />
+            </StackPanel>
+            <StackPanel Spacing="4" DataContext="{Binding SelectedGameList}" x:DataType="vm:GameListViewModel">
+                <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}">
+                    <Run Text="“" /><Run Text="{Binding Prompt}" /><Run Text="”" />
+                </TextBlock>
+                <TextBlock Text="{Binding Summary}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextNavBrush}" />
+                <ItemsControl ItemsSource="{Binding RuleLines}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Border Classes="tag" Margin="0,4,6,0">
+                                <TextBlock Text="{Binding}" FontSize="11" />
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </DockPanel>
+    </StackPanel>
+    </Border>
+</UserControl>

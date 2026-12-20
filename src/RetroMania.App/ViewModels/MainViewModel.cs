@@ -212,14 +212,20 @@ public partial class MainViewModel : ViewModelBase
     {
         if (_services is null)
             return;
+        var picked = _services.Db.GetSetting("ui.gameList");
         var wanted = select ?? SelectedGameList?.Id
-            ?? (long.TryParse(_services.Db.GetSetting("ui.gameList"), out var saved) ? saved : null);
+            ?? (long.TryParse(picked, out var saved) ? saved : null);
+        var ideas = select is null && (IsIdeas || picked == IdeasPicked);
         GameLists.Clear();
         foreach (var r in _services.Db.GetGameLists())
             GameLists.Add(new GameListViewModel(r));
         OnPropertyChanged(nameof(HasGameLists));
         _suppressListReload = true;
-        SelectedGameList = GameLists.FirstOrDefault(l => l.Id == wanted) ?? GameLists.FirstOrDefault();
+        SelectedGameList = ideas ? null : GameLists.FirstOrDefault(l => l.Id == wanted) ?? GameLists.FirstOrDefault();
+        // With no list made yet, the page opens on Gaming Ideas.
+        IsIdeas = ideas || SelectedGameList is null;
+        if (int.TryParse(_services.Db.GetSetting(RetroMania.Core.Library.GamingIdeas.CountSetting), out var count) && RetroMania.Core.Library.GamingIdeas.Counts.Contains(count))
+            IdeaCount = count;
         _suppressListReload = false;
     }
 
@@ -228,10 +234,67 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedGameListChanged(GameListViewModel? value)
     {
         if (value is not null)
+        {
             _services?.Db.SetSetting("ui.gameList", value.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            IsIdeas = false;
+        }
         if (!_suppressListReload && IsListsPage)
             _ = ReloadAsync();
     }
+
+    // ---------- Gaming Ideas ----------
+
+    private const string IdeasPicked = "ideas";
+
+    /// <summary>Gaming Ideas is showing in place of a list: games not played yet that fit how the user plays.</summary>
+    [ObservableProperty]
+    public partial bool IsIdeas { get; set; }
+
+    /// <summary>In words, what the ideas go by: the genres and machines played most.</summary>
+    [ObservableProperty]
+    public partial string IdeasBasis { get; set; } = "";
+
+    public IReadOnlyList<int> IdeaCounts => RetroMania.Core.Library.GamingIdeas.Counts;
+
+    /// <summary>How many games Gaming Ideas suggests.</summary>
+    [ObservableProperty]
+    public partial int IdeaCount { get; set; } = RetroMania.Core.Library.GamingIdeas.DefaultCount;
+
+    partial void OnIdeaCountChanged(int value)
+    {
+        if (_services is null || _suppressListReload)
+            return;
+        _services.Db.SetSetting(RetroMania.Core.Library.GamingIdeas.CountSetting, value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (IsIdeas && IsListsPage)
+            _ = ReloadAsync();
+    }
+
+    /// <summary>Shows Gaming Ideas in place of the picked list.</summary>
+    [RelayCommand]
+    private void ShowIdeas()
+    {
+        if (_services is null || IsIdeas)
+            return;
+        _suppressListReload = true;
+        SelectedGameList = null;
+        _suppressListReload = false;
+        IsIdeas = true;
+        _services.Db.SetSetting("ui.gameList", IdeasPicked);
+        _ = ReloadAsync();
+    }
+
+    /// <summary>
+    /// The describe-a-list panel sits above the game info: set by the window when the layout has the menu bar
+    /// over a game info pane along the top. Otherwise the panel stays with the games.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowListsAboveInfo))]
+    [NotifyPropertyChangedFor(nameof(ShowListsWithGames))]
+    public partial bool ListsAboveInfo { get; set; }
+
+    public bool ShowListsAboveInfo => IsListsPage && ListsAboveInfo;
+
+    public bool ShowListsWithGames => IsListsPage && !ListsAboveInfo;
 
     private bool CanMakeGameList() => !ListBusy && !string.IsNullOrWhiteSpace(ListPrompt);
 
@@ -856,6 +919,8 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedSectionChanged(SectionItem? value)
     {
         OnPropertyChanged(nameof(IsListsPage));
+        OnPropertyChanged(nameof(ShowListsAboveInfo));
+        OnPropertyChanged(nameof(ShowListsWithGames));
         OnPropertyChanged(nameof(IsRemakesPage));
         OnPropertyChanged(nameof(ShowGames));
         OnPropertyChanged(nameof(ShowFilters));
@@ -1204,13 +1269,20 @@ public partial class MainViewModel : ViewModelBase
                 PlatformIds: searching ? SearchPlatforms() : null);
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
-                ? ActivePlatform?.Info.Name ?? (IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"
+                ? ActivePlatform?.Info.Name ?? (IsListsPage && IsIdeas ? "Gaming Ideas" : IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"
                 : "Search results";
             IsLoading = true;
             var services = _services;
+            var ideas = !searching && IsListsPage && IsIdeas ? IdeaCount : 0;
+            string? basis = null;
             var (games, featured) = await Task.Run(() =>
             {
-                var list = services.Db.QueryGames(query);
+                IReadOnlyList<GameRecord> list;
+                if (ideas > 0)
+                    // The ideas keep their own order, best first; the filters narrow what may be offered.
+                    (list, basis) = services.Db.GetGamingIdeas(ideas, query.CategoryIds is { Count: > 0 } ? query with { Rules = null } : null);
+                else
+                    list = services.Db.QueryGames(query);
                 var last = query.Section == LibrarySection.All && query.PlatformId is null && string.IsNullOrWhiteSpace(query.Search) &&
                            query.CategoryIds is not { Count: > 0 }
                     ? services.Db.GetLastPlayed()
@@ -1220,6 +1292,8 @@ public partial class MainViewModel : ViewModelBase
             if (cts.IsCancellationRequested)
                 return;
 
+            if (basis is not null)
+                IdeasBasis = basis;
             var previous = Detail?.Tile.Game.Id;
             _tiles = games.Select(g => new GameTileViewModel(g, PlatformCatalog.Find(g.PlatformId), services.IsAvailable(g))
             {

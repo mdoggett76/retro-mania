@@ -303,7 +303,11 @@ public partial class MainWindow : Window
         _featured.ApplyOptions(theme);
         ShowBackdrop(theme);
         if (theme.Placed is { } placed)
+        {
+            // Free-floating panes keep the sizes the theme gives them, so the lists panel stays with the games.
+            ShowListsAboveInfo(false);
             BuildPlacedLayout(placed);
+        }
         else
             BuildDockedLayout(theme);
         foreach (var drawer in _drawers.Values)
@@ -334,6 +338,15 @@ public partial class MainWindow : Window
             }
         }
         Backdrop.IsVisible = Backdrop.Source is not null;
+    }
+
+    private bool _listsAboveInfo;
+
+    private void ShowListsAboveInfo(bool above)
+    {
+        _listsAboveInfo = above;
+        if (DataContext is MainViewModel vm)
+            vm.ListsAboveInfo = above;
     }
 
     /// <summary>
@@ -412,6 +425,11 @@ public partial class MainWindow : Window
                     break;
             }
         }
+        // The lists panel goes in the menu bar pane when the game info comes straight under it along the top,
+        // so the panel sits above the game info; in any other layout it stays with the games.
+        var bar = docks.FindIndex(d => d.Pane == PaneId.TitleBar);
+        ShowListsAboveInfo(bar >= 0 && bar + 1 < docks.Count && docks[bar].Edge == PaneEdge.Top
+            && docks[bar + 1] is { Pane: PaneId.Featured, Edge: PaneEdge.Top });
         ResetPane(_games);
         _games.Margin = new Thickness(SideMargin, beside[PaneEdge.Top] == Beside.WindowEdge ? CaptionHeight + 4 : 0, SideMargin, 0);
         Host.Children.Add(_games);
@@ -606,6 +624,7 @@ public partial class MainWindow : Window
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
+        ShowListsAboveInfo(_listsAboveInfo);
         if (Services is not null)
         {
             Services.Launcher.CurrentScreen = () => MonitorNames.For(this);
