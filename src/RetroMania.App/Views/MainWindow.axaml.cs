@@ -651,6 +651,11 @@ public partial class MainWindow : Window
                 return;
             await ShowSettingsAsync();
         };
+        vm.SummaryRequested += async (_, _) =>
+        {
+            if (Services is not null)
+                await new SummaryWindow { DataContext = new SummaryViewModel(Services) }.ShowDialog(this);
+        };
         vm.RowRevealed += (_, row) => _games.Reveal(row);
         vm.BigScreenRequested += (_, _) => ShowBigScreen();
         vm.TileRevealed += (_, tile) => _games.Reveal(tile);

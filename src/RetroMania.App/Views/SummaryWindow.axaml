@@ -1,0 +1,224 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:RetroMania.App.ViewModels"
+        xmlns:v="using:RetroMania.App.Views"
+        x:Class="RetroMania.App.Views.SummaryWindow"
+        x:DataType="vm:SummaryViewModel"
+        Icon="/Assets/retro-mania.ico"
+        Title="Summary"
+        Width="1160" Height="820" MinWidth="900" MinHeight="560"
+        WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <!-- A row with a bar: its place, its name and detail, the bar, and the amount -->
+        <DataTemplate x:Key="ShareRowTemplate" x:DataType="vm:ShareRow">
+            <Grid ColumnDefinitions="24,*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,12" Background="Transparent"
+                  ToolTip.Tip="{Binding Tip}">
+                <TextBlock Grid.RowSpan="2" Text="{Binding Rank}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
+                           VerticalAlignment="Top" Margin="0,1,0,0" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,0,12,5">
+                    <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="330"
+                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Bottom" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{Binding Amount}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}"
+                           HorizontalAlignment="Right" Margin="0,0,0,5" />
+                <v:ShareBar Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Height="8" Share="{Binding Share}"
+                            Fill="{DynamicResource MagentaBrush}" Track="{DynamicResource TintBrush}" />
+            </Grid>
+        </DataTemplate>
+        <!-- A headline number -->
+        <DataTemplate x:Key="TileTemplate" x:DataType="vm:StatTile">
+            <Border Classes="card" Padding="18,16" Margin="0,0,12,12">
+                <StackPanel Spacing="4">
+                    <TextBlock Classes="label" Text="{Binding Label}" />
+                    <TextBlock Text="{Binding Value}" FontFamily="{DynamicResource DisplayFont}" FontSize="26" FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextStrongBrush}" ToolTip.Tip="{Binding Value}" />
+                    <TextBlock Text="{Binding Note}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextMutedBrush}"
+                               ToolTip.Tip="{Binding Note}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+    <Window.Styles>
+        <Style Selector="v|ColumnChart">
+            <Setter Property="Fill" Value="{DynamicResource MagentaBrush}" />
+            <Setter Property="HoverFill" Value="{DynamicResource CyanBrush}" />
+            <Setter Property="Ink" Value="{DynamicResource TextMutedBrush}" />
+            <Setter Property="Line" Value="{DynamicResource PanelBorderBrush}" />
+            <Setter Property="Height" Value="190" />
+        </Style>
+    </Window.Styles>
+    <DockPanel Margin="28,24,16,24">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,12,16">
+            <!-- The time shown: everything, a year, or a month of it -->
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <ComboBox Classes="filter" ItemsSource="{Binding Years}" SelectedItem="{Binding SelectedYear}"
+                          AutomationProperties.Name="Year" />
+                <ComboBox Classes="filter" ItemsSource="{Binding Months}" SelectedItem="{Binding SelectedMonth}"
+                          IsEnabled="{Binding CanPickMonth}" AutomationProperties.Name="Month" />
+            </StackPanel>
+            <StackPanel>
+                <TextBlock Text="Summary" FontFamily="{DynamicResource DisplayFont}" FontSize="28" FontWeight="Bold" />
+                <TextBlock Text="{Binding Heading}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,0" />
+            </StackPanel>
+        </DockPanel>
+        <Button DockPanel.Dock="Bottom" Classes="primary" Content="Done" HorizontalAlignment="Right" Margin="0,16,12,0" Click="Done_Click" />
+        <ScrollViewer>
+            <StackPanel Margin="0,0,12,0">
+                <TextBlock Text="{Binding EmptyText}" IsVisible="{Binding !HasPlay}" FontSize="15" Margin="0,24"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                <StackPanel IsVisible="{Binding HasPlay}">
+                    <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource TileTemplate}" Margin="0,0,-12,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Columns="3" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+
+                    <Border Classes="card" Margin="0,0,0,12">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="label" Text="{Binding TimelineTitle}" />
+                            <v:ColumnChart Columns="{Binding Timeline}" AxisText="{Binding TimeAxis}" AutomationProperties.Name="Time played through time" />
+                        </StackPanel>
+                    </Border>
+
+                    <Grid ColumnDefinitions="*,12,*" Margin="0,0,0,12">
+                        <Border Classes="card">
+                            <StackPanel>
+                                <TextBlock Classes="label" Text="MOST PLAYED GAMES" Margin="0,0,0,14" />
+                                <ItemsControl ItemsSource="{Binding TopGames}" ItemTemplate="{StaticResource ShareRowTemplate}" />
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Grid.Column="2" Spacing="12">
+                            <Border Classes="card">
+                                <StackPanel>
+                                    <TextBlock Classes="label" Text="FAVOURITE GENRES" Margin="0,0,0,14" />
+                                    <ItemsControl ItemsSource="{Binding Genres}" ItemTemplate="{StaticResource ShareRowTemplate}" />
+                                    <TextBlock Classes="hint" Text="No genres are known for these games yet."
+                                               IsVisible="{Binding !Genres.Count}" />
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="card">
+                                <StackPanel>
+                                    <TextBlock Classes="label" Text="MACHINES AND STORES" Margin="0,0,0,14" />
+                                    <ItemsControl ItemsSource="{Binding Machines}" ItemTemplate="{StaticResource ShareRowTemplate}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,12,2*" Margin="0,0,0,12">
+                        <Border Classes="card">
+                            <StackPanel Spacing="12">
+                                <TextBlock Classes="label" Text="DAYS OF THE WEEK" />
+                                <v:ColumnChart Columns="{Binding Weekdays}" AxisText="{Binding TimeAxis}" AutomationProperties.Name="Time played by day of the week" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Classes="card">
+                            <StackPanel Spacing="12">
+                                <TextBlock Classes="label" Text="TIME OF DAY (HOUR A SESSION STARTED)" />
+                                <v:ColumnChart Columns="{Binding Hours}" AxisText="{Binding TimeAxis}" AutomationProperties.Name="Time played by hour of the day" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Classes="card" Margin="0,0,0,12" IsVisible="{Binding HasDecades}">
+                        <StackPanel Spacing="12">
+                            <TextBlock Classes="label" Text="WHEN THE GAMES YOU PLAYED CAME OUT" />
+                            <v:ColumnChart Columns="{Binding Decades}" AxisText="{Binding TimeAxis}" AutomationProperties.Name="Time played by the decade games came out" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- RetroAchievements, when an account is linked -->
+                <Border Classes="card" Margin="0,0,0,12" IsVisible="{Binding ShowAchievements}">
+                    <StackPanel>
+                        <TextBlock Classes="label" Text="RETROACHIEVEMENTS" Margin="0,0,0,12" />
+                        <TextBlock Classes="hint" Text="{Binding AchievementsStatus}" IsVisible="{Binding !HasUnlocks}" />
+                        <StackPanel IsVisible="{Binding HasUnlocks}">
+                            <ItemsControl ItemsSource="{Binding AchievementTiles}" Margin="0,0,-12,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="3" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:StatTile">
+                                        <StackPanel Spacing="4" Margin="0,0,12,16">
+                                            <TextBlock Text="{Binding Value}" FontFamily="{DynamicResource DisplayFont}" FontSize="26" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextStrongBrush}" />
+                                            <TextBlock Text="{Binding Label}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            <TextBlock Text="{Binding Note}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="Achievements earned through time" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,8" />
+                            <v:ColumnChart Columns="{Binding AchievementTimeline}" Height="150" AutomationProperties.Name="Achievements earned through time" />
+                            <Grid ColumnDefinitions="*,24,*" Margin="0,20,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Games with the most earned" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,12" />
+                                    <ItemsControl ItemsSource="{Binding AchievementGames}" ItemTemplate="{StaticResource ShareRowTemplate}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Latest earned" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,12" />
+                                    <ItemsControl ItemsSource="{Binding LatestUnlocks}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:UnlockRow">
+                                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,10">
+                                                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Points}" FontSize="12" Margin="12,0,0,0"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Right" />
+                                                    <TextBlock Grid.Row="1" Text="{Binding Game}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding When}" FontSize="12" Margin="12,0,0,0"
+                                                               Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <!-- Every game played, with its time: the numbers behind the charts -->
+                <Border Classes="card" IsVisible="{Binding HasPlay}">
+                    <StackPanel>
+                        <TextBlock Classes="label" Text="{Binding AllGamesTitle}" Margin="0,0,0,12" />
+                        <Grid ColumnDefinitions="3*,2*,90,80,110" Margin="0,0,0,8">
+                            <TextBlock Text="Game" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Grid.Column="1" Text="Machine" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                            <TextBlock Grid.Column="2" Text="Time" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="3" Text="Sessions" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="4" Text="Last played" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Right" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding AllGames}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PlayedGameRow">
+                                    <Border BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="0,1,0,0" Padding="0,8">
+                                        <Grid ColumnDefinitions="3*,2*,90,80,110">
+                                            <TextBlock Text="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding Machine}" FontSize="13" TextTrimming="CharacterEllipsis"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            <TextBlock Grid.Column="2" Text="{Binding Time}" FontSize="13" HorizontalAlignment="Right"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                                            <TextBlock Grid.Column="3" Text="{Binding Sessions}" FontSize="13" HorizontalAlignment="Right"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            <TextBlock Grid.Column="4" Text="{Binding LastPlayed}" FontSize="13" HorizontalAlignment="Right"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

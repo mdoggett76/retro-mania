@@ -1466,6 +1466,12 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void OpenSettings() => SettingsRequested?.Invoke(this, EventArgs.Empty);
 
+    /// <summary>Asks the window to show the Summary screen of play statistics.</summary>
+    public event EventHandler? SummaryRequested;
+
+    [RelayCommand]
+    private void OpenSummary() => SummaryRequested?.Invoke(this, EventArgs.Empty);
+
     [RelayCommand]
     private void OpenBigScreen() => BigScreenRequested?.Invoke(this, EventArgs.Empty);
 

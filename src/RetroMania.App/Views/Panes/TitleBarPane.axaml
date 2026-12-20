@@ -29,6 +29,8 @@
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
+                <Button Classes="topmenu" Content="Summary" Command="{Binding OpenSummaryCommand}"
+                        ToolTip.Tip="What you have played, when and for how long" />
                 <Button Classes="topmenu" Content="Settings" Command="{Binding OpenSettingsCommand}" />
                 <Button Classes="topmenu" Content="Big Screen" Command="{Binding OpenBigScreenCommand}"
                         ToolTip.Tip="Full-screen view for playing with a controller (F11, or the View button on a pad)" />

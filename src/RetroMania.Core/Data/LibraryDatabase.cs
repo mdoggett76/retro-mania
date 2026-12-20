@@ -638,6 +638,19 @@ public sealed class LibraryDatabase
         tx.Commit();
     }
 
+    /// <summary>Every time a game was played, oldest first, for the Summary screen.</summary>
+    public IReadOnlyList<RetroMania.Core.Library.PlayedSession> GetPlayedSessions()
+    {
+        using var c = Open();
+        return c.Query<RetroMania.Core.Library.PlayedSession>(
+            """
+            SELECT s.GameId, g.Title, g.PlatformId, g.Genre, g.Year, s.StartedAt, s.Seconds
+            FROM PlaySession s
+            JOIN Game g ON g.Id = s.GameId
+            ORDER BY s.StartedAt
+            """).AsList();
+    }
+
     // ---------- Metadata and artwork ----------
 
     /// <summary>Games still waiting for artwork and info: recently played and favourites first.</summary>

@@ -13,6 +13,11 @@ public sealed record RaAchievement(
     int Id, string Title, string Description, int Points, int TrueRatio, string BadgeName, int DisplayOrder,
     string? Type, string? Author, int NumAwarded, int NumAwardedHardcore, DateTime? Earned, DateTime? EarnedHardcore);
 
+/// <summary>An achievement the player earned, as their history lists it.</summary>
+public sealed record RaUnlock(
+    DateTime Earned, bool Hardcore, int AchievementId, string Title, string Description, string BadgeName, int Points,
+    int GameId, string GameTitle, string? ConsoleName);
+
 /// <summary>A game's page on RetroAchievements, with the player's progress.</summary>
 public sealed record RaGameInfo(
     int Id, string Title, string? ConsoleName, string? Developer, string? Publisher, string? Genre, string? Released,
@@ -146,6 +151,35 @@ public sealed class RaClient(HttpClient http, string cacheFolder)
         using var doc = await GetAsync("API_GetGameInfoAndUserProgress.php", key, ct,
             ("g", gameId.ToString(CultureInfo.InvariantCulture)), ("u", user.Trim())).ConfigureAwait(false);
         return ParseGame(doc.RootElement, gameId);
+    }
+
+    /// <summary>The achievements the player earned between two moments (UTC), oldest first.</summary>
+    public async Task<IReadOnlyList<RaUnlock>> EarnedBetweenAsync(string user, string key, DateTime fromUtc, DateTime toUtc, CancellationToken ct)
+    {
+        static string Epoch(DateTime utc) =>
+            Math.Max(0, new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)).ToUnixTimeSeconds()).ToString(CultureInfo.InvariantCulture);
+        using var doc = await GetAsync("API_GetAchievementsEarnedBetween.php", key, ct,
+            ("u", user.Trim()), ("f", Epoch(fromUtc)), ("t", Epoch(toUtc))).ConfigureAwait(false);
+        return ParseUnlocks(doc.RootElement);
+    }
+
+    internal static IReadOnlyList<RaUnlock> ParseUnlocks(JsonElement list)
+    {
+        var unlocks = new List<RaUnlock>();
+        if (list.ValueKind != JsonValueKind.Array)
+            return unlocks;
+        foreach (var a in list.EnumerateArray())
+        {
+            if (a.ValueKind != JsonValueKind.Object || Date(a, "Date") is not { } earned)
+                continue;
+            var hardcore = a.TryGetProperty("HardcoreMode", out var h) && (h.ValueKind == JsonValueKind.True || Int(a, "HardcoreMode") == 1);
+            unlocks.Add(new RaUnlock(earned, hardcore, Int(a, "AchievementID"), Text(a, "Title") ?? "", Text(a, "Description") ?? "",
+                Text(a, "BadgeName") ?? "", Int(a, "Points"), Int(a, "GameID"), Text(a, "GameTitle") ?? "", Text(a, "ConsoleName")));
+        }
+        // An achievement earned in both modes is listed twice: the hardcore one is kept.
+        return unlocks.GroupBy(u => u.AchievementId)
+            .Select(g => g.OrderByDescending(u => u.Hardcore).ThenBy(u => u.Earned).First())
+            .OrderBy(u => u.Earned).ToList();
     }
 
     internal static RaGameInfo? ParseGame(JsonElement g, int gameId)

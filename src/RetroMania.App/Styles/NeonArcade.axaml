@@ -454,7 +454,7 @@
         <Setter Property="Stroke" Value="{DynamicResource TextMutedBrush}" />
     </Style>
     <Style Selector="Button.searchkinds.changed Path">
-        <Setter Property="Stroke" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Stroke" Value="{DynamicResource MagentaBrush}" />
     </Style>
     <Style Selector="Button.searchkinds:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
