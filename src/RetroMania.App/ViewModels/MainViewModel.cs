@@ -729,14 +729,34 @@ public partial class MainViewModel : ViewModelBase
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
     }
 
+    private string? _machineId;
+
+    /// <summary>
+    /// On the game lists page no machine is picked, so the machine box follows the game that is: it shows the
+    /// machine (or store) the highlighted game belongs to.
+    /// </summary>
+    private void ShowMachineOf(GameTileViewModel? tile)
+    {
+        if (!IsListsPage || ActivePlatform is not null)
+            return;
+        var id = tile?.Game.PlatformId;
+        var item = id is null ? null
+            : id == RetroMania.Core.Remakes.RemakeLibrary.PlatformId ? _remakesItem
+            : Platforms.Concat(Stores).Concat(_reading).FirstOrDefault(p => p.Info.Id == id);
+        if (item is null ? Machine is not null : item.Info.Id != _machineId || Machine is null)
+            _ = ShowMachineAsync(item);
+    }
+
     private async Task ShowMachineAsync(PlatformNavItem? item)
     {
         if (item is null || _services is null || Machines.For(item.Info.Id) is not { } facts)
         {
+            _machineId = null;
             Machine = null;
             return;
         }
         var machine = new MachineViewModel(item.Info, facts, item.Count);
+        _machineId = item.Info.Id;
         Machine = machine;
         var id = item.Info.Id;
         var machines = _services.Machines;
@@ -936,6 +956,9 @@ public partial class MainViewModel : ViewModelBase
         SelectedPlatform = null;
         SelectedStore = null;
         _suppressReload = false;
+        // The machine box shown for a game on the lists page goes when another page opens.
+        if (!hadPlatform && Machine is not null)
+            _ = ShowMachineAsync(null);
         _ = hadPlatform ? RefreshFiltersThenReloadAsync() : ReloadAsync();
         SyncNavSelection();
     }
@@ -1425,6 +1448,7 @@ public partial class MainViewModel : ViewModelBase
     {
         if (Detail?.Tile is { } old)
             old.IsSelected = false;
+        ShowMachineOf(tile);
         if (tile is null || _services is null)
         {
             Detail = null;
