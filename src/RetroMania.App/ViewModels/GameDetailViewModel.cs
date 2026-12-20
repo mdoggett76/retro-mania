@@ -91,7 +91,7 @@ public sealed partial class GameDetailViewModel : ViewModelBase
             : tile.Platform is { IsVideo: true } ? "Press Play to watch."
             : tile.Platform is { IsReading: true } ? "Press Read to open it."
             : g.MetaState == MetadataState.Pending && fetching ? "Looking up artwork and game info…"
-            : g.MetaState == MetadataState.Skipped ? "Artwork downloads were cancelled before this game was looked up. Press \"Look up artwork and info again\" below to fetch it."
+            : g.MetaState == MetadataState.Skipped ? "Artwork downloads were cancelled before this game was looked up. Press the \"Look up media and game info\" button below to fetch it."
             : g.MetaState == MetadataState.NotFound ? "Retro Mania couldn't find this game online. Add your own tags with the + button."
             : g.MetaState == MetadataState.Pending ? "Artwork and game info will be fetched when \"Fetch artwork and game info\" is on in Settings."
             : services is { MetadataSettings.HasIgdb: false, MetadataSettings.HasScreenScraper: false }
@@ -315,7 +315,12 @@ public sealed partial class GameDetailViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(VideoSoundText))]
     public partial bool VideoMuted { get; set; } = !_soundOn;
 
-    public string VideoSoundText => VideoMuted ? "Video sound on" : "Video sound off";
+    public string VideoSoundText => VideoMuted ? "Turn the video's sound on" : "Turn the video's sound off";
+
+    /// <summary>What plays the game and the game's file, shown along the top of the picture.</summary>
+    public string PlaysWith => string.IsNullOrEmpty(Location) || Location == EmulatorSummary ? EmulatorSummary : $"{EmulatorSummary} · {Location}";
+
+    public string PlaysWithTip => string.IsNullOrEmpty(Location) || Location == EmulatorSummary ? EmulatorSummary : $"{EmulatorSummary}\n{Location}";
 
     [RelayCommand]
     private void ToggleVideoSound()

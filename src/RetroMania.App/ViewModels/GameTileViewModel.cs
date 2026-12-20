@@ -131,7 +131,10 @@ public partial class GameTileViewModel : ViewModelBase
     public partial bool IsSelected { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FavouriteTip))]
     public partial bool IsFavourite { get; set; }
+
+    public string FavouriteTip => IsFavourite ? "Remove from favourites" : "Add to favourites";
 
     public void Refresh(GameRecord updated)
     {

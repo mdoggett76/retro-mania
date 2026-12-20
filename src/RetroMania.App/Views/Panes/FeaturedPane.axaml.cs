@@ -89,6 +89,7 @@ public partial class FeaturedPane : UserControl
         var boxOnly = _picture == "box" && _detail?.HasBoxArt == true;
         ShotLayer.IsVisible = !boxOnly;
         Video.IsVisible = !boxOnly;
+        SoundLayer.IsVisible = !boxOnly;
         BoxOverLayer.IsVisible = _picture == "auto";
         BoxAloneLayer.IsVisible = !boxOnly;
         BoxOnly.IsVisible = boxOnly;
@@ -147,10 +148,6 @@ public partial class FeaturedPane : UserControl
         TitleText.MaxLines = upright ? 2 : 1;
         DescriptionText.MaxLines = upright ? 5 : 2;
         ButtonsRow.Margin = new Thickness(0, upright ? 16 : 0, 0, 0);
-        Grid.SetColumn(SummaryPart, upright ? 0 : 1);
-        Grid.SetColumnSpan(SummaryPart, upright ? 2 : 1);
-        Grid.SetRow(SummaryPart, upright ? 1 : 0);
-        SummaryPart.Margin = new Thickness(upright ? 0 : 18, upright ? 10 : 0, 0, 0);
         // Room for the scroll bar beside the stacked parts.
         Parts.Margin = new Thickness(0, 0, upright ? 14 : 0, 0);
     }
