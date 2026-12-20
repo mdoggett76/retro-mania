@@ -1050,20 +1050,36 @@ public partial class MainViewModel : ViewModelBase
     {
         if (_services is null)
             return;
-        var platform = ActivePlatform?.Info.Id;
+        // While searching, the lists and their numbers are for the games the search finds.
+        var searching = !string.IsNullOrWhiteSpace(SearchText);
+        var among = searching
+            ? new GameQuery(Search: SearchText, PlatformIds: SearchPlatforms())
+            : new GameQuery(PlatformId: ActivePlatform?.Info.Id);
+        _filtersFor = FiltersKey();
         var db = _services.Db;
         var (genres, decades, players) = await Task.Run(() => (
-            db.GetCategories(CategoryKind.Genre, platform),
-            db.GetCategories(CategoryKind.Decade, platform),
-            db.GetCategories(CategoryKind.Players, platform)));
+            db.GetCategories(CategoryKind.Genre, among),
+            db.GetCategories(CategoryKind.Decade, among),
+            db.GetCategories(CategoryKind.Players, among)));
 
         _suppressReload = true;
-        Fill(Genres, genres.Where(c => c.Games >= 2).OrderByDescending(c => c.Games).Take(40).OrderBy(c => c.Name), SelectedGenre, v => SelectedGenre = v);
+        Fill(Genres, genres.Where(c => c.Games >= (searching ? 1 : 2)).OrderByDescending(c => c.Games).Take(40).OrderBy(c => c.Name), SelectedGenre, v => SelectedGenre = v);
         Fill(Decades, decades, SelectedDecade, v => SelectedDecade = v);
         Fill(PlayerCounts, players.OrderBy(c => c.Name == "Single player" ? 0 : c.Name == "2+ players" ? 1 : 2), SelectedPlayers, v => SelectedPlayers = v);
         _suppressReload = false;
         _updatesSinceFilterRefresh = 0;
+        OnPropertyChanged(nameof(HasActiveFilter));
     }
+
+    /// <summary>What the filter lists were last filled for: the search and what it looks for, or nothing when not searching.</summary>
+    private string? _filtersFor;
+
+    private string? FiltersKey() => string.IsNullOrWhiteSpace(SearchText)
+        ? null
+        : SearchText.Trim() + "|" + string.Join(",", SearchKinds.Where(k => k.IsOn).Select(k => k.Key));
+
+    private IReadOnlyList<string>? SearchPlatforms() =>
+        RetroMania.Core.Library.SearchKinds.Platforms(SearchKinds.Where(k => k.IsOn).Select(k => k.Key).ToHashSet());
 
     private static void Fill(ObservableCollection<FilterOption> list, IEnumerable<CategoryRecord> cats, FilterOption? selected, Action<FilterOption> select)
     {
@@ -1171,6 +1187,11 @@ public partial class MainViewModel : ViewModelBase
             // A search looks through the whole library: every machine, the store fronts and installed remakes,
             // whichever of them is open. Clearing the box goes back to what was open.
             var searching = !string.IsNullOrWhiteSpace(SearchText);
+            if (FiltersKey() != _filtersFor)
+            {
+                await RefreshFiltersAsync();
+                cts.Token.ThrowIfCancellationRequested();
+            }
             var query = new GameQuery(
                 PlatformId: searching ? null : ActivePlatform?.Info.Id,
                 Section: searching ? LibrarySection.All : SelectedSection?.Section ?? LibrarySection.All,
@@ -1180,9 +1201,7 @@ public partial class MainViewModel : ViewModelBase
                 CategoryIds: new[] { SelectedGenre, SelectedDecade, SelectedPlayers }
                     .Select(f => f?.CategoryId).OfType<long>().ToList(),
                 Rules: !searching && SelectedSection?.Section == LibrarySection.GameLists ? SelectedGameList?.Rules : null,
-                PlatformIds: searching
-                    ? RetroMania.Core.Library.SearchKinds.Platforms(SearchKinds.Where(k => k.IsOn).Select(k => k.Key).ToHashSet())
-                    : null);
+                PlatformIds: searching ? SearchPlatforms() : null);
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
                 ? ActivePlatform?.Info.Name ?? (IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"

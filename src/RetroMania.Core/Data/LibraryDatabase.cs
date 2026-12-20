@@ -857,6 +857,24 @@ public sealed class LibraryDatabase
             """, new { kind, platformId }).AsList();
     }
 
+    /// <summary>The categories of one kind among the games a query finds, each with how many of those games it holds.</summary>
+    public IReadOnlyList<CategoryRecord> GetCategories(string kind, GameQuery among)
+    {
+        using var c = Open();
+        var (where, args) = BuildWhere(among);
+        args.Add("kind", kind);
+        return c.Query<CategoryRecord>(
+            $"""
+            SELECT cat.Id, cat.Kind, cat.Name, COUNT(*) AS Games
+            FROM Category cat
+            JOIN GameCategory gc ON gc.CategoryId = cat.Id AND gc.IsHidden = 0
+            JOIN Game g ON g.Id = gc.GameId
+            {(where.Length == 0 ? "WHERE" : where + " AND")} cat.Kind = @kind
+            GROUP BY cat.Id
+            ORDER BY cat.Name
+            """, args).AsList();
+    }
+
     public IReadOnlyList<CategoryRecord> GetGameCategories(long gameId)
     {
         using var c = Open();

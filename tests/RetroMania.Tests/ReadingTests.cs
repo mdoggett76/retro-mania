@@ -320,6 +320,16 @@ public class ReadingTests
         Assert.Equal(2, db.QueryGames(new GameQuery(Search: "zelda")).Count);
         Assert.Equal("snes", Assert.Single(db.QueryGames(new GameQuery(Search: "zelda", PlatformIds: platforms))).PlatformId);
         Assert.Empty(db.QueryGames(new GameQuery(Search: "zelda", PlatformIds: [])));
+
+        // The filter lists count only the games a search finds.
+        db.AddGames([(new GameRecord { PlatformId = "snes", Title = "Mario", SortTitle = "mario" },
+            [new GameFileRecord { RootId = root.Id, RelativePath = "m", Size = 1 }])]);
+        foreach (var g in db.QueryGames(new GameQuery()))
+            db.AddUserCategory(g.Id, CategoryKind.Genre, g.Title.StartsWith("Zelda") ? "Adventure" : "Platform");
+        Assert.Equal([("Adventure", 2), ("Platform", 1)], db.GetCategories(CategoryKind.Genre, new GameQuery()).Select(c => (c.Name, c.Games)));
+        Assert.Equal([("Adventure", 1)],
+            db.GetCategories(CategoryKind.Genre, new GameQuery(Search: "zelda", PlatformIds: platforms)).Select(c => (c.Name, c.Games)));
+        Assert.Equal([("Platform", 1)], db.GetCategories(CategoryKind.Genre, new GameQuery(Search: "mario")).Select(c => (c.Name, c.Games)));
     }
 
     [Fact]
