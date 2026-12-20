@@ -239,6 +239,18 @@ Version 1.27:
 - New splash screen: a chequered plain rushing past under a bright sky with bushes on the horizon, and a bigger cube that tumbles both ways with a picture on each of its six faces.
 - New app icon, and a pixel-art Retro Mania logo on the splash screen, the navigation pane and Big Screen.
 
+Version 1.28:
+
+- Search covers the whole library: every machine's games, store games and installed remakes, whichever page is open. A filter button beside the box picks what to look in (retro games, store games, remakes, extras), and the genre, decade and player filters follow what the search found.
+- Catalogs and videos from the eXoDOS media pack are imported as extras alongside magazines, books and soundtracks.
+- Summary: a new screen between Import Games and Settings with charts of time played, most played games, favourite genres and machines, and RetroAchievements earned, for all time or a chosen year and month.
+- Before a remake starts, Retro Mania checks the files its program needs and says what is missing, with a link to get it, instead of Windows showing an error box per file.
+- Similar Games: the game info box shows up to three similar games with their artwork; clicking one opens it.
+- A tidier game info box: icon buttons for favourite, game settings and "look up media and game info", a speaker button on the video, and the emulator and file name along the top of the picture.
+- Gaming Ideas on the Intelligent Game Lists page: games you haven't played, picked from what you play most, with a choice of how many. The lists panel now sits above the game info.
+- On the Intelligent Game Lists page the machine info box follows the highlighted game.
+- Search Retro Remakes can be ordered by newest or recently updated, shows those dates, and has filters for kind, game files needed, state of development, players and "ready to install".
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
