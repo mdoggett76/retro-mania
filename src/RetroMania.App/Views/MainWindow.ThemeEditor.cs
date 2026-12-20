@@ -40,7 +40,11 @@ public partial class MainWindow
             return;
         }
         if (Vm is { } vm)
+        {
             await vm.LibraryChangedAsync();
+            // A store switched on, or the Game Pass box ticked, shows its games without pressing Refresh.
+            _ = vm.SyncStoresAsync();
+        }
     }
 
     /// <summary>
