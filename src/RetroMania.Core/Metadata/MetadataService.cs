@@ -309,6 +309,11 @@ public sealed class MetadataService : IDisposable
         }
 
         Merge(game, ss, igdb);
+        // A store's own pictures of its game come first.
+        if (platform.IsStore && StoreImages?.Invoke(game) is { } own)
+            foreach (var (type, url) in own)
+                if (settings.MediaTypes.Contains(type))
+                    candidates.TryAdd(type, new MediaCandidate(type, url, platform.Name));
         // IGDB's pictures are for store games, which the retro sources don't cover.
         if (platform.IsStore)
             foreach (var m in igdb?.Media ?? [])
@@ -354,6 +359,9 @@ public sealed class MetadataService : IDisposable
 
     /// <summary>A screenshot's address for a remake, from the remakes catalogue when it has one.</summary>
     public Func<GameRecord, string?>? RemakeImage { get; set; }
+
+    /// <summary>A store's own pictures for a game, by media type, when it publishes them (Game Pass does).</summary>
+    public Func<GameRecord, IReadOnlyDictionary<string, string>?>? StoreImages { get; set; }
 
     /// <summary>Steam, for its own pictures of each game, which it keeps on this PC.</summary>
     public Stores.SteamStore? Steam { get; set; }

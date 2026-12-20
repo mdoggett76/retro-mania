@@ -22,6 +22,7 @@ public partial class StoreRowViewModel : ObservableObject
         Name = PlatformCatalog.Find(store.Id)?.Name ?? store.Name;
         IsMissing = !store.IsPresent;
         Enabled = services.StoreEnabled(store.Id);
+        ShowGamePass = store.Id == XboxStore.StoreId && services.ShowGamePass;
     }
 
     public string Name { get; }
@@ -47,6 +48,18 @@ public partial class StoreRowViewModel : ObservableObject
     {
         if (value != _services.StoreEnabled(_store.Id))
             _services.SetStoreEnabled(_store.Id, value);
+    }
+
+    /// <summary>Xbox has one more switch: list the games in PC Game Pass, for people who subscribe to it.</summary>
+    public bool HasGamePass => _store.Id == XboxStore.StoreId;
+
+    [ObservableProperty]
+    public partial bool ShowGamePass { get; set; }
+
+    partial void OnShowGamePassChanged(bool value)
+    {
+        if (value != _services.ShowGamePass)
+            _services.ShowGamePass = value;
     }
 
     [RelayCommand]

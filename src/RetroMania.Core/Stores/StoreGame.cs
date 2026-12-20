@@ -8,6 +8,13 @@ namespace RetroMania.Core.Stores;
 public sealed record StoreGame(string Store, string Id, string Title, string? InstallFolder,
     long? PlaySeconds = null, DateTime? LastPlayed = null)
 {
+    // What the store itself says about the game, kept when the game is first added.
+    public string? Developer { get; init; }
+    public string? Publisher { get; init; }
+    public string? Genre { get; init; }
+    public string? Description { get; init; }
+    public int? Year { get; init; }
+
     public bool Installed => InstallFolder is not null;
 }
 

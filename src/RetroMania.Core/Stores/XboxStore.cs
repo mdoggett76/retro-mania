@@ -133,6 +133,17 @@ public sealed class XboxStore(IReadOnlyList<string>? gameFolders = null) : IGame
 
     public IReadOnlyList<StoreAction> Actions(string id, string title, bool installed)
     {
+        // A Game Pass game not on this PC is known by the Store's id for it.
+        if (id.StartsWith(GamePassCatalog.Prefix, StringComparison.Ordinal))
+        {
+            var product = Uri.EscapeDataString(id[GamePassCatalog.Prefix.Length..]);
+            return
+            [
+                new("Install", "ms-windows-store://pdp/?ProductId=" + product, null, "Opens the game's page in the Microsoft Store. Press Install there; it is included with PC Game Pass.", true),
+                new("Open in the Xbox app", "msxbox://game/?productId=" + product, null, "The game's page in the Xbox app."),
+                new("Page on xbox.com", "https://www.xbox.com/games/store/game/" + product, null, "The game's page on xbox.com, in your browser."),
+            ];
+        }
         // The id is the app's name for Windows: package family, "!", app. The Store finds its page by the family.
         var family = id.Split('!')[0];
         var actions = new List<StoreAction>
@@ -148,5 +159,7 @@ public sealed class XboxStore(IReadOnlyList<string>? gameFolders = null) : IGame
 
     public StoreLaunch Launch(string id, string? installFolder) => installFolder is not null
         ? new(Name, "explorer.exe", $"shell:AppsFolder\\{id}", installFolder)
-        : new(Name, "msxbox://", null, null);
+        : id.StartsWith(GamePassCatalog.Prefix, StringComparison.Ordinal)
+            ? new(Name, "ms-windows-store://pdp/?ProductId=" + Uri.EscapeDataString(id[GamePassCatalog.Prefix.Length..]), null, null)
+            : new(Name, "msxbox://", null, null);
 }

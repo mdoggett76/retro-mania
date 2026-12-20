@@ -82,6 +82,19 @@ public sealed class AppServices
         RaMatcher = new RaMatcher(Db, RetroAchievements);
         Launcher.Stores = Stores;
         Metadata.Steam = Stores.Steam;
+        GamePass = new GamePassCatalog(Http, Path.Combine(paths.DataFolder, "gamepass"));
+        Metadata.StoreImages = game =>
+        {
+            if (game.PlatformId != XboxStore.StoreId || game.Serial is not { } serial || !serial.StartsWith(GamePassCatalog.Prefix, StringComparison.Ordinal)
+                || GamePass.Find(serial[GamePassCatalog.Prefix.Length..]) is not { } pass)
+                return null;
+            var images = new Dictionary<string, string>();
+            if (pass.Poster is { } poster)
+                images[MediaType.BoxFront] = poster;
+            if (pass.Hero is { } hero)
+                images[MediaType.Fanart] = hero;
+            return images;
+        };
         Metadata.RemakeImage = game => game.Serial is { } id ? RemakeCatalog.ImageFor(id) : null;
         ForgetUserApiKeys();
         RequeueWhenSourcesChange();
@@ -351,6 +364,16 @@ public sealed class AppServices
     /// <summary>itch.io's public lists of free Windows games, for browsing.</summary>
     public RetroMania.Core.Remakes.ItchFeed Itch { get; }
 
+    /// <summary>The PC Game Pass catalogue, for subscribers who want its games listed under Xbox.</summary>
+    public GamePassCatalog GamePass { get; }
+
+    /// <summary>True when the user has said they have Game Pass and want its games listed, ready to install.</summary>
+    public bool ShowGamePass
+    {
+        get => Db.GetSetting(GamePassCatalog.Setting) == "1";
+        set => Db.SetSetting(GamePassCatalog.Setting, value ? "1" : "0");
+    }
+
     public bool StoreEnabled(string storeId) => Db.GetSetting($"stores.{storeId}.enabled") != "0";
 
     public void SetStoreEnabled(string storeId, bool enabled) => Db.SetSetting($"stores.{storeId}.enabled", enabled ? "1" : "0");
@@ -358,7 +381,8 @@ public sealed class AppServices
     /// <summary>Reads every store and updates the library, then lets the info lookups run for anything new.</summary>
     public async Task<StoreSyncResult> SyncStoresAsync(CancellationToken ct = default)
     {
-        var result = await Stores.SyncAsync(Http, SteamApiKey, null, ct, StoreEnabled);
+        var result = await Stores.SyncAsync(Http, SteamApiKey, null, ct, StoreEnabled,
+            ShowGamePass ? token => GamePass.GetAsync(token) : null);
         if (result.Added > 0)
             Metadata.Wake();
         return result;

@@ -272,7 +272,11 @@
                                 <ItemsControl ItemsSource="{Binding StoreList}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:StoreRowViewModel">
-                                            <Grid ColumnDefinitions="64,150,*,Auto" Margin="0,4">
+                                            <Grid ColumnDefinitions="64,150,*,Auto" RowDefinitions="Auto,Auto" Margin="0,4">
+                                                <CheckBox Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" IsVisible="{Binding HasGamePass}" IsChecked="{Binding ShowGamePass}"
+                                                          IsEnabled="{Binding Enabled}" Margin="0,2,0,4"
+                                                          Content="I have PC Game Pass: list its games, ready to install"
+                                                          ToolTip.Tip="Lists every game in PC Game Pass under Xbox as not installed. The list is Microsoft's public one for your country and changes as games come and go. Press Refresh stores now after changing this." />
                                                 <ToggleSwitch Grid.Column="0" IsChecked="{Binding Enabled}" OnContent="" OffContent="" MinWidth="0" Margin="0,0,8,0"
                                                               VerticalAlignment="Center" AutomationProperties.Name="{Binding SwitchName}" />
                                                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />

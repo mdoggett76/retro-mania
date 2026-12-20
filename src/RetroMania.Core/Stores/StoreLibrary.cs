@@ -57,7 +57,9 @@ public sealed class StoreLibrary(LibraryDatabase db, IReadOnlyList<IGameStore> s
     /// Reads every store and updates the library. Steam's owned games are asked for when a key and account id
     /// are given; a failure there is reported in the notes and the installed games are still read.
     /// </summary>
-    public async Task<StoreSyncResult> SyncAsync(HttpClient? http, string? steamKey, string? steamId, CancellationToken ct, Func<string, bool>? enabled = null)
+    /// <param name="gamePass">The PC Game Pass catalogue, when the user wants its games listed under Xbox; null when they don't.</param>
+    public async Task<StoreSyncResult> SyncAsync(HttpClient? http, string? steamKey, string? steamId, CancellationToken ct, Func<string, bool>? enabled = null,
+        Func<CancellationToken, Task<IReadOnlyList<GamePassGame>?>>? gamePass = null)
     {
         var notes = new List<string>();
         int added = 0, changed = 0;
@@ -97,11 +99,54 @@ public sealed class StoreLibrary(LibraryDatabase db, IReadOnlyList<IGameStore> s
                     }
                 }
             }
+            if (store is XboxStore)
+            {
+                var pass = gamePass is null ? [] : await gamePass(ct).ConfigureAwait(false);
+                // Null is a catalogue that couldn't be had: leave what is listed alone.
+                if (pass is not null)
+                {
+                    owned = GamePassGames(pass, installed);
+                    ownedKnown = owned.Count > 0;
+                    changed += RemoveGamePassLeavers(owned);
+                }
+            }
             var (a, c) = Apply(store.Id, installed, owned, ownedKnown);
             added += a;
             changed += c;
         }
         return new StoreSyncResult(added, changed, notes);
+    }
+
+    /// <summary>The Game Pass games to list as ready to install: the catalogue, less the ones already on this PC.</summary>
+    internal static IReadOnlyList<StoreGame> GamePassGames(IReadOnlyList<GamePassGame> catalogue, IReadOnlyList<StoreGame> installed)
+    {
+        // An installed Xbox game's id is its package family, "!", and its app.
+        var here = installed.Select(g => g.Id.Split('!')[0]).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var titles = installed.Select(g => GameName.MakeSortTitle(g.Title)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return catalogue
+            .Where(g => (g.PackageFamilyName is null || !here.Contains(g.PackageFamilyName)) && !titles.Contains(GameName.MakeSortTitle(g.Title)))
+            .Select(g => new StoreGame(XboxStore.StoreId, GamePassCatalog.Prefix + g.ProductId, g.Title, null)
+            {
+                Developer = g.Developer,
+                Publisher = g.Publisher,
+                Genre = g.Genre,
+                Description = g.Description,
+                Year = g.Year,
+            })
+            .GroupBy(g => g.Id).Select(g => g.First()).ToList();
+    }
+
+    /// <summary>
+    /// Takes away Game Pass entries that no longer belong: games that left Game Pass, games now installed
+    /// (which are listed as installed games instead), and all of them when the user switches Game Pass off.
+    /// </summary>
+    private int RemoveGamePassLeavers(IReadOnlyList<StoreGame> listed)
+    {
+        var keep = listed.Select(g => g.Id).ToHashSet(StringComparer.Ordinal);
+        var gone = db.GetGamesBySerial(XboxStore.StoreId)
+            .Where(g => g.Key.StartsWith(GamePassCatalog.Prefix, StringComparison.Ordinal) && !keep.Contains(g.Key))
+            .Select(g => g.Value.Id).ToList();
+        return db.DeleteGames(gone);
     }
 
     /// <summary>Adds new games and updates known ones for one store. Games are never removed here.</summary>
@@ -131,6 +176,11 @@ public sealed class StoreLibrary(LibraryDatabase db, IReadOnlyList<IGameStore> s
                     SortTitle = GameName.MakeSortTitle(g.Title),
                     Serial = g.Id,
                     Tags = tags,
+                    Developer = g.Developer,
+                    Publisher = g.Publisher,
+                    Genre = g.Genre,
+                    Description = g.Description,
+                    Year = g.Year,
                 }, []));
                 if (g.PlaySeconds is > 0 || lastPlayed is not null)
                     updates.Add(new GameRecord { Title = g.Title, SortTitle = GameName.MakeSortTitle(g.Title), Tags = tags, PlaySeconds = g.PlaySeconds ?? 0, LastPlayed = lastPlayed, Serial = g.Id });

@@ -478,9 +478,13 @@ public sealed partial class GameDetailViewModel : ViewModelBase
     public string VideoSoundText => VideoMuted ? "Turn the video's sound on" : "Turn the video's sound off";
 
     /// <summary>What plays the game and the game's file, shown along the top of the picture.</summary>
-    public string PlaysWith => string.IsNullOrEmpty(Location) || Location == EmulatorSummary ? EmulatorSummary : $"{EmulatorSummary} · {Location}";
+    public string PlaysWith => LocationSaysMore ? $"{EmulatorSummary} · {Location}" : EmulatorSummary;
 
-    public string PlaysWithTip => string.IsNullOrEmpty(Location) || Location == EmulatorSummary ? EmulatorSummary : $"{EmulatorSummary}\n{Location}";
+    public string PlaysWithTip => LocationSaysMore ? $"{EmulatorSummary}\n{Location}" : EmulatorSummary;
+
+    // "Xbox · not installed" already says what "Not installed" would add.
+    private bool LocationSaysMore => !string.IsNullOrEmpty(Location) && Location != EmulatorSummary
+        && !EmulatorSummary.EndsWith(Location, StringComparison.OrdinalIgnoreCase);
 
     [RelayCommand]
     private void ToggleVideoSound()

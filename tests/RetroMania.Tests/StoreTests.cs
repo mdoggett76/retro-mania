@@ -321,4 +321,38 @@ public class StoreTests : IDisposable
         var item = Assert.Single(SteamStore.ParseNews(doc.RootElement));
         Assert.Equal(("Patch 1.2", "Community Announcements", 2026), (item.Title, item.Feed, item.Date!.Value.Year));
     }
+
+    [Fact]
+    public void Game_Pass_lists_its_games_less_the_ones_already_installed()
+    {
+        Assert.Equal(["9P8LR42PTRGJ", "9NNM7PKZN3JF"], GamePassCatalog.ParseList("""
+            [ { "siglId": "x", "title": "All PC Games" }, { "id": "9P8LR42PTRGJ" }, { "id": "9nnm7pkzn3jf" }, { "id": "bad id!" } ]
+            """));
+
+        var games = GamePassCatalog.ParseProducts("""
+            { "Products": [
+              { "ProductId": "9P8LR42PTRGJ",
+                "LocalizedProperties": [ { "ProductTitle": "33 Immortals", "DeveloperName": "Thunder Lotus", "PublisherName": "Thunder Lotus",
+                    "ShortDescription": "A co-op action-roguelike.",
+                    "Images": [ { "ImagePurpose": "Logo", "Uri": "//img/logo" }, { "ImagePurpose": "Poster", "Uri": "//img/poster" }, { "ImagePurpose": "SuperHeroArt", "Uri": "//img/hero" } ] } ],
+                "MarketProperties": [ { "OriginalReleaseDate": "2026-06-11T15:00:00.0000000Z" } ],
+                "Properties": { "PackageFamilyName": "Thunder.33Immortals_abc", "Category": "Action & adventure" } },
+              { "ProductId": "9NNM7PKZN3JF",
+                "LocalizedProperties": [ { "ProductTitle": "9 Kings" } ],
+                "Properties": { "PackageFamilyName": "HoodedHorse.9Kings_xyz" } },
+              { "ProductId": "9NOTITLE", "LocalizedProperties": [ { } ] } ] }
+            """);
+        Assert.Equal(["33 Immortals", "9 Kings"], games.Select(g => g.Title));
+        Assert.Equal(("Thunder Lotus", "Action & adventure", 2026, "https://img/poster", "https://img/hero"),
+            (games[0].Developer, games[0].Genre, games[0].Year, games[0].Poster, games[0].Hero));
+
+        // 9 Kings is on this PC already, so only the other is offered to install.
+        var installed = new[] { new StoreGame("xbox", "HoodedHorse.9Kings_xyz!Game", "9 Kings", @"C:\XboxGames\9 Kings") };
+        var offered = Assert.Single(StoreLibrary.GamePassGames(games, installed));
+        Assert.Equal(("gp:9P8LR42PTRGJ", false, "Thunder Lotus"), (offered.Id, offered.Installed, offered.Developer));
+
+        var xbox = new XboxStore([]);
+        Assert.Equal("ms-windows-store://pdp/?ProductId=9P8LR42PTRGJ", xbox.Launch(offered.Id, null).Target);
+        Assert.Equal("Install", xbox.Actions(offered.Id, offered.Title, installed: false)[0].Label);
+    }
 }

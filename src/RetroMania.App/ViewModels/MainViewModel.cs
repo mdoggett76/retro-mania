@@ -501,6 +501,9 @@ public partial class MainViewModel : ViewModelBase
         _syncingNav = true;
         try
         {
+            // The highlighted row may be about to go (a machine's row is made anew when the library is read
+            // again). Let go of it first, or the list moves its highlight to a neighbour and opens that page.
+            SelectedNav = null;
             // Remove what has gone, then put each row in place, so the list keeps its scroll position.
             var wanted = rows.ToHashSet();
             for (var i = Nav.Count - 1; i >= 0; i--)
