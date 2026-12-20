@@ -233,6 +233,12 @@ Version 1.26:
 - Big Screen can have colours, fonts and a layout of its own in a theme, edited on a preview in the editor.
 - The featured game pane can show the screenshot alone or the box art alone, and can leave out save states. A theme can have a background picture.
 
+Version 1.27:
+
+- Theme editor in one window: the editor is a panel down the right of the main window, with a bar across the top to move the window by. The window widens to make room and goes back afterwards.
+- New splash screen: a chequered plain rushing past under a bright sky with bushes on the horizon, and a bigger cube that tumbles both ways with a picture on each of its six faces.
+- New app icon, and a pixel-art Retro Mania logo on the splash screen, the navigation pane and Big Screen.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
