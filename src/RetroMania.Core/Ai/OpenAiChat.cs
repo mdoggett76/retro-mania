@@ -1,0 +1,304 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using RetroMania.Core.Lists;
+using RetroMania.Core.Themes;
+
+namespace RetroMania.Core.Ai;
+
+/// <summary>An AI service that speaks the chat format OpenAI began and most services now accept.</summary>
+/// <param name="Id">What the setting stores: openai, gemini, openrouter or custom.</param>
+/// <param name="BaseUrl">Where its API lives, up to but not including "/chat/completions". Empty for custom, which the user types.</param>
+/// <param name="KeyPage">The page where the user makes a key.</param>
+public sealed record AiService(string Id, string Name, string BaseUrl, string? KeyPage)
+{
+    public const string Custom = "custom";
+
+    public static IReadOnlyList<AiService> All { get; } =
+    [
+        new("openai", "OpenAI", "https://api.openai.com/v1", "https://platform.openai.com/api-keys"),
+        new("gemini", "Google Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "https://aistudio.google.com/apikey"),
+        new("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/keys"),
+        new(Custom, "Other service", "", null),
+    ];
+
+    public static AiService? Find(string? id) => All.FirstOrDefault(s => s.Id == id);
+}
+
+/// <summary>Why the AI service couldn't answer, in words for the user.</summary>
+public sealed class AiChatException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>
+/// Asks a question of any service with an OpenAI-compatible chat API: OpenAI, Google Gemini, OpenRouter,
+/// Mistral, Groq, DeepSeek, xAI, and programs on this PC such as LM Studio. The answer is asked for as JSON
+/// matching a schema; services differ in how strictly they can promise that, so the strictest form is tried
+/// first and looser ones follow when a service refuses it.
+/// </summary>
+public sealed class OpenAiChat(HttpClient http, string serviceName, string baseUrl, string? apiKey, string model)
+{
+    public string Name => string.IsNullOrWhiteSpace(model) ? serviceName : $"{serviceName} ({model})";
+
+    /// <summary>The address typed or built in, checked: https anywhere, plain http only for a program on this PC or network.</summary>
+    internal static Uri? Endpoint(string baseUrl, string path)
+    {
+        if (!Uri.TryCreate(baseUrl.Trim().TrimEnd('/') + path, UriKind.Absolute, out var uri))
+            return null;
+        if (uri.Scheme == Uri.UriSchemeHttps)
+            return uri;
+        // A key must never cross the internet unencrypted, so http is for local programs only.
+        return uri.Scheme == Uri.UriSchemeHttp && IsLocal(uri.Host) ? uri : null;
+    }
+
+    private static bool IsLocal(string host) =>
+        host.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+        || (IPAddress.TryParse(host.Trim('[', ']'), out var ip) && (IPAddress.IsLoopback(ip) || IsPrivate(ip)));
+
+    private static bool IsPrivate(IPAddress ip)
+    {
+        var b = ip.GetAddressBytes();
+        return b.Length == 4 && (b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168));
+    }
+
+    private HttpRequestMessage Request(HttpMethod method, Uri uri)
+    {
+        var request = new HttpRequestMessage(method, uri);
+        if (!string.IsNullOrWhiteSpace(apiKey))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey.Trim());
+        return request;
+    }
+
+    private AiChatException BadAddress() =>
+        new($"The address for {serviceName} isn't one Retro Mania can use. It must start with https://, or http:// for a program on this PC.");
+
+    /// <summary>Asks once and returns the JSON object in the answer, as text.</summary>
+    public async Task<string> AskAsync(string system, string user, string schemaName, string schema, double temperature, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(model))
+            throw new AiChatException($"Choose a model for {serviceName} in Settings > Game lists.");
+        var uri = Endpoint(baseUrl, "/chat/completions") ?? throw BadAddress();
+        // Said in words too, for services that can't be held to a schema.
+        var instructions = system + "\n\nAnswer with one JSON object only, with no other text, matching this JSON schema:\n" + schema;
+        var formats = new Func<JsonNode?>[]
+        {
+            () => new JsonObject
+            {
+                ["type"] = "json_schema",
+                ["json_schema"] = new JsonObject { ["name"] = schemaName, ["schema"] = JsonNode.Parse(schema) },
+            },
+            () => new JsonObject { ["type"] = "json_object" },
+            () => null,
+        };
+        string? refusal = null;
+        foreach (var format in formats)
+        {
+            var body = new JsonObject
+            {
+                ["model"] = model.Trim(),
+                ["messages"] = new JsonArray
+                {
+                    new JsonObject { ["role"] = "system", ["content"] = instructions },
+                    new JsonObject { ["role"] = "user", ["content"] = user },
+                },
+            };
+            if (format() is { } wanted)
+                body["response_format"] = wanted;
+            // Some newer models take no temperature at all; the default is left alone unless one is wanted.
+            if (temperature > 0)
+                body["temperature"] = temperature;
+            HttpResponseMessage response;
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromMinutes(3));
+                using var request = Request(HttpMethod.Post, uri);
+                request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+                response = await http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+            }
+            catch (HttpRequestException e)
+            {
+                throw new AiChatException($"Couldn't reach {serviceName}. Check the address and your connection.", e);
+            }
+            catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
+            {
+                throw new AiChatException($"{serviceName} took too long to answer.", e);
+            }
+            using (response)
+            {
+                var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                    return Answer(text) ?? throw new AiChatException($"{serviceName}'s answer wasn't understood. Try again, or try another model.");
+                // A refused request may be the answer format or the temperature: try the next, looser form.
+                if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity)
+                {
+                    refusal = Problem(text);
+                    if (refusal?.Contains("temperature", StringComparison.OrdinalIgnoreCase) == true)
+                        temperature = 0;
+                    continue;
+                }
+                throw new AiChatException(Explain(response.StatusCode, Problem(text)));
+            }
+        }
+        throw new AiChatException($"{serviceName} refused the request" + (refusal is null ? "." : ": " + refusal));
+    }
+
+    private string Explain(HttpStatusCode status, string? problem) => status switch
+    {
+        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => $"{serviceName} refused the API key. Check it in Settings > Game lists.",
+        HttpStatusCode.NotFound => $"{serviceName} doesn't know the model {model}. Choose another in Settings > Game lists.",
+        HttpStatusCode.PaymentRequired => $"Your {serviceName} account has no credit left.",
+        HttpStatusCode.TooManyRequests => $"{serviceName} is busy, or your account has reached its limit. Try again in a minute.",
+        _ => $"{serviceName} couldn't answer ({(int)status})" + (problem is null ? "." : ": " + problem),
+    };
+
+    /// <summary>The service's own words for what went wrong, shortened.</summary>
+    internal static string? Problem(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement.ValueKind == JsonValueKind.Array && doc.RootElement.GetArrayLength() > 0 ? doc.RootElement[0] : doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("error", out var error))
+            {
+                var message = error.ValueKind == JsonValueKind.String ? error.GetString()
+                    : error.ValueKind == JsonValueKind.Object && error.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
+                if (!string.IsNullOrWhiteSpace(message))
+                    return message.Length > 200 ? message[..200] + "…" : message;
+            }
+        }
+        catch (JsonException)
+        {
+        }
+        return null;
+    }
+
+    /// <summary>The JSON object inside a chat answer, whatever the model wrapped around it.</summary>
+    internal static string? Answer(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object
+                || !doc.RootElement.TryGetProperty("choices", out var choices) || choices.ValueKind != JsonValueKind.Array || choices.GetArrayLength() == 0
+                || !choices[0].TryGetProperty("message", out var message) || !message.TryGetProperty("content", out var content))
+                return null;
+            string? text = content.ValueKind switch
+            {
+                JsonValueKind.String => content.GetString(),
+                // Some services answer in parts.
+                JsonValueKind.Array => string.Concat(content.EnumerateArray()
+                    .Select(p => p.ValueKind == JsonValueKind.Object && p.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null)),
+                _ => null,
+            };
+            if (text is null)
+                return null;
+            // Thinking models may put their reasoning first, in tags; the answer follows it.
+            var thought = text.LastIndexOf("</think>", StringComparison.OrdinalIgnoreCase);
+            if (thought >= 0)
+                text = text[(thought + "</think>".Length)..];
+            var start = text.IndexOf('{');
+            var end = text.LastIndexOf('}');
+            return start >= 0 && end > start ? text[start..(end + 1)] : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The models the service offers this key, by id, for the user to choose from.</summary>
+    public async Task<IReadOnlyList<string>> ModelsAsync(CancellationToken ct)
+    {
+        var uri = Endpoint(baseUrl, "/models") ?? throw BadAddress();
+        HttpResponseMessage response;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            using var request = Request(HttpMethod.Get, uri);
+            response = await http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            throw new AiChatException($"Couldn't reach {serviceName}. Check the address and your connection.", e);
+        }
+        using (response)
+        {
+            var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                throw new AiChatException(response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden
+                    ? $"{serviceName} refused the API key."
+                    : $"{serviceName} couldn't list its models ({(int)response.StatusCode}). You can still type a model's name.");
+            return ParseModels(text);
+        }
+    }
+
+    internal static IReadOnlyList<string> ParseModels(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            var list = root.ValueKind == JsonValueKind.Array ? root
+                : root.ValueKind != JsonValueKind.Object ? default
+                : root.TryGetProperty("data", out var data) ? data
+                : root.TryGetProperty("models", out var models) ? models : default;
+            if (list.ValueKind != JsonValueKind.Array)
+                return [];
+            return list.EnumerateArray()
+                .Select(m => m.ValueKind == JsonValueKind.Object && (m.TryGetProperty("id", out var id) || m.TryGetProperty("name", out id))
+                    && id.ValueKind == JsonValueKind.String ? id.GetString() : null)
+                .OfType<string>()
+                // Gemini lists its models as "models/name"; the chat call takes the bare name.
+                .Select(id => id.StartsWith("models/", StringComparison.Ordinal) ? id["models/".Length..] : id)
+                .Where(id => id.Length > 0 && !NotChat.Any(word => id.Contains(word, StringComparison.OrdinalIgnoreCase)))
+                .Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    // Models that make pictures, sound or search indexes can't write a list.
+    private static readonly string[] NotChat = ["embedding", "embed-", "whisper", "tts", "dall-e", "image", "imagen", "moderation", "audio", "realtime", "transcribe", "veo", "sora", "rerank", "aqa"];
+}
+
+/// <summary>Writes intelligent lists with an OpenAI-compatible service.</summary>
+public sealed class OpenAiListWriter(OpenAiChat chat) : IListWriter
+{
+    public string Name => chat.Name;
+
+    public async Task<GameListRules> WriteAsync(string prompt, ListContext context, CancellationToken ct)
+    {
+        try
+        {
+            var json = await chat.AskAsync(ListPrompt.System(context), prompt, "game_list", ListPrompt.Schema, 0, ct).ConfigureAwait(false);
+            return ListPrompt.Fix(ListPrompt.Parse(json), context);
+        }
+        catch (AiChatException e)
+        {
+            throw new ListWriterException(e.Message, e);
+        }
+    }
+}
+
+/// <summary>Designs themes with an OpenAI-compatible service.</summary>
+public sealed class OpenAiThemeDesigner(OpenAiChat chat) : IThemeDesigner
+{
+    public string Name => chat.Name;
+
+    public async Task<ThemeDesign> DesignAsync(string request, Theme theme, bool bigScreen, IReadOnlyList<DesignTurn> earlier, CancellationToken ct)
+    {
+        try
+        {
+            return ThemeDesignPrompt.Parse(await chat.AskAsync(ThemeDesignPrompt.System(theme, bigScreen, earlier), request, "theme_design",
+                ThemeDesignPrompt.Schema, 0.4, ct).ConfigureAwait(false));
+        }
+        catch (AiChatException e)
+        {
+            throw new ThemeDesignException(e.Message, e);
+        }
+    }
+}

@@ -53,8 +53,15 @@ public partial class SettingsViewModel : ViewModelBase
         RemovedCount = services.Db.CountRemovedGames();
         SteamApiKey = services.SteamApiKey ?? "";
         RefreshStoreList();
+        foreach (var service in RetroMania.Core.Ai.AiService.All)
+            _ai[service.Id] = (services.AiKey(service.Id) ?? "", services.AiModel(service.Id));
+        CustomAiUrl = services.CustomAiUrl;
         ListAiOllama = services.ListAi == "ollama";
-        ListAiClaude = !ListAiOllama;
+        ListAiClaude = services.ListAi == "claude";
+        ListAiOpenAi = services.ListAi == "openai";
+        ListAiGemini = services.ListAi == "gemini";
+        ListAiOpenRouter = services.ListAi == "openrouter";
+        ListAiCustom = services.ListAi == RetroMania.Core.Ai.AiService.Custom;
         OllamaModel = services.OllamaModel;
         ClaudeApiKey = services.ClaudeApiKey ?? "";
         _ = CheckOllamaAsync();
@@ -374,9 +381,173 @@ public partial class SettingsViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(DownloadOllamaModelCommand))]
     public partial bool OllamaDownloading { get; set; }
 
+    // ---------- The OpenAI-compatible services: one card, showing whichever is picked ----------
+
+    /// <summary>The key and model typed for each service, kept while the window is open so switching between them loses nothing.</summary>
+    private readonly Dictionary<string, (string Key, string Model)> _ai = [];
+    private string? _aiShown;
+
+    [ObservableProperty]
+    public partial bool ListAiOpenAi { get; set; }
+
+    [ObservableProperty]
+    public partial bool ListAiGemini { get; set; }
+
+    [ObservableProperty]
+    public partial bool ListAiOpenRouter { get; set; }
+
+    [ObservableProperty]
+    public partial bool ListAiCustom { get; set; }
+
+    partial void OnListAiOpenAiChanged(bool value) => ShowAiService();
+
+    partial void OnListAiGeminiChanged(bool value) => ShowAiService();
+
+    partial void OnListAiOpenRouterChanged(bool value) => ShowAiService();
+
+    partial void OnListAiCustomChanged(bool value) => ShowAiService();
+
+    private string? PickedAiService => ListAiOpenAi ? "openai" : ListAiGemini ? "gemini" : ListAiOpenRouter ? "openrouter"
+        : ListAiCustom ? RetroMania.Core.Ai.AiService.Custom : null;
+
+    /// <summary>True when one of the OpenAI-compatible services is picked, so its card shows.</summary>
+    [ObservableProperty]
+    public partial bool ListAiOther { get; set; }
+
+    [ObservableProperty]
+    public partial string AiServiceHeading { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string AiServiceHint { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool AiHasKeyPage { get; set; }
+
+    [ObservableProperty]
+    public partial string AiKeyText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string? AiModelText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string CustomAiUrl { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string AiStatus { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(FindAiModelsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(TestAiCommand))]
+    public partial bool AiBusy { get; set; }
+
+    public ObservableCollection<string> AiModels { get; } = [];
+
+    /// <summary>Keeps what was typed for the service that was showing, then shows the one now picked.</summary>
+    private void ShowAiService()
+    {
+        var picked = PickedAiService;
+        if (picked == _aiShown)
+            return;
+        if (_aiShown is not null)
+            _ai[_aiShown] = (AiKeyText, AiModelText ?? "");
+        _aiShown = picked;
+        ListAiOther = picked is not null;
+        if (picked is null || RetroMania.Core.Ai.AiService.Find(picked) is not { } service)
+            return;
+        AiModels.Clear();
+        AiStatus = "";
+        (AiKeyText, AiModelText) = _ai[picked];
+        AiHasKeyPage = service.KeyPage is not null;
+        AiServiceHeading = service.Id == RetroMania.Core.Ai.AiService.Custom ? "ANOTHER SERVICE" : service.Name.ToUpperInvariant();
+        AiServiceHint = service.Id switch
+        {
+            "openai" => "Uses an OpenAI API account, which is separate from a ChatGPT subscription and is billed by use. Make a key, paste it here, then press Find models and pick one.",
+            "gemini" => "Uses a Gemini API key from Google AI Studio. Make a key, paste it here, then press Find models and pick one.",
+            "openrouter" => "One OpenRouter account and key reaches models from many makers, some of them free. Make a key, paste it here, then press Find models and pick one.",
+            _ => "For any service or program with an OpenAI-compatible API: Mistral, Groq, DeepSeek, xAI, or a program on this PC such as LM Studio (http://localhost:1234/v1). Type its address, which usually ends in /v1, and its key if it needs one, then press Find models.",
+        };
+    }
+
+    private RetroMania.Core.Ai.OpenAiChat? PickedAiChat() =>
+        PickedAiService is { } id && RetroMania.Core.Ai.AiService.Find(id) is { } service
+            ? _services.AiChat(service, CustomAiUrl.Trim(), AiKeyText.Trim(), (AiModelText ?? "").Trim()) : null;
+
+    private bool AiIdle() => !AiBusy;
+
+    /// <summary>Asks the service which models this key can use, to choose from.</summary>
+    [RelayCommand(CanExecute = nameof(AiIdle))]
+    private async Task FindAiModels()
+    {
+        if (PickedAiChat() is not { } chat)
+            return;
+        AiBusy = true;
+        AiStatus = "Asking for its models…";
+        try
+        {
+            var models = await chat.ModelsAsync(CancellationToken.None);
+            var typed = AiModelText;
+            AiModels.Clear();
+            foreach (var model in models)
+                AiModels.Add(model);
+            // Refilling the list must not wipe what was chosen; a service with one model needs no choosing.
+            AiModelText = string.IsNullOrWhiteSpace(typed) && models.Count == 1 ? models[0] : typed;
+            AiStatus = models.Count == 0 ? "It listed no models. Type a model's name instead."
+                : models.Count == 1 ? $"✓ One model found: {models[0]}."
+                : $"✓ {models.Count:N0} models found. Start typing in the Model box to pick one.";
+        }
+        catch (RetroMania.Core.Ai.AiChatException e)
+        {
+            AiStatus = e.Message;
+        }
+        finally
+        {
+            AiBusy = false;
+        }
+    }
+
+    /// <summary>Makes one small list with what is typed, to show the key and model work before saving.</summary>
+    [RelayCommand(CanExecute = nameof(AiIdle))]
+    private async Task TestAi()
+    {
+        if (PickedAiChat() is not { } chat)
+            return;
+        AiBusy = true;
+        AiStatus = "Asking it for a test list…";
+        try
+        {
+            var rules = await new RetroMania.Core.Ai.OpenAiListWriter(chat).WriteAsync("platform games from the 1990s", _services.ListContext(), CancellationToken.None);
+            AiStatus = $"✓ It works. It answered with a list called \u201c{rules.Name}\u201d.";
+        }
+        catch (RetroMania.Core.Lists.ListWriterException e)
+        {
+            AiStatus = e.Message;
+        }
+        finally
+        {
+            AiBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenAiKeyPage()
+    {
+        if (PickedAiService is { } id && RetroMania.Core.Ai.AiService.Find(id)?.KeyPage is { } page)
+            Process.Start(new ProcessStartInfo(page) { UseShellExecute = true });
+    }
+
     private void SaveListAi()
     {
-        _services.ListAi = ListAiClaude ? "claude" : "ollama";
+        if (_aiShown is not null)
+            _ai[_aiShown] = (AiKeyText, AiModelText ?? "");
+        foreach (var (id, (aiKey, aiModel)) in _ai)
+        {
+            var trimmed = string.IsNullOrWhiteSpace(aiKey) ? null : aiKey.Trim();
+            if (trimmed != _services.AiKey(id))
+                _services.SetAiKey(id, trimmed);
+            _services.SetAiModel(id, aiModel.Trim());
+        }
+        _services.CustomAiUrl = CustomAiUrl.Trim();
+        _services.ListAi = ListAiClaude ? "claude" : PickedAiService ?? "ollama";
         _services.OllamaModel = OllamaModel;
         var key = string.IsNullOrWhiteSpace(ClaudeApiKey) ? null : ClaudeApiKey.Trim();
         if (key != _services.ClaudeApiKey)

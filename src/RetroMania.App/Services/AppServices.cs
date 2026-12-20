@@ -250,12 +250,37 @@ public sealed class AppServices
 
     // ---------- Intelligent game lists ----------
 
-    /// <summary>Which AI writes intelligent lists: "ollama" (on this PC, free) or "claude" (the user's own API key).</summary>
+    /// <summary>
+    /// Which AI writes intelligent lists and designs themes: "ollama" (on this PC, free), "claude", or one of the
+    /// OpenAI-compatible services in <see cref="RetroMania.Core.Ai.AiService.All"/>, each with the user's own key.
+    /// </summary>
     public string ListAi
     {
-        get => Db.GetSetting("lists.ai") == "claude" ? "claude" : "ollama";
+        get => Db.GetSetting("lists.ai") is { } ai && (ai == "claude" || RetroMania.Core.Ai.AiService.Find(ai) is not null) ? ai : "ollama";
         set => Db.SetSetting("lists.ai", value);
     }
+
+    /// <summary>The user's key for one of the OpenAI-compatible services, stored encrypted for this Windows user.</summary>
+    public string? AiKey(string service) => SecretStore.Unprotect(Db.GetSetting($"lists.{service}.key"));
+
+    public void SetAiKey(string service, string? key) => Db.SetSetting($"lists.{service}.key", SecretStore.Protect(Blank(key)));
+
+    /// <summary>The model chosen for one of the OpenAI-compatible services.</summary>
+    public string AiModel(string service) => Blank(Db.GetSetting($"lists.{service}.model")) ?? "";
+
+    public void SetAiModel(string service, string? model) => Db.SetSetting($"lists.{service}.model", Blank(model));
+
+    /// <summary>The address of the user's own choice of service, such as http://localhost:1234/v1 for LM Studio.</summary>
+    public string CustomAiUrl
+    {
+        get => Blank(Db.GetSetting("lists.custom.url")) ?? "";
+        set => Db.SetSetting("lists.custom.url", Blank(value));
+    }
+
+    /// <summary>A chat with one of the OpenAI-compatible services, as set up in Settings or as given.</summary>
+    public RetroMania.Core.Ai.OpenAiChat AiChat(RetroMania.Core.Ai.AiService service, string? url = null, string? key = null, string? model = null) =>
+        new(Http, service.Id == RetroMania.Core.Ai.AiService.Custom ? "The AI service" : service.Name,
+            service.Id == RetroMania.Core.Ai.AiService.Custom ? url ?? CustomAiUrl : service.BaseUrl, key ?? AiKey(service.Id), model ?? AiModel(service.Id));
 
     public const string DefaultOllamaModel = "qwen3:8b";
 
@@ -274,13 +299,13 @@ public sealed class AppServices
     }
 
     /// <summary>The AI chosen in Settings, or why it can't be used yet.</summary>
-    public IListWriter ListWriter() => ListAi == "claude"
-        ? new ClaudeListWriter(ClaudeApiKey)
+    public IListWriter ListWriter() => ListAi == "claude" ? new ClaudeListWriter(ClaudeApiKey)
+        : RetroMania.Core.Ai.AiService.Find(ListAi) is { } service ? new RetroMania.Core.Ai.OpenAiListWriter(AiChat(service))
         : new OllamaListWriter(Http, OllamaModel);
 
     /// <summary>The AI chosen in Settings, for designing themes from a description in the theme editor.</summary>
-    public RetroMania.Core.Themes.IThemeDesigner ThemeDesigner() => ListAi == "claude"
-        ? new RetroMania.Core.Themes.ClaudeThemeDesigner(ClaudeApiKey)
+    public RetroMania.Core.Themes.IThemeDesigner ThemeDesigner() => ListAi == "claude" ? new RetroMania.Core.Themes.ClaudeThemeDesigner(ClaudeApiKey)
+        : RetroMania.Core.Ai.AiService.Find(ListAi) is { } service ? new RetroMania.Core.Ai.OpenAiThemeDesigner(AiChat(service))
         : new RetroMania.Core.Themes.OllamaThemeDesigner(Http, OllamaModel);
 
     /// <summary>What the AI is told about the library: its machines and the genres its games use.</summary>

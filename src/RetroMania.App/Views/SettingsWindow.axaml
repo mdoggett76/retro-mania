@@ -330,6 +330,13 @@
                                              Content="Ollama on this PC: free, private and works offline" />
                                 <RadioButton GroupName="listai" IsChecked="{Binding ListAiClaude}"
                                              Content="Claude, with your own API key: better with tricky requests; each list costs well under a penny" />
+                                <RadioButton GroupName="listai" IsChecked="{Binding ListAiOpenAi}" Content="OpenAI, with your own API key" />
+                                <RadioButton GroupName="listai" IsChecked="{Binding ListAiGemini}" Content="Google Gemini, with your own API key" />
+                                <RadioButton GroupName="listai" IsChecked="{Binding ListAiOpenRouter}"
+                                             Content="OpenRouter, with your own API key: one account for models from many makers" />
+                                <RadioButton GroupName="listai" IsChecked="{Binding ListAiCustom}"
+                                             Content="Another service or program: Mistral, Groq, DeepSeek, xAI, LM Studio and others" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="The same choice designs themes from a description in the theme editor." />
                             </StackPanel>
                         </Border>
                         <Border Classes="card" IsVisible="{Binding ListAiOllama}">
@@ -351,6 +358,35 @@
                                 </StackPanel>
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
                                            Text="The model runs on your PC, so nothing you type leaves it. A model of about 5 GB needs around 8 GB of memory; lists take a few seconds to make." />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card" IsVisible="{Binding ListAiOther}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="{Binding AiServiceHeading}" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding AiServiceHint}" />
+                                <DockPanel IsVisible="{Binding ListAiCustom}">
+                                    <TextBlock DockPanel.Dock="Left" Classes="hint" Text="Address" VerticalAlignment="Center" Width="64" />
+                                    <TextBox Text="{Binding CustomAiUrl}" PlaceholderText="https://api.example.com/v1" AutomationProperties.Name="AI service address" />
+                                </DockPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Classes="hint" Text="API key" VerticalAlignment="Center" Width="64" />
+                                    <Button DockPanel.Dock="Right" Classes="outline" Content="Get a key…" Margin="12,0,0,0" Command="{Binding OpenAiKeyPageCommand}"
+                                            IsVisible="{Binding AiHasKeyPage}" />
+                                    <TextBox Text="{Binding AiKeyText}" PasswordChar="●" PlaceholderText="Your API key" AutomationProperties.Name="AI service API key" />
+                                </DockPanel>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Left" Classes="hint" Text="Model" VerticalAlignment="Center" Width="64" />
+                                    <Button DockPanel.Dock="Right" Classes="outline" Content="Find models" Margin="12,0,0,0" Command="{Binding FindAiModelsCommand}" />
+                                    <AutoCompleteBox Text="{Binding AiModelText}" ItemsSource="{Binding AiModels}" FilterMode="Contains" MinimumPrefixLength="0"
+                                                     PlaceholderText="Press Find models, or type a model's name" AutomationProperties.Name="AI model" />
+                                </DockPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Left" Classes="outline" Content="Test it" Command="{Binding TestAiCommand}"
+                                            ToolTip.Tip="Asks for one small list with the key and model above, to show they work." />
+                                    <TextBlock Text="{Binding AiStatus}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                </DockPanel>
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Use is billed by the service to your account with it. The key is stored encrypted for your Windows account and is never put in backups. Your request and the names of your machines and genres are sent to the service; your games aren't." />
                             </StackPanel>
                         </Border>
                         <Border Classes="card" IsVisible="{Binding ListAiClaude}">

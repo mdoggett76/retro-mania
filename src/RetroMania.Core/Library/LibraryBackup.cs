@@ -30,7 +30,7 @@ public static class LibraryBackup
     public const string RelinkSetting = "library.relinkAfterRestore";
 
     /// <summary>Settings never written to a backup: passwords and keys, which only work on the PC that saved them.</summary>
-    private static readonly string[] PrivateSettings = ["metadata.ss.password", "metadata.ss.devid", "metadata.ss.devpassword", "metadata.igdb.clientid", "metadata.igdb.secret", "stores.steam.key", "ra.key", "ra.password", "lists.claude.key"];
+    private static readonly string[] PrivateSettings = ["metadata.ss.password", "metadata.ss.devid", "metadata.ss.devpassword", "metadata.igdb.clientid", "metadata.igdb.secret", "stores.steam.key", "ra.key", "ra.password", "lists.claude.key", "lists.openai.key", "lists.gemini.key", "lists.openrouter.key", "lists.custom.key"];
 
     /// <summary>Folders inside the library folder that a full move needs, and what each holds.</summary>
     internal static readonly (string Folder, string What)[] FilesToCopy =
