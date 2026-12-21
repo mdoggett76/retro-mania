@@ -121,4 +121,43 @@ public class DuplicateTests
         Assert.Equal(2, db.QueryGames(new GameQuery(PlatformId: "amiga")).Count);
         Assert.Equal(["Uridium"], Duplicates.FindAcrossSources(db, "c64").Select(c => c.Title));
     }
+
+    [Fact]
+    public void Games_filed_once_for_each_disk_are_joined_and_copies_are_not()
+    {
+        using var tmp = new TempDir();
+        var (db, _) = Library(tmp,
+            ("amiga", "A-Train (Europe) (v1.01) (Hi-Res Disk).ipf", "A-Train", "Europe", false),
+            ("amiga", "A-Train (Europe) (v1.01) (Lo-Res Disk).ipf", "A-Train", "Europe", false),
+            ("amiga", "Allo (Europe) (Alt 1) (Disk 1).ipf", "Allo", "Europe", false),
+            ("amiga", "Allo (Europe) (Alt 1) (Disk 2).ipf", "Allo", "Europe", true),
+            // The same disk twice is a copy, not a split game.
+            ("amiga", "Zool (Europe) (Disk 1).ipf", "Zool", "Europe", false),
+            ("amiga", "Zool (Europe) (Disk 1).adf", "Zool", "Europe", false),
+            ("amiga", "Lemmings (Europe).ipf", "Lemmings", "Europe", false));
+
+        var split = Duplicates.FindSplitDisks(db, "amiga");
+
+        Assert.Equal(["A-Train", "Allo"], split.Select(g => g.Title));
+        Assert.Equal(2, Duplicates.JoinSplitDisks(db, split));
+        var games = db.QueryGames(new GameQuery(PlatformId: "amiga"));
+        Assert.Equal(5, games.Count);
+        var allo = Assert.Single(games, g => g.Title == "Allo");
+        Assert.True(allo.IsFavourite);
+        Assert.Equal(["Allo (Europe) (Alt 1) (Disk 1).ipf", "Allo (Europe) (Alt 1) (Disk 2).ipf"], db.GetFiles(allo.Id).Select(f => f.RelativePath));
+        Assert.Equal([2, 50], db.GetFiles(Assert.Single(games, g => g.Title == "A-Train").Id).Select(f => f.DiscNumber ?? 0));
+        Assert.Empty(Duplicates.FindSplitDisks(db, "amiga"));
+    }
+
+    [Theory]
+    [InlineData("Disk 2", 2)]
+    [InlineData("Disk 1 - Intro Disk", 1)]
+    [InlineData("Disk B", 2)]
+    [InlineData("Boot Disk", 1)]
+    [InlineData("Levels Disk", 50)]
+    [InlineData("HD Installer and AP2 Hints", 90)]
+    [InlineData("Demo Disk", null)]
+    [InlineData("Europe", null)]
+    public void Disk_tags_are_read_with_or_without_a_number(string tag, int? disc) =>
+        Assert.Equal(disc, RetroMania.Core.Import.GameName.DiscOf(tag));
 }

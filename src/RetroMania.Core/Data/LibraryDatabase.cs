@@ -664,6 +664,31 @@ public sealed class LibraryDatabase
             first.TryGetValue(g.Id, out var path) ? Path.GetFileName(path) : null)).ToList();
     }
 
+    /// <summary>
+    /// Joins games that are really the disks of one game: the others' files move to <paramref name="keepId"/>,
+    /// each file gets its disk number, play counts are added up, and the other entries go.
+    /// </summary>
+    public void JoinGames(long keepId, IReadOnlyCollection<long> otherIds, IReadOnlyDictionary<long, int> discByFileId)
+    {
+        if (otherIds.Count == 0)
+            return;
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        c.Execute(
+            """
+            UPDATE Game SET
+                PlayCount = PlayCount + (SELECT IFNULL(SUM(PlayCount), 0) FROM Game WHERE Id IN @otherIds),
+                PlaySeconds = PlaySeconds + (SELECT IFNULL(SUM(PlaySeconds), 0) FROM Game WHERE Id IN @otherIds),
+                IsFavourite = MAX(IsFavourite, (SELECT IFNULL(MAX(IsFavourite), 0) FROM Game WHERE Id IN @otherIds))
+            WHERE Id = @keepId
+            """, new { keepId, otherIds }, tx);
+        c.Execute("UPDATE GameFile SET GameId = @keepId WHERE GameId IN @otherIds", new { keepId, otherIds }, tx);
+        foreach (var (fileId, disc) in discByFileId)
+            c.Execute("UPDATE GameFile SET DiscNumber = @disc WHERE Id = @fileId", new { fileId, disc }, tx);
+        c.Execute("DELETE FROM Game WHERE Id IN @otherIds", new { otherIds }, tx);
+        tx.Commit();
+    }
+
     /// <summary>Takes games out as duplicates, keeping each one's record and files so it can be brought back.</summary>
     public int RemoveDuplicates(IReadOnlyList<(GameRecord Game, string KeptTitle)> games)
     {

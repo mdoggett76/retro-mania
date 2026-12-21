@@ -529,16 +529,30 @@ public partial class MainViewModel : ViewModelBase
             return;
         var options = services.DuplicateOptions;
         StatusText = $"Looking for duplicates in {what}…";
+        var split = await Task.Run(() => platformIds.SelectMany(p => RetroMania.Core.Library.Duplicates.FindSplitDisks(services.Db, p)).ToList());
         var found = await Task.Run(() => platformIds.SelectMany(p => RetroMania.Core.Library.Duplicates.Find(services.Db, options, p)).ToList());
         var conflicts = await Task.Run(() => platformIds.SelectMany(p => RetroMania.Core.Library.Duplicates.FindAcrossSources(services.Db, p)).ToList());
         var copies = found.Sum(g => g.Remove.Count);
-        if (copies == 0 && conflicts.Count == 0)
+        if (copies == 0 && conflicts.Count == 0 && split.Count == 0)
         {
             StatusText = $"No duplicates found in {what}.";
             return;
         }
 
         var removed = 0;
+        // Games with an entry for each disk are joined into one: nothing is lost, so it is asked plainly.
+        if (split.Count > 0)
+        {
+            var examples = string.Join("; ", split.Take(5).Select(g => g.Title)) + (split.Count > 5 ? "…" : "");
+            if (await ask("Remove duplicates", $"Join {split.Count:N0} {(split.Count == 1 ? "game that is" : "games that are")} listed once for each disk?",
+                    $"{examples}. Each becomes one entry with all its disks. No files are removed.", "Join them"))
+            {
+                removed += await Task.Run(() => RetroMania.Core.Library.Duplicates.JoinSplitDisks(services.Db, split));
+                // Joined games are no longer taken for copies of each other.
+                found = await Task.Run(() => platformIds.SelectMany(p => RetroMania.Core.Library.Duplicates.Find(services.Db, options, p)).ToList());
+                copies = found.Sum(g => g.Remove.Count);
+            }
+        }
         if (copies > 0)
         {
             var examples = string.Join("; ", found.Take(5).Select(g => $"{g.Title} ({g.Remove.Count + 1} copies)")) + (found.Count > 5 ? "…" : "");

@@ -897,7 +897,13 @@ public partial class SettingsViewModel : ViewModelBase
     [NotifyCanExecuteChangedFor(nameof(RemoveDuplicatesCommand))]
     public partial IReadOnlyList<RetroMania.Core.Library.DuplicateGroup> DupesFound { get; set; } = [];
 
-    public bool HasDupesFound => DupesFound.Count > 0;
+    public bool HasDupesFound => DupesFound.Count > 0 || SplitFound.Count > 0;
+
+    /// <summary>Games filed as one entry per disk, which are joined into one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDupesFound))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveDuplicatesCommand))]
+    public partial IReadOnlyList<RetroMania.Core.Library.SplitGame> SplitFound { get; set; } = [];
 
     /// <summary>Games that are in the library from more than one source: the user chooses which copy stays.</summary>
     [ObservableProperty]
@@ -993,6 +999,7 @@ public partial class SettingsViewModel : ViewModelBase
     private void ClearDupes()
     {
         DupesFound = [];
+        SplitFound = [];
         DupesPreview = [];
         SourceConflicts = [];
         DupesStatus = "";
@@ -1010,6 +1017,9 @@ public partial class SettingsViewModel : ViewModelBase
             SaveDuplicates();
             var options = DupesOptions;
             var platform = DupesScope?.PlatformId;
+            // Split games first: once joined they are no longer taken for copies of each other.
+            var split = await Task.Run(() => RetroMania.Core.Library.Duplicates.FindSplitDisks(_services.Db, platform));
+            SplitFound = split;
             var found = await Task.Run(() => RetroMania.Core.Library.Duplicates.Find(_services.Db, options, platform));
             DupesFound = found;
             SourceConflicts = await Task.Run(() => RetroMania.Core.Library.Duplicates.FindAcrossSources(_services.Db, platform));
@@ -1017,9 +1027,13 @@ public partial class SettingsViewModel : ViewModelBase
             DupesStatus = copies == 0
                 ? SourceConflicts.Count > 0 ? "No duplicates to remove automatically." : "No duplicates found."
                 : $"Found {copies:N0} {(copies == 1 ? "copy" : "copies")} to remove, from {found.Count:N0} {(found.Count == 1 ? "game" : "games")}. The best copy of each stays. Favourites and games you've played always stay.";
-            DupesPreview = found.Take(300).Select(g =>
+            if (split.Count > 0)
+                DupesStatus = (copies == 0 ? "" : DupesStatus + " ")
+                    + $"{split.Count:N0} {(split.Count == 1 ? "game is" : "games are")} listed once for each disk and will be joined into one entry; no files are removed.";
+            DupesPreview = split.Take(100).Select(g => $"{g.Title} ({PlatformCatalog.Find(g.PlatformId)?.Name ?? g.PlatformId}): joining {g.Join.Count + 1} entries into one game")
+                .Concat(found.Take(300).Select(g =>
                 $"{g.Title} ({PlatformCatalog.Find(g.PlatformId)?.Name ?? g.PlatformId}): keeping {Describe(g.Keep)}; removing {g.Remove.Count}: "
-                + string.Join("; ", g.Remove.Take(4).Select(Describe)) + (g.Remove.Count > 4 ? "…" : "")).ToList();
+                + string.Join("; ", g.Remove.Take(4).Select(Describe)) + (g.Remove.Count > 4 ? "…" : ""))).ToList();
         }
         finally
         {
@@ -1033,7 +1047,7 @@ public partial class SettingsViewModel : ViewModelBase
         return file is null ? g.Title : Path.GetFileNameWithoutExtension(file);
     }
 
-    private bool CanRemoveDuplicates() => !DupesBusy && DupesFound.Count > 0;
+    private bool CanRemoveDuplicates() => !DupesBusy && HasDupesFound;
 
     [RelayCommand(CanExecute = nameof(CanRemoveDuplicates))]
     private async Task RemoveDuplicates()
@@ -1042,10 +1056,14 @@ public partial class SettingsViewModel : ViewModelBase
         try
         {
             var found = DupesFound;
+            var split = SplitFound;
+            var joined = await Task.Run(() => RetroMania.Core.Library.Duplicates.JoinSplitDisks(_services.Db, split));
             var removed = await Task.Run(() => RetroMania.Core.Library.Duplicates.Remove(_services.Db, found));
             DupesFound = [];
+            SplitFound = [];
             DupesPreview = [];
-            DupesStatus = $"Removed {removed:N0} {(removed == 1 ? "duplicate" : "duplicates")} from your library. The files are still on your drive.";
+            DupesStatus = $"Removed {removed:N0} {(removed == 1 ? "duplicate" : "duplicates")} from your library. The files are still on your drive."
+                + (joined == 0 ? "" : $" Joined {split.Count:N0} {(split.Count == 1 ? "game" : "games")} that had an entry for each disk.");
             RemovedCount = _services.Db.CountRemovedGames();
         }
         finally

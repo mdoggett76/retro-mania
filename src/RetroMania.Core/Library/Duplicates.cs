@@ -25,6 +25,12 @@ public sealed record SourceConflict(string PlatformId, string Title, IReadOnlyLi
     public string SourcesKey => PlatformId + ":" + string.Join("|", Sources.Select(s => s.Source));
 }
 
+/// <summary>
+/// One game that is in the library as several entries, one per disk (an older import split them). Nothing is
+/// a copy: the entries are joined into <see cref="Keep"/>, which then has every disk.
+/// </summary>
+public sealed record SplitGame(string PlatformId, string Title, GameRecord Keep, IReadOnlyList<GameRecord> Join, IReadOnlyDictionary<long, int> DiscByFileId);
+
 /// <summary>A game taken out of the library as a duplicate, which can be brought back.</summary>
 public sealed class RemovedGameRecord
 {
@@ -123,13 +129,63 @@ public static partial class Duplicates
         return groups.OrderBy(g => g.PlatformId).ThenBy(g => g.Title, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    /// <summary>
+    /// Games whose disks are separate entries: the same name, region and version in the same folder, where every
+    /// file is a different disk. Two entries holding the same disk are copies, and are left to <see cref="Find"/>.
+    /// </summary>
+    public static IReadOnlyList<SplitGame> FindSplitDisks(LibraryDatabase db, string? platformId = null)
+    {
+        var found = new List<SplitGame>();
+        var candidates = db.GetGamesForDuplicates(platformId)
+            .Where(g => Applies(g.Game.PlatformId) && g.Game.Emulator is null && SourceOf(g) == OrdinarySource && FileName(g).Disc is not null);
+        foreach (var same in candidates.GroupBy(SplitKey).Where(g => g.Count() > 1))
+        {
+            var discs = new Dictionary<long, int>();
+            var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var whole = true;
+            foreach (var file in same.SelectMany(g => db.GetFiles(g.Game.Id)))
+            {
+                folders.Add($"{file.RootId}|{Path.GetDirectoryName(file.RelativePath)}");
+                if (GameName.Parse(Path.GetFileNameWithoutExtension(file.RelativePath)).Disc is { } disc)
+                    discs[file.Id] = disc;
+                else
+                    whole = false;
+            }
+            // Every file a disk, all in one folder, and no disk twice.
+            if (!whole || folders.Count != 1 || discs.Values.Distinct().Count() != discs.Count)
+                continue;
+            var ranked = same.OrderByDescending(g => Protected(g.Game)).ThenByDescending(g => g.Game.DbName is not null)
+                .ThenByDescending(g => g.Game.MetaState == MetadataState.Done).ThenBy(g => g.Game.Id).Select(g => g.Game).ToList();
+            found.Add(new SplitGame(ranked[0].PlatformId, ranked[0].Title, ranked[0], ranked.Skip(1).ToList(), discs));
+        }
+        return found.OrderBy(g => g.PlatformId).ThenBy(g => g.Title, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static string SplitKey(DuplicateCandidate g)
+    {
+        var file = FileName(g);
+        return $"{g.Game.PlatformId}|{file.Title}|{file.Region}|{file.Tags}|{file.Year}|{file.Publisher}".ToLowerInvariant();
+    }
+
+    /// <summary>Joins each split game into one entry with all its disks. Returns how many entries went.</summary>
+    public static int JoinSplitDisks(LibraryDatabase db, IEnumerable<SplitGame> games)
+    {
+        var joined = 0;
+        foreach (var game in games)
+        {
+            db.JoinGames(game.Keep.Id, game.Join.Select(g => g.Id).ToList(), game.DiscByFileId);
+            joined += game.Join.Count;
+        }
+        return joined;
+    }
+
     /// <summary>Takes the duplicates out of the library, remembering them so imports skip them and they can come back.</summary>
     public static int Remove(LibraryDatabase db, IEnumerable<DuplicateGroup> groups) =>
         db.RemoveDuplicates(groups.SelectMany(g => g.Remove.Select(r => (r, g.Keep.Title))).ToList());
 
     /// <summary>Finds and removes duplicates in one go, for after an import.</summary>
     public static int Run(LibraryDatabase db, DuplicateOptions options, string? platformId = null) =>
-        Remove(db, Find(db, options, platformId));
+        JoinSplitDisks(db, FindSplitDisks(db, platformId)) + Remove(db, Find(db, options, platformId));
 
     public static bool Protected(GameRecord g) => g.IsFavourite || g.PlayCount > 0;
 

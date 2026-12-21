@@ -6,6 +6,38 @@ namespace RetroMania.Core.Import;
 public sealed record GameName(string Title, string SortTitle, string? Region, int? Disc, string? Tags, int? Year = null, string? Publisher = null)
 {
     private static readonly Regex DiscTag = new(@"^(?:disc|disk|cd|side)\s*(\d+)(?:\s*of\s*\d+)?$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    // "Disk 1 - Intro Disk", "Disk A", and disks with a name and no number: "Boot Disk", "Hi-Res Disk", "HD Installer and Hints".
+    private static readonly Regex DiscLabelled = new(@"^(?:disc|disk|cd|side)\s*(\d+)\s*-\s*.+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex DiscLetter = new(@"^(?:disc|disk|side)\s*([A-H])$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex DiscNamed = new(@"^(.+?)\s+dis[ck]$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex DiscInstaller = new(@"^(?:HD\s+|hard\s*(?:disk|drive)\s+)?install(?:er|ation)?\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex NotAGameDisk = new(@"\b(demo|cover|coverdisk|preview|bonus|extras?)\b", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// Which disk of a game a bracketed tag names, or null when it isn't a disk tag. Numbered disks keep their
+    /// number; named ones get a place in the order a game is loaded: boot and intro first, then the game disk,
+    /// then data disks, with an installer last.
+    /// </summary>
+    public static int? DiscOf(string tag)
+    {
+        if (DiscTag.Match(tag) is { Success: true } d)
+            return int.Parse(d.Groups[1].Value);
+        if (DiscLabelled.Match(tag) is { Success: true } l)
+            return int.Parse(l.Groups[1].Value);
+        if (DiscLetter.Match(tag) is { Success: true } a)
+            return char.ToUpperInvariant(a.Groups[1].Value[0]) - 'A' + 1;
+        if (DiscInstaller.IsMatch(tag))
+            return 90;
+        if (DiscNamed.Match(tag) is { Success: true } n && !NotAGameDisk.IsMatch(tag))
+        {
+            var label = n.Groups[1].Value.ToLowerInvariant();
+            return label is "boot" or "intro" or "start" or "program" or "install" or "startup" ? 1
+                : label is "game" or "main" or "hi-res" or "play" ? 2
+                : 50;
+        }
+        return null;
+    }
+
     private static readonly Regex YearTag = new(@"^((?:19|20)\d\d)(?:-\d\d){0,2}$", RegexOptions.Compiled);
     private static readonly Regex Spaces = new(@"\s{2,}", RegexOptions.Compiled);
 
@@ -128,15 +160,15 @@ public sealed record GameName(string Title, string SortTitle, string? Region, in
                 afterYear = true;
                 continue;
             }
-            if (afterYear && !square && publisher is null && !IsRegion(inner) && !DiscTag.IsMatch(inner))
+            if (afterYear && !square && publisher is null && !IsRegion(inner) && DiscOf(inner) is null)
             {
                 publisher = inner;
                 afterYear = false;
                 continue;
             }
             afterYear = false;
-            if (DiscTag.Match(inner) is { Success: true } d)
-                disc = int.Parse(d.Groups[1].Value);
+            if (DiscOf(inner) is { } d)
+                disc ??= d;
             else if (region is null && !square && IsRegion(inner))
                 region = NormalizeRegion(inner);
             else if (inner.Length > 0)

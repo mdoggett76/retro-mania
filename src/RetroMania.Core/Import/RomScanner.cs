@@ -139,9 +139,21 @@ public sealed class RomScanner(LibraryDatabase db, ScanOptions options)
             var file = game.Files[0];
             if (file.Disc is not null && game.Platform is not null)
             {
-                var key = $"{game.Platform.Id}|{game.Title}|{game.Region}|{game.Tags}|{Path.GetDirectoryName(file.Path)}";
+                // By the file's own name: one disk matching the database and another not must still be one game.
+                var own = GameName.Parse(Path.GetFileNameWithoutExtension(file.Path));
+                var key = $"{game.Platform.Id}|{own.Title}|{own.Region}|{own.Tags}|{Path.GetDirectoryName(file.Path)}";
                 if (discGroups.TryGetValue(key, out var existing))
                 {
+                    if (game.MatchedDatabase && !existing.MatchedDatabase)
+                    {
+                        // The disk the database knows gives the game its details.
+                        game.Files.AddRange(existing.Files);
+                        game.IsDuplicate = existing.IsDuplicate;
+                        game.IsKnown = existing.IsKnown;
+                        merged[merged.IndexOf(existing)] = game;
+                        discGroups[key] = game;
+                        continue;
+                    }
                     existing.Files.Add(file);
                     continue;
                 }
