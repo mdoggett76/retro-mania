@@ -33,7 +33,7 @@ The app's own API credentials (IGDB, ScreenScraper developer) are compiled in at
 Phase 4 (MAME and CHDs) complete:
 
 - Arcade games run in standalone MAME on the monitor Retro Mania is on, with a CRT shader (MAME's BGFX chains), cabinet artwork, rotation and save states, all set per launch so `mame.ini` is never changed. Settings → Emulators can also install MAME from mamedev's GitHub releases.
-- Settings → Arcade finds folders of MAME sets, reads MAME's own machine list (`mame -listxml`) and catver.ini (from AntoPISA/MAME_SupportFiles), checks every set by CRC across parent, BIOS and device sets (merged, split and non-merged all work) and CHDs by folder, then adds the arcade games to the library.
+- Import Games → Arcade (MAME) finds folders of MAME sets, reads MAME's own machine list (`mame -listxml`) and catver.ini (from AntoPISA/MAME_SupportFiles), checks every set by CRC across parent, BIOS and device sets (merged, split and non-merged all work) and CHDs by folder, then adds the arcade games to the library.
 - Filters hide what isn't an arcade game (consoles, computers, devices), fruit machines, mechanical games, mahjong, adult games, games that don't work and incomplete sets, and show one version of each game, preferring a working World or US release.
 - When MAME is updated, or a newer MAME is out, the status bar and Settings say so, and checking the sets again refreshes the library. Retro Mania never downloads ROM sets or CHDs.
 
@@ -263,6 +263,21 @@ Version 1.29:
 - The library can be moved to another folder or drive, games and all, from Settings > Library. The old copy is kept until you choose to delete it.
 - Settings tidy-up: the Game lists tab is now AI Engine and the Arcade tab has gone (MAME is set up from Import Games); a missing emulator has a link to its download page; Amiga Forever and C64 Forever can be scanned for again; each machine missing its BIOS has its own Add button; a store that isn't installed is switched off; bezels download when games are imported.
 - Also on: when the same game is in the library on other machines, the game info shows each version's artwork, and a click goes to that version.
+
+Version 2.0:
+
+- Modern Retro Games replaces Retro Remakes, because most of what it finds are new games for old machines. Find Modern Retro Games lists itch.io by platform (35 machines) and release year, both as tick lists, with a free text filter, itch.io's Popular, Top rated and Newest orders, and sortable Name, Platform, Released, Updated and Price columns. The remakes catalogue gains a Years listed tick list.
+- Import a retro game: a game downloaded or bought for an old machine is copied into the library, filed under its machine so it starts in that machine's emulator, and marked as modern retro. Import a Windows game adds a zip, 7z or program of any Windows game.
+- Windows games, remakes included, are listed under Platforms, Microsoft, Windows. Every games page has a Modern retro only filter.
+- Edit a game by hand from a pencil button on the game info card: name, year, publisher, developer, genre, players and description, and its cover, screenshot, title screen and video. Later look-ups leave hand edits alone, and they can be undone.
+- A Missing media or info filter on every games page singles out games with no picture or video, or no description.
+- Several games can be picked with Ctrl and Shift in the covers and list views. Delete removes them from the library only, or deletes their files (to the Recycle Bin) and media too.
+- A right-click menu on each game: Lookup Media and Game Info, Game Settings, Edit and Delete.
+- Remove duplicates asks which copy to keep when a game came from two sources (C64 Dreams, C64 Forever, Amiga Forever or your own import), with the answer usable for the other games from the same sources. Such copies are never removed automatically.
+- Also on reads a degree sign as the word and Roman numerals as digits, so 720° finds 720 Degrees.
+- Ten built-in themes with varied pane layouts, and a simpler Themes list: the name, a padlock on built-in themes and the one in use.
+- Games with no cover show a still of the splash scene, with six different turns of the cube.
+- Fixes: placeholder lines no longer show behind covers after a filter change; a store's empty Not installed page says why; closing Settings reads the stores again, so a store or Game Pass switched on shows its games.
 
 ## Build and run
 
