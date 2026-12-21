@@ -17,7 +17,7 @@
         <Grid x:Name="Parts" ColumnDefinitions="390,28,*,24,260" DataContext="{Binding Detail}" x:DataType="vm:GameDetailViewModel">
             <Border x:Name="PicturePart" CornerRadius="12" Background="{Binding Tile.CoverBackground}" ClipToBounds="True">
                 <Panel>
-                    <Image Source="/Assets/placeholder-wide.png" Stretch="UniformToFill" IsVisible="{Binding !HasArt}" />
+                    <Image Source="{Binding Tile.PlaceholderWide}" Stretch="UniformToFill" IsVisible="{Binding !HasArt}" />
                     <!-- Screenshot, dimmed, with the box art in front; or the box art alone -->
                     <!-- The theme can ask for the screenshot alone or the box art alone: see ApplyOptions -->
                     <Panel x:Name="ShotLayer">
@@ -228,7 +228,7 @@
                                 <StackPanel Spacing="4">
                                     <Border Height="56" CornerRadius="6" ClipToBounds="True" Background="{Binding CoverBackground}">
                                         <Panel>
-                                            <Image Source="/Assets/placeholder-wide.png" Stretch="UniformToFill" IsVisible="{Binding !HasCover}" />
+                                            <Image Source="{Binding PlaceholderWide}" Stretch="UniformToFill" IsVisible="{Binding !HasCover}" />
                                             <Image Source="{Binding Cover}" Stretch="Uniform" Margin="3"
                                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
                                         </Panel>
@@ -265,7 +265,7 @@
                                 <StackPanel Spacing="4">
                                     <Border Height="56" CornerRadius="6" ClipToBounds="True" Background="{Binding CoverBackground}">
                                         <Panel>
-                                            <Image Source="/Assets/placeholder-wide.png" Stretch="UniformToFill" IsVisible="{Binding !HasCover}" />
+                                            <Image Source="{Binding PlaceholderWide}" Stretch="UniformToFill" IsVisible="{Binding !HasCover}" />
                                             <Image Source="{Binding Cover}" Stretch="Uniform" Margin="3"
                                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
                                         </Panel>

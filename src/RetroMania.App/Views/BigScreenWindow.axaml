@@ -207,7 +207,7 @@
                                             <StackPanel Width="160" Spacing="8" Tapped="Tile_Tapped">
                                                 <Border Classes="cover" Classes.selected="{Binding IsSelected}" Height="213" Background="{Binding CoverBackground}">
                                                     <Panel>
-                                                        <Image Source="/Assets/placeholder.png" Stretch="UniformToFill" IsVisible="{Binding !HasCover}" />
+                                                        <Image Source="{Binding Placeholder}" Stretch="UniformToFill" IsVisible="{Binding !HasCover}" />
                                                         <Border IsVisible="{Binding !HasCover}" VerticalAlignment="Top" Background="#B0000000" Padding="12,8">
                                                             <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="15" Foreground="White" />
                                                         </Border>

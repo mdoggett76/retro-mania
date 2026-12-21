@@ -333,7 +333,7 @@
                                                 <!-- A fixed 3:4 cover: the placeholder picture (the splash scene), or the box art fitted inside it -->
                                                 <Viewbox Stretch="Uniform">
                                                     <Panel Width="120" Height="160">
-                                                        <Image Source="/Assets/placeholder.png" Stretch="UniformToFill" IsVisible="{Binding !HasCover}" />
+                                                        <Image Source="{Binding Placeholder}" Stretch="UniformToFill" IsVisible="{Binding !HasCover}" />
                                                         <Image Source="{Binding Cover}" Stretch="Uniform"
                                                                RenderOptions.BitmapInterpolationMode="HighQuality" />
                                                     </Panel>

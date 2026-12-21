@@ -13,7 +13,7 @@ namespace RetroMania.App.ViewModels;
 
 /// <summary>
 /// One cover in the game grid. The box art loads the first time the tile is shown (the grid is
-/// virtualised, so that is just in time); until then, and for games without art, a cover is drawn from colours.
+/// virtualised, so that is just in time); until then, and for games without art, a still of the splash scene stands in.
 /// </summary>
 public partial class GameTileViewModel : ViewModelBase
 {
@@ -37,6 +37,36 @@ public partial class GameTileViewModel : ViewModelBase
 
         var h = (uint)StableHash(game.Title);
         CoverBackground = Brush(Backgrounds[h % (uint)Backgrounds.Length]);
+        _placeholder = (int)(h / 5 % PlaceholderCount) + 1;
+    }
+
+    // Games with no cover show a still of the splash scene. There are several, with the cube at different
+    // turns, and a game always gets the same one.
+    private const int PlaceholderCount = 6;
+    private static readonly Dictionary<string, Bitmap?> Placeholders = [];
+    private readonly int _placeholder;
+
+    /// <summary>The upright stand-in for a missing cover.</summary>
+    public Bitmap? Placeholder => PlaceholderPicture($"tall{_placeholder}");
+
+    /// <summary>The wide stand-in, for the game information picture and the small side tiles.</summary>
+    public Bitmap? PlaceholderWide => PlaceholderPicture($"wide{_placeholder}");
+
+    private static Bitmap? PlaceholderPicture(string name)
+    {
+        if (Placeholders.TryGetValue(name, out var ready))
+            return ready;
+        Bitmap? picture = null;
+        try
+        {
+            using var stream = Avalonia.Platform.AssetLoader.Open(new Uri($"avares://RetroMania/Assets/Placeholders/{name}.png"));
+            picture = new Bitmap(stream);
+        }
+        catch (Exception)
+        {
+            // No picture: the tile's plain background shows instead.
+        }
+        return Placeholders[name] = picture;
     }
 
     public GameRecord Game { get; private set; }

@@ -27,8 +27,8 @@ public sealed class SplashScene : Control
     public bool ShowTitle { get; set; } = true;
 
     /// <summary>
-    /// Draws stills of the scene (sky, land and cube, no logo) into a folder at several moments. One is kept in
-    /// Assets as placeholder-wide.png, and its middle as placeholder.png, for games with no cover.
+    /// Draws stills of the scene (sky, land and cube, no logo) into a folder at several moments. Six are kept in
+    /// Assets/Placeholders as wide1 to wide6, and their middles as tall1 to tall6, for games with no cover.
     /// </summary>
     public static void SaveStills(string folder)
     {
