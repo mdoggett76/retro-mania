@@ -34,4 +34,30 @@ public class AlsoOnTests
         Assert.Contains(db.GetAlsoOn(gba), g => g.Id == nes.Id);
         Assert.Empty(db.GetAlsoOn(alone));
     }
+
+    [Fact]
+    public void A_degree_sign_and_roman_numerals_still_match()
+    {
+        using var tmp = new TempDir();
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("ABCD1234", "ROMS", "Games", "Q:\\", false);
+        GameRecord Add(string platform, string title)
+        {
+            var game = new GameRecord { PlatformId = platform, Title = title, SortTitle = title.ToLowerInvariant() };
+            db.AddGames([(game, [new GameFileRecord { RootId = root.Id, RelativePath = $"{platform}-{Guid.NewGuid():N}.bin", Size = 1 }])]);
+            return game;
+        }
+        var c64 = Add("c64", "720\u00B0");
+        var nes = Add("nes", "720 Degrees");
+        var arcade = Add("arcade", "720 Degrees");
+        Add("c64", "CBM 720");
+
+        Assert.Equal(["arcade", "nes"], db.GetAlsoOn(c64).Select(g => g.PlatformId));
+        Assert.Equal(["arcade", "c64"], db.GetAlsoOn(nes).Select(g => g.PlatformId).Order());
+        Assert.Equal(["nes", "c64"], db.GetAlsoOn(arcade).Select(g => g.PlatformId).OrderDescending());
+
+        var snes = Add("snes", "Street Fighter II");
+        var md = Add("megadrive", "Street Fighter 2");
+        Assert.Equal(md.Id, db.GetAlsoOn(snes).Single().Id);
+    }
 }

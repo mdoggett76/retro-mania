@@ -385,7 +385,7 @@ public sealed class LibraryDatabase
     {
         if (Platforms.PlatformCatalog.Find(game.PlatformId) is { IsReading: true })
             return [];
-        var key = Metadata.TitleMatch.Key(game.Title);
+        var key = Metadata.TitleMatch.Key(game.Title, numerals: true);
         if (key.Length < 2)
             return [];
         // Narrowed in the database by how the name starts (with and without a leading "The"), then compared properly.
@@ -410,7 +410,7 @@ public sealed class LibraryDatabase
         var ids = c.Query<(long Id, string PlatformId, string Title, bool HasBox)>(
                 "SELECT g.Id, g.PlatformId, g.Title, EXISTS (SELECT 1 FROM Media m WHERE m.GameId = g.Id AND m.Type = 'boxfront') AS HasBox " +
                 $"FROM Game g WHERE g.Id <> @id AND g.PlatformId <> @platform AND g.PlatformId NOT IN @extras AND ({string.Join(" OR ", like)})", args)
-            .Where(g => Metadata.TitleMatch.Key(g.Title) == key)
+            .Where(g => Metadata.TitleMatch.Key(g.Title, numerals: true) == key)
             .GroupBy(g => g.PlatformId)
             .Select(g => g.OrderByDescending(x => x.HasBox).ThenBy(x => x.Id).First())
             .OrderBy(g => order.GetValueOrDefault(g.PlatformId, int.MaxValue))

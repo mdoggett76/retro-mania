@@ -63,9 +63,13 @@ public static class TitleMatch
     private static readonly string[] Unwanted = ["beta", "proto", "demo", "sample", "hack", "pirate", "unl", "aftermarket", "program"];
 
     /// <summary>A loose key for comparing titles: "The Legend of Zelda: A Link..." and "Legend of Zelda, The - A Link..." match.</summary>
-    public static string Key(string title)
+    /// <param name="title">The game's name.</param>
+    /// <param name="numerals">Also read II to IX as 2 to 9, so "Street Fighter II" and "Street Fighter 2" match.</param>
+    public static string Key(string title, bool numerals = false)
     {
-        var t = GameName.Parse(title).Title.ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        // A degree sign is the word: "720\u00B0" is "720 Degrees".
+        var t = GameName.Parse(title).Title.Replace("\u00B0", " degrees ").Replace("\u00BA", " degrees ")
+            .ToLowerInvariant().Normalize(NormalizationForm.FormD);
         var sb = new StringBuilder(t.Length);
         var words = new List<string>();
         foreach (var ch in t)
@@ -87,6 +91,20 @@ public static class TitleMatch
         if (words.Count > 1 && words[0] == "the")
             words.RemoveAt(0);
         words.RemoveAll(w => w == "and");
+        if (numerals)
+            for (var i = 0; i < words.Count; i++)
+                words[i] = words[i] switch
+                {
+                    "ii" => "2",
+                    "iii" => "3",
+                    "iv" => "4",
+                    "v" => "5",
+                    "vi" => "6",
+                    "vii" => "7",
+                    "viii" => "8",
+                    "ix" => "9",
+                    var w => w,
+                };
         return string.Concat(words);
     }
 
