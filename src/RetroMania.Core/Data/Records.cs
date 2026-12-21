@@ -51,6 +51,12 @@ public sealed class GameRecord
     public long? IgdbId { get; set; }
     public long? ScreenScraperId { get; set; }
 
+    /// <summary>
+    /// True for a modern retro game: a new game for an old machine, or a remake that runs on Windows, added
+    /// from Find Modern Retro Games.
+    /// </summary>
+    public bool IsModern { get; set; }
+
     /// <summary>The game's RetroAchievements id: null until looked for, 0 when RetroAchievements has no set for it.</summary>
     public long? RaGameId { get; set; }
 

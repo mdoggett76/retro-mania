@@ -41,7 +41,8 @@ public sealed record GameQuery(
     IReadOnlyList<long>? CategoryIds = null,
     RetroMania.Core.Lists.GameListRules? Rules = null,
     IReadOnlyList<string>? PlatformIds = null,
-    bool? Installed = null);
+    bool? Installed = null,
+    bool Modern = false);
 
 /// <summary>The SQLite catalogue (library.db). Safe to call from any thread; each call opens a pooled connection.</summary>
 public sealed class LibraryDatabase
@@ -68,6 +69,10 @@ public sealed class LibraryDatabase
     }
 
     public string DatabasePath { get; }
+
+    /// <summary>What makes a game a modern retro game: its own mark, or a No-Intro name tagged as a new or home-made release.</summary>
+    private const string ModernClause =
+        "(g.IsModern = 1 OR g.Tags LIKE '%Aftermarket%' OR g.Tags LIKE '%Homebrew%' OR g.DbName LIKE '%(Aftermarket)%' OR g.DbName LIKE '%(Homebrew)%')";
 
     private const string GameSelect =
         "g.*, (SELECT f.RootId FROM GameFile f WHERE f.GameId = g.Id ORDER BY f.Id LIMIT 1) AS PrimaryRootId, " +
@@ -204,6 +209,9 @@ public sealed class LibraryDatabase
         // Store games not on this PC carry the "Not installed" tag.
         if (q.Installed is { } installed)
             clauses.Add(installed ? "IFNULL(g.Tags, '') <> 'Not installed'" : "g.Tags = 'Not installed'");
+        // Modern retro games: the ones added as such, and the ones the libretro database names as new releases.
+        if (q.Modern)
+            clauses.Add(ModernClause);
         // Only these platforms: an empty list finds nothing.
         if (q.PlatformIds is { } platforms)
         {
@@ -504,6 +512,15 @@ public sealed class LibraryDatabase
         return c.Query<string>("SELECT Crc32 FROM GameFile WHERE Crc32 IS NOT NULL").ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
+    /// <summary>Marks the games owning files with these fingerprints as modern retro games.</summary>
+    public void MarkModern(IReadOnlyList<string> crcs)
+    {
+        if (crcs.Count == 0)
+            return;
+        using var c = Open();
+        c.Execute("UPDATE Game SET IsModern = 1 WHERE Id IN (SELECT GameId FROM GameFile WHERE Crc32 IN @crcs)", new { crcs });
+    }
+
     public static string FileKey(long rootId, string relativePath) => $"{rootId}|{relativePath}";
 
     /// <summary>Adds games and their files in one transaction. Returns the number of games added.</summary>
@@ -520,9 +537,9 @@ public sealed class LibraryDatabase
             game.Id = c.ExecuteScalar<long>(
                 """
                 INSERT INTO Game (PlatformId, Title, SortTitle, Region, Tags, Year, Publisher, Developer, Genre, Players,
-                                  Description, Serial, AddedAt, Emulator, Core, DbName)
+                                  Description, Serial, AddedAt, Emulator, Core, DbName, IsModern)
                 VALUES (@PlatformId, @Title, @SortTitle, @Region, @Tags, @Year, @Publisher, @Developer, @Genre, @Players,
-                        @Description, @Serial, @AddedAt, @Emulator, @Core, @DbName);
+                        @Description, @Serial, @AddedAt, @Emulator, @Core, @DbName, @IsModern);
                 SELECT last_insert_rowid();
                 """, game, tx);
             RebuildAutoCategories(c, tx, game);

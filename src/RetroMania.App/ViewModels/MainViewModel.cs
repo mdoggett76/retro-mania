@@ -450,8 +450,8 @@ public partial class MainViewModel : ViewModelBase
             if (platforms.IsExpanded)
             {
                 Sections[0].Indent = new Avalonia.Thickness(6, 0, 0, 0);
-                // All lists every game, the stores' and the remakes too, so its count is all of them.
-                Sections[0].CountText = (Platforms.Concat(Stores).Concat(_reading).Sum(p => p.Count) + (_remakesItem?.Count ?? 0))
+                // All lists every game, the stores' too, so its count is all of them.
+                Sections[0].CountText = Platforms.Concat(Stores).Concat(_reading).Sum(p => p.Count)
                     .ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
                 rows.Add(Sections[0]);
                 // Makers in the order their first machine comes in the catalogue.
@@ -483,17 +483,6 @@ public partial class MainViewModel : ViewModelBase
         else
         {
             rows.Add(Sections[0]);
-        }
-
-        if (_remakesItem is not null)
-        {
-            var remakes = Heading("cat:remakes", "RETRO REMAKES", true);
-            rows.Add(remakes);
-            if (remakes.IsExpanded)
-            {
-                _remakesItem.Indent = new Avalonia.Thickness(6, 0, 0, 0);
-                rows.Add(_remakesItem);
-            }
         }
 
         if (_reading.Count > 0)
@@ -842,8 +831,18 @@ public partial class MainViewModel : ViewModelBase
     public partial FilterOption? SelectedPlayers { get; set; }
 
     public bool HasActiveFilter =>
-        SelectedGenre?.CategoryId is not null || SelectedDecade?.CategoryId is not null || SelectedPlayers?.CategoryId is not null
+        ModernOnly || SelectedGenre?.CategoryId is not null || SelectedDecade?.CategoryId is not null || SelectedPlayers?.CategoryId is not null
         || (ShowInstallFilter && SelectedInstall != InstallOptions[0]);
+
+    /// <summary>Only modern retro games: new games for old machines, and remakes for Windows.</summary>
+    [ObservableProperty]
+    public partial bool ModernOnly { get; set; }
+
+    partial void OnModernOnlyChanged(bool value)
+    {
+        if (!_suppressReload)
+            FilterChanged();
+    }
 
     // On a store's page: every game, only those on this PC, or only those still to install.
     public IReadOnlyList<string> InstallOptions { get; } = ["Installed or not", "Installed", "Not installed"];
@@ -883,6 +882,7 @@ public partial class MainViewModel : ViewModelBase
         SelectedDecade = Decades[0];
         SelectedPlayers = PlayerCounts[0];
         SelectedInstall = InstallOptions[0];
+        ModernOnly = false;
         _suppressReload = false;
         OnPropertyChanged(nameof(HasActiveFilter));
         _ = ReloadAsync();
@@ -1344,15 +1344,15 @@ public partial class MainViewModel : ViewModelBase
         Stores.Clear();
         _reading.Clear();
         const string remakesId = RetroMania.Core.Remakes.RemakeLibrary.PlatformId;
-        _remakesItem = byId.TryGetValue(remakesId, out var remakeCount) && remakeCount > 0
-            ? new PlatformNavItem(PlatformCatalog.Get(remakesId), remakeCount) { Label = "Installed remakes" }
-            : null;
+        _remakesItem = null;
         foreach (var p in PlatformCatalog.All)
-            if (byId.TryGetValue(p.Id, out var n) && n > 0 && p.Id != RetroMania.Core.Remakes.RemakeLibrary.PlatformId
-                && (!p.IsStore || _services!.StoreEnabled(p.Id)))
+            if (byId.TryGetValue(p.Id, out var n) && n > 0 && (p.Id == remakesId || !p.IsStore || _services!.StoreEnabled(p.Id)))
             {
                 var item = new PlatformNavItem(p, n) { Icon = icons.GetValueOrDefault(p.Id) };
-                if (p.IsReading)
+                // Windows games (remakes, and games the user added) are a platform of Microsoft's, not a store.
+                if (p.Id == remakesId)
+                    Platforms.Add(_remakesItem = item);
+                else if (p.IsReading)
                     _reading.Add(item);
                 else
                     (p.IsStore ? Stores : Platforms).Add(item);
@@ -1361,9 +1361,9 @@ public partial class MainViewModel : ViewModelBase
         if (selectedId is not null)
             SelectedPlatform = Platforms.FirstOrDefault(p => p.Info.Id == selectedId);
         if (selectedStoreId is not null)
-            SelectedStore = selectedStoreId == remakesId ? _remakesItem : Stores.Concat(_reading).FirstOrDefault(p => p.Info.Id == selectedStoreId);
-        // The last remake was removed while its row was open: fall back to the whole library.
-        if (selectedStoreId is not null && SelectedStore is null && SelectedPlatform is null && SelectedSection is null)
+            SelectedStore = Stores.Concat(_reading).FirstOrDefault(p => p.Info.Id == selectedStoreId);
+        // The last game of the open page was removed: fall back to the whole library.
+        if ((selectedStoreId ?? selectedId) is not null && SelectedStore is null && SelectedPlatform is null && SelectedSection is null)
             SelectedSection = Sections[0];
         _suppressReload = false;
         RebuildNav();
@@ -1404,7 +1404,8 @@ public partial class MainViewModel : ViewModelBase
                     .Select(f => f?.CategoryId).OfType<long>().ToList(),
                 Rules: !searching && SelectedSection?.Section == LibrarySection.GameLists ? SelectedGameList?.Rules : null,
                 PlatformIds: searching ? SearchPlatforms() : null,
-                Installed: !searching && ShowInstallFilter && SelectedInstall != InstallOptions[0] ? SelectedInstall == InstallOptions[1] : null);
+                Installed: !searching && ShowInstallFilter && SelectedInstall != InstallOptions[0] ? SelectedInstall == InstallOptions[1] : null,
+                Modern: ModernOnly);
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
                 ? ActivePlatform?.Info.Name ?? (IsListsPage && IsIdeas ? "Gaming Ideas" : IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"
@@ -1552,8 +1553,6 @@ public partial class MainViewModel : ViewModelBase
             case Services.PadButton.RightShoulder:
                 var list = new List<PlatformNavItem?> { null };
                 list.AddRange(Platforms);
-                if (_remakesItem is not null)
-                    list.Add(_remakesItem);
                 list.AddRange(_reading);
                 list.AddRange(Stores);
                 var i = list.IndexOf(ActivePlatform);

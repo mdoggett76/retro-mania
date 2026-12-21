@@ -240,5 +240,11 @@ internal static class Migrations
         WHERE PlatformId = 'books'
           AND Id IN (SELECT GameId FROM GameFile WHERE RelativePath LIKE 'Catalogs\%' ESCAPE '|');
         """,
+
+        // 9: modern retro games: new games for old machines and remakes for Windows, marked so a page can show just them
+        """
+        ALTER TABLE Game ADD COLUMN IsModern INTEGER NOT NULL DEFAULT 0;
+        UPDATE Game SET IsModern = 1 WHERE PlatformId = 'remakes';
+        """,
     ];
 }

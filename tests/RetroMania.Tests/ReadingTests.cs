@@ -351,7 +351,7 @@ public class ReadingTests
         {
             c.Open();
             using var cmd = c.CreateCommand();
-            cmd.CommandText = "PRAGMA user_version = 7; DELETE FROM Platform WHERE Id = 'catalogs';";
+            cmd.CommandText = "PRAGMA user_version = 7; DELETE FROM Platform WHERE Id = 'catalogs'; ALTER TABLE Game DROP COLUMN IsModern;";
             cmd.ExecuteNonQuery();
         }
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

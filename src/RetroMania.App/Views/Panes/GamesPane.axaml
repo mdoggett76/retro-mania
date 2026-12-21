@@ -61,6 +61,9 @@
                           AutomationProperties.Name="Players" />
                 <ComboBox Classes="filter" ItemsSource="{Binding InstallOptions}" SelectedItem="{Binding SelectedInstall}"
                           IsVisible="{Binding ShowInstallFilter}" AutomationProperties.Name="Installed or not" />
+                <CheckBox IsChecked="{Binding ModernOnly}" Content="Modern retro only" VerticalAlignment="Center" Margin="6,0,10,0"
+                              ToolTip.Tip="Show only modern retro games: new games made for the old machines, and remakes for Windows"
+                              AutomationProperties.Name="Modern retro only" />
                 <Button Classes="link" Content="Clear filters" Command="{Binding ClearFiltersCommand}"
                         IsVisible="{Binding HasActiveFilter}" VerticalAlignment="Center" Foreground="{DynamicResource CyanBrush}" />
             </WrapPanel>
@@ -71,6 +74,21 @@
                 Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
                 BorderThickness="1" CornerRadius="18" Padding="20">
             <DockPanel DataContext="{Binding Remakes}">
+                <!-- A game already downloaded: for an old machine (filed under it, played in its emulator) or for Windows -->
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <TextBlock Text="GOT A GAME ALREADY?" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextLabelBrush}" Margin="0,0,14,6" />
+                    <Button Classes="outline" Content="Import a retro game…" Click="ImportRetro_Click" Margin="0,0,8,6"
+                            ToolTip.Tip="A game you downloaded or bought for an old machine: a ROM, a disk or tape image, or a zip holding one. It is copied into your library, listed under its machine and played in that machine's emulator."
+                            AutomationProperties.Name="Import a retro game" />
+                    <ComboBox Classes="filter" ItemsSource="{Binding ImportMachines}" SelectedItem="{Binding ImportMachine}" Margin="0,0,18,6"
+                              MaxDropDownHeight="420" VerticalAlignment="Center"
+                              ToolTip.Tip="Retro Mania works out the machine from the file. For a file it can't place, or places wrongly, pick the machine here and import again."
+                              AutomationProperties.Name="Machine of the retro game" />
+                    <Button Classes="outline" Content="Import a Windows game…" Click="ImportWindows_Click" Margin="0,0,0,6"
+                            ToolTip.Tip="A Windows game you have, a remake or any other: its zip or 7z, which is unpacked into your library, or its program, which stays where it is. It is listed under Microsoft, Windows."
+                            AutomationProperties.Name="Import a Windows game" />
+                </WrapPanel>
                 <TextBlock DockPanel.Dock="Top" Text="FIND A MODERN RETRO GAME" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
                            Foreground="{DynamicResource TextLabelBrush}" Margin="0,0,0,12" />
                 <!-- Where to look: the catalogue Retro Mania can install from, or itch.io to browse -->
@@ -84,7 +102,7 @@
                 </ListBox>
                 <TextBox DockPanel.Dock="Top" Text="{Binding SearchText}" VerticalContentAlignment="Center" MinHeight="46" Margin="0,0,0,12"
                          PlaceholderText="{Binding SearchHint}"
-                         AutomationProperties.Name="Search modern retro games" />
+                         AutomationProperties.Name="Filter modern retro games" />
                 <!-- itch.io: which machines, which years, and the order itch.io lists them in -->
                 <WrapPanel DockPanel.Dock="Top" IsVisible="{Binding IsItch}" Margin="0,0,0,4">
                     <Button Classes="outline" Padding="12,6" MinWidth="230" HorizontalContentAlignment="Stretch" VerticalAlignment="Center"
@@ -156,7 +174,7 @@
                 </WrapPanel>
                 <TextBlock DockPanel.Dock="Top" IsVisible="{Binding IsItch}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"
                            Foreground="{DynamicResource TextSecondaryBrush}"
-                           Text="These are the games itch.io lists under each platform's tag: new games for the old machines, and remakes for today's. Some are free and some are sold. itch.io doesn't let other apps search it or download from it, so the box above narrows the games listed, and a game is downloaded from its own page. A game for an old machine is then added with Import Games, Import ROMs; a Windows game with Add a remake I downloaded." />
+                           Text="These are the games itch.io lists under each platform's tag: new games for the old machines, and remakes for today's. Some are free and some are sold. itch.io doesn't let other apps search it or download from it, so the filter narrows the games listed, and a game is downloaded from its own page. Then press Import a retro game or Import a Windows game above and choose the download." />
                 <!-- The order, then what to narrow the catalogue to -->
                 <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" IsVisible="{Binding IsCatalogue}" Margin="0,0,0,10">
                     <ListBox Classes="chips" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"

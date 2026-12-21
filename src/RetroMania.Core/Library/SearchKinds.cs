@@ -26,7 +26,7 @@ public static class SearchKinds
     [
         new(Roms, "Retro ROMs", true),
         new(Stores, "Storefront Games", true),
-        new(Remakes, "Modern Retro Games", true),
+        new(Remakes, "Windows Games", true),
         new(Extras, "Extras", false),
     ];
 

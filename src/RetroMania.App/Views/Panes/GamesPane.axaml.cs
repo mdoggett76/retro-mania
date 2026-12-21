@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Input;
 using RetroMania.App.ViewModels;
@@ -16,6 +17,36 @@ public partial class GamesPane : UserControl
     }
 
     private MainViewModel? Vm => DataContext as MainViewModel;
+
+    private async void ImportRetro_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (Vm?.Remakes is not { } remakes || TopLevel.GetTopLevel(this) is not { } top)
+            return;
+        var files = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = "Import a retro game you downloaded",
+            AllowMultiple = true,
+        });
+        var paths = files.Select(f => Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(f)).OfType<string>().ToList();
+        if (paths.Count > 0)
+            await remakes.ImportRetroAsync(paths);
+    }
+
+    private async void ImportWindows_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (Vm?.Remakes is not { } remakes || TopLevel.GetTopLevel(this) is not { } top)
+            return;
+        var files = await top.StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+        {
+            Title = "Import a Windows game",
+            FileTypeFilter =
+            [
+                new Avalonia.Platform.Storage.FilePickerFileType("A zip or 7z of the game, or the game's program") { Patterns = ["*.zip", "*.7z", "*.exe"] },
+            ],
+        });
+        if (files.Count > 0 && Avalonia.Platform.Storage.StorageProviderExtensions.TryGetLocalPath(files[0]) is { } path)
+            await remakes.ImportWindowsAsync(path);
+    }
 
     /// <summary>Scrolls the covers to a row.</summary>
     public void Reveal(GameRowViewModel row) => GameGrid.ScrollIntoView(row);

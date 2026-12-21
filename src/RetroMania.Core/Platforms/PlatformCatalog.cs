@@ -195,8 +195,8 @@ public static class PlatformCatalog
         new() { Id = "ubisoft", Name = "Ubisoft Connect", Maker = "Ubisoft", Year = 2020, Accent = "#0070FF",
             Emulator = EmulatorKind.Store, ImportSupported = false, IsStore = true },
 
-        // Free remakes of old games, installed from the Modern Retro Games section and started by their own program.
-        new() { Id = "remakes", Name = "Modern Retro Games", Maker = "Community", Year = 2000, Accent = "#F472B6",
+        // Windows games: remakes installed from Find Modern Retro Games and games the user added, started by their own program.
+        new() { Id = "remakes", Name = "Windows", Maker = "Microsoft", Year = 1985, Accent = "#F472B6",
             Emulator = EmulatorKind.Store, ImportSupported = false, IsStore = true },
     ];
 

@@ -285,7 +285,7 @@ public partial class ImportViewModel : ViewModelBase
         {
             var remake = await Task.Run(() => _services.Remakes.AddLocal(path));
             Imported = true;
-            ResultText = $"{remake.Title} was added to Modern Retro Games. It starts with {remake.Program}.";
+            ResultText = $"{remake.Title} was added under Microsoft, Windows. It starts with {remake.Program}.";
         }
         catch (Exception e) when (e is RetroMania.Core.Remakes.RemakeException or IOException or UnauthorizedAccessException)
         {

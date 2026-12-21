@@ -61,7 +61,7 @@ public partial class ImportWindow : Window
             return;
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Add a remake you downloaded",
+            Title = "Add a Windows game",
             FileTypeFilter = [new FilePickerFileType("A zip or 7z of the game, or the game's program") { Patterns = ["*.zip", "*.7z", "*.exe"] }],
         });
         if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)

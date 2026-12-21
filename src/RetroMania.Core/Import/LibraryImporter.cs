@@ -24,7 +24,7 @@ public sealed class LibraryImporter(LibraryDatabase db, string managedRomsFolder
 {
     public async Task<ImportResult> ImportAsync(
         IReadOnlyList<ScannedGame> games, ImportMode mode,
-        IProgress<ImportProgress>? progress = null, CancellationToken ct = default)
+        IProgress<ImportProgress>? progress = null, CancellationToken ct = default, bool modern = false)
     {
         var errors = new List<string>();
         var skipped = 0;
@@ -92,6 +92,7 @@ public sealed class LibraryImporter(LibraryDatabase db, string managedRomsFolder
                     Serial = game.Serial,
                     Description = game.Description,
                     DbName = game.DbName,
+                    IsModern = modern,
                 }, files));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

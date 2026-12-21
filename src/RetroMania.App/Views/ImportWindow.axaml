@@ -95,12 +95,12 @@
 
                 <Border Classes="card" IsVisible="{Binding IsRoms}">
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Classes="outline" Content="Add a remake I downloaded…" Click="AddRemake_Click"
+                        <Button DockPanel.Dock="Right" Classes="outline" Content="Add a Windows game…" Click="AddRemake_Click"
                                 VerticalAlignment="Center" Margin="16,0,0,0" />
                         <StackPanel Spacing="6">
-                            <TextBlock Classes="label" Text="RETRO REMAKES" />
+                            <TextBlock Classes="label" Text="WINDOWS GAMES" />
                             <TextBlock Classes="hint" TextWrapping="Wrap"
-                                       Text="Downloaded a remake yourself? Choose its zip or 7z, or the game's program. A zip or 7z is unpacked into your library; a program stays where it is. The game appears under Modern Retro Games." />
+                                       Text="A Windows game you downloaded, a remake or any other? Choose its zip or 7z, or the game's program. A zip or 7z is unpacked into your library; a program stays where it is. The game appears under Modern Retro Games." />
                         </StackPanel>
                     </DockPanel>
                 </Border>

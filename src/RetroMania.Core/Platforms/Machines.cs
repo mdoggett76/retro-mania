@@ -58,7 +58,7 @@ public sealed class Machines(HttpClient http, string cacheFolder)
         ["catalogs"] = new("1980s to today", "Game publishers and mail-order sellers", "Not games: catalogs to read", "Mail order", "Central Scientific Co catalog cover.png"),
         ["videos"] = new("1980s to today", "Documentary makers, publishers and fans", "Not games: videos to watch", "Videotape", "Assorted video tapes.JPG"),
         ["soundtracks"] = new("1980s to today", "Game composers and record labels", "Not games: albums to listen to", "Video game music", "CD autolev crop.jpg"),
-        ["remakes"] = new("1990s to today", "Hobbyist developers", "Thousands", "Video game remake", "OpenTTD-15.3-en.png"),
+        ["remakes"] = new("1985 to today", "Microsoft", "Tens of thousands", "Microsoft Windows", "Windows logo - 2021.svg"),
         ["c64"] = new("1982 to 1994", "Commodore", "Over 10,000", "Commodore 64", "Commodore-64-Computer-FL.jpg"),
     };
 
@@ -141,6 +141,19 @@ public sealed class Machines(HttpClient http, string cacheFolder)
     /// <summary>Downloads the picture and description once. True when both are now on disk.</summary>
     public Task<bool> EnsureAsync(string platformId, CancellationToken ct = default)
     {
+        // Windows games were once a section of remakes, with that article and picture: fetch Windows' own.
+        if (platformId == "remakes" && Details(platformId) is { } old && old.ArticleUrl.EndsWith("Video_game_remake", StringComparison.Ordinal))
+        {
+            try
+            {
+                File.Delete(DetailsPath(platformId));
+                File.Delete(ImagePath(platformId));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return Task.FromResult(true);
+            }
+        }
         if (File.Exists(ImagePath(platformId)) && File.Exists(DetailsPath(platformId)))
             return Task.FromResult(true);
         if (!Facts.TryGetValue(platformId, out var facts))

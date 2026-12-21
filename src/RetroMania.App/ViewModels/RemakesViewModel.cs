@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -54,8 +55,8 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
     public bool IsCatalogue => !IsItch;
 
     public string SearchHint => IsItch
-        ? "Narrow the itch.io games listed below by name or description"
-        : "Search by the game or the original it remakes, for example Transport Tycoon";
+        ? "Filter the games listed by name or description"
+        : "Filter by the game or the original it remakes, for example Transport Tycoon";
 
     partial void OnSelectedSourceChanged(string value)
     {
@@ -359,6 +360,96 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
     /// <summary>How many remakes are showing, such as "86 remakes starting with B".</summary>
     [ObservableProperty]
     public partial string ResultNote { get; set; } = "";
+
+    /// <summary>The machines a downloaded game can be filed under, after "Work it out".</summary>
+    public IReadOnlyList<string> ImportMachines { get; } =
+        [WorkItOut, .. RetroMania.Core.Platforms.PlatformCatalog.All.Where(p => p.ImportSupported).Select(p => p.Name).Order()];
+
+    private const string WorkItOut = "Work out the machine";
+
+    [ObservableProperty]
+    public partial string ImportMachine { get; set; } = WorkItOut;
+
+    /// <summary>
+    /// Adds games downloaded for old machines: each is copied into the library, filed under its machine (so it
+    /// starts in that machine's emulator) and marked as a modern retro game.
+    /// </summary>
+    public async Task ImportRetroAsync(IReadOnlyList<string> files)
+    {
+        if (Busy || files.Count == 0)
+            return;
+        Busy = true;
+        StatusIsError = false;
+        Status = files.Count == 1 ? "Adding " + Path.GetFileName(files[0]) + "…" : $"Adding {files.Count:N0} files…";
+        try
+        {
+            var assume = ImportMachine == WorkItOut ? null
+                : RetroMania.Core.Platforms.PlatformCatalog.All.FirstOrDefault(p => p.ImportSupported && p.Name == ImportMachine);
+            var import = new RetroMania.Core.Import.ModernImport(
+                services.Db, services.Paths.ManagedRoms, services.Paths.Temp, services.RetroArch?.RdbFolder);
+            var started = DateTime.UtcNow.AddSeconds(-2);
+            var result = await Task.Run(() => import.AddAsync(files, assume));
+            var parts = new List<string>();
+            if (result.Added.Count > 0)
+                parts.Add(result.Added.Count <= 3
+                    ? string.Join("; ", result.Added.Select(g => $"{g.Title} was added under {g.Platform}")) + "."
+                    : $"{result.Added.Count:N0} games were added: " + string.Join(", ",
+                        result.Added.GroupBy(g => g.Platform).Select(g => $"{g.Count():N0} under {g.Key}")) + ".");
+            if (result.AlreadyThere.Count > 0)
+                parts.Add((result.AlreadyThere.Count == 1 ? result.AlreadyThere[0] + " was" : $"{result.AlreadyThere.Count:N0} games were")
+                    + " already in your library, and now counted as modern retro.");
+            if (result.Unknown.Count > 0)
+                parts.Add($"Retro Mania couldn't tell which machine {string.Join(", ", result.Unknown.Take(3))} "
+                    + $"{(result.Unknown.Count == 1 ? "is" : "are")} for. Pick the machine beside the button and import again.");
+            if (result.Errors.Count > 0)
+                parts.Add(result.Errors[0]);
+            if (parts.Count == 0)
+                parts.Add("No game was found in what you chose.");
+            StatusIsError = result.Added.Count == 0 && result.AlreadyThere.Count == 0;
+            Status = string.Join(" ", parts);
+            if (result.Added.Count > 0)
+            {
+                ImportMachine = WorkItOut;
+                _ = services.PrefetchBezelsAsync(started, CancellationToken.None);
+            }
+            if (result.Added.Count > 0 || result.AlreadyThere.Count > 0)
+                await libraryChanged();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            StatusIsError = true;
+            Status = "The import didn't finish: " + e.Message;
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
+
+    /// <summary>Adds a Windows game the user has: a zip or 7z is unpacked into the library, a program stays where it is.</summary>
+    public async Task ImportWindowsAsync(string path)
+    {
+        if (Busy)
+            return;
+        Busy = true;
+        StatusIsError = false;
+        Status = "Adding " + Path.GetFileName(path) + "…";
+        try
+        {
+            var game = await Task.Run(() => services.Remakes.AddLocal(path));
+            Status = $"{game.Title} was added under Microsoft, Windows. It starts with {game.Program}.";
+            await libraryChanged();
+        }
+        catch (Exception e) when (e is RetroMania.Core.Remakes.RemakeException or IOException or UnauthorizedAccessException)
+        {
+            StatusIsError = true;
+            Status = e.Message;
+        }
+        finally
+        {
+            Busy = false;
+        }
+    }
 
     [ObservableProperty]
     public partial string SearchText { get; set; } = "";
@@ -727,7 +818,7 @@ public sealed partial class RemakeRowViewModel : ViewModelBase
             if (_download is null)
             {
                 CanInstall = false;
-                Status = "This project has no ready-made Windows download Retro Mania can unpack. Open its page to get the game, then use \"Add a remake I downloaded\".";
+                Status = "This project has no ready-made Windows download Retro Mania can unpack. Open its page to get the game, then press \"Import a Windows game\" above.";
                 return;
             }
             var host = new Uri(_download.Url).Host;
