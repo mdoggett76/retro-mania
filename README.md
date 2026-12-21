@@ -288,6 +288,10 @@ Version 2.0.2:
 
 - Right-click a row in the sidebar for what can be done with its games: All, a maker such as Nintendo, a machine, a store, or the Platforms and Stores headings. Lookup Missing Media and Game Info, Lookup Media and Game Info for all games, Show games missing media, Show games missing info, Import ROMs, and reading the stores again. Find Modern Retro Games offers Refresh the catalogue. Only what fits the row is listed.
 
+Version 2.0.3:
+
+- Remove duplicates is on the sidebar right-click menu for All, a maker and a machine. It says what it found and asks before removing, uses the region choices saved in Settings, and asks which copy to keep for games that came from two sources.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
