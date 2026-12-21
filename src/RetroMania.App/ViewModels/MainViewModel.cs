@@ -834,7 +834,7 @@ public partial class MainViewModel : ViewModelBase
     public partial FilterOption? SelectedPlayers { get; set; }
 
     public bool HasActiveFilter =>
-        ModernOnly || MissingInfoOnly || SelectedGenre?.CategoryId is not null || SelectedDecade?.CategoryId is not null || SelectedPlayers?.CategoryId is not null
+        ModernOnly || MissingInfoOnly || MissingMediaOnly || SelectedGenre?.CategoryId is not null || SelectedDecade?.CategoryId is not null || SelectedPlayers?.CategoryId is not null
         || (ShowInstallFilter && SelectedInstall != InstallOptions[0]);
 
     /// <summary>Only modern retro games: new games for old machines, and remakes for Windows.</summary>
@@ -847,9 +847,19 @@ public partial class MainViewModel : ViewModelBase
             FilterChanged();
     }
 
-    /// <summary>Only games with no picture or video at all, or no description: the ones to look up again or edit.</summary>
+    /// <summary>Only games with no description: the ones to look up again or edit.</summary>
     [ObservableProperty]
     public partial bool MissingInfoOnly { get; set; }
+
+    /// <summary>Only games with no picture or video at all. With <see cref="MissingInfoOnly"/> too: games missing both.</summary>
+    [ObservableProperty]
+    public partial bool MissingMediaOnly { get; set; }
+
+    partial void OnMissingMediaOnlyChanged(bool value)
+    {
+        if (!_suppressReload)
+            FilterChanged();
+    }
 
     partial void OnMissingInfoOnlyChanged(bool value)
     {
@@ -897,6 +907,7 @@ public partial class MainViewModel : ViewModelBase
         SelectedInstall = InstallOptions[0];
         ModernOnly = false;
         MissingInfoOnly = false;
+        MissingMediaOnly = false;
         _suppressReload = false;
         OnPropertyChanged(nameof(HasActiveFilter));
         _ = ReloadAsync();
@@ -1420,7 +1431,8 @@ public partial class MainViewModel : ViewModelBase
                 PlatformIds: searching ? SearchPlatforms() : null,
                 Installed: !searching && ShowInstallFilter && SelectedInstall != InstallOptions[0] ? SelectedInstall == InstallOptions[1] : null,
                 Modern: ModernOnly,
-                MissingInfo: MissingInfoOnly);
+                MissingInfo: MissingInfoOnly,
+                MissingMedia: MissingMediaOnly);
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
                 ? ActivePlatform?.Info.Name ?? (IsListsPage && IsIdeas ? "Gaming Ideas" : IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"

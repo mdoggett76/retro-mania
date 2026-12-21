@@ -303,7 +303,10 @@
 
     <Style Selector="Button.game.selected Border.tile">
         <Setter Property="BorderBrush" Value="{DynamicResource MagentaBrush}" />
-        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderThickness" Value="4" />
+    </Style>
+    <Style Selector="Button.game.selected TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource MagentaSoftBrush}" />
     </Style>
     <Style Selector="Button.game.offline">
         <Setter Property="Opacity" Value="0.4" />

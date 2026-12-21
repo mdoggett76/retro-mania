@@ -43,7 +43,8 @@ public sealed record GameQuery(
     IReadOnlyList<string>? PlatformIds = null,
     bool? Installed = null,
     bool Modern = false,
-    bool MissingInfo = false);
+    bool MissingInfo = false,
+    bool MissingMedia = false);
 
 /// <summary>The SQLite catalogue (library.db). Safe to call from any thread; each call opens a pooled connection.</summary>
 public sealed class LibraryDatabase
@@ -210,9 +211,11 @@ public sealed class LibraryDatabase
         // Store games not on this PC carry the "Not installed" tag.
         if (q.Installed is { } installed)
             clauses.Add(installed ? "IFNULL(g.Tags, '') <> 'Not installed'" : "g.Tags = 'Not installed'");
-        // Games to single out and fix by hand: no picture or video at all, or no description.
+        // Games to single out and fix by hand: no picture or video at all, no description, or (with both) neither.
+        if (q.MissingMedia)
+            clauses.Add("NOT EXISTS (SELECT 1 FROM Media m WHERE m.GameId = g.Id)");
         if (q.MissingInfo)
-            clauses.Add("(NOT EXISTS (SELECT 1 FROM Media m WHERE m.GameId = g.Id) OR IFNULL(g.Description, '') = '')");
+            clauses.Add("IFNULL(g.Description, '') = ''");
         // Modern retro games: the ones added as such, and the ones the libretro database names as new releases.
         if (q.Modern)
             clauses.Add(ModernClause);

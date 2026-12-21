@@ -61,9 +61,12 @@
                           AutomationProperties.Name="Players" />
                 <ComboBox Classes="filter" ItemsSource="{Binding InstallOptions}" SelectedItem="{Binding SelectedInstall}"
                           IsVisible="{Binding ShowInstallFilter}" AutomationProperties.Name="Installed or not" />
-                <CheckBox IsChecked="{Binding MissingInfoOnly}" Content="Missing media or info" VerticalAlignment="Center" Margin="6,0,10,0"
-                          ToolTip.Tip="Show only games with no picture or video at all, or no description, so you can look them up again or edit them"
-                          AutomationProperties.Name="Missing media or info" />
+                <CheckBox IsChecked="{Binding MissingMediaOnly}" Content="Missing media" VerticalAlignment="Center" Margin="6,0,10,0"
+                          ToolTip.Tip="Show only games with no picture or video at all. Tick Missing info as well for games missing both."
+                          AutomationProperties.Name="Missing media" />
+                <CheckBox IsChecked="{Binding MissingInfoOnly}" Content="Missing info" VerticalAlignment="Center" Margin="6,0,10,0"
+                          ToolTip.Tip="Show only games with no description. Tick Missing media as well for games missing both."
+                          AutomationProperties.Name="Missing info" />
                 <CheckBox IsChecked="{Binding ModernOnly}" Content="Modern retro only" VerticalAlignment="Center" Margin="6,0,10,0"
                               ToolTip.Tip="Show only modern retro games: new games made for the old machines, and remakes for Windows"
                               AutomationProperties.Name="Modern retro only" />
@@ -396,6 +399,9 @@
                                 Command="{Binding #Root.((vm:MainViewModel)DataContext).SelectCommand}" CommandParameter="{Binding}"
                                 DoubleTapped="Tile_DoubleTapped" AutomationProperties.Name="{Binding Title}">
                             <Grid ColumnDefinitions="36,3*,1.4*,50,1.6*,1.4*,0.7*,0.8*,1.1*">
+                                <!-- Picked: the whole row is washed with colour -->
+                                <Border Grid.ColumnSpan="9" Margin="-12,-8" CornerRadius="8" IsVisible="{Binding IsSelected}"
+                                        Background="{DynamicResource MagentaBrush}" Opacity="0.32" />
                                 <!-- A small cover, no taller than the row's text -->
                                 <Image Source="{Binding Cover}" Width="26" Height="22" Stretch="Uniform" HorizontalAlignment="Left"
                                        VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -455,6 +461,15 @@
                                                                RenderOptions.BitmapInterpolationMode="HighQuality" />
                                                     </Panel>
                                                 </Viewbox>
+                                                <!-- Picked: a wash of colour and a tick, so several picked games are easy to tell -->
+                                                <Border IsVisible="{Binding IsSelected}" Background="{DynamicResource MagentaBrush}" Opacity="0.3" />
+                                                <Border IsVisible="{Binding IsSelected}" Width="30" Height="30" CornerRadius="15"
+                                                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
+                                                        Background="{DynamicResource MagentaBrush}" BorderBrush="White" BorderThickness="2">
+                                                    <Path Width="14" Height="11" Stretch="Uniform" Stroke="White" StrokeThickness="2.6"
+                                                          StrokeLineCap="Round" StrokeJoin="Round" Data="M1 6l4 4 8-9"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                </Border>
                                                 <Path IsVisible="{Binding IsFavourite}" Width="14" Height="14" Stretch="Uniform"
                                                       HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"
                                                       Data="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"

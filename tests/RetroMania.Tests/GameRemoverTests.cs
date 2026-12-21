@@ -71,7 +71,7 @@ public class GameRemoverTests
     }
 
     [Fact]
-    public void The_missing_filter_finds_games_with_no_media_or_no_description()
+    public void The_missing_filters_find_games_with_no_media_no_description_or_neither()
     {
         using var tmp = new TempDir();
         var (db, _, roms, _) = Library(tmp);
@@ -83,7 +83,14 @@ public class GameRemoverTests
         full.Description = "A game.";
         db.SaveEdits(full);
 
+        var bareMedia = Add(db, roms, "nes", "Text Only", "d.nes");
+        bareMedia.Description = "Words but no picture.";
+        db.SaveEdits(bareMedia);
+
         Assert.Equal(["Bare", "No Text"], db.QueryGames(new GameQuery(MissingInfo: true)).Select(g => g.Title).Order());
+        Assert.Equal(["Bare", "Text Only"], db.QueryGames(new GameQuery(MissingMedia: true)).Select(g => g.Title).Order());
+        Assert.Equal(["Bare"], db.QueryGames(new GameQuery(MissingInfo: true, MissingMedia: true)).Select(g => g.Title));
+        db.DeleteGames([bareMedia.Id]);
         Assert.Equal(3, db.QueryGames(new GameQuery()).Count);
     }
 }
