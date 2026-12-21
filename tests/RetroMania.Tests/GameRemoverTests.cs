@@ -93,4 +93,25 @@ public class GameRemoverTests
         db.DeleteGames([bareMedia.Id]);
         Assert.Equal(3, db.QueryGames(new GameQuery()).Count);
     }
+
+    [Fact]
+    public void A_group_of_machines_can_be_queued_for_another_look_up()
+    {
+        using var tmp = new TempDir();
+        var (db, _, roms, _) = Library(tmp);
+        var bare = Add(db, roms, "nes", "Bare", "a.nes");
+        var full = Add(db, roms, "nes", "Full", "b.nes");
+        var other = Add(db, roms, "snes", "Other", "c.sfc");
+        db.SaveMedia(full.Id, [new MediaRecord { Type = MediaType.BoxFront, File = "y.webp", Source = "IGDB" }]);
+        full.Description = "A game.";
+        foreach (var g in new[] { bare, full, other })
+            db.SaveEdits(g);
+
+        Assert.Equal(1, db.RequeueGames(["nes"], missingOnly: true));
+        Assert.Equal(MetadataState.Pending, db.GetGame(bare.Id)!.MetaState);
+        Assert.Equal(MetadataState.Done, db.GetGame(full.Id)!.MetaState);
+        Assert.Equal(1, db.RequeueGames(["nes"], missingOnly: false));
+        Assert.Equal(MetadataState.Done, db.GetGame(other.Id)!.MetaState);
+        Assert.Equal(0, db.RequeueGames([], missingOnly: false));
+    }
 }

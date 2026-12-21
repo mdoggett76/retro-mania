@@ -27,6 +27,7 @@ public partial class NavigationPane : UserControl
         Resizer.DragDelta += (_, e) => ResizeDragged?.Invoke(this, _edge == PaneEdge.Right ? -e.Vector.X : e.Vector.X);
         Resizer.DragCompleted += (_, _) => ResizeCompleted?.Invoke(this, EventArgs.Empty);
 
+        SideNav.AddHandler(ContextRequestedEvent, OnNavContextRequested);
         _browse = new Flyout { Content = _browseHost, Placement = PlacementMode.BottomEdgeAlignedRight };
         _browse.FlyoutPresenterClasses.Add("nav");
         BrowseButton.Flyout = _browse;
@@ -36,6 +37,34 @@ public partial class NavigationPane : UserControl
             if (IsHorizontal && e.AddedItems.Count > 0)
                 _browse.Hide();
         };
+    }
+
+    /// <summary>Right-click on a sidebar row: what can be done for that row's games.</summary>
+    private void OnNavContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        var source = e.Source as StyledElement;
+        while (source is not null && source.DataContext is not NavRow)
+            source = source.Parent;
+        if (_vm is not { } vm || source is not Control { DataContext: NavRow row } control)
+            return;
+        var actions = vm.GroupActions(row);
+        if (actions.Count == 0)
+            return;
+        var menu = new MenuFlyout();
+        foreach (var action in actions)
+        {
+            var item = new MenuItem { Header = action.Label };
+            item.Click += async (_, _) =>
+            {
+                if (action.Confirm is { } question && TopLevel.GetTopLevel(this) is Window owner
+                    && !await MessageWindow.AskAsync(owner, "Look up again", action.Label + "?", question, "Look them up"))
+                    return;
+                await action.Run();
+            };
+            menu.Items.Add(item);
+        }
+        menu.ShowAt(control, true);
+        e.Handled = true;
     }
 
     private PaneEdge _edge = PaneEdge.Left;

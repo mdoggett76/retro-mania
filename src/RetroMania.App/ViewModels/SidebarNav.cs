@@ -1,3 +1,5 @@
+using System;
+using System.Threading.Tasks;
 using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 
@@ -52,6 +54,10 @@ public sealed partial class NavHeading(string key, string name, bool isCategory)
 
     public string ToggleName => (IsExpanded ? "Fold away " : "Show ") + Name;
 }
+
+/// <summary>One thing the right-click menu of a sidebar row can do for that row's games.</summary>
+/// <param name="Confirm">Asked first, when the action is a big one; null to go straight ahead.</param>
+public sealed record GroupAction(string Label, Func<Task> Run, string? Confirm = null);
 
 /// <summary>One kind of thing a search looks for, with its tick box.</summary>
 public sealed partial class SearchKindItem(string key, string name, bool isOn) : ObservableObject

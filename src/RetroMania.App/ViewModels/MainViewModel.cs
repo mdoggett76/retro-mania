@@ -422,6 +422,104 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial NavRow? SelectedNav { get; set; }
 
+    /// <summary>
+    /// What the right-click menu of a sidebar row offers: only what fits the row. A machine, a maker, a store
+    /// or a whole category can have its games looked up again; a row with its own page can be opened on the games
+    /// missing something; stores can be read again; extras, favourites and lists have nothing to offer.
+    /// </summary>
+    public IReadOnlyList<GroupAction> GroupActions(NavRow? row)
+    {
+        var actions = new List<GroupAction>();
+        if (_services is null || row is null)
+            return actions;
+        if (row is SectionItem { Section: LibrarySection.Remakes })
+        {
+            if (Remakes is { } remakes)
+                actions.Add(new("Refresh the catalogue", () =>
+                {
+                    SelectedNav = row;
+                    return remakes.RefreshCommand.ExecuteAsync(null);
+                }));
+            return actions;
+        }
+
+        // The machines and stores the row stands for, and what to call them.
+        IReadOnlyList<PlatformNavItem> items;
+        string what;
+        switch (row)
+        {
+            case SectionItem { Section: LibrarySection.All }:
+                (items, what) = (Platforms.Concat(Stores).ToList(), "your whole library");
+                break;
+            case NavHeading { Key: "cat:platforms" }:
+                (items, what) = (Platforms.ToList(), "every platform");
+                break;
+            case NavHeading { Key: "cat:stores" }:
+                (items, what) = (Stores.ToList(), "every store");
+                break;
+            case NavHeading { IsMaker: true } maker:
+                (items, what) = (Platforms.Where(p => p.Info.Maker == maker.Name).ToList(), maker.Name);
+                break;
+            case PlatformNavItem item when Platforms.Contains(item) || Stores.Contains(item):
+                (items, what) = ([item], item.Name);
+                break;
+            default:
+                return actions;
+        }
+        if (items.Count == 0)
+            return actions;
+        var ids = items.Select(p => p.Info.Id).ToList();
+        var total = items.Sum(p => p.Count);
+
+        actions.Add(new("Lookup Missing Media and Game Info", () => RequeueGroupAsync(ids, what, missingOnly: true)));
+        actions.Add(new("Lookup Media and Game Info for all games", () => RequeueGroupAsync(ids, what, missingOnly: false),
+            total > 25
+                ? $"This looks up all {total:N0} games in {what} again, which can take a long time. Details and media you edited by hand are kept."
+                : null));
+
+        // Rows with a page of their own can open it on the games that need attention.
+        if (row is not NavHeading)
+        {
+            actions.Add(new("Show games missing media", () => ShowGroupFiltered(row, media: true)));
+            actions.Add(new("Show games missing info", () => ShowGroupFiltered(row, media: false)));
+        }
+        var isStore = row is PlatformNavItem storeItem && Stores.Contains(storeItem);
+        if (row is PlatformNavItem && !isStore && row != _remakesItem)
+            actions.Add(new("Import ROMs…", () =>
+            {
+                ImportRoms();
+                return Task.CompletedTask;
+            }));
+        if (isStore || row is NavHeading { Key: "cat:stores" })
+            actions.Add(new(isStore ? "Read the stores again for new and removed games" : "Read every store again for new and removed games", SyncStoresAsync));
+        return actions;
+    }
+
+    private async Task RequeueGroupAsync(IReadOnlyList<string> platformIds, string what, bool missingOnly)
+    {
+        if (_services is not { } services)
+            return;
+        var queued = await Task.Run(() => services.Db.RequeueGames(platformIds, missingOnly));
+        services.Metadata.Wake();
+        StatusText = queued == 0
+            ? (missingOnly ? $"No games in {what} are missing media or info." : $"Every game in {what} is already waiting to be looked up.")
+            : $"Looking up {queued:N0} {(queued == 1 ? "game" : "games")} in {what}…";
+        // The games on screen show as waiting, and pick up what is found.
+        if (queued > 0)
+            await LibraryChangedAsync();
+    }
+
+    private Task ShowGroupFiltered(NavRow row, bool media)
+    {
+        SelectedNav = row;
+        ClearFilters();
+        if (media)
+            MissingMediaOnly = true;
+        else
+            MissingInfoOnly = true;
+        return Task.CompletedTask;
+    }
+
     private NavHeading Heading(string key, string name, bool isCategory)
     {
         if (!_headings.TryGetValue(key, out var h))

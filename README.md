@@ -284,6 +284,10 @@ Version 2.0.1:
 - Picked games stand out: a colour wash, a thicker border, a tick badge and a tinted name in the covers view, and the whole row filled in the list view.
 - The missing filter is two tick boxes: Missing media (no picture or video at all) and Missing info (no description). Ticking both shows games missing both.
 
+Version 2.0.2:
+
+- Right-click a row in the sidebar for what can be done with its games: All, a maker such as Nintendo, a machine, a store, or the Platforms and Stores headings. Lookup Missing Media and Game Info, Lookup Media and Game Info for all games, Show games missing media, Show games missing info, Import ROMs, and reading the stores again. Find Modern Retro Games offers Refresh the catalogue. Only what fits the row is listed.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

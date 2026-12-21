@@ -1030,6 +1030,21 @@ public sealed class LibraryDatabase
             : c.Execute("UPDATE Game SET MetaState = 0 WHERE MetaState = 2");
     }
 
+    /// <summary>
+    /// Queues the games of these machines or stores to be looked up again: all of them, or with
+    /// <paramref name="missingOnly"/> those with no description or no picture or video. Returns how many.
+    /// </summary>
+    public int RequeueGames(IReadOnlyCollection<string> platformIds, bool missingOnly)
+    {
+        if (platformIds.Count == 0)
+            return 0;
+        using var c = Open();
+        var missing = missingOnly
+            ? " AND (IFNULL(Description, '') = '' OR NOT EXISTS (SELECT 1 FROM Media m WHERE m.GameId = Game.Id))"
+            : "";
+        return c.Execute($"UPDATE Game SET MetaState = 0 WHERE MetaState <> 0 AND PlatformId IN @platformIds{missing}", new { platformIds });
+    }
+
     /// <summary>Queues every game that still has no description, for when a new source becomes available.</summary>
     public int RequeueGamesWithoutInfo()
     {
