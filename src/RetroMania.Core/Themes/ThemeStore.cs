@@ -10,7 +10,88 @@ public sealed class ThemeException(string message, Exception? inner = null) : Ex
 /// <summary>The themes that ship with the app. They can't be changed; editing one starts from a copy.</summary>
 public static class BuiltInThemes
 {
-    public static IReadOnlyList<Theme> All { get; } = [NeonArcade(), DeepSea(), Ember()];
+    public static IReadOnlyList<Theme> All { get; } =
+    [
+        NeonArcade(), DeepSea(), Ember(), SunsetStrip(), ForestCabinet(), GreenScreen(), Graphite(), GrapeSoda(),
+        CrimsonGold(), Blueprint(),
+    ];
+
+    private static PaneRect R(PaneId pane, double x, double y, double w, double h) =>
+        new() { Pane = pane, X = x, Y = y, W = w, H = h };
+
+    private static Theme Made(string id, string name, ThemeColours colours, ThemeFonts fonts, List<PaneRect> placed) => new Theme
+    {
+        Id = id,
+        BuiltIn = true,
+        Name = name,
+        Author = "Retro Mania",
+        Colours = colours,
+        Fonts = fonts,
+        Placed = placed,
+    }.Normalise();
+
+    /// <summary>Dusk purples and orange. Navigation runs along the top, with the featured game across the window under it.</summary>
+    public static Theme SunsetStrip() => Made("sunset-strip", "Sunset Strip",
+        new ThemeColours { Background = "#1A1026", Panel = "#2A1838", Text = "#FBEFF2", Accent = "#FF8A3D", Accent2 = "#FF5C8A" },
+        new ThemeFonts { Display = "Chakra Petch", Body = "Segoe UI" },
+        [
+            R(PaneId.Navigation, 0, 0, 48, 3), R(PaneId.TitleBar, 0, 3, 48, 3), R(PaneId.Featured, 0, 6, 48, 10),
+            R(PaneId.Games, 0, 16, 36, 11), R(PaneId.Info, 36, 16, 12, 11),
+        ]);
+
+    /// <summary>Greens and amber. Navigation is down the right, and machine info sits to the left of the games.</summary>
+    public static Theme ForestCabinet() => Made("forest-cabinet", "Forest Cabinet",
+        new ThemeColours { Background = "#0C1710", Panel = "#15261A", Text = "#EAF4E6", Accent = "#7BD66A", Accent2 = "#F2B84B" },
+        new ThemeFonts { Display = "Trebuchet MS", Body = "Verdana" },
+        [
+            R(PaneId.Navigation, 40, 0, 8, 27), R(PaneId.TitleBar, 0, 0, 40, 3), R(PaneId.Featured, 0, 3, 40, 10),
+            R(PaneId.Info, 0, 13, 10, 14), R(PaneId.Games, 10, 13, 30, 14),
+        ]);
+
+    /// <summary>A green-on-black monitor. The featured game stands upright beside the navigation, with machine info along the bottom.</summary>
+    public static Theme GreenScreen() => Made("green-screen", "Green Screen",
+        new ThemeColours { Background = "#050A05", Panel = "#0B160B", Text = "#C8F7C5", Accent = "#39FF6A", Accent2 = "#B6FF3B" },
+        new ThemeFonts { Display = "Consolas", Body = "Consolas" },
+        [
+            R(PaneId.Navigation, 0, 0, 8, 27), R(PaneId.TitleBar, 8, 0, 40, 3), R(PaneId.Featured, 8, 3, 12, 24),
+            R(PaneId.Games, 20, 3, 28, 14), R(PaneId.Info, 20, 17, 28, 10),
+        ]);
+
+    /// <summary>Charcoal greys with coral. The featured game is across the top, the games in the middle and machine info along the bottom.</summary>
+    public static Theme Graphite() => Made("graphite", "Graphite",
+        new ThemeColours { Background = "#121416", Panel = "#1D2125", Text = "#EEF1F4", Accent = "#FF6B6B", Accent2 = "#74C0FC" },
+        new ThemeFonts { Display = "Georgia", Body = "Segoe UI" },
+        [
+            R(PaneId.Navigation, 0, 0, 8, 27), R(PaneId.TitleBar, 8, 0, 40, 3), R(PaneId.Featured, 8, 3, 40, 10),
+            R(PaneId.Games, 8, 13, 40, 8), R(PaneId.Info, 8, 21, 40, 6),
+        ]);
+
+    /// <summary>Purple and lime. Navigation runs along the bottom, with the featured game upright down the right.</summary>
+    public static Theme GrapeSoda() => Made("grape-soda", "Grape Soda",
+        new ThemeColours { Background = "#160B24", Panel = "#241238", Text = "#F3EAFB", Accent = "#B5F23D", Accent2 = "#C77DFF" },
+        new ThemeFonts { Display = "Bahnschrift", Body = "Inter" },
+        [
+            R(PaneId.TitleBar, 0, 0, 48, 3), R(PaneId.Games, 0, 3, 26, 21), R(PaneId.Info, 26, 3, 10, 21),
+            R(PaneId.Featured, 36, 3, 12, 21), R(PaneId.Navigation, 0, 24, 48, 3),
+        ]);
+
+    /// <summary>Deep red and gold. The games come first, with the featured game across the bottom.</summary>
+    public static Theme CrimsonGold() => Made("crimson-gold", "Crimson and Gold",
+        new ThemeColours { Background = "#170709", Panel = "#270D11", Text = "#FBEDE6", Accent = "#F5C542", Accent2 = "#FF5A5F" },
+        new ThemeFonts { Display = "Georgia", Body = "Trebuchet MS" },
+        [
+            R(PaneId.Navigation, 0, 0, 8, 27), R(PaneId.TitleBar, 8, 0, 40, 3), R(PaneId.Games, 8, 3, 30, 14),
+            R(PaneId.Info, 38, 3, 10, 14), R(PaneId.Featured, 8, 17, 40, 10),
+        ]);
+
+    /// <summary>Navy with pale blue lines. The featured game is upright down the left and navigation down the right.</summary>
+    public static Theme Blueprint() => Made("blueprint", "Blueprint",
+        new ThemeColours { Background = "#0A1830", Panel = "#112548", Text = "#E8F1FF", Accent = "#6CB6FF", Accent2 = "#FFD43B" },
+        new ThemeFonts { Display = "Bahnschrift", Body = "Verdana" },
+        [
+            R(PaneId.Featured, 0, 0, 12, 27), R(PaneId.TitleBar, 12, 0, 36, 3), R(PaneId.Navigation, 40, 3, 8, 24),
+            R(PaneId.Games, 12, 3, 28, 15), R(PaneId.Info, 12, 18, 28, 9),
+        ]);
 
     /// <summary>The look Retro Mania has always had, shade for shade.</summary>
     public static Theme NeonArcade() => new Theme

@@ -18,27 +18,17 @@
                 <ListBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Selected}" Background="Transparent" AutomationProperties.Name="Themes">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:ThemeRowViewModel">
-                            <StackPanel Spacing="6" Margin="0,6">
-                                <DockPanel>
-                                    <Border DockPanel.Dock="Right" Classes="badge found" IsVisible="{Binding InUse}" Padding="8,1" VerticalAlignment="Center">
-                                        <TextBlock Text="In use" FontSize="11" />
-                                    </Border>
-                                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                </DockPanel>
-                                <ItemsControl ItemsSource="{Binding Swatches}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="IBrush">
-                                            <Border Width="30" Height="12" Background="{Binding}" BorderBrush="{DynamicResource ChipBorderBrush}" BorderThickness="0,1" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock Classes="hint" Text="{Binding Subtitle}" />
-                            </StackPanel>
+                            <!-- Just the name, a padlock on a theme that comes with Retro Mania, and whether it is the one in use -->
+                            <DockPanel Margin="0,2">
+                                <Border DockPanel.Dock="Right" Classes="badge found" IsVisible="{Binding InUse}" Padding="8,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="In use" FontSize="11" />
+                                </Border>
+                                <Path DockPanel.Dock="Left" IsVisible="{Binding Locked}" Width="12" Height="14" Stretch="Uniform" Margin="0,0,8,0"
+                                      VerticalAlignment="Center" Fill="{DynamicResource TextMutedBrush}"
+                                      ToolTip.Tip="Comes with Retro Mania and can't be changed"
+                                      Data="M6 10V7a6 6 0 0 1 12 0v3h1a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM8.5 10h7V7a3.5 3.5 0 0 0-7 0z" />
+                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </DockPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>

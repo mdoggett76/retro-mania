@@ -341,7 +341,8 @@ public class ThemeTests
     {
         using var tmp = new TempDir();
         var store = new ThemeStore(Path.Combine(tmp.Path, "Themes"));
-        Assert.Equal(["neon-arcade", "deep-sea", "ember"], store.List().Select(t => t.Id));
+        Assert.Equal(BuiltInThemes.All.Select(t => t.Id), store.List().Select(t => t.Id));
+        Assert.Equal(["neon-arcade", "deep-sea", "ember"], store.List().Take(3).Select(t => t.Id));
         Assert.Throws<ThemeException>(() => store.Save(store.Load("ember")));
         Assert.Throws<ThemeException>(() => store.Delete("neon-arcade"));
 
@@ -354,14 +355,14 @@ public class ThemeTests
         var again = store.Load("my-ember");
         Assert.Equal(("#00FF00", PaneEdge.Right, "screenshot"), (again.Colours.Accent, again.Dock(PaneId.Navigation).Edge, again.Option(PaneId.Featured, "image")));
         Assert.Equal("my-ember-2", store.Copy(again, "My Ember").Id);
-        Assert.Equal(5, store.List().Count);
+        Assert.Equal(BuiltInThemes.All.Count + 2, store.List().Count);
 
         // A file from a newer version, or a broken one, is refused and the default is used instead.
         File.WriteAllText(Path.Combine(store.FolderOf("my-ember-2"), ThemeStore.FileName), """{ "format": 99, "name": "Future" }""");
         var (fallback, problem) = store.LoadOrDefault("my-ember-2");
         Assert.Equal(Theme.DefaultId, fallback.Id);
         Assert.Contains("newer", problem);
-        Assert.Equal(4, store.List().Count);
+        Assert.Equal(BuiltInThemes.All.Count + 1, store.List().Count);
         Assert.NotNull(store.LoadOrDefault(@"..\..\windows").Problem);
         Assert.Null(store.LoadOrDefault(null).Problem);
 

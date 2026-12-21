@@ -29,8 +29,9 @@ public partial class ThemeRowViewModel : ViewModelBase
     [ObservableProperty]
     public partial string Subtitle { get; set; } = "";
 
+    /// <summary>True for a theme that comes with Retro Mania: the list shows a padlock, since it can't be changed.</summary>
     [ObservableProperty]
-    public partial IReadOnlyList<IBrush> Swatches { get; set; } = [];
+    public partial bool Locked { get; set; }
 
     [ObservableProperty]
     public partial bool InUse { get; set; }
@@ -45,9 +46,7 @@ public partial class ThemeRowViewModel : ViewModelBase
     {
         Name = Theme.Name;
         Subtitle = Theme.BuiltIn ? "Built in" : string.IsNullOrWhiteSpace(Theme.Author) ? "Your theme" : $"By {Theme.Author}";
-        var c = Theme.Colours;
-        Swatches = new[] { c.Background, c.Panel, c.Text, c.Accent, c.Accent2 }
-            .Select(hex => (IBrush)new SolidColorBrush(Color.Parse(hex)).ToImmutable()).ToList();
+        Locked = Theme.BuiltIn;
     }
 }
 
