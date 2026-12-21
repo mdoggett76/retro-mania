@@ -704,6 +704,12 @@ public partial class MainWindow : Window
         vm.RowRevealed += (_, row) => _games.Reveal(row);
         vm.BigScreenRequested += (_, _) => ShowBigScreen();
         vm.TileRevealed += (_, tile) => _games.Reveal(tile);
+        vm.GameEditRequested += async (_, edit) =>
+        {
+            await new GameEditWindow { DataContext = edit }.ShowDialog(this);
+            if (edit.Saved)
+                await vm.GameEditedAsync();
+        };
         vm.GameSettingsRequested += async (_, settings) =>
         {
             await new GameSettingsWindow { DataContext = settings }.ShowDialog(this);

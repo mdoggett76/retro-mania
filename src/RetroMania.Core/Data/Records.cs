@@ -57,6 +57,9 @@ public sealed class GameRecord
     /// </summary>
     public bool IsModern { get; set; }
 
+    /// <summary>True once the user edited the game's details by hand: look-ups and store syncs then leave them alone.</summary>
+    public bool IsEdited { get; set; }
+
     /// <summary>The game's RetroAchievements id: null until looked for, 0 when RetroAchievements has no set for it.</summary>
     public long? RaGameId { get; set; }
 
@@ -128,6 +131,9 @@ public static class MediaType
 
 public sealed class MediaRecord
 {
+    /// <summary>The <see cref="Source"/> of a picture or video the user chose themselves: look-ups never replace it.</summary>
+    public const string Yours = "you";
+
     public long Id { get; set; }
     public long GameId { get; set; }
     public string Type { get; set; } = "";

@@ -57,6 +57,28 @@ public sealed class ImageStore(AppPaths paths)
         };
     }
 
+    /// <summary>The kinds of video a game can be given by hand: the ones the player shows.</summary>
+    public static readonly IReadOnlyList<string> VideoExtensions = [".mp4", ".m4v", ".mkv", ".webm", ".avi", ".mov", ".mpg", ".wmv"];
+
+    /// <summary>Copies a video the user chose into media\&lt;platform&gt;\video\. Returns null when it isn't a video file.</summary>
+    public MediaRecord? SaveVideo(string path, string platformId, string source)
+    {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        if (!VideoExtensions.Contains(ext) || !File.Exists(path))
+            return null;
+        string hash;
+        using (var stream = File.OpenRead(path))
+            hash = Convert.ToHexStringLower(SHA1.HashData(stream))[..20];
+        var relative = Path.Combine("media", platformId, MediaType.Video, hash + ext);
+        var file = Path.Combine(paths.DataFolder, relative);
+        if (!File.Exists(file))
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.Copy(path, file);
+        }
+        return new MediaRecord { Type = MediaType.Video, File = relative, Source = source };
+    }
+
     public string FullPath(string relative) => Path.Combine(paths.DataFolder, relative);
 
     /// <summary>A smaller copy that fits the box, or null when the image already fits.</summary>

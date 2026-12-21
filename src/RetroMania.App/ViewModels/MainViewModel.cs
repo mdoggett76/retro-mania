@@ -622,6 +622,9 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Asks the view to show a game's own settings.</summary>
     public event EventHandler<GameSettingsViewModel>? GameSettingsRequested;
 
+    /// <summary>The edit window for the game on the card is wanted.</summary>
+    public event EventHandler<GameEditViewModel>? GameEditRequested;
+
     /// <summary>Raised before a game starts and after it closes, so the view can hide and restore the window.</summary>
     public event EventHandler? GameStarting;
     public event EventHandler? GameEnded;
@@ -1773,6 +1776,26 @@ public partial class MainViewModel : ViewModelBase
     {
         if (_services is not null && Detail?.Tile is { } tile)
             GameSettingsRequested?.Invoke(this, new GameSettingsViewModel(_services, tile.Game));
+    }
+
+    [RelayCommand]
+    private void EditGame()
+    {
+        if (_services is not null && Detail?.Tile is { } tile)
+            GameEditRequested?.Invoke(this, new GameEditViewModel(_services, tile.Game));
+    }
+
+    /// <summary>After a game was edited by hand: its tile and card show the new details and pictures.</summary>
+    public async Task GameEditedAsync()
+    {
+        if (_services is null || Detail?.Tile is not { } tile)
+            return;
+        if (_services.Db.GetGame(tile.Game.Id) is { } updated)
+            tile.Refresh(updated);
+        Select(tile);
+        StatusText = $"{tile.Title} was updated.";
+        // The genre, decade and player lists count the game under what it says now.
+        await RefreshFiltersAsync();
     }
 
     /// <summary>After a game's settings change, show the emulator and states it now uses.</summary>

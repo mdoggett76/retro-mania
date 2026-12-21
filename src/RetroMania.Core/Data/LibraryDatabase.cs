@@ -581,7 +581,8 @@ public sealed class LibraryDatabase
         {
             c.Execute(
                 """
-                UPDATE Game SET Title = @Title, SortTitle = @SortTitle, Tags = @Tags,
+                UPDATE Game SET Title = CASE WHEN IsEdited = 1 THEN Title ELSE @Title END,
+                    SortTitle = CASE WHEN IsEdited = 1 THEN SortTitle ELSE @SortTitle END, Tags = @Tags,
                     PlaySeconds = MAX(PlaySeconds, @PlaySeconds),
                     LastPlayed = CASE WHEN @LastPlayed IS NOT NULL AND (LastPlayed IS NULL OR LastPlayed < @LastPlayed) THEN @LastPlayed ELSE LastPlayed END
                 WHERE Id = @Id
@@ -622,7 +623,7 @@ public sealed class LibraryDatabase
         var rows = c.Query<(long Id, string Title, string? Region, string? Tags, string RelativePath)>(
             """
             SELECT g.Id, g.Title, g.Region, g.Tags, MIN(f.RelativePath) FROM Game g JOIN GameFile f ON f.GameId = g.Id
-            WHERE g.DbName IS NULL AND g.Emulator IS NULL AND g.PlatformId NOT IN ('arcade', 'dos')
+            WHERE g.DbName IS NULL AND g.Emulator IS NULL AND g.IsEdited = 0 AND g.PlatformId NOT IN ('arcade', 'dos')
               AND (g.Title LIKE '%]%' OR g.Title LIKE '%)%' OR length(g.Region) <= 3)
             GROUP BY g.Id
             """).AsList();
@@ -888,6 +889,13 @@ public sealed class LibraryDatabase
         using var c = Open();
         using var tx = c.BeginTransaction();
         game.MetaUpdatedAt = DateTime.UtcNow.ToString("o", CultureInfo.InvariantCulture);
+        // Details the user edited by hand stay as they wrote them; the look-up still records what it found.
+        if (c.QuerySingleOrDefault<GameRecord>("SELECT * FROM Game WHERE Id = @Id AND IsEdited = 1", new { game.Id }, tx) is { } kept)
+        {
+            (game.Year, game.Publisher, game.Developer, game.Genre) = (kept.Year, kept.Publisher, kept.Developer, kept.Genre);
+            (game.Players, game.Description, game.Series) = (kept.Players, kept.Description, kept.Series);
+            game.IsEdited = true;
+        }
         c.Execute(
             """
             UPDATE Game SET Year = @Year, Publisher = @Publisher, Developer = @Developer, Genre = @Genre, Players = @Players,
@@ -904,9 +912,50 @@ public sealed class LibraryDatabase
                 VALUES (@GameId, @Type, @File, @Thumb, @Source, @Width, @Height)
                 ON CONFLICT (GameId, Type) DO UPDATE SET File = excluded.File, Thumb = excluded.Thumb,
                     Source = excluded.Source, Width = excluded.Width, Height = excluded.Height
+                    WHERE Media.Source <> 'you' OR excluded.Source = 'you'
                 """, m, tx);
         }
         RebuildAutoCategories(c, tx, game);
+        tx.Commit();
+    }
+
+    /// <summary>
+    /// Saves details the user edited by hand, and marks the game so look-ups and store syncs leave them alone.
+    /// </summary>
+    public void SaveEdits(GameRecord game)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        game.IsEdited = true;
+        // A game nothing was found for, or still waiting, now has its details.
+        game.MetaState = MetadataState.Done;
+        c.Execute(
+            """
+            UPDATE Game SET Title = @Title, SortTitle = @SortTitle, Year = @Year, Publisher = @Publisher, Developer = @Developer,
+                Genre = @Genre, Players = @Players, Description = @Description, IsEdited = 1, MetaState = @MetaState
+            WHERE Id = @Id
+            """, game, tx);
+        RebuildAutoCategories(c, tx, game);
+        tx.Commit();
+    }
+
+    /// <summary>Takes one kind of picture, or the video, off a game. The file stays on disk: other games may share it.</summary>
+    public void DeleteMedia(long gameId, string type)
+    {
+        using var c = Open();
+        c.Execute("DELETE FROM Media WHERE GameId = @gameId AND Type = @type", new { gameId, type });
+    }
+
+    /// <summary>
+    /// Undoes hand edits: the game's own pictures and video go, and it is queued to be looked up again, which
+    /// writes over the details.
+    /// </summary>
+    public void ClearEdits(long gameId)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        c.Execute("DELETE FROM Media WHERE GameId = @gameId AND Source = 'you'", new { gameId }, tx);
+        c.Execute("UPDATE Game SET IsEdited = 0, MetaState = 0 WHERE Id = @gameId", new { gameId }, tx);
         tx.Commit();
     }
 
@@ -945,6 +994,7 @@ public sealed class LibraryDatabase
                 VALUES (@GameId, @Type, @File, @Thumb, @Source, @Width, @Height)
                 ON CONFLICT (GameId, Type) DO UPDATE SET File = excluded.File, Thumb = excluded.Thumb,
                     Source = excluded.Source, Width = excluded.Width, Height = excluded.Height
+                    WHERE Media.Source <> 'you' OR excluded.Source = 'you'
                 """, m, tx);
         }
         tx.Commit();

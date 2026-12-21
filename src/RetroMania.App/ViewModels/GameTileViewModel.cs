@@ -168,6 +168,7 @@ public partial class GameTileViewModel : ViewModelBase
         var newCover = updated.BoxThumb != Game.BoxThumb;
         Game = updated;
         IsFavourite = updated.IsFavourite;
+        OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(Meta));
         OnPropertyChanged(nameof(PlayTimeText));
         OnPropertyChanged(nameof(LastPlayedText));

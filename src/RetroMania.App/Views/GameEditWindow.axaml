@@ -1,0 +1,86 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:RetroMania.App.ViewModels"
+        x:Class="RetroMania.App.Views.GameEditWindow"
+        x:DataType="vm:GameEditViewModel"
+        Icon="/Assets/retro-mania.ico"
+        Title="Edit game"
+        Width="980" Height="700" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="28,24">
+        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,16">
+            <TextBlock Text="Edit game" FontFamily="{DynamicResource DisplayFont}" FontSize="24" FontWeight="Bold" />
+            <TextBlock Classes="hint" TextWrapping="Wrap"
+                       Text="{Binding PlatformName, StringFormat='{}{0} · what you save here is kept: later look-ups leave your details, pictures and video alone'}" />
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <Button DockPanel.Dock="Left" Classes="link" Content="Undo my edits and look the game up again" Click="Undo_Click"
+                    IsVisible="{Binding WasEdited}" AutomationProperties.Name="Undo my edits" />
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <Button Classes="outline" Content="Cancel" Click="Cancel_Click" />
+                <Button Classes="primary" Content="Save" Click="Save_Click" />
+            </StackPanel>
+            <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" FontSize="13" VerticalAlignment="Center" Margin="12,0"
+                       Foreground="{DynamicResource MagentaSoftBrush}" AutomationProperties.Name="Edit problem" />
+        </DockPanel>
+        <Grid ColumnDefinitions="*,20,360">
+            <!-- The details -->
+            <ScrollViewer Grid.Column="0">
+                <Border Classes="card">
+                    <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,12,Auto,12,Auto,12,Auto,12,Auto,12,Auto,12,Auto">
+                        <TextBlock Text="Name" VerticalAlignment="Center" />
+                        <TextBox Grid.Column="1" Text="{Binding Title}" AutomationProperties.Name="Name" />
+                        <TextBlock Grid.Row="2" Text="Year" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Year}" MaxLength="4" Width="110" HorizontalAlignment="Left"
+                                 AutomationProperties.Name="Year" />
+                        <TextBlock Grid.Row="4" Text="Publisher" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Publisher}" AutomationProperties.Name="Publisher" />
+                        <TextBlock Grid.Row="6" Text="Developer" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Developer}" AutomationProperties.Name="Developer" />
+                        <TextBlock Grid.Row="8" Text="Genre" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding Genre}" PlaceholderText="For example Platform, or Shooter / Run and gun"
+                                 AutomationProperties.Name="Genre" />
+                        <TextBlock Grid.Row="10" Text="Players" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="10" Grid.Column="1" Text="{Binding Players}" MaxLength="2" Width="110" HorizontalAlignment="Left"
+                                 PlaceholderText="Up to" AutomationProperties.Name="Players" />
+                        <TextBlock Grid.Row="12" Text="Description" Margin="0,8,0,0" />
+                        <TextBox Grid.Row="12" Grid.Column="1" Text="{Binding Description}" AcceptsReturn="True" TextWrapping="Wrap"
+                                 MinHeight="200" VerticalContentAlignment="Top" AutomationProperties.Name="Description" />
+                    </Grid>
+                </Border>
+            </ScrollViewer>
+            <!-- The pictures and the video -->
+            <ScrollViewer Grid.Column="2">
+                <ItemsControl ItemsSource="{Binding Media}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:EditMediaViewModel">
+                            <Border Classes="card" Margin="0,0,0,12">
+                                <Grid ColumnDefinitions="112,14,*">
+                                    <Border Width="112" Height="84" CornerRadius="8" ClipToBounds="True" VerticalAlignment="Top"
+                                            Background="{DynamicResource HoverBrush}">
+                                        <Panel>
+                                            <Image Source="{Binding Picture}" Stretch="Uniform" />
+                                            <Path Width="26" Height="26" Stretch="Uniform" Data="M2 1l11 6-11 6z" IsVisible="{Binding ShowVideoMark}"
+                                                  Fill="{DynamicResource CyanBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Panel>
+                                    </Border>
+                                    <StackPanel Grid.Column="2" Spacing="4">
+                                        <TextBlock Text="{Binding Label}" FontSize="15" FontWeight="SemiBold" />
+                                        <TextBlock Classes="hint" Text="{Binding Hint}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding State}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                                            <Button Classes="outline" Content="Choose…" Padding="12,6" Click="Choose_Click"
+                                                    AutomationProperties.Name="{Binding Label, StringFormat='Choose {0}'}" />
+                                            <Button Classes="link" Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding HasOne}"
+                                                    VerticalAlignment="Center" AutomationProperties.Name="{Binding Label, StringFormat='Remove {0}'}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

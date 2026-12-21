@@ -246,5 +246,10 @@ internal static class Migrations
         ALTER TABLE Game ADD COLUMN IsModern INTEGER NOT NULL DEFAULT 0;
         UPDATE Game SET IsModern = 1 WHERE PlatformId = 'remakes';
         """,
+
+        // 10: a game whose details the user edited by hand: look-ups leave them alone
+        """
+        ALTER TABLE Game ADD COLUMN IsEdited INTEGER NOT NULL DEFAULT 0;
+        """,
     ];
 }
