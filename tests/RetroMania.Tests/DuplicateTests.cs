@@ -90,4 +90,35 @@ public class DuplicateTests
             ("arcade", "sf2ua.zip", "Street Fighter II", null, false));
         Assert.Empty(Duplicates.Find(db, new DuplicateOptions(false)));
     }
+
+    [Fact]
+    public void The_same_game_from_two_sources_is_left_for_the_user_to_choose()
+    {
+        using var tmp = new TempDir();
+        var (db, _) = Library(tmp,
+            ("c64", "Paradroid (Hewson, 1985, C64).rp9", "Paradroid", null, false),
+            ("c64", "Paradroid (1985)(Hewson).d64", "Paradroid", null, false),
+            ("c64", "Uridium (Hewson, 1986, C64).rp9", "Uridium", null, false),
+            ("c64", "Uridium.d64", "Uridium", null, false),
+            ("amiga", "Lemmings (Psygnosis, 1991, Amiga).rp9", "Lemmings", null, false),
+            ("amiga", "Lemmings (1991)(Psygnosis).adf", "Lemmings", null, true),
+            ("c64", "Elite.d64", "Elite", null, false));
+
+        // The automatic pass never chooses between sources.
+        Assert.Empty(Duplicates.Find(db, new DuplicateOptions(false)));
+
+        var conflicts = Duplicates.FindAcrossSources(db);
+        Assert.Equal(["Lemmings", "Paradroid", "Uridium"], conflicts.Select(c => c.Title));
+        var paradroid = conflicts[1];
+        Assert.Equal(["C64 Forever", Duplicates.OrdinarySource], paradroid.Sources.Select(s => s.Source));
+        Assert.Equal(paradroid.SourcesKey, conflicts[2].SourcesKey);
+        Assert.NotEqual(paradroid.SourcesKey, conflicts[0].SourcesKey);
+
+        Assert.Equal(1, Duplicates.KeepSource(db, paradroid, "C64 Forever"));
+        Assert.EndsWith(".rp9", db.GetFiles(db.QueryGames(new GameQuery(PlatformId: "c64", Search: "Paradroid")).Single().Id)[0].RelativePath);
+        // A favourite stays even when the other source is kept.
+        Assert.Equal(0, Duplicates.KeepSource(db, conflicts[0], "Amiga Forever"));
+        Assert.Equal(2, db.QueryGames(new GameQuery(PlatformId: "amiga")).Count);
+        Assert.Equal(["Uridium"], Duplicates.FindAcrossSources(db, "c64").Select(c => c.Title));
+    }
 }

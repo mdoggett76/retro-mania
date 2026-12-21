@@ -899,6 +899,67 @@ public partial class SettingsViewModel : ViewModelBase
 
     public bool HasDupesFound => DupesFound.Count > 0;
 
+    /// <summary>Games that are in the library from more than one source: the user chooses which copy stays.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSourceConflicts), nameof(SourceConflictsText))]
+    public partial IReadOnlyList<RetroMania.Core.Library.SourceConflict> SourceConflicts { get; set; } = [];
+
+    public bool HasSourceConflicts => SourceConflicts.Count > 0;
+
+    public string SourceConflictsText => SourceConflicts.Count == 0 ? ""
+        : $"{SourceConflicts.Count:N0} {(SourceConflicts.Count == 1 ? "game is" : "games are")} in your library from more than one source ("
+          + string.Join("; ", SourceConflicts.Select(c => string.Join(" and ", c.Sources.Select(s => s.Source))).Distinct().Take(3))
+          + "). These are never removed automatically: you choose which copy to keep.";
+
+    /// <summary>
+    /// Goes through the games found from more than one source, asking which copy to keep. An answer given
+    /// "for the rest" is used for the other games from the same sources; a game from other sources is asked about.
+    /// </summary>
+    /// <param name="ask">Shows the question: the game, and how many more share its sources. Null stops asking.</param>
+    public async Task ChooseSourcesAsync(Func<RetroMania.Core.Library.SourceConflict, int, Task<SourceAnswer?>> ask)
+    {
+        if (DupesBusy || SourceConflicts.Count == 0)
+            return;
+        DupesBusy = true;
+        try
+        {
+            var all = SourceConflicts;
+            var remembered = new Dictionary<string, string?>();
+            var removed = 0;
+            var decided = 0;
+            for (var i = 0; i < all.Count; i++)
+            {
+                var conflict = all[i];
+                string? keep;
+                if (remembered.TryGetValue(conflict.SourcesKey, out var same))
+                {
+                    keep = same;
+                }
+                else
+                {
+                    var others = all.Skip(i + 1).Count(c => c.SourcesKey == conflict.SourcesKey);
+                    if (await ask(conflict, others) is not { } answer)
+                        break;
+                    keep = answer.KeepSource;
+                    if (answer.ForTheRest)
+                        remembered[conflict.SourcesKey] = keep;
+                }
+                decided++;
+                if (keep is not null)
+                    removed += await Task.Run(() => RetroMania.Core.Library.Duplicates.KeepSource(_services.Db, conflict, keep));
+            }
+            SourceConflicts = all.Skip(decided).ToList();
+            DupesStatus = removed == 0
+                ? "No copies were removed."
+                : $"Removed {removed:N0} {(removed == 1 ? "copy" : "copies")} from your library. The files are still on your drive.";
+            RemovedCount = _services.Db.CountRemovedGames();
+        }
+        finally
+        {
+            DupesBusy = false;
+        }
+    }
+
     /// <summary>The first games found, in words, so the user can see what would go before removing anything.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<string> DupesPreview { get; set; } = [];
@@ -933,6 +994,7 @@ public partial class SettingsViewModel : ViewModelBase
     {
         DupesFound = [];
         DupesPreview = [];
+        SourceConflicts = [];
         DupesStatus = "";
     }
 
@@ -950,9 +1012,10 @@ public partial class SettingsViewModel : ViewModelBase
             var platform = DupesScope?.PlatformId;
             var found = await Task.Run(() => RetroMania.Core.Library.Duplicates.Find(_services.Db, options, platform));
             DupesFound = found;
+            SourceConflicts = await Task.Run(() => RetroMania.Core.Library.Duplicates.FindAcrossSources(_services.Db, platform));
             var copies = found.Sum(g => g.Remove.Count);
             DupesStatus = copies == 0
-                ? "No duplicates found."
+                ? SourceConflicts.Count > 0 ? "No duplicates to remove automatically." : "No duplicates found."
                 : $"Found {copies:N0} {(copies == 1 ? "copy" : "copies")} to remove, from {found.Count:N0} {(found.Count == 1 ? "game" : "games")}. The best copy of each stays. Favourites and games you've played always stay.";
             DupesPreview = found.Take(300).Select(g =>
                 $"{g.Title} ({PlatformCatalog.Find(g.PlatformId)?.Name ?? g.PlatformId}): keeping {Describe(g.Keep)}; removing {g.Remove.Count}: "
@@ -980,7 +1043,8 @@ public partial class SettingsViewModel : ViewModelBase
         {
             var found = DupesFound;
             var removed = await Task.Run(() => RetroMania.Core.Library.Duplicates.Remove(_services.Db, found));
-            ClearDupes();
+            DupesFound = [];
+            DupesPreview = [];
             DupesStatus = $"Removed {removed:N0} {(removed == 1 ? "duplicate" : "duplicates")} from your library. The files are still on your drive.";
             RemovedCount = _services.Db.CountRemovedGames();
         }
@@ -1404,4 +1468,55 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     private void OpenDataFolder() =>
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{DataFolder}\"") { UseShellExecute = true });
+}
+
+/// <summary>The answer to "which copy do you want to keep?": a source, or null to keep them all.</summary>
+public sealed record SourceAnswer(string? KeepSource, bool ForTheRest);
+
+/// <summary>One choice in the question: a source's copy, or keeping them all.</summary>
+public sealed partial class SourceOptionViewModel(string? source, string label, string detail) : ViewModelBase
+{
+    public string? Source { get; } = source;
+    public string Label { get; } = label;
+    public string Detail { get; } = detail;
+
+    [ObservableProperty]
+    public partial bool IsChosen { get; set; }
+}
+
+/// <summary>The question asked for one game that is in the library from more than one source.</summary>
+public sealed partial class SourceChoiceViewModel : ViewModelBase
+{
+    public SourceChoiceViewModel(RetroMania.Core.Library.SourceConflict conflict, int others)
+    {
+        Title = conflict.Title;
+        Machine = PlatformCatalog.Find(conflict.PlatformId)?.Name ?? conflict.PlatformId;
+        var sources = string.Join(" and ", conflict.Sources.Select(s => s.Source));
+        Question = $"This {Machine} game is in your library from {sources}. Which copy do you want to keep? "
+            + "The others leave your library, not your drive, and can be brought back. Favourites and games you have played always stay.";
+        Options =
+        [
+            .. conflict.Sources.Select(s => new SourceOptionViewModel(s.Source,
+                s.Source == RetroMania.Core.Library.Duplicates.OrdinarySource ? "Keep the copy you imported yourself" : "Keep the " + s.Source + " copy",
+                (s.Games.Count > 1 ? $"{s.Games.Count:N0} copies · " : "") + (s.FirstFile ?? s.Games[0].Title))),
+            new SourceOptionViewModel(null, "Keep them all", "Nothing is removed for this game"),
+        ];
+        Options[0].IsChosen = true;
+        HasOthers = others > 0;
+        ForTheRestText = others == 1
+            ? $"Do the same for the 1 other game found from {sources}"
+            : $"Do the same for the {others:N0} other games found from {sources}";
+    }
+
+    public string Title { get; }
+    public string Machine { get; }
+    public string Question { get; }
+    public IReadOnlyList<SourceOptionViewModel> Options { get; }
+    public bool HasOthers { get; }
+    public string ForTheRestText { get; }
+
+    [ObservableProperty]
+    public partial bool ForTheRest { get; set; }
+
+    public SourceAnswer Answer => new(Options.FirstOrDefault(o => o.IsChosen)?.Source, ForTheRest && HasOthers);
 }

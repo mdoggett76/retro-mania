@@ -144,6 +144,19 @@ public partial class SettingsWindow : Window
 
     private void Done_Click(object? sender, RoutedEventArgs e) => Close();
 
+    private async void ChooseSources_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not SettingsViewModel vm)
+            return;
+        await vm.ChooseSourcesAsync(async (conflict, others) =>
+        {
+            var choice = new SourceChoiceViewModel(conflict, others);
+            var window = new SourceChoiceWindow { DataContext = choice };
+            await window.ShowDialog(this);
+            return window.Continue ? choice.Answer : null;
+        });
+    }
+
     private async void AddMediaFolder_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is SettingsViewModel vm && await PickFolderAsync("Choose a folder that holds your artwork and videos") is { } path)

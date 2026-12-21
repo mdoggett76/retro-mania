@@ -12,6 +12,19 @@ public sealed record DuplicateOptions(bool KeepRegions, string PreferredRegion =
 /// <summary>One game with copies to take out: the copy kept, and the others.</summary>
 public sealed record DuplicateGroup(string PlatformId, string Title, GameRecord Keep, IReadOnlyList<GameRecord> Remove);
 
+/// <summary>The copies of one game that came from one source, such as C64 Dreams or an ordinary import.</summary>
+public sealed record SourceCopies(string Source, IReadOnlyList<GameRecord> Games, string? FirstFile);
+
+/// <summary>
+/// One game that is in the library from more than one source (C64 Dreams and C64 Forever, say). Which source's
+/// copy stays is the user's choice, so these are never removed automatically.
+/// </summary>
+public sealed record SourceConflict(string PlatformId, string Title, IReadOnlyList<SourceCopies> Sources)
+{
+    /// <summary>The sources involved: an answer given for one conflict can be used for the others with the same key.</summary>
+    public string SourcesKey => PlatformId + ":" + string.Join("|", Sources.Select(s => s.Source));
+}
+
 /// <summary>A game taken out of the library as a duplicate, which can be brought back.</summary>
 public sealed class RemovedGameRecord
 {
@@ -32,8 +45,60 @@ public sealed class RemovedGameRecord
 /// </summary>
 public static partial class Duplicates
 {
-    // Games set up by a curated collection (C64 Dreams, eXoDOS) have their own emulator and are left alone:
-    // the collection already has one copy of each game, and different games there can share a title.
+    // Games set up by a curated collection (C64 Dreams, eXoDOS) have their own emulator and are left alone by
+    // Find: the collection already has one copy of each game, and different games there can share a title.
+    // Copies of one game from different sources are not removed by Find either: see FindAcrossSources.
+
+    public const string OrdinarySource = "your own import";
+
+    /// <summary>Where a copy came from: a collection, a Cloanto package (Amiga Forever, C64 Forever), or an ordinary import.</summary>
+    public static string SourceOf(DuplicateCandidate g)
+    {
+        if (g.Game.Emulator == nameof(EmulatorKind.C64Dreams))
+            return "C64 Dreams";
+        if (g.Game.Emulator == nameof(EmulatorKind.ExoDos))
+            return "eXoDOS";
+        if (string.Equals(Path.GetExtension(g.FirstFile), ".rp9", StringComparison.OrdinalIgnoreCase))
+            return g.Game.PlatformId == "c64" ? "C64 Forever" : "Amiga Forever";
+        return OrdinarySource;
+    }
+
+    /// <summary>
+    /// Games that are in the library from more than one source, on the same machine and under the same name.
+    /// Nothing is removed: the user says which source's copy to keep with <see cref="KeepSource"/>.
+    /// </summary>
+    public static IReadOnlyList<SourceConflict> FindAcrossSources(LibraryDatabase db, string? platformId = null)
+    {
+        var conflicts = new List<SourceConflict>();
+        foreach (var platform in db.GetGamesForDuplicates(platformId).Where(g => Applies(g.Game.PlatformId)).GroupBy(g => g.Game.PlatformId))
+        {
+            foreach (var same in platform.GroupBy(TitleKey).Where(g => g.Key.Length > 0 && g.Count() > 1))
+            {
+                var sources = same.GroupBy(SourceOf)
+                    .Select(s => new SourceCopies(s.Key, s.OrderBy(g => g.Game.Id).Select(g => g.Game).ToList(), s.OrderBy(g => g.Game.Id).First().FirstFile))
+                    .OrderBy(s => s.Source == OrdinarySource ? 1 : 0).ThenBy(s => s.Source, StringComparer.Ordinal).ToList();
+                if (sources.Count > 1)
+                    conflicts.Add(new SourceConflict(platform.Key, sources[0].Games[0].Title, sources));
+            }
+        }
+        return conflicts.OrderBy(c => c.PlatformId).ThenBy(c => c.Title, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// Keeps one source's copy of a game and takes the others out of the library. Favourites and played games
+    /// stay whatever their source. Returns how many copies were removed.
+    /// </summary>
+    public static int KeepSource(LibraryDatabase db, SourceConflict conflict, string source)
+    {
+        var keep = conflict.Sources.FirstOrDefault(s => s.Source == source);
+        if (keep is null)
+            return 0;
+        return db.RemoveDuplicates(conflict.Sources.Where(s => s.Source != source).SelectMany(s => s.Games)
+            .Where(g => !Protected(g)).Select(g => (g, keep.Games[0].Title)).ToList());
+    }
+
+    /// <summary>The name alone, for telling the same game from different sources: no region, disk or publisher.</summary>
+    private static string TitleKey(DuplicateCandidate g) => Metadata.TitleMatch.Key(Name(g).Title, numerals: true);
 
     /// <summary>Machines whose games aren't ROM sets: arcade parents and clones, PC stores and DOS collections.</summary>
     public static bool Applies(string platformId) =>
@@ -88,7 +153,8 @@ public static partial class Duplicates
         var maker = file.Publisher is { } publisher ? $"{file.Year}|{NonWord().Replace(publisher.ToLowerInvariant(), "")}"
             : CloantoTag().Match(g.FirstFile ?? "") is { Success: true } c ? $"{c.Groups[2].Value}|{NonWord().Replace(c.Groups[1].Value.ToLowerInvariant(), "")}"
             : "";
-        var key = $"{title}|{disk}|{maker}";
+        // Copies from different sources are the user's to choose between, never removed here.
+        var key = $"{title}|{disk}|{maker}|{SourceOf(g)}";
         return options.KeepRegions ? key + "|" + (Region(g) ?? "?").ToLowerInvariant() : key;
     }
 

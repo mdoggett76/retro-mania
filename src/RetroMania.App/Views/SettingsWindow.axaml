@@ -574,7 +574,7 @@
                         <StackPanel Spacing="10">
                             <TextBlock Classes="label" Text="DUPLICATE GAMES" />
                             <TextBlock Classes="hint" TextWrapping="Wrap"
-                                       Text="Finds copies of the same game on the same machine (other regions, revisions, alternate or bad dumps, betas, hacks) and keeps the best one: a verified dump, in your preferred region. Removed copies leave your library but stay on your drive, later imports skip them, and you can bring them back. Arcade, DOS, PC store and C64 Dreams games are left alone." />
+                                       Text="Finds copies of the same game on the same machine (other regions, revisions, alternate or bad dumps, betas, hacks) and keeps the best one: a verified dump, in your preferred region. Removed copies leave your library but stay on your drive, later imports skip them, and you can bring them back. Arcade, DOS, PC store and C64 Dreams games are left alone. A game that came from two sources, such as C64 Dreams and C64 Forever, or Amiga Forever and an ordinary import, is never removed automatically: Find duplicates lists those and asks which copy to keep." />
                             <RadioButton GroupName="dupes" IsChecked="{Binding DupesKeepRegions}" Content="Keep one copy for each region (USA, Europe, Japan…)" />
                             <RadioButton GroupName="dupes" IsChecked="{Binding DupesOneCopy}" Content="Keep only one copy of each game, whatever its region" />
                             <StackPanel Orientation="Horizontal" Spacing="10">
@@ -600,8 +600,11 @@
                                     </ItemsControl>
                                 </ScrollViewer>
                             </Border>
+                            <TextBlock Text="{Binding SourceConflictsText}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasSourceConflicts}" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button Classes="primary" Content="Remove these duplicates" Command="{Binding RemoveDuplicatesCommand}" IsVisible="{Binding HasDupesFound}" />
+                                <Button Classes="outline" Content="Choose which copies to keep…" Click="ChooseSources_Click" IsVisible="{Binding HasSourceConflicts}"
+                                        AutomationProperties.Name="Choose which copies to keep" />
                                 <Button Classes="outline" Content="{Binding RestoreText}" Command="{Binding RestoreDuplicatesCommand}" IsVisible="{Binding HasRemoved}" />
                             </StackPanel>
                         </StackPanel>
