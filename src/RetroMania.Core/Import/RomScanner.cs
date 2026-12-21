@@ -22,6 +22,10 @@ public sealed class ScannedGame
     public PlatformInfo? Platform { get; set; }
     public DetectionMethod Method { get; set; }
     public required string Title { get; set; }
+
+    /// <summary>A folder of its own inside the machine's library folder, for a game whose files have everyday names.</summary>
+    public string? Subfolder { get; set; }
+
     public string? Region { get; set; }
     public string? Tags { get; set; }
     public int? Year { get; set; }

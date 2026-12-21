@@ -17,7 +17,7 @@ public sealed record ModernImportResult(
 /// is worked out the way Import ROMs does, and the game is moved into the library, filed under that machine and
 /// marked as a modern retro game. The files chosen are left where they are.
 /// </summary>
-public sealed class ModernImport(LibraryDatabase db, string managedRomsFolder, string tempFolder, string? rdbFolder)
+public sealed partial class ModernImport(LibraryDatabase db, string managedRomsFolder, string tempFolder, string? rdbFolder)
 {
     /// <summary>A download bigger than this is refused, as is a zip that unpacks to more.</summary>
     private const long MaxBytes = 4L << 30;
@@ -74,6 +74,19 @@ public sealed class ModernImport(LibraryDatabase db, string managedRomsFolder, s
                 foreach (var game in found)
                     game.Platform = assume;
 
+            // A download's disc is often just "data.cue" or "game.iso": the game is named after the download,
+            // and a disc game gets a folder of its own, so two downloads with the same file names can't clash.
+            foreach (var game in found.Where(g => g.Platform is not null && g.Files.Count > 0))
+            {
+                var first = game.Files[0];
+                var parts = Path.GetRelativePath(staging, first.Path).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (parts.Length > 1 && GenericName().IsMatch(game.Title.Trim()) && DownloadTitle(parts[0]) is { Length: > 0 } title)
+                    game.Title = title;
+                if (game.Files.Any(f => f.Companions.Count > 0) || parts.Length > 1 && GenericName().IsMatch(Path.GetFileNameWithoutExtension(first.Path)))
+                    game.Subfolder = Unused(Path.Combine(managedRomsFolder, game.Platform!.Id, FolderName(game.Title, game.Platform))) is var folder
+                        ? Path.GetFileName(folder) : null;
+            }
+
             var fresh = found.Where(g => g.Platform is { ImportSupported: true } && !g.IsKnown && !g.IsDuplicate).ToList();
             var result = await new LibraryImporter(db, managedRomsFolder)
                 .ImportAsync(fresh, ImportMode.Move, null, ct, modern: true).ConfigureAwait(false);
@@ -98,6 +111,34 @@ public sealed class ModernImport(LibraryDatabase db, string managedRomsFolder, s
                 // Left in the temp folder, which is cleared another time.
             }
         }
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(data|game|disc|disk|cd|cdrom|image|rom|boot|main|track|iso|program|untitled|output|build|release)[ _-]?\d*$",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex GenericName();
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"[ _-]+v?\d+([._]\d+)*[a-z]?$|\s*\(\d+\)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex VersionTail();
+
+    /// <summary>A game's name from its download's: "GhostsNGoblins_AGA_v1.2 (1)" reads "GhostsNGoblins AGA".</summary>
+    public static string DownloadTitle(string download)
+    {
+        var name = download.Replace('_', ' ').Trim();
+        for (var before = ""; before != name;)
+        {
+            before = name;
+            name = VersionTail().Replace(name, "").Trim();
+        }
+        return string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    private static string FolderName(string title, PlatformInfo platform)
+    {
+        var name = string.Concat(title.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? ' ' : c)).Trim().TrimEnd('.');
+        if (name.Length == 0)
+            name = "Game";
+        // The Amiga core looks for "CD32" in a game's path, so it is given one.
+        return platform.Id == "cd32" ? name + " (CD32)" : name;
     }
 
     private static string Unused(string path)

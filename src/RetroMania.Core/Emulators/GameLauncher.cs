@@ -132,8 +132,17 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         {
             case EmulatorKind.RetroArch:
                 var ra = emulators.RetroArch ?? throw new LaunchException("RetroArch is not set up. Choose its folder in Settings → Emulators.");
+                string[] machineLines = [];
+                if (platform.Id == "cd32")
+                {
+                    // The Amiga core has no MP3 decoder, so a disc with MP3 music tracks gets WAV ones.
+                    paths = paths.Select(CueAudio.Playable).ToList();
+                    // The core only gives a CD32 pad (with its Play button on Start) to games in a folder with
+                    // "CD32" in its name, so the pad is asked for outright: 517 is the core's CD32 pad.
+                    machineLines = ["input_libretro_device_p1 = \"517\"", "input_libretro_device_p2 = \"517\""];
+                }
                 return ra.Plan(platform, paths, PlaylistStem(game), game.Core, state is { IsAuto: false } s ? s.Slot : null,
-                    DisplaySettings.For(platform.Id, game.Display), [.. ExtraRetroArchConfig?.Invoke() ?? [], .. gameLines ?? []]);
+                    DisplaySettings.For(platform.Id, game.Display), [.. machineLines, .. ExtraRetroArchConfig?.Invoke() ?? [], .. gameLines ?? []]);
             case EmulatorKind.Dolphin:
                 var dolphin = emulators.Dolphin ?? throw new LaunchException("Dolphin is not set up. Install it or choose its folder in Settings → Emulators.");
                 return dolphin.Plan(paths, PlaylistStem(game), state?.Path);

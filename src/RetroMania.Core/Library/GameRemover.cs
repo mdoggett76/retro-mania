@@ -103,6 +103,13 @@ public sealed class GameRemover(LibraryDatabase db, RootResolver roots, string d
             if (DiscSheet.SheetExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()))
                 foreach (var track in DiscSheet.ReferencedFiles(path))
                     paths.Add(track);
+            // The WAV copy of a disc's MP3 music, made the first time the game was played.
+            if (Emulators.CueAudio.WavSheetOf(path) is var wavSheet && File.Exists(wavSheet))
+            {
+                foreach (var track in DiscSheet.ReferencedFiles(wavSheet))
+                    paths.Add(track);
+                paths.Add(wavSheet);
+            }
             paths.Add(path);
         }
         return paths;

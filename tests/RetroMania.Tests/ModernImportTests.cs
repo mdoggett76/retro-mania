@@ -110,4 +110,27 @@ public class ModernImportTests : IDisposable
         Assert.Equal("Windows", windows.Name);
         Assert.Equal("Microsoft", windows.Maker);
     }
+
+    [Fact]
+    public async Task ADiscCalledDataIsNamedAfterItsDownloadAndGetsItsOwnFolder()
+    {
+        var zip = Path.Combine(_dir, "downloads", "Ghosts n Goblins AGA_v1.1.zip");
+        using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+        {
+            using (var w = new StreamWriter(archive.CreateEntry("data.cue").Open()))
+                w.Write("FILE \"data.iso\" BINARY\n  TRACK 01 MODE1/2048\n    INDEX 01 00:00:00\nFILE \"tune.mp3\" MP3\n  TRACK 02 AUDIO\n    INDEX 01 00:00:00\n");
+            using (var iso = archive.CreateEntry("data.iso").Open())
+                iso.Write(new byte[8192]);
+            using (var mp3 = archive.CreateEntry("tune.mp3").Open())
+                mp3.Write(new byte[512]);
+        }
+
+        var result = await Import().AddAsync([zip], PlatformCatalog.Find("cd32"));
+
+        Assert.Equal("Ghosts n Goblins AGA", Assert.Single(result.Added).Title);
+        var folder = Path.Combine(_dir, "roms", "cd32", "Ghosts n Goblins AGA (CD32)");
+        Assert.True(File.Exists(Path.Combine(folder, "data.cue")));
+        Assert.True(File.Exists(Path.Combine(folder, "data.iso")));
+        Assert.True(File.Exists(Path.Combine(folder, "tune.mp3")));
+    }
 }

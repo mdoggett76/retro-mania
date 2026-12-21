@@ -62,7 +62,7 @@ public sealed class LibraryImporter(LibraryDatabase db, string managedRomsFolder
                     {
                         rootFolder = managedRomsFolder;
                         managed = true;
-                        finalPath = await TransferAsync(file, Path.Combine(managedRomsFolder, game.Platform.Id), mode, ct);
+                        finalPath = await TransferAsync(file, Path.Combine(managedRomsFolder, game.Platform.Id, game.Subfolder ?? ""), mode, ct);
                     }
 
                     var root = GetRoot(rootFolder, managed, rootCache);
