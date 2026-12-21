@@ -279,6 +279,11 @@ Version 2.0:
 - Games with no cover show a still of the splash scene, with six different turns of the cube.
 - Fixes: placeholder lines no longer show behind covers after a filter change; a store's empty Not installed page says why; closing Settings reads the stores again, so a store or Game Pass switched on shows its games.
 
+Version 2.0.1:
+
+- Picked games stand out: a colour wash, a thicker border, a tick badge and a tinted name in the covers view, and the whole row filled in the list view.
+- The missing filter is two tick boxes: Missing media (no picture or video at all) and Missing info (no description). Ticking both shows games missing both.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
