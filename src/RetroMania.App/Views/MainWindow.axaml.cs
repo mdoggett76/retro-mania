@@ -709,6 +709,14 @@ public partial class MainWindow : Window
         vm.RowRevealed += (_, row) => _games.Reveal(row);
         vm.BigScreenRequested += (_, _) => ShowBigScreen();
         vm.TileRevealed += (_, tile) => _games.Reveal(tile);
+        vm.Ask = (title, heading, body, yes) => MessageWindow.AskAsync(this, title, heading, body, yes);
+        vm.AskSource = async (conflict, others) =>
+        {
+            var choice = new SourceChoiceViewModel(conflict, others);
+            var window = new SourceChoiceWindow { DataContext = choice };
+            await window.ShowDialog(this);
+            return window.Continue ? choice.Answer : null;
+        };
         vm.DeleteRequested += async (_, tiles) =>
         {
             var one = tiles.Count == 1;

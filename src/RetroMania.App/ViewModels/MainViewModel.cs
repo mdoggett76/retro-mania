@@ -483,6 +483,10 @@ public partial class MainViewModel : ViewModelBase
             actions.Add(new("Show games missing media", () => ShowGroupFiltered(row, media: true)));
             actions.Add(new("Show games missing info", () => ShowGroupFiltered(row, media: false)));
         }
+        // Duplicates are a matter for machines with ROM sets: All, a maker or one machine.
+        var dupeIds = ids.Where(RetroMania.Core.Library.Duplicates.Applies).ToList();
+        if (dupeIds.Count > 0 && row is not NavHeading { IsCategory: true })
+            actions.Add(new("Remove duplicates…", () => RemoveGroupDuplicatesAsync(dupeIds, what)));
         var isStore = row is PlatformNavItem storeItem && Stores.Contains(storeItem);
         if (row is PlatformNavItem && !isStore && row != _remakesItem)
             actions.Add(new("Import ROMs…", () =>
@@ -507,6 +511,72 @@ public partial class MainViewModel : ViewModelBase
         // The games on screen show as waiting, and pick up what is found.
         if (queued > 0)
             await LibraryChangedAsync();
+    }
+
+    /// <summary>Asks a yes or no question: title, heading, body and the word on the yes button. Set by the window.</summary>
+    public Func<string, string, string, string, Task<bool>>? Ask { get; set; }
+
+    /// <summary>Asks which source's copy of a game to keep, given how many more games share its sources. Null stops asking. Set by the window.</summary>
+    public Func<RetroMania.Core.Library.SourceConflict, int, Task<SourceAnswer?>>? AskSource { get; set; }
+
+    /// <summary>
+    /// Removes duplicates in these machines the way Settings does, with the choices saved there: says what was
+    /// found and asks before removing, then asks which copy to keep for games that came from two sources.
+    /// </summary>
+    private async Task RemoveGroupDuplicatesAsync(IReadOnlyList<string> platformIds, string what)
+    {
+        if (_services is not { } services || Ask is not { } ask)
+            return;
+        var options = services.DuplicateOptions;
+        StatusText = $"Looking for duplicates in {what}…";
+        var found = await Task.Run(() => platformIds.SelectMany(p => RetroMania.Core.Library.Duplicates.Find(services.Db, options, p)).ToList());
+        var conflicts = await Task.Run(() => platformIds.SelectMany(p => RetroMania.Core.Library.Duplicates.FindAcrossSources(services.Db, p)).ToList());
+        var copies = found.Sum(g => g.Remove.Count);
+        if (copies == 0 && conflicts.Count == 0)
+        {
+            StatusText = $"No duplicates found in {what}.";
+            return;
+        }
+
+        var removed = 0;
+        if (copies > 0)
+        {
+            var examples = string.Join("; ", found.Take(5).Select(g => $"{g.Title} ({g.Remove.Count + 1} copies)")) + (found.Count > 5 ? "…" : "");
+            var regions = options.KeepRegions ? "One copy of each region is kept." : $"One copy of each game is kept, {options.PreferredRegion} where there is one.";
+            if (await ask("Remove duplicates", $"Remove {copies:N0} {(copies == 1 ? "duplicate" : "duplicates")} from {what}?",
+                    $"Found {copies:N0} extra {(copies == 1 ? "copy" : "copies")} of {found.Count:N0} {(found.Count == 1 ? "game" : "games")}: {examples}. "
+                    + $"The best copy of each stays, and so do favourites and games you have played. {regions} "
+                    + "The files stay on your drive, and the games can be brought back from Settings.",
+                    "Remove them"))
+                removed += await Task.Run(() => RetroMania.Core.Library.Duplicates.Remove(services.Db, found));
+        }
+
+        // Games from two sources (C64 Dreams and C64 Forever, say): which copy stays is asked.
+        if (conflicts.Count > 0 && AskSource is { } askSource)
+        {
+            var remembered = new Dictionary<string, string?>();
+            for (var i = 0; i < conflicts.Count; i++)
+            {
+                var conflict = conflicts[i];
+                if (!remembered.TryGetValue(conflict.SourcesKey, out var keep))
+                {
+                    var others = conflicts.Skip(i + 1).Count(c => c.SourcesKey == conflict.SourcesKey);
+                    if (await askSource(conflict, others) is not { } answer)
+                        break;
+                    keep = answer.KeepSource;
+                    if (answer.ForTheRest)
+                        remembered[conflict.SourcesKey] = keep;
+                }
+                if (keep is not null)
+                    removed += await Task.Run(() => RetroMania.Core.Library.Duplicates.KeepSource(services.Db, conflict, keep));
+            }
+        }
+
+        if (removed > 0)
+            await LibraryChangedAsync();
+        StatusText = removed == 0
+            ? $"No duplicates were removed from {what}."
+            : $"Removed {removed:N0} {(removed == 1 ? "duplicate" : "duplicates")} from {what}. The files are still on your drive.";
     }
 
     private Task ShowGroupFiltered(NavRow row, bool media)
