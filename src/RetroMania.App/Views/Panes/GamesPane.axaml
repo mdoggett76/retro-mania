@@ -23,9 +23,9 @@
         <!-- Intelligent game lists, when the layout doesn't put them above the game info -->
         <local:ListsPanel DockPanel.Dock="Top" IsVisible="{Binding ShowListsWithGames}" Margin="0,0,0,20" />
         <!-- Filters, with the sort order and the covers or list choice on the right -->
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16" IsVisible="{Binding ShowFilters}">
+        <DockPanel x:Name="FilterBar" DockPanel.Dock="Top" Margin="0,0,0,16" IsVisible="{Binding ShowFilters}" SizeChanged="FilterBar_SizeChanged">
             <!-- Grid or list -->
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="8,0,0,0">
+            <StackPanel x:Name="ViewToggles" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="8,0,0,0">
                 <Button Classes="viewtoggle" Classes.on="{Binding IsGridView}" Command="{Binding ShowGridCommand}"
                         ToolTip.Tip="Covers" AutomationProperties.Name="Show covers">
                     <Path Width="16" Height="16" Stretch="Uniform" Fill="{Binding $parent[Button].Foreground}"
@@ -37,7 +37,7 @@
                           Data="M0 1h16v2.5H0zM0 6.75h16v2.5H0zM0 12.5h16v2.5H0z" />
                 </Button>
             </StackPanel>
-            <ListBox Classes="chips" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"
+            <ListBox x:Name="SortChips" Classes="chips" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"
                      IsVisible="{Binding IsGridView}" DockPanel.Dock="Right"
                      HorizontalAlignment="Right" VerticalAlignment="Center">
                 <ListBox.ItemsPanel>
@@ -51,8 +51,9 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
-            <!-- Wraps onto a second line when the window is narrow, so nothing runs under the sort order -->
-            <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" ItemSpacing="10" LineSpacing="6">
+            <!-- Beside the sort order when it all fits on one line; otherwise in a row of its own above it -->
+            <WrapPanel x:Name="FilterWrap" Orientation="Horizontal" VerticalAlignment="Center" ItemSpacing="10" LineSpacing="6"
+                       SizeChanged="FilterBar_SizeChanged">
                 <ComboBox Classes="filter" ItemsSource="{Binding Genres}" SelectedItem="{Binding SelectedGenre}"
                           AutomationProperties.Name="Genre" MaxDropDownHeight="420" />
                 <ComboBox Classes="filter" ItemsSource="{Binding Decades}" SelectedItem="{Binding SelectedDecade}"

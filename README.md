@@ -292,6 +292,14 @@ Version 2.0.3:
 
 - Remove duplicates is on the sidebar right-click menu for All, a maker and a machine. It says what it found and asks before removing, uses the region choices saved in Settings, and asks which copy to keep for games that came from two sources.
 
+Version 2.0.4:
+
+- Amiga games are flagged OCS/ECS or AGA, from the tag in the file name or the machine an Amiga Forever package names. The game card and tiles show it, and the Amiga page has a chipset filter. Games already in the library are worked out at the next start.
+- Remove duplicates joins games that were listed once for each disk into one entry with all its disks; no files are removed. Imports keep such disks together, including disks with names such as Boot Disk or Hi-Res Disk.
+- Amiga CD32: a disc whose music tracks are MP3 files now plays its music (the tracks are unpacked to WAV on first launch), and the controller is always a CD32 pad, so Start is Play.
+- A downloaded game whose disc file has an everyday name such as data or game is named after the download, and gets a folder of its own.
+- When the filters don't fit on one line, the drop-downs run in a row above the sort buttons, no longer in a narrow column.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

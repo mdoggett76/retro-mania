@@ -28,6 +28,40 @@ public partial class GamesPane : UserControl
         AddHandler(ContextRequestedEvent, OnContextRequested);
     }
 
+    private bool _filtersAbove;
+
+    /// <summary>
+    /// The filters sit beside the sort order while they fit on one line. When they don't, they get a row of their
+    /// own above it, so the drop-downs run across the page in place of stacking in a narrow column.
+    /// </summary>
+    private void FilterBar_SizeChanged(object? sender, SizeChangedEventArgs e)
+    {
+        if (FilterBar.Bounds.Width <= 0)
+            return;
+        FilterWrap.Measure(Avalonia.Size.Infinity);
+        var oneLine = FilterWrap.DesiredSize.Width;
+        var beside = (SortChips.IsVisible ? SortChips.Bounds.Width : 0) + ViewToggles.Bounds.Width + 24;
+        // Measuring unbounded leaves the panel wanting that size: it is laid out again at its real width.
+        FilterWrap.InvalidateMeasure();
+        var above = oneLine + beside > FilterBar.Bounds.Width;
+        if (above == _filtersAbove)
+            return;
+        _filtersAbove = above;
+        FilterBar.Children.Remove(FilterWrap);
+        if (above)
+        {
+            DockPanel.SetDock(FilterWrap, Dock.Top);
+            FilterWrap.Margin = new Avalonia.Thickness(0, 0, 0, 10);
+            FilterBar.Children.Insert(0, FilterWrap);
+        }
+        else
+        {
+            DockPanel.SetDock(FilterWrap, Dock.Left);
+            FilterWrap.Margin = default;
+            FilterBar.Children.Add(FilterWrap);
+        }
+    }
+
     /// <summary>Right-click on a game: look it up, its settings, edit it or delete it. With several picked, look-up and delete cover them all.</summary>
     private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
     {
