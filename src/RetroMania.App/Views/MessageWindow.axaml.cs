@@ -26,6 +26,27 @@ public partial class MessageWindow : Window
         return w.Confirmed;
     }
 
+    /// <summary>Asks a question with two ways to go ahead. Returns 1 for <paramref name="first"/>, 2 for <paramref name="second"/>, 0 for Cancel.</summary>
+    public static async Task<int> ChooseAsync(Window owner, string title, string heading, string body, string first, string second)
+    {
+        var w = new MessageWindow { Title = title };
+        w.Heading.Text = heading;
+        w.Body.Text = body;
+        w.OkButton.Content = first;
+        w.OtherButton.Content = second;
+        w.OtherButton.IsVisible = true;
+        await w.ShowDialog(owner);
+        return w._other ? 2 : w.Confirmed ? 1 : 0;
+    }
+
+    private bool _other;
+
+    private void Other_Click(object? sender, RoutedEventArgs e)
+    {
+        _other = true;
+        Close();
+    }
+
     public static Task ShowAsync(Window owner, string title, string heading, string body)
     {
         var w = new MessageWindow { Title = title };

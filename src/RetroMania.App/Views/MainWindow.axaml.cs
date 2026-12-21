@@ -61,6 +61,11 @@ public partial class MainWindow : Window
                 Vm?.OpenBigScreenCommand.Execute(null);
                 e.Handled = true;
             }
+            else if (e.Key == Key.Delete && e.Source is not TextBox)
+            {
+                Vm?.DeleteSelectedCommand.Execute(null);
+                e.Handled = true;
+            }
             else if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
             {
                 OpenDrawerOf(PaneId.Navigation);
@@ -704,6 +709,19 @@ public partial class MainWindow : Window
         vm.RowRevealed += (_, row) => _games.Reveal(row);
         vm.BigScreenRequested += (_, _) => ShowBigScreen();
         vm.TileRevealed += (_, tile) => _games.Reveal(tile);
+        vm.DeleteRequested += async (_, tiles) =>
+        {
+            var one = tiles.Count == 1;
+            var choice = await MessageWindow.ChooseAsync(this, "Delete",
+                one ? $"Delete {tiles[0].Title}?" : $"Delete {tiles.Count:N0} games?",
+                (one ? "You can remove this game from your library and leave its file where it is, or delete its file, pictures and video as well."
+                     : "You can remove these games from your library and leave their files where they are, or delete their files, pictures and videos as well.")
+                + " Deleted game files go to the Recycle Bin. A game removed from the library only comes back if its folder is imported again."
+                + " Games from C64 Dreams and eXoDOS only ever leave the library, and store and Windows games are not touched.",
+                "Remove from library only", "Delete the files and media too");
+            if (choice != 0)
+                await vm.DeleteGamesAsync(tiles, deleteFiles: choice == 2);
+        };
         vm.GameEditRequested += async (_, edit) =>
         {
             await new GameEditWindow { DataContext = edit }.ShowDialog(this);

@@ -61,6 +61,9 @@
                           AutomationProperties.Name="Players" />
                 <ComboBox Classes="filter" ItemsSource="{Binding InstallOptions}" SelectedItem="{Binding SelectedInstall}"
                           IsVisible="{Binding ShowInstallFilter}" AutomationProperties.Name="Installed or not" />
+                <CheckBox IsChecked="{Binding MissingInfoOnly}" Content="Missing media or info" VerticalAlignment="Center" Margin="6,0,10,0"
+                          ToolTip.Tip="Show only games with no picture or video at all, or no description, so you can look them up again or edit them"
+                          AutomationProperties.Name="Missing media or info" />
                 <CheckBox IsChecked="{Binding ModernOnly}" Content="Modern retro only" VerticalAlignment="Center" Margin="6,0,10,0"
                               ToolTip.Tip="Show only modern retro games: new games made for the old machines, and remakes for Windows"
                               AutomationProperties.Name="Modern retro only" />

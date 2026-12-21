@@ -834,7 +834,7 @@ public partial class MainViewModel : ViewModelBase
     public partial FilterOption? SelectedPlayers { get; set; }
 
     public bool HasActiveFilter =>
-        ModernOnly || SelectedGenre?.CategoryId is not null || SelectedDecade?.CategoryId is not null || SelectedPlayers?.CategoryId is not null
+        ModernOnly || MissingInfoOnly || SelectedGenre?.CategoryId is not null || SelectedDecade?.CategoryId is not null || SelectedPlayers?.CategoryId is not null
         || (ShowInstallFilter && SelectedInstall != InstallOptions[0]);
 
     /// <summary>Only modern retro games: new games for old machines, and remakes for Windows.</summary>
@@ -842,6 +842,16 @@ public partial class MainViewModel : ViewModelBase
     public partial bool ModernOnly { get; set; }
 
     partial void OnModernOnlyChanged(bool value)
+    {
+        if (!_suppressReload)
+            FilterChanged();
+    }
+
+    /// <summary>Only games with no picture or video at all, or no description: the ones to look up again or edit.</summary>
+    [ObservableProperty]
+    public partial bool MissingInfoOnly { get; set; }
+
+    partial void OnMissingInfoOnlyChanged(bool value)
     {
         if (!_suppressReload)
             FilterChanged();
@@ -886,6 +896,7 @@ public partial class MainViewModel : ViewModelBase
         SelectedPlayers = PlayerCounts[0];
         SelectedInstall = InstallOptions[0];
         ModernOnly = false;
+        MissingInfoOnly = false;
         _suppressReload = false;
         OnPropertyChanged(nameof(HasActiveFilter));
         _ = ReloadAsync();
@@ -1408,7 +1419,8 @@ public partial class MainViewModel : ViewModelBase
                 Rules: !searching && SelectedSection?.Section == LibrarySection.GameLists ? SelectedGameList?.Rules : null,
                 PlatformIds: searching ? SearchPlatforms() : null,
                 Installed: !searching && ShowInstallFilter && SelectedInstall != InstallOptions[0] ? SelectedInstall == InstallOptions[1] : null,
-                Modern: ModernOnly);
+                Modern: ModernOnly,
+                MissingInfo: MissingInfoOnly);
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
                 ? ActivePlatform?.Info.Name ?? (IsListsPage && IsIdeas ? "Gaming Ideas" : IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"
@@ -1573,11 +1585,121 @@ public partial class MainViewModel : ViewModelBase
         }
     }
 
+    /// <summary>How the next click on a game adds to the selection: set by the view from the Ctrl and Shift keys.</summary>
+    public SelectMode NextSelect { get; set; }
+
+    private readonly List<GameTileViewModel> _selection = [];
+    private GameTileViewModel? _anchor;
+
+    /// <summary>The games picked: one, or several with Ctrl and Shift.</summary>
+    public IReadOnlyList<GameTileViewModel> Selection => _selection;
+
+    /// <summary>The games in the order they are shown, for picking a range with Shift.</summary>
+    private IReadOnlyList<GameTileViewModel> ShownTiles => IsListView ? ListTiles : _tiles;
+
     [RelayCommand]
     private void Select(GameTileViewModel? tile)
     {
-        if (Detail?.Tile is { } old)
-            old.IsSelected = false;
+        var mode = tile is null ? SelectMode.One : NextSelect;
+        NextSelect = SelectMode.One;
+        if (mode == SelectMode.Toggle && tile is not null && _selection.Count > 0)
+        {
+            // Ctrl: add this game to the ones picked, or take it out.
+            if (tile.IsSelected && _selection.Count > 1)
+            {
+                tile.IsSelected = false;
+                _selection.Remove(tile);
+                if (Detail?.Tile == tile)
+                    ShowDetail(_selection[^1]);
+                return;
+            }
+            if (!tile.IsSelected)
+                _selection.Add(tile);
+            _anchor = tile;
+        }
+        else if (mode == SelectMode.Range && tile is not null && _anchor is not null
+                 && ShownTiles is var shown && IndexIn(shown, _anchor) is var from and >= 0 && IndexIn(shown, tile) is var to and >= 0)
+        {
+            // Shift: everything from the game last picked to this one.
+            foreach (var t in _selection)
+                t.IsSelected = false;
+            _selection.Clear();
+            for (var i = Math.Min(from, to); i <= Math.Max(from, to); i++)
+                _selection.Add(shown[i]);
+            foreach (var t in _selection)
+                t.IsSelected = true;
+        }
+        else
+        {
+            foreach (var t in _selection)
+                t.IsSelected = false;
+            _selection.Clear();
+            if (Detail?.Tile is { } old)
+                old.IsSelected = false;
+            if (tile is not null)
+                _selection.Add(tile);
+            _anchor = tile;
+        }
+        ShowDetail(tile);
+    }
+
+    private static int IndexIn(IReadOnlyList<GameTileViewModel> tiles, GameTileViewModel tile)
+    {
+        for (var i = 0; i < tiles.Count; i++)
+            if (ReferenceEquals(tiles[i], tile))
+                return i;
+        return -1;
+    }
+
+    /// <summary>For a right-click: the game joins what is picked, or becomes the only one picked when it wasn't.</summary>
+    public void SelectForMenu(GameTileViewModel tile)
+    {
+        if (tile.IsSelected && _selection.Contains(tile))
+            ShowDetail(tile);
+        else
+            Select(tile);
+    }
+
+    /// <summary>The delete question is wanted for these games.</summary>
+    public event EventHandler<IReadOnlyList<GameTileViewModel>>? DeleteRequested;
+
+    [RelayCommand]
+    private void DeleteSelected()
+    {
+        if (!IsRemakesPage && _selection.Count > 0)
+            DeleteRequested?.Invoke(this, _selection.ToList());
+    }
+
+    /// <summary>Deletes the games: their library entries, and with <paramref name="deleteFiles"/> their files, pictures and video.</summary>
+    public async Task DeleteGamesAsync(IReadOnlyList<GameTileViewModel> tiles, bool deleteFiles)
+    {
+        if (_services is not { } services || tiles.Count == 0)
+            return;
+        var games = tiles.Select(t => t.Game).ToList();
+        var remover = new RetroMania.Core.Library.GameRemover(services.Db, services.Roots, services.Paths.DataFolder,
+            // To the Recycle Bin, so a game deleted by mistake can be put back.
+            path => Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(path,
+                Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin));
+        var result = await Task.Run(() => remover.Remove(games, deleteFiles));
+        _selection.Clear();
+        _anchor = null;
+        Detail = null;
+        await LibraryChangedAsync();
+        var parts = new List<string>
+        {
+            result.Removed == 1 ? $"{games[0].Title} was removed from your library" : $"{result.Removed:N0} games were removed from your library",
+        };
+        if (deleteFiles)
+            parts.Add(result.FilesDeleted == 1 ? "1 file went to the Recycle Bin" : $"{result.FilesDeleted:N0} files went to the Recycle Bin");
+        if (result.Skipped.Count > 0)
+            parts.Add($"{result.Skipped.Count:N0} store or Windows {(result.Skipped.Count == 1 ? "game was" : "games were")} left: remove those from the store or with Uninstall");
+        if (result.Errors.Count > 0)
+            parts.Add($"{result.Errors.Count:N0} {(result.Errors.Count == 1 ? "file" : "files")} couldn't be deleted ({result.Errors[0]})");
+        StatusText = string.Join("; ", parts) + ".";
+    }
+
+    private void ShowDetail(GameTileViewModel? tile)
+    {
         ShowMachineOf(tile);
         if (tile is null || _services is null)
         {
@@ -1666,12 +1788,17 @@ public partial class MainViewModel : ViewModelBase
     {
         if (_services is null || Detail?.Tile is not { } tile)
             return;
-        _services.Db.ResetMetadata(tile.Game.Id);
-        _services.Metadata.Prioritise(tile.Game.Id);
-        if (_services.Db.GetGame(tile.Game.Id) is { } updated)
-            tile.Refresh(updated);
-        Select(tile);
-        StatusText = $"Looking up {tile.Title} again…";
+        // Every game picked is looked up again; the one on the card first.
+        var others = _selection.Where(t => t != tile).ToList();
+        foreach (var t in others.Append(tile))
+        {
+            _services.Db.ResetMetadata(t.Game.Id);
+            _services.Metadata.Prioritise(t.Game.Id);
+            if (_services.Db.GetGame(t.Game.Id) is { } updated)
+                t.Refresh(updated);
+        }
+        ShowDetail(tile);
+        StatusText = others.Count == 0 ? $"Looking up {tile.Title} again…" : $"Looking up {others.Count + 1:N0} games again…";
     }
 
     [RelayCommand]
@@ -1828,4 +1955,17 @@ public partial class MainViewModel : ViewModelBase
                 Dispatcher.UIThread.Post(() => StatusText = notice);
         }
     }
+}
+
+/// <summary>What a click on a game does to the games already picked.</summary>
+public enum SelectMode
+{
+    /// <summary>This game alone.</summary>
+    One,
+
+    /// <summary>Ctrl: add this game, or take it out.</summary>
+    Toggle,
+
+    /// <summary>Shift: every game from the last one picked to this one.</summary>
+    Range,
 }

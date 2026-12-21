@@ -14,6 +14,43 @@ public partial class GamesPane : UserControl
     public GamesPane()
     {
         InitializeComponent();
+        // Before a game's own click handler runs: Ctrl adds to the games picked, Shift picks a range.
+        AddHandler(PointerReleasedEvent, (_, e) =>
+        {
+            if (Vm is not { } vm || e.InitialPressMouseButton != MouseButton.Left)
+                return;
+            vm.NextSelect = e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? SelectMode.Range
+                : e.KeyModifiers.HasFlag(KeyModifiers.Control) ? SelectMode.Toggle
+                : SelectMode.One;
+            // A click that wasn't on a game leaves nothing behind for the next one.
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => vm.NextSelect = SelectMode.One, Avalonia.Threading.DispatcherPriority.Background);
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        AddHandler(ContextRequestedEvent, OnContextRequested);
+    }
+
+    /// <summary>Right-click on a game: look it up, its settings, edit it or delete it. With several picked, look-up and delete cover them all.</summary>
+    private void OnContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (Vm is not { } vm || vm.IsRemakesPage)
+            return;
+        var source = e.Source as Avalonia.StyledElement;
+        while (source is not null && source.DataContext is not GameTileViewModel)
+            source = source.Parent;
+        if (source is not Control { DataContext: GameTileViewModel tile } control)
+            return;
+        vm.SelectForMenu(tile);
+        var many = vm.Selection.Count > 1;
+        var menu = new MenuFlyout();
+        menu.Items.Add(new MenuItem
+        {
+            Header = many ? $"Lookup Media and Game Info for {vm.Selection.Count:N0} games" : "Lookup Media and Game Info",
+            Command = vm.RefreshInfoCommand,
+        });
+        menu.Items.Add(new MenuItem { Header = "Game Settings", Command = vm.OpenGameSettingsCommand });
+        menu.Items.Add(new MenuItem { Header = "Edit", Command = vm.EditGameCommand });
+        menu.Items.Add(new MenuItem { Header = many ? $"Delete {vm.Selection.Count:N0} games" : "Delete", Command = vm.DeleteSelectedCommand });
+        menu.ShowAt(control, true);
+        e.Handled = true;
     }
 
     private MainViewModel? Vm => DataContext as MainViewModel;
