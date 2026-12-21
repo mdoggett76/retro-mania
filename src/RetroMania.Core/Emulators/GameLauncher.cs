@@ -353,7 +353,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     {
         var launch = Stores?.Launch(game) ?? throw new LaunchException($"{game.Title} can't be started: its store isn't known on this PC.");
         if (game.PlatformId == Remakes.RemakeLibrary.PlatformId && !launch.Installed)
-            throw new LaunchException($"{game.Title} is no longer installed. Install it again from Retro Remakes.");
+            throw new LaunchException($"{game.Title} is no longer installed. Install it again from Modern Retro Games.");
         var start = new ProcessStartInfo(launch.Target) { UseShellExecute = true };
         if (launch.Arguments is not null)
             start.Arguments = launch.Arguments;

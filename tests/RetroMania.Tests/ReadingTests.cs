@@ -219,7 +219,8 @@ public class ReadingTests
               <plainTitle>Ambermoon.net</plainTitle><link>https://pyrdacor.itch.io/ambermoon</link>
               <description><![CDATA[Remake of the Amiga RPG classic &amp; more
             <img src="https://img.itch.zone/x.png" alt="Ambermoon.net"/>]]></description>
-              <pubDate>Fri, 17 Sep 2021 12:28:53 GMT</pubDate><updateDate>Wed, 16 Dec 2026 17:16:32 GMT</updateDate></item>
+              <price>$0.00</price><pubDate>Fri, 17 Sep 2021 12:28:53 GMT</pubDate><updateDate>Wed, 16 Dec 2026 17:16:32 GMT</updateDate>
+              <platforms><windows>yes</windows><osx>yes</osx></platforms></item>
             <item><title>Bad [Free] [Windows]</title><plainTitle>Bad</plainTitle><link>https://example.com/itch.io/bad</link></item>
             <item><title>Plain [Free] [Windows]</title><link>http://someone.itch.io/plain</link></item>
             <item><title>No Plain Title [Free] [Windows]</title><link>https://someone.itch.io/plain</link></item>
@@ -230,10 +231,12 @@ public class ReadingTests
         var first = games[0];
         Assert.Equal(("https://pyrdacor.itch.io/ambermoon", "Role Playing", "Remake of the Amiga RPG classic & more"), (first.Url, first.Genre, first.Description));
         Assert.Equal(2026, first.Updated!.Value.Year);
+        Assert.Equal((2021, "Free", "Windows, macOS"), (first.Released!.Value.Year, first.Price, first.RunsOn));
         Assert.Equal("", games[1].Genre);
 
-        Assert.Equal("https://itch.io/games/free/platform-windows/tag-remake.xml", ItchFeed.Address("remake", "", 1));
-        Assert.Equal("https://itch.io/games/newest/free/platform-windows/tag-retro.xml?page=3", ItchFeed.Address("retro", "newest/", 3));
+        Assert.Equal("https://itch.io/games/tag-commodore-64.xml", ItchFeed.Address("commodore-64", "", 1));
+        Assert.Equal("https://itch.io/games/newest/tag-retro.xml?page=3", ItchFeed.Address("retro", "newest/", 3));
+        Assert.Equal(ItchFeed.Platforms.Count, ItchFeed.Platforms.Select(p => p.Tag).Distinct().Count());
         Assert.ThrowsAny<System.Xml.XmlException>(() => ItchFeed.Parse("<!DOCTYPE x [<!ENTITY a \"b\">]><rss/>"));
     }
 

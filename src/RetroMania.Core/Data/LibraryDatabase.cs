@@ -16,7 +16,7 @@ public enum LibrarySection
     /// <summary>An intelligent list: the games its rules find. With no list picked, nothing.</summary>
     GameLists,
 
-    /// <summary>Search Retro Remakes: the catalogue of remakes to install. It lists no games itself.</summary>
+    /// <summary>Find Modern Retro Games: the catalogue of remakes to install. It lists no games itself.</summary>
     Remakes,
 }
 

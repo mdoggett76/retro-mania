@@ -7,7 +7,7 @@
              x:Class="RetroMania.App.Views.Panes.GamesPane"
              x:Name="Root"
              x:DataType="vm:MainViewModel">
-    <!-- Pane 3: the games, as covers or a list, with their filters; also the game lists and Retro Remakes pages. It fills whatever the docked panes leave. -->
+    <!-- Pane 3: the games, as covers or a list, with their filters; also the game lists and Modern Retro Games pages. It fills whatever the docked panes leave. -->
     <DockPanel>
         <!-- Empty library -->
         <Border DockPanel.Dock="Top" IsVisible="{Binding IsLibraryEmpty}"
@@ -66,12 +66,12 @@
             </WrapPanel>
         </DockPanel>
         <Panel>
-        <!-- Search Retro Remakes: the whole catalogue, filling the page -->
+        <!-- Find Modern Retro Games: the whole catalogue, filling the page -->
         <Border IsVisible="{Binding IsRemakesPage}" Margin="0,0,0,20"
                 Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
                 BorderThickness="1" CornerRadius="18" Padding="20">
             <DockPanel DataContext="{Binding Remakes}">
-                <TextBlock DockPanel.Dock="Top" Text="FIND A FREE REMAKE" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                <TextBlock DockPanel.Dock="Top" Text="FIND A MODERN RETRO GAME" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
                            Foreground="{DynamicResource TextLabelBrush}" Margin="0,0,0,12" />
                 <!-- Where to look: the catalogue Retro Mania can install from, or itch.io to browse -->
                 <ListBox DockPanel.Dock="Top" Classes="chips" ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}"
@@ -84,18 +84,68 @@
                 </ListBox>
                 <TextBox DockPanel.Dock="Top" Text="{Binding SearchText}" VerticalContentAlignment="Center" MinHeight="46" Margin="0,0,0,12"
                          PlaceholderText="{Binding SearchHint}"
-                         AutomationProperties.Name="Search remakes" />
-                <!-- itch.io: which tag, in which order -->
-                <WrapPanel DockPanel.Dock="Top" IsVisible="{Binding IsItch}" Margin="0,0,0,10" LineSpacing="6">
-                    <ListBox Classes="chips" ItemsSource="{Binding ItchTags}" SelectedItem="{Binding SelectedItchTag}"
-                             AutomationProperties.Name="Kind of itch.io game" Margin="0,0,14,0">
-                        <ListBox.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ListBox.ItemsPanel>
-                    </ListBox>
+                         AutomationProperties.Name="Search modern retro games" />
+                <!-- itch.io: which machines, which years, and the order itch.io lists them in -->
+                <WrapPanel DockPanel.Dock="Top" IsVisible="{Binding IsItch}" Margin="0,0,0,4">
+                    <Button Classes="outline" Padding="12,6" MinWidth="230" HorizontalContentAlignment="Stretch" VerticalAlignment="Center"
+                            Margin="0,0,10,6" DataContext="{Binding ItchPlatforms}" AutomationProperties.Name="Platforms">
+                        <DockPanel>
+                            <Path DockPanel.Dock="Right" Width="10" Height="6" Stretch="Uniform" Data="M0 0l5 5 5-5" Margin="10,0,0,0"
+                                  Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.6" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Summary}" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="nav">
+                                <DockPanel MinWidth="230" MaxHeight="360">
+                                    <DockPanel DockPanel.Dock="Top" Margin="4,2,4,6">
+                                        <Button DockPanel.Dock="Right" Classes="link" Padding="0" FontSize="12" Content="Clear" Command="{Binding ClearCommand}"
+                                                Foreground="{DynamicResource CyanBrush}" IsVisible="{Binding HasChoice}" />
+                                        <TextBlock Classes="label" Text="PLATFORMS" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl ItemsSource="{Binding Items}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:PickItem">
+                                                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsOn}" Margin="4,0,14,0" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button Classes="outline" Padding="12,6" MinWidth="150" HorizontalContentAlignment="Stretch" VerticalAlignment="Center"
+                            Margin="0,0,10,6" DataContext="{Binding ItchYears}" AutomationProperties.Name="Years released">
+                        <DockPanel>
+                            <Path DockPanel.Dock="Right" Width="10" Height="6" Stretch="Uniform" Data="M0 0l5 5 5-5" Margin="10,0,0,0"
+                                  Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.6" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Summary}" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="nav">
+                                <DockPanel MinWidth="150" MaxHeight="360">
+                                    <DockPanel DockPanel.Dock="Top" Margin="4,2,4,6">
+                                        <Button DockPanel.Dock="Right" Classes="link" Padding="0" FontSize="12" Content="Clear" Command="{Binding ClearCommand}"
+                                                Foreground="{DynamicResource CyanBrush}" IsVisible="{Binding HasChoice}" />
+                                        <TextBlock Classes="label" Text="RELEASED IN" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl ItemsSource="{Binding Items}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:PickItem">
+                                                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsOn}" Margin="4,0,14,0" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
                     <ListBox Classes="chips" ItemsSource="{Binding ItchOrders}" SelectedItem="{Binding SelectedItchOrder}"
+                             Margin="4,0,0,6" VerticalAlignment="Center"
+                             ToolTip.Tip="The order itch.io lists the games in: its most popular, its top rated, or its newest first"
                              AutomationProperties.Name="Order of itch.io games">
                         <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -106,7 +156,7 @@
                 </WrapPanel>
                 <TextBlock DockPanel.Dock="Top" IsVisible="{Binding IsItch}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"
                            Foreground="{DynamicResource TextSecondaryBrush}"
-                           Text="These are free Windows games from itch.io's own lists. itch.io doesn't let other apps search it or download from it, so open a game's page and download it there, then add it with Import Games, Import ROMs, Add a remake I downloaded. The box above filters the games listed." />
+                           Text="These are the games itch.io lists under each platform's tag: new games for the old machines, and remakes for today's. Some are free and some are sold. itch.io doesn't let other apps search it or download from it, so the box above narrows the games listed, and a game is downloaded from its own page. A game for an old machine is then added with Import Games, Import ROMs; a Windows game with Add a remake I downloaded." />
                 <!-- The order, then what to narrow the catalogue to -->
                 <WrapPanel DockPanel.Dock="Top" Orientation="Horizontal" IsVisible="{Binding IsCatalogue}" Margin="0,0,0,10">
                     <ListBox Classes="chips" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"
@@ -126,6 +176,34 @@
                               Margin="0,0,10,6" VerticalAlignment="Center" AutomationProperties.Name="State of development" />
                     <ComboBox Classes="filter" ItemsSource="{Binding PlayersOptions}" SelectedItem="{Binding SelectedPlayers}" MinWidth="140"
                               Margin="0,0,14,6" VerticalAlignment="Center" AutomationProperties.Name="Players" />
+                    <Button Classes="outline" Padding="12,6" ToolTip.Tip="The year the catalogue first listed the game, which is the nearest it has to a release year" MinWidth="150" HorizontalContentAlignment="Stretch" VerticalAlignment="Center"
+                            Margin="0,0,10,6" DataContext="{Binding CatalogueYears}" AutomationProperties.Name="Years listed">
+                        <DockPanel>
+                            <Path DockPanel.Dock="Right" Width="10" Height="6" Stretch="Uniform" Data="M0 0l5 5 5-5" Margin="10,0,0,0"
+                                  Stroke="{DynamicResource TextMutedBrush}" StrokeThickness="1.6" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Summary}" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                        </DockPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft" FlyoutPresenterClasses="nav">
+                                <DockPanel MinWidth="150" MaxHeight="360">
+                                    <DockPanel DockPanel.Dock="Top" Margin="4,2,4,6">
+                                        <Button DockPanel.Dock="Right" Classes="link" Padding="0" FontSize="12" Content="Clear" Command="{Binding ClearCommand}"
+                                                Foreground="{DynamicResource CyanBrush}" IsVisible="{Binding HasChoice}" />
+                                        <TextBlock Classes="label" Text="LISTED IN" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                        <ItemsControl ItemsSource="{Binding Items}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:PickItem">
+                                                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsOn}" Margin="4,0,14,0" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                </DockPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
                     <CheckBox Content="Ready to install" IsChecked="{Binding OnlyInstallable}" Margin="0,0,0,6" VerticalAlignment="Center"
                               ToolTip.Tip="Only remakes Retro Mania can download and install itself" />
                 </WrapPanel>
@@ -168,7 +246,19 @@
                 </Grid>
 
                 <Panel>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsItch}">
+                <DockPanel IsVisible="{Binding IsItch}">
+                <!-- Column headings: a press orders the games listed by that column -->
+                <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="0,0,0,1" Padding="0,0,14,6">
+                    <Grid ColumnDefinitions="*,150,104,104,70,150">
+                        <Button Classes="link" Padding="0" FontSize="12" Content="{Binding ItchNameHeading}" Command="{Binding SortItchCommand}" CommandParameter="Name" HorizontalAlignment="Left" />
+                        <Button Grid.Column="1" Classes="link" Padding="0" FontSize="12" Content="{Binding ItchPlatformHeading}" Command="{Binding SortItchCommand}" CommandParameter="Platform" HorizontalAlignment="Left" />
+                        <Button Grid.Column="2" Classes="link" Padding="0" FontSize="12" Content="{Binding ItchReleasedHeading}" Command="{Binding SortItchCommand}" CommandParameter="Released" HorizontalAlignment="Left"
+                                ToolTip.Tip="Newest first; press again for oldest first" />
+                        <Button Grid.Column="3" Classes="link" Padding="0" FontSize="12" Content="{Binding ItchUpdatedHeading}" Command="{Binding SortItchCommand}" CommandParameter="Updated" HorizontalAlignment="Left" />
+                        <Button Grid.Column="4" Classes="link" Padding="0" FontSize="12" Content="{Binding ItchPriceHeading}" Command="{Binding SortItchCommand}" CommandParameter="Price" HorizontalAlignment="Left" />
+                    </Grid>
+                </Border>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl ItemsSource="{Binding ItchResults}" AutomationProperties.Name="itch.io games">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -178,22 +268,28 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ItchRowViewModel">
                                 <Border BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="0,0,0,1" Padding="0,10,14,10">
-                                    <DockPanel>
-                                        <Button DockPanel.Dock="Right" Classes="outline" Content="Open on itch.io" Command="{Binding OpenCommand}"
-                                                VerticalAlignment="Top" Margin="16,0,0,0"
-                                                AutomationProperties.Name="{Binding Name, StringFormat='Open {0} on itch.io'}" />
-                                        <StackPanel Spacing="3">
+                                    <Grid ColumnDefinitions="*,150,104,104,70,150">
+                                        <StackPanel Spacing="3" Margin="0,0,14,0">
                                             <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Text="{Binding Description}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasDescription}"
                                                        Foreground="{DynamicResource TextSecondaryBrush}" />
-                                            <TextBlock Text="{Binding Facts}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                                            <TextBlock Text="{Binding Facts}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
                                         </StackPanel>
-                                    </DockPanel>
+                                        <TextBlock Grid.Column="1" Text="{Binding Platform}" FontSize="12" TextWrapping="Wrap" Margin="0,2,10,0"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Released}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Updated}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <TextBlock Grid.Column="4" Text="{Binding Price}" FontSize="12" Margin="0,2,0,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <Button Grid.Column="5" Classes="outline" Content="Open on itch.io" Command="{Binding OpenCommand}"
+                                                VerticalAlignment="Top" HorizontalAlignment="Right"
+                                                AutomationProperties.Name="{Binding Name, StringFormat='Open {0} on itch.io'}" />
+                                    </Grid>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+                </DockPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsCatalogue}">
                     <ItemsControl ItemsSource="{Binding Results}" AutomationProperties.Name="Remakes found">
                         <ItemsControl.ItemsPanel>

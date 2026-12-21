@@ -72,7 +72,7 @@
     <Style Selector="Button.navheading.maker:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
     </Style>
-    <!-- Category headings (Platforms, Retro Remakes, Stores): a rule above and bright capitals -->
+    <!-- Category headings (Platforms, Modern Retro Games, Stores): a rule above and bright capitals -->
     <Style Selector="Button.navheading.category">
         <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
         <Setter Property="BorderThickness" Value="0,1,0,0" />

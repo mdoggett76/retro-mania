@@ -14,7 +14,7 @@ using RetroMania.Core.Remakes;
 namespace RetroMania.App.ViewModels;
 
 /// <summary>
-/// The Retro Remakes page: search the catalogue of free remakes, install the ones with a Windows download,
+/// The Modern Retro Games page: search the catalogue of free remakes, install the ones with a Windows download,
 /// open the project's page for the rest, and add a remake downloaded by hand.
 /// </summary>
 public sealed partial class RemakesViewModel(AppServices services, Func<Task> libraryChanged) : ViewModelBase
@@ -54,8 +54,8 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
     public bool IsCatalogue => !IsItch;
 
     public string SearchHint => IsItch
-        ? "Filter the itch.io games listed below"
-        : "Search by the remake or the original game, for example Transport Tycoon";
+        ? "Narrow the itch.io games listed below by name or description"
+        : "Search by the game or the original it remakes, for example Transport Tycoon";
 
     partial void OnSelectedSourceChanged(string value)
     {
@@ -72,22 +72,10 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
             ShowResults();
     }
 
-    public IReadOnlyList<string> ItchTags { get; } = ItchFeed.Tags.Select(t => t.Label).ToList();
     public IReadOnlyList<string> ItchOrders { get; } = ItchFeed.Orders.Select(o => o.Label).ToList();
 
     [ObservableProperty]
-    public partial string SelectedItchTag { get; set; } = ItchFeed.Tags[0].Label;
-
-    [ObservableProperty]
     public partial string SelectedItchOrder { get; set; } = ItchFeed.Orders[0].Label;
-
-    partial void OnSelectedItchTagChanged(string value)
-    {
-        if (value is null)
-            SelectedItchTag = ItchFeed.Tags[0].Label;
-        else if (IsItch)
-            _ = LoadItchAsync(more: false);
-    }
 
     partial void OnSelectedItchOrderChanged(string value)
     {
@@ -97,7 +85,58 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
             _ = LoadItchAsync(more: false);
     }
 
+    /// <summary>The machines to list itch.io's games for. None ticked lists itch.io's "retro" tag.</summary>
+    public PickList ItchPlatforms => field ??= MakeList("All platforms", "platforms", ItchFeed.Platforms.Select(p => p.Label), () => _ = ReloadItchSoonAsync());
+
+    /// <summary>The years a listed itch.io game may have been released in.</summary>
+    public PickList ItchYears => field ??= MakeList("Any year", "years",
+        Enumerable.Range(ItchFeed.FirstYear, Math.Max(1, DateTime.Now.Year - ItchFeed.FirstYear + 1)).Reverse().Select(y => y.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+        () => _ = YearsChangedAsync());
+
+    /// <summary>The years the catalogue first listed a game in.</summary>
+    public PickList CatalogueYears => field ??= MakeList("Any year", "years", [], ShowResults);
+
+    private static PickList MakeList(string all, string many, IEnumerable<string> names, Action changed)
+    {
+        var list = new PickList(all, many, changed);
+        list.SetItems(names);
+        return list;
+    }
+
+    private CancellationTokenSource? _itchSoon;
+
+    /// <summary>Several machines are often ticked one after another: wait for the ticking to stop before asking itch.io.</summary>
+    private async Task ReloadItchSoonAsync()
+    {
+        _itchSoon?.Cancel();
+        var cts = _itchSoon = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(700, cts.Token);
+            if (IsItch)
+                await LoadItchAsync(more: false);
+            else
+                _itch.Clear();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task YearsChangedAsync()
+    {
+        ShowItch();
+        // Few of the games listed so far may be from the years ticked: look further straight away.
+        if (IsItch && !Busy && ItchYears.HasChoice && ItchHasMore && ItchResults.Count < FewItchMatches)
+            await LoadItchAsync(more: true);
+    }
+
+    /// <summary>With years ticked, itch.io is asked for further pages until this many games match (or a few pages have been read).</summary>
+    private const int FewItchMatches = 12;
+    private const int ItchPagesAtOnce = 4;
+
     private readonly List<ItchGame> _itch = [];
+    private readonly Dictionary<string, SortedSet<string>> _itchMachines = new(StringComparer.OrdinalIgnoreCase);
     private int _itchPage;
     private int _itchRequest;
 
@@ -117,23 +156,50 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
     private async Task LoadItchAsync(bool more)
     {
         var request = ++_itchRequest;
-        var tag = ItchFeed.Tags.First(t => t.Label == SelectedItchTag).Tag;
+        var chosen = ItchPlatforms.Chosen;
+        var tags = chosen.Count == 0
+            ? [(Label: "", Tag: ItchFeed.AnyPlatformTag)]
+            : ItchFeed.Platforms.Where(p => chosen.Contains(p.Label)).ToList();
         var order = ItchFeed.Orders.First(o => o.Label == SelectedItchOrder).Path;
-        var page = more ? _itchPage + 1 : 1;
         Busy = true;
         StatusIsError = false;
         Status = "Fetching games from itch.io…";
         try
         {
-            var games = await Task.Run(() => services.Itch.GetAsync(tag, order, page, CancellationToken.None));
-            if (request != _itchRequest)
-                return;
             if (!more)
+            {
                 _itch.Clear();
-            var known = _itch.Select(g => g.Url).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            _itch.AddRange(games.Where(g => known.Add(g.Url)));
-            _itchPage = page;
-            ItchHasMore = games.Count >= ItchFeed.PageSize;
+                _itchMachines.Clear();
+                _itchPage = 0;
+                ItchHasMore = true;
+            }
+            for (var read = 0; read < ItchPagesAtOnce && ItchHasMore; read++)
+            {
+                var page = _itchPage + 1;
+                var full = false;
+                foreach (var (label, tag) in tags)
+                {
+                    var games = await Task.Run(() => services.Itch.GetAsync(tag, order, page, CancellationToken.None));
+                    if (request != _itchRequest)
+                        return;
+                    full |= games.Count >= ItchFeed.PageSize;
+                    foreach (var game in games)
+                    {
+                        if (!_itchMachines.TryGetValue(game.Url, out var machines))
+                        {
+                            _itchMachines[game.Url] = machines = [];
+                            _itch.Add(game);
+                        }
+                        if (label.Length > 0)
+                            machines.Add(label);
+                    }
+                }
+                _itchPage = page;
+                ItchHasMore = full;
+                // One page is enough unless years are ticked and few of the games read so far are from them.
+                if (!ItchYears.HasChoice || _itch.Count(InItchYears) >= FewItchMatches * (more ? 2 : 1))
+                    break;
+            }
             Status = "";
         }
         catch (RemakeException e)
@@ -153,18 +219,77 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
             ShowItch();
     }
 
+    private bool InItchYears(ItchGame game)
+    {
+        var years = ItchYears.Chosen;
+        return years.Count == 0
+               || (game.Released is { } when && years.Contains(when.Year.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+    }
+
+    // The itch.io list's columns: a press on a heading orders the games listed by it, and a second press turns it round.
+    private string _itchColumn = "";
+    private bool _itchDescending;
+
+    public string ItchNameHeading => Heading("Name");
+    public string ItchPlatformHeading => Heading("Platform");
+    public string ItchReleasedHeading => Heading("Released");
+    public string ItchUpdatedHeading => Heading("Updated");
+    public string ItchPriceHeading => Heading("Price");
+
+    private string Heading(string column) => column + (_itchColumn != column ? "" : _itchDescending ? " ▼" : " ▲");
+
+    [RelayCommand]
+    private void SortItch(string column)
+    {
+        if (_itchColumn == column && _itchDescending == StartsDescending(column))
+            _itchDescending = !_itchDescending;
+        else if (_itchColumn == column)
+            _itchColumn = ""; // third press: back to itch.io's own order
+        else
+        {
+            _itchColumn = column;
+            _itchDescending = StartsDescending(column);
+        }
+        foreach (var name in new[] { nameof(ItchNameHeading), nameof(ItchPlatformHeading), nameof(ItchReleasedHeading), nameof(ItchUpdatedHeading), nameof(ItchPriceHeading) })
+            OnPropertyChanged(name);
+        ShowItch();
+    }
+
+    /// <summary>Dates start with the newest first; names, machines and prices start from the low end.</summary>
+    private static bool StartsDescending(string column) => column is "Released" or "Updated";
+
+    private static decimal PriceOf(ItchGame game) =>
+        decimal.TryParse(new string(game.Price.Where(c => char.IsDigit(c) || c == '.').ToArray()),
+            System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var price) ? price : 0;
+
     private void ShowItch()
     {
         var words = SearchText.Trim();
-        var rows = _itch
+        IEnumerable<ItchGame> found = _itch
             .Where(g => words.Length == 0 || g.Name.Contains(words, StringComparison.OrdinalIgnoreCase)
                         || g.Description.Contains(words, StringComparison.OrdinalIgnoreCase))
-            .Select(g => new ItchRowViewModel(g)).ToList();
+            .Where(InItchYears);
+        string Machines(ItchGame g) => string.Join(", ", _itchMachines.GetValueOrDefault(g.Url) ?? []);
+        IOrderedEnumerable<ItchGame>? ordered = _itchColumn switch
+        {
+            "Name" => found.OrderBy(g => g.Name, StringComparer.OrdinalIgnoreCase),
+            "Platform" => found.OrderBy(Machines, StringComparer.OrdinalIgnoreCase),
+            "Released" => found.OrderBy(g => g.Released ?? DateTimeOffset.MinValue),
+            "Updated" => found.OrderBy(g => g.Updated ?? DateTimeOffset.MinValue),
+            "Price" => found.OrderBy(PriceOf),
+            _ => null,
+        };
+        if (ordered is not null)
+            found = _itchDescending ? ordered.Reverse() : ordered;
+        var rows = found.Select(g => new ItchRowViewModel(g, Machines(g))).ToList();
+        var narrowed = words.Length > 0 || ItchYears.HasChoice;
         ResultNote = _itch.Count == 0 ? ""
-            : words.Length == 0 ? $"{rows.Count:N0} games listed"
-            : $"{rows.Count:N0} of {_itch.Count:N0} match";
+            : !narrowed ? $"{rows.Count:N0} games listed"
+            : $"{rows.Count:N0} of the {_itch.Count:N0} listed match";
         if (!Busy && !StatusIsError)
-            Status = rows.Count == 0 && _itch.Count > 0 ? $"None of the games listed match \"{words}\". Load more, or clear the filter." : "";
+            Status = rows.Count > 0 || _itch.Count == 0 ? ""
+                : ItchHasMore ? "None of the games listed so far match. Press \"Load more games\" to look further, or change the text or years."
+                : "None of the games itch.io lists here match. Change the text, platforms or years.";
         ItchResults = rows;
     }
 
@@ -284,6 +409,8 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
         try
         {
             _catalogue = await Task.Run(() => services.RemakeCatalog.GetAsync(refresh, CancellationToken.None));
+            CatalogueYears.SetItems(_catalogue.Entries.Where(e => e.Added is not null).Select(e => e.Added!.Value.Year).Distinct()
+                .OrderByDescending(y => y).Select(y => y.ToString(System.Globalization.CultureInfo.InvariantCulture)));
             Status = "";
         }
         catch (RemakeException e)
@@ -328,10 +455,11 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
         // By name a search keeps its best matches first and browsing runs from A to Z; by date the latest come first.
         var sort = SelectedSort == SortNewest ? RemakeSort.Newest : SelectedSort == SortUpdated ? RemakeSort.Updated : RemakeSort.Name;
         var filter = Filter();
-        var filtering = filter != new RemakeFilter();
+        var years = CatalogueYears.Chosen.Select(y => int.Parse(y, System.Globalization.CultureInfo.InvariantCulture)).ToHashSet();
+        var filtering = filter != new RemakeFilter() || years.Count > 0;
         var found = RemakeCatalog.Arrange(entries, SearchText, sort, filter);
         foreach (var e in found)
-            if (StartsWith(e.Name, letter))
+            if (StartsWith(e.Name, letter) && (years.Count == 0 || (e.Added is { } added && years.Contains(added.Year))))
                 rows.Add(new RemakeRowViewModel(this, e, installed.GetValueOrDefault(e.Id)));
         // Remakes added by hand aren't in the catalogue: list them too, so they can be removed here.
         var known = entries.Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
@@ -402,18 +530,28 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
 }
 
 /// <summary>One itch.io game in the list: what it is, and opening its page.</summary>
-public sealed partial class ItchRowViewModel(ItchGame game) : ViewModelBase
+public sealed partial class ItchRowViewModel(ItchGame game, string machines) : ViewModelBase
 {
     public string Name { get; } = game.Name;
     public string Description { get; } = game.Description;
     public bool HasDescription => Description.Length > 0;
 
+    /// <summary>The machines whose lists the game was found in.</summary>
+    public string Platform { get; } = machines;
+
+    public string Released { get; } = Day(game.Released);
+    public string Updated { get; } = Day(game.Updated);
+    public string Price { get; } = game.Price;
+
     public string Facts { get; } = string.Join(" · ", new[]
     {
         game.Genre,
-        game.Updated is { } when ? "Updated " + when.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentCulture) : "",
+        game.RunsOn.Length > 0 ? "Runs on " + game.RunsOn : "",
         new Uri(game.Url).Host,
     }.Where(f => f.Length > 0));
+
+    private static string Day(DateTimeOffset? when) =>
+        when is { } day ? day.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.CurrentCulture) : "";
 
     [RelayCommand]
     private void Open() => RemakesViewModel.Open(game.Url);

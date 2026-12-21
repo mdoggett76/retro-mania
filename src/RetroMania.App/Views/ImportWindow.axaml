@@ -100,7 +100,7 @@
                         <StackPanel Spacing="6">
                             <TextBlock Classes="label" Text="RETRO REMAKES" />
                             <TextBlock Classes="hint" TextWrapping="Wrap"
-                                       Text="Downloaded a remake yourself? Choose its zip or 7z, or the game's program. A zip or 7z is unpacked into your library; a program stays where it is. The game appears under Retro Remakes." />
+                                       Text="Downloaded a remake yourself? Choose its zip or 7z, or the game's program. A zip or 7z is unpacked into your library; a program stays where it is. The game appears under Modern Retro Games." />
                         </StackPanel>
                     </DockPanel>
                 </Border>

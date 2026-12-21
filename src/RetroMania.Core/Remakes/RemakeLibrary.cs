@@ -29,7 +29,7 @@ public sealed record RemakeProgress(string Text, double? Fraction);
 
 /// <summary>
 /// Installs remakes into the library's remakes folder and keeps the list of them. To the rest of Retro Mania
-/// the list is a store called Retro Remakes whose games start by running their own program.
+/// the list is a store called Modern Retro Games whose games start by running their own program.
 /// </summary>
 public sealed class RemakeLibrary(LibraryDatabase db, HttpClient http, string folder, string downloads) : IGameStore
 {
@@ -44,7 +44,7 @@ public sealed class RemakeLibrary(LibraryDatabase db, HttpClient http, string fo
     // ---------- The store ----------
 
     public string Id => PlatformId;
-    public string Name => "Retro Remakes";
+    public string Name => "Modern Retro Games";
     public bool IsPresent => true;
     public string DownloadUrl => "https://osgameclones.com";
 

@@ -79,7 +79,7 @@ public partial class MainViewModel : ViewModelBase
             new("Favourites", LibrarySection.Favourites),
             new("Recently played", LibrarySection.RecentlyPlayed),
             new("Intelligent Game Lists", LibrarySection.GameLists),
-            new("Search Retro Remakes", LibrarySection.Remakes),
+            new("Find Modern Retro Games", LibrarySection.Remakes),
         ];
         if (services is not null)
             Remakes = new RemakesViewModel(services, LibraryChangedAsync);
@@ -125,7 +125,7 @@ public partial class MainViewModel : ViewModelBase
 
     public bool IsListsPage => SelectedSection?.Section == LibrarySection.GameLists;
 
-    /// <summary>Retro Remakes: the catalogue to search and install from, shown above the remakes installed.</summary>
+    /// <summary>Modern Retro Games: the catalogue to search and install from, shown above the remakes installed.</summary>
     public RemakesViewModel? Remakes { get; }
 
     public bool IsRemakesPage => SelectedSection?.Section == LibrarySection.Remakes;
