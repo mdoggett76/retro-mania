@@ -72,7 +72,7 @@ public sealed partial class GameDetailViewModel : ViewModelBase
         var line = new List<string>();
         if (g.Year is { } y)
             line.Add(y.ToString(CultureInfo.InvariantCulture));
-        line.Add(tile.PlatformName);
+        line.Add(g.Chipset is { } chipset ? $"{tile.PlatformName} ({RetroMania.Core.Platforms.AmigaChipset.Label(chipset)})" : tile.PlatformName);
         if (!string.IsNullOrEmpty(g.Publisher))
             line.Add(g.Publisher!);
         if (!string.IsNullOrEmpty(g.Genre))

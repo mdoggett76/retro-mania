@@ -23,6 +23,9 @@ public sealed class ScannedGame
     public DetectionMethod Method { get; set; }
     public required string Title { get; set; }
 
+    /// <summary>Amiga games: OCS, ECS or AGA.</summary>
+    public string? Chipset { get; set; }
+
     /// <summary>A folder of its own inside the machine's library folder, for a game whose files have everyday names.</summary>
     public string? Subfolder { get; set; }
 
@@ -206,6 +209,8 @@ public sealed class RomScanner(LibraryDatabase db, ScanOptions options)
                 game.Publisher = rp9.Publisher;
                 game.Genre = rp9.Genre is { Length: > 0 } g ? char.ToUpperInvariant(g[0]) + g[1..] : null;
                 game.Description = rp9.Description;
+                if (rp9.PlatformId == "amiga")
+                    game.Chipset = AmigaChipset.Of([Path.GetFileNameWithoutExtension(path)], rp9.System);
                 game.Tags = rp9.Type is { } t && t != "game" ? Join(game.Tags, t) : game.Tags;
                 // Cloanto file names carry "(Publisher, Year, System)" in brackets, so prefer the manifest title.
                 if (!string.IsNullOrWhiteSpace(rp9.Title))
@@ -262,6 +267,8 @@ public sealed class RomScanner(LibraryDatabase db, ScanOptions options)
             game.Method = method == DetectionMethod.Extension ? DetectionMethod.Hash : method;
         }
 
+        if (platform?.Id == "amiga")
+            game.Chipset = AmigaChipset.Of([Path.GetFileNameWithoutExtension(path), game.DbName, game.Tags]);
         game.Files.Add(new ScannedFile(path, size, crc, name.Disc, companions));
         return game;
     }

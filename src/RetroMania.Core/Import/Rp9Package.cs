@@ -4,7 +4,7 @@ using System.Xml.Linq;
 namespace RetroMania.Core.Import;
 
 /// <summary>Metadata read from a Cloanto RP9 package's rp9-manifest.xml.</summary>
-public sealed record Rp9Info(string PlatformId, string? Title, int? Year, string? Publisher, string? Genre, string? Type, string? Description);
+public sealed record Rp9Info(string PlatformId, string? Title, int? Year, string? Publisher, string? Genre, string? Type, string? Description, string? System = null);
 
 public static class Rp9Package
 {
@@ -38,7 +38,8 @@ public static class Rp9Package
                 publisher,
                 desc?.Element(ns + "genre")?.Value,
                 desc?.Element(ns + "type")?.Value,
-                text);
+                text,
+                system.Length > 0 ? system : null);
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or System.Xml.XmlException or UnauthorizedAccessException)
         {

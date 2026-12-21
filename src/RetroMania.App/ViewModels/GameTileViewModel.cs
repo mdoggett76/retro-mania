@@ -83,6 +83,8 @@ public partial class GameTileViewModel : ViewModelBase
                 parts.Add(y.ToString(System.Globalization.CultureInfo.InvariantCulture));
             if (!string.IsNullOrEmpty(Game.Region))
                 parts.Add(Game.Region!);
+            if (Game.Chipset is { } chipset)
+                parts.Add(AmigaChipset.Label(chipset));
             if (parts.Count == 0 && Platform is not null)
                 parts.Add(Platform.Name);
             return string.Join(" · ", parts);

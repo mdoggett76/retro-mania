@@ -99,6 +99,33 @@ public sealed class AppServices
         Metadata.RemakeImage = game => game.Serial is { } id ? RemakeCatalog.ImageFor(id) : null;
         ForgetUserApiKeys();
         RequeueWhenSourcesChange();
+        _ = Task.Run(FillAmigaChipsets);
+    }
+
+    /// <summary>Works out OCS, ECS or AGA for Amiga games imported before Retro Mania recorded it.</summary>
+    private void FillAmigaChipsets()
+    {
+        try
+        {
+            var found = new List<(long, string)>();
+            foreach (var (id, tags, dbName, rootId, relativePath) in Db.GetAmigaGamesWithoutChipset())
+            {
+                string? system = null;
+                if (relativePath.EndsWith(".rp9", StringComparison.OrdinalIgnoreCase))
+                {
+                    // The package names its machine; a drive that isn't plugged in is tried again another time.
+                    if (Roots.RootPath(rootId) is not { } root || !File.Exists(Path.Combine(root, relativePath)))
+                        continue;
+                    system = RetroMania.Core.Import.Rp9Package.Read(Path.Combine(root, relativePath))?.System;
+                }
+                found.Add((id, AmigaChipset.Of([Path.GetFileNameWithoutExtension(relativePath), dbName, tags], system)));
+            }
+            Db.SetChipsets(found);
+        }
+        catch (Exception e) when (e is IOException or Microsoft.Data.Sqlite.SqliteException or UnauthorizedAccessException)
+        {
+            // Tried again at the next start.
+        }
     }
 
     /// <summary>

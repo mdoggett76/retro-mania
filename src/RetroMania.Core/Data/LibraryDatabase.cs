@@ -44,7 +44,8 @@ public sealed record GameQuery(
     bool? Installed = null,
     bool Modern = false,
     bool MissingInfo = false,
-    bool MissingMedia = false);
+    bool MissingMedia = false,
+    string? Chipset = null);
 
 /// <summary>The SQLite catalogue (library.db). Safe to call from any thread; each call opens a pooled connection.</summary>
 public sealed class LibraryDatabase
@@ -207,6 +208,11 @@ public sealed class LibraryDatabase
         {
             clauses.Add("g.PlatformId = @platform");
             args.Add("platform", q.PlatformId);
+        }
+        // Amiga games by chipset: AGA alone, or OCS and ECS together (the machines before the A1200).
+        if (q.Chipset is { } chipset)
+        {
+            clauses.Add(chipset == Platforms.AmigaChipset.Aga ? "g.Chipset = 'AGA'" : "g.Chipset IN ('OCS', 'ECS')");
         }
         // Store games not on this PC carry the "Not installed" tag.
         if (q.Installed is { } installed)
@@ -544,9 +550,9 @@ public sealed class LibraryDatabase
             game.Id = c.ExecuteScalar<long>(
                 """
                 INSERT INTO Game (PlatformId, Title, SortTitle, Region, Tags, Year, Publisher, Developer, Genre, Players,
-                                  Description, Serial, AddedAt, Emulator, Core, DbName, IsModern)
+                                  Description, Serial, AddedAt, Emulator, Core, DbName, IsModern, Chipset)
                 VALUES (@PlatformId, @Title, @SortTitle, @Region, @Tags, @Year, @Publisher, @Developer, @Genre, @Players,
-                        @Description, @Serial, @AddedAt, @Emulator, @Core, @DbName, @IsModern);
+                        @Description, @Serial, @AddedAt, @Emulator, @Core, @DbName, @IsModern, @Chipset);
                 SELECT last_insert_rowid();
                 """, game, tx);
             RebuildAutoCategories(c, tx, game);
@@ -1068,6 +1074,29 @@ public sealed class LibraryDatabase
             ? " AND (IFNULL(Description, '') = '' OR NOT EXISTS (SELECT 1 FROM Media m WHERE m.GameId = Game.Id))"
             : "";
         return c.Execute($"UPDATE Game SET MetaState = 0 WHERE MetaState <> 0 AND PlatformId IN @platformIds{missing}", new { platformIds });
+    }
+
+    /// <summary>Amiga games whose chipset hasn't been worked out, each with its first file.</summary>
+    public IReadOnlyList<(long Id, string? Tags, string? DbName, long RootId, string RelativePath)> GetAmigaGamesWithoutChipset()
+    {
+        using var c = Open();
+        return c.Query<(long, string?, string?, long, string)>(
+            """
+            SELECT g.Id, g.Tags, g.DbName, f.RootId, f.RelativePath
+            FROM Game g JOIN GameFile f ON f.Id = (SELECT MIN(Id) FROM GameFile WHERE GameId = g.Id)
+            WHERE g.PlatformId = 'amiga' AND g.Chipset IS NULL
+            """).AsList();
+    }
+
+    public void SetChipsets(IReadOnlyCollection<(long Id, string Chipset)> games)
+    {
+        if (games.Count == 0)
+            return;
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        foreach (var (id, chipset) in games)
+            c.Execute("UPDATE Game SET Chipset = @chipset WHERE Id = @id", new { id, chipset }, tx);
+        tx.Commit();
     }
 
     /// <summary>Queues every game that still has no description, for when a new source becomes available.</summary>

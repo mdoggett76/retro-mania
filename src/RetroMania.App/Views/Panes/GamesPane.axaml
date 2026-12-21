@@ -61,6 +61,9 @@
                           AutomationProperties.Name="Players" />
                 <ComboBox Classes="filter" ItemsSource="{Binding InstallOptions}" SelectedItem="{Binding SelectedInstall}"
                           IsVisible="{Binding ShowInstallFilter}" AutomationProperties.Name="Installed or not" />
+                <ComboBox Classes="filter" ItemsSource="{Binding ChipsetOptions}" SelectedItem="{Binding SelectedChipset}"
+                          IsVisible="{Binding ShowChipsetFilter}" AutomationProperties.Name="Chipset"
+                          ToolTip.Tip="OCS/ECS games run on an A500 and later; AGA games need an A1200, A4000 or CD32" />
                 <CheckBox IsChecked="{Binding MissingMediaOnly}" Content="Missing media" VerticalAlignment="Center" Margin="6,0,10,0"
                           ToolTip.Tip="Show only games with no picture or video at all. Tick Missing info as well for games missing both."
                           AutomationProperties.Name="Missing media" />

@@ -251,5 +251,10 @@ internal static class Migrations
         """
         ALTER TABLE Game ADD COLUMN IsEdited INTEGER NOT NULL DEFAULT 0;
         """,
+
+        // 11: which Amiga chipset a game is for (OCS, ECS or AGA); worked out for older imports at the next start
+        """
+        ALTER TABLE Game ADD COLUMN Chipset TEXT;
+        """,
     ];
 }

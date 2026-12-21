@@ -93,6 +93,7 @@ public sealed class LibraryImporter(LibraryDatabase db, string managedRomsFolder
                     Description = game.Description,
                     DbName = game.DbName,
                     IsModern = modern,
+                    Chipset = game.Platform.Id == "amiga" ? game.Chipset ?? Platforms.AmigaChipset.Of([game.DbName, game.Tags]) : null,
                 }, files));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

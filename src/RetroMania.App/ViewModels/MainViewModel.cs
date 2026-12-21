@@ -1017,7 +1017,8 @@ public partial class MainViewModel : ViewModelBase
 
     public bool HasActiveFilter =>
         ModernOnly || MissingInfoOnly || MissingMediaOnly || SelectedGenre?.CategoryId is not null || SelectedDecade?.CategoryId is not null || SelectedPlayers?.CategoryId is not null
-        || (ShowInstallFilter && SelectedInstall != InstallOptions[0]);
+        || (ShowInstallFilter && SelectedInstall != InstallOptions[0])
+        || (ShowChipsetFilter && SelectedChipset != ChipsetOptions[0]);
 
     /// <summary>Only modern retro games: new games for old machines, and remakes for Windows.</summary>
     [ObservableProperty]
@@ -1058,6 +1059,22 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>The installed filter belongs to the PC game stores; remakes and extras are always installed.</summary>
     public bool ShowInstallFilter => ActivePlatform is { Info.IsStore: true } && ActivePlatform != _remakesItem;
 
+    // On the Amiga's page: every game, the ones for the original machines, or the ones that need an A1200 or better.
+    public IReadOnlyList<string> ChipsetOptions { get; } = ["Any chipset", "OCS/ECS", "AGA"];
+
+    [ObservableProperty]
+    public partial string SelectedChipset { get; set; } = "Any chipset";
+
+    public bool ShowChipsetFilter => ActivePlatform is { Info.Id: "amiga" };
+
+    partial void OnSelectedChipsetChanged(string value)
+    {
+        if (value is null)
+            SelectedChipset = ChipsetOptions[0];
+        else if (!_suppressReload)
+            FilterChanged();
+    }
+
     partial void OnSelectedInstallChanged(string value)
     {
         // The drop-down briefly reports nothing picked while it is rebuilt.
@@ -1087,6 +1104,7 @@ public partial class MainViewModel : ViewModelBase
         SelectedDecade = Decades[0];
         SelectedPlayers = PlayerCounts[0];
         SelectedInstall = InstallOptions[0];
+        SelectedChipset = ChipsetOptions[0];
         ModernOnly = false;
         MissingInfoOnly = false;
         MissingMediaOnly = false;
@@ -1195,6 +1213,7 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShowListsWithGames));
         OnPropertyChanged(nameof(IsRemakesPage));
         OnPropertyChanged(nameof(ShowInstallFilter));
+        OnPropertyChanged(nameof(ShowChipsetFilter));
         OnPropertyChanged(nameof(ShowGames));
         OnPropertyChanged(nameof(ShowFilters));
         if (value is null)
@@ -1219,6 +1238,7 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedPlatformChanged(PlatformNavItem? value)
     {
         OnPropertyChanged(nameof(ShowInstallFilter));
+        OnPropertyChanged(nameof(ShowChipsetFilter));
         if (value is null && SelectedStore is not null)
             return;
         _ = ShowMachineAsync(value);
@@ -1237,6 +1257,7 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedStoreChanged(PlatformNavItem? value)
     {
         OnPropertyChanged(nameof(ShowInstallFilter));
+        OnPropertyChanged(nameof(ShowChipsetFilter));
         OnPropertyChanged(nameof(HasActiveFilter));
         if (value is null && SelectedPlatform is not null)
             return;
@@ -1614,7 +1635,9 @@ public partial class MainViewModel : ViewModelBase
                 Installed: !searching && ShowInstallFilter && SelectedInstall != InstallOptions[0] ? SelectedInstall == InstallOptions[1] : null,
                 Modern: ModernOnly,
                 MissingInfo: MissingInfoOnly,
-                MissingMedia: MissingMediaOnly);
+                MissingMedia: MissingMediaOnly,
+                Chipset: !searching && ShowChipsetFilter && SelectedChipset != ChipsetOptions[0]
+                    ? (SelectedChipset == ChipsetOptions[2] ? AmigaChipset.Aga : AmigaChipset.Ocs) : null);
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
                 ? ActivePlatform?.Info.Name ?? (IsListsPage && IsIdeas ? "Gaming Ideas" : IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"

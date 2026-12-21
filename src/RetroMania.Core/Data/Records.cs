@@ -57,6 +57,9 @@ public sealed class GameRecord
     /// </summary>
     public bool IsModern { get; set; }
 
+    /// <summary>Amiga games: the chipset the game is for (OCS, ECS or AGA). Null on other machines.</summary>
+    public string? Chipset { get; set; }
+
     /// <summary>True once the user edited the game's details by hand: look-ups and store syncs then leave them alone.</summary>
     public bool IsEdited { get; set; }
 
