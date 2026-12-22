@@ -224,6 +224,7 @@ public partial class MainViewModel : ViewModelBase
         SelectedGameList = ideas ? null : GameLists.FirstOrDefault(l => l.Id == wanted) ?? GameLists.FirstOrDefault();
         // With no list made yet, the page opens on Gaming Ideas.
         IsIdeas = ideas || SelectedGameList is null;
+        IsBuildTab = !IsIdeas;
         if (int.TryParse(_services.Db.GetSetting(RetroMania.Core.Library.GamingIdeas.CountSetting), out var count)
             && (count == 0 || RetroMania.Core.Library.GamingIdeas.Counts.Contains(count)))
             IdeaCount = count;
@@ -239,6 +240,7 @@ public partial class MainViewModel : ViewModelBase
         {
             _services?.Db.SetSetting("ui.gameList", value.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
             IsIdeas = false;
+            IsBuildTab = true;
         }
         if (!_suppressListReload && IsListsPage)
             _ = ReloadAsync();
@@ -291,12 +293,32 @@ public partial class MainViewModel : ViewModelBase
             _ = ReloadAsync();
     }
 
+    /// <summary>
+    /// Which of the two choices on Intelligent Game Lists is open: Build a List (true) or Gaming Ideas. With no
+    /// list made yet, Build a List can be open while the games shown are still the ideas.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsBuildTab { get; set; }
+
+    private long? _lastList;
+
+    /// <summary>Opens Build a List, showing the list last looked at, or the first one.</summary>
+    [RelayCommand]
+    private void ShowBuild()
+    {
+        IsBuildTab = true;
+        if (SelectedGameList is null && GameLists.Count > 0)
+            SelectedGameList = GameLists.FirstOrDefault(l => l.Id == _lastList) ?? GameLists[0];
+    }
+
     /// <summary>Shows Gaming Ideas in place of the picked list.</summary>
     [RelayCommand]
     private void ShowIdeas()
     {
+        IsBuildTab = false;
         if (_services is null || IsIdeas)
             return;
+        _lastList = SelectedGameList?.Id;
         _suppressListReload = true;
         SelectedGameList = null;
         _suppressListReload = false;

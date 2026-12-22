@@ -442,6 +442,31 @@
         <Setter Property="Foreground" Value="{DynamicResource BackgroundBrush}" />
     </Style>
 
+    <!-- The two big choices at the top of Intelligent Game Lists -->
+    <Style Selector="Button.modetab">
+        <Setter Property="Padding" Value="16,12" />
+        <Setter Property="CornerRadius" Value="12" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="BorderBrush" Value="{DynamicResource PanelBorderBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+        <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.modetab:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ChipBorderBrush}" />
+    </Style>
+    <Style Selector="Button.modetab.on">
+        <Setter Property="BorderBrush" Value="{DynamicResource MagentaBrush}" />
+        <Setter Property="Background" Value="{DynamicResource TintBrush}" />
+    </Style>
+    <Style Selector="Button.modetab.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="BorderBrush" Value="{DynamicResource MagentaBrush}" />
+        <Setter Property="Background" Value="{DynamicResource TintBrush}" />
+    </Style>
+
     <!-- The sound button on a game's video -->
     <Style Selector="Button.videosound">
         <Setter Property="Background" Value="{DynamicResource ScrimLabelBrush}" />
