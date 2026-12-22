@@ -83,6 +83,7 @@ public partial class MainWindow
         // The frames lie over the panes, not over the status line.
         EditLayer.Margin = new Thickness(0, 0, 0, _status.Bounds.Height > 0 ? _status.Bounds.Height : 33);
         EditLayer.IsVisible = true;
+        AssistantPop.IsVisible = AssistantButton.IsVisible = false;
 
         // The editor's panel is part of this window: a bar across the top moves the window, the panel sits
         // down the right, and the panes keep the rest. The window is made wider for it where the screen has room.
@@ -268,6 +269,7 @@ public partial class MainWindow
         _grownBy = 0;
         EditLayer.Children.Clear();
         EditLayer.IsVisible = false;
+        AssistantButton.IsVisible = true;
         _overlay = null;
         IsEditingTheme = false;
         _layoutSignature = "";

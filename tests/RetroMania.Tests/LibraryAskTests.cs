@@ -159,6 +159,16 @@ public class LibraryAskTests
     }
 
     [Fact]
+    public void Two_player_games_is_not_a_question_about_what_has_been_played()
+    {
+        var plan = LibraryAsk.Parse("{" + Rules + """
+            ,"groups":[],"played":"any","reply":"Two player games.","like":null,"chipset":"any","sort":"most_played","limit":12,"wants":"games"}
+            """, Context, "Two player games from the 90s");
+
+        Assert.Equal("best_rated", plan.Sort);
+    }
+
+    [Fact]
     public void A_machine_the_question_names_is_kept()
     {
         var plan = LibraryAsk.Parse("{" + Rules.Replace("\"platforms\":[],", "\"platforms\":[\"amiga\"],", StringComparison.Ordinal) + """

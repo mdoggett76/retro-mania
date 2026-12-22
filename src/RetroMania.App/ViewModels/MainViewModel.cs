@@ -2120,7 +2120,7 @@ public partial class MainViewModel : ViewModelBase
 
     public event EventHandler? AskRequested;
 
-    /// <summary>Opens Ask the Library: questions about the collection in plain words.</summary>
+    /// <summary>Opens or closes the Virtual Assistant: questions about the collection in plain words.</summary>
     [RelayCommand]
     private void OpenAsk() => AskRequested?.Invoke(this, EventArgs.Empty);
 

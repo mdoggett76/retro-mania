@@ -14,7 +14,14 @@ namespace RetroMania.App.Views;
 public partial class MainWindow : Window
 {
     private CompanionWindow? _companion;
-    private AskWindow? _ask;
+    private AssistantPanel? _assistant;
+
+    /// <summary>Keeps the Virtual Assistant's panel inside a small window.</summary>
+    private void FitAssistant()
+    {
+        AssistantPop.Height = Math.Clamp(Layout.Bounds.Height - 170, 320, 640);
+        AssistantPop.Width = Math.Clamp(Layout.Bounds.Width - 44, 320, 430);
+    }
 
     private WindowState _stateBeforeGame = WindowState.Normal;
 
@@ -722,23 +729,24 @@ public partial class MainWindow : Window
         {
             if (Services is null)
                 return;
-            // One window, kept beside the library so a click on a game can show it here.
-            if (_ask is { } open)
+            // The button opens the panel and closes it again.
+            if (AssistantPop.IsVisible)
             {
-                open.Activate();
+                AssistantPop.IsVisible = false;
                 return;
             }
-            _ask = new AskWindow
+            if (_assistant is null)
             {
-                DataContext = new AskViewModel(Services, game =>
-                {
-                    vm.OpenGameCommand.Execute(game);
-                    Activate();
-                }),
-            };
-            _ask.Closed += (_, _) => _ask = null;
-            _ask.Show(this);
+                _assistant = new AssistantPanel { DataContext = new AskViewModel(Services, game => vm.OpenGameCommand.Execute(game)) };
+                _assistant.CloseRequested += (_, _) => AssistantPop.IsVisible = false;
+                AssistantPop.Child = _assistant;
+            }
+            (_assistant.DataContext as AskViewModel)?.RefreshEngine();
+            FitAssistant();
+            AssistantPop.IsVisible = true;
+            _assistant.FocusQuestion();
         };
+        Layout.SizeChanged += (_, _) => FitAssistant();
         vm.RowRevealed += (_, row) => _games.Reveal(row);
         vm.BigScreenRequested += (_, _) => ShowBigScreen();
         vm.TileRevealed += (_, tile) => _games.Reveal(tile);

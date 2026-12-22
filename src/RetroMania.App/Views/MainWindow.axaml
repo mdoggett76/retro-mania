@@ -69,6 +69,19 @@
                   StrokeLineCap="Round" StrokeJoin="Round" Data="M9 3h6M10 3v6l-3 4h10l-3-4V3M12 13v8" />
         </Button>
 
+        <!-- The Virtual Assistant: a round button at the bottom right, and the chat panel that pops up above it -->
+        <Border x:Name="AssistantPop" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,108"
+                Width="430" Height="640" ZIndex="25" CornerRadius="16" ClipToBounds="True" BorderThickness="1"
+                BorderBrush="{DynamicResource CyanBrush}" Background="{DynamicResource SidebarBrush}" BoxShadow="0 10 40 0 #A0000000" />
+        <Button x:Name="AssistantButton" Classes="primary" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,46"
+                Width="52" Height="52" CornerRadius="26" Padding="0" ZIndex="25" Command="{Binding OpenAskCommand}"
+                HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                ToolTip.Tip="Virtual Assistant: ask about your games" AutomationProperties.Name="Virtual Assistant">
+            <Path Width="24" Height="24" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.9"
+                  StrokeLineCap="Round" StrokeJoin="Round"
+                  Data="M21 12a8 8 0 0 1-11.8 7L4 20l1.1-4.6A8 8 0 1 1 21 12zM9 11h.01M12.5 11h.01M16 11h.01" />
+        </Button>
+
         <!-- The theme editor's frames and handles, over the panes while a theme is being edited -->
         <Panel x:Name="EditLayer" IsVisible="False" ZIndex="30" />
     </Panel>

@@ -24,7 +24,7 @@ public sealed class AskEntry(string question, string answer, IReadOnlyList<GameT
 }
 
 /// <summary>
-/// Ask the Library: questions about the user's own collection in plain words. The AI turns a question into
+/// The Virtual Assistant: questions about the user's own collection in plain words. The AI turns a question into
 /// search rules and Retro Mania finds the games, so every game in an answer is one the user has.
 /// </summary>
 public partial class AskViewModel : ObservableObject
@@ -37,8 +37,11 @@ public partial class AskViewModel : ObservableObject
     {
         _services = services;
         _open = open;
-        Engine = "Answered by " + services.AiJson().Name + ". Change it in Settings, AI Engine.";
+        RefreshEngine();
     }
+
+    /// <summary>Names the AI engine in use; called each time the panel opens, as Settings may have changed it.</summary>
+    public void RefreshEngine() => Engine = "Answered by " + _services.AiJson().Name + ". Change it in Settings, AI Engine.";
 
     public ObservableCollection<AskEntry> Entries { get; } = [];
 
@@ -52,7 +55,8 @@ public partial class AskViewModel : ObservableObject
         "Which of my Amiga games need AGA?",
     ];
 
-    public string Engine { get; }
+    [ObservableProperty]
+    public partial string Engine { get; set; } = "";
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AskCommand))]

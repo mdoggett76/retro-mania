@@ -133,7 +133,8 @@ public static class LibraryAsk
             .Where(g => !(like is not null && g.Field == RuleField.Title && g.Terms.Any(t => TitleMatch.Key(t, numerals: true) == like)))
             .ToList();
         var machines = NamesAMachine(question, context);
-        var aboutPlay = question.Contains("play", StringComparison.OrdinalIgnoreCase);
+        // "Two player games" is not a question about what has been played.
+        var aboutPlay = Regex.IsMatch(question, @"\bplay(ed|ing)?\b|\bplay ?time\b|\bhours\b|\brecent", RegexOptions.IgnoreCase);
         return plan with
         {
             Rules = rules with

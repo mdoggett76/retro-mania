@@ -448,7 +448,7 @@ public sealed class AppServices
         platformId => Bios.Groups.Count == 0 ? [] : Bios.MissingBlocking(platformId).Select(m => m.Group.Label).ToList(),
         Launcher.EmulatorProblem);
 
-    /// <summary>The AI chosen in Settings, for any question whose answer is JSON: Ask the Library uses it.</summary>
+    /// <summary>The AI chosen in Settings, for any question whose answer is JSON: the Virtual Assistant uses it.</summary>
     public RetroMania.Core.Ai.IAiJson AiJson() => ListAi == "claude" ? new RetroMania.Core.Ai.ClaudeJson(ClaudeApiKey, ClaudeModel)
         : RetroMania.Core.Ai.AiService.Find(ListAi) is { } service ? new RetroMania.Core.Ai.OpenAiJson(AiChat(service))
         : new RetroMania.Core.Ai.OllamaJson(Http, OllamaModel, ct => Ollama.EnsureRunningAsync(ct));
