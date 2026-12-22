@@ -63,6 +63,12 @@ public partial class SettingsViewModel : ViewModelBase
         ListAiGemini = services.ListAi == "gemini";
         ListAiOpenRouter = services.ListAi == "openrouter";
         ListAiCustom = services.ListAi == RetroMania.Core.Ai.AiService.Custom;
+        foreach (var id in RetroMania.Core.Ai.OpenAiAssist.ImageModels.Keys)
+            _aiImage[id] = services.AiImageModel(id);
+        AiAssist = services.AiAssist;
+        AiCoverLimit = services.AiCoverLimit.ToString(CultureInfo.CurrentCulture);
+        AiCoversMade = $"{services.AiCoversMade:N0} made so far.";
+        ShowAssist();
         foreach (var choice in RetroMania.Core.Ai.ModelGuide.Ollama)
             OllamaModels.Add(choice.Id);
         if (!OllamaModels.Contains(services.OllamaModel))
@@ -481,6 +487,7 @@ public partial class SettingsViewModel : ViewModelBase
         SaveSteamKey();
         SaveRetroAchievements();
         SaveListAi();
+        SaveAssist();
         SaveDuplicates();
     }
 
@@ -571,9 +578,73 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool ListAiCustom { get; set; }
 
-    partial void OnListAiOpenAiChanged(bool value) => ShowAiService();
+    partial void OnListAiOpenAiChanged(bool value)
+    {
+        ShowAiService();
+        ShowAssist();
+    }
 
-    partial void OnListAiGeminiChanged(bool value) => ShowAiService();
+    partial void OnListAiGeminiChanged(bool value)
+    {
+        ShowAiService();
+        ShowAssist();
+    }
+
+    // ---------- AI assisted image and info generation ----------
+
+    private readonly Dictionary<string, string> _aiImage = [];
+    private string? _aiImageShown;
+
+    /// <summary>Tidy found descriptions and make covers with the AI, for games no source has them for.</summary>
+    [ObservableProperty]
+    public partial bool AiAssist { get; set; }
+
+    /// <summary>Only OpenAI and Google Gemini can make pictures.</summary>
+    public bool AiAssistAvailable => ListAiOpenAi || ListAiGemini;
+
+    public string AiAssistHint => AiAssistAvailable
+        ? "For games the databases know nothing about: the AI tidies a description found elsewhere, using only what it says, and paints a cover when no source has one. Both are labelled AI on the game card, and the games databases replace them if they later have the game. Each cover is paid for from your account with the AI service."
+        : "Needs an AI engine that can make pictures: choose OpenAI or Google Gemini above.";
+
+    [ObservableProperty]
+    public partial string AiImageModel { get; set; } = "";
+
+    /// <summary>The most covers to make in all, as typed.</summary>
+    [ObservableProperty]
+    public partial string AiCoverLimit { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string AiCoversMade { get; set; } = "";
+
+    private void ShowAssist()
+    {
+        if (_aiImageShown is not null)
+            _aiImage[_aiImageShown] = AiImageModel;
+        _aiImageShown = ListAiOpenAi ? "openai" : ListAiGemini ? "gemini" : null;
+        AiImageModel = _aiImageShown is null ? "" : _aiImage.GetValueOrDefault(_aiImageShown, "");
+        OnPropertyChanged(nameof(AiAssistAvailable));
+        OnPropertyChanged(nameof(AiAssistHint));
+    }
+
+    private void SaveAssist()
+    {
+        if (_aiImageShown is not null)
+            _aiImage[_aiImageShown] = AiImageModel;
+        foreach (var (id, model) in _aiImage)
+            _services.SetAiImageModel(id, model);
+        if (int.TryParse(AiCoverLimit, NumberStyles.Integer, CultureInfo.CurrentCulture, out var limit))
+            _services.AiCoverLimit = limit;
+        var on = AiAssist && AiAssistAvailable;
+        var turnedOn = on && !_services.AiAssist;
+        _services.AiAssist = on;
+        // Newly on: games still without a description or a cover get another look.
+        if (turnedOn)
+        {
+            _services.Db.RequeueGamesWithoutInfo();
+            _services.Db.RequeueGamesMissingMedia([RetroMania.Core.Data.MediaType.BoxFront]);
+            _services.Metadata.Wake();
+        }
+    }
 
     partial void OnListAiOpenRouterChanged(bool value) => ShowAiService();
 

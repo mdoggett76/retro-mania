@@ -375,6 +375,27 @@
                                              Content="Another service or program: Mistral, Groq, DeepSeek, xAI, LM Studio and others" />
                             </StackPanel>
                         </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="AI ASSISTED IMAGE AND INFO GENERATION" />
+                                <CheckBox IsChecked="{Binding AiAssist}" IsEnabled="{Binding AiAssistAvailable}"
+                                          AutomationProperties.Name="AI assisted image and info generation">
+                                    <TextBlock Text="Use the AI for artwork and info that can't be found" FontSize="14" />
+                                </CheckBox>
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding AiAssistHint}" />
+                                <DockPanel IsVisible="{Binding AiAssistAvailable}">
+                                    <TextBlock Text="Picture model" FontSize="13" VerticalAlignment="Center" Width="300" />
+                                    <TextBox Text="{Binding AiImageModel}" MinWidth="260" HorizontalAlignment="Left"
+                                             AutomationProperties.Name="Picture model" />
+                                </DockPanel>
+                                <DockPanel IsVisible="{Binding AiAssistAvailable}">
+                                    <TextBlock Text="Make no more than this many covers" FontSize="13" VerticalAlignment="Center" Width="300" />
+                                    <TextBox Text="{Binding AiCoverLimit}" Width="80" HorizontalAlignment="Left" DockPanel.Dock="Left"
+                                             AutomationProperties.Name="Most covers to make" />
+                                    <TextBlock Classes="hint" Text="{Binding AiCoversMade}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                </DockPanel>
+                            </StackPanel>
+                        </Border>
                         <Border Classes="card" IsVisible="{Binding ListAiOllama}">
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="label" Text="OLLAMA" />

@@ -416,10 +416,50 @@ public sealed class MetadataService : IDisposable
                 media.Add(saved);
         }
 
+        // Last, the AI: only for what a search found (the description) or what nothing has (the cover).
+        var noCover = settings.MediaTypes.Contains(MediaType.BoxFront) && existing.All(m => m.Type != MediaType.BoxFront)
+            && media.All(m => m.Type != MediaType.BoxFront);
+        if (settings.Fallbacks
+            && await AssistAsync(game, platform, game.InfoSource == FallbackSources.Wikipedia && wiki is not null, noCover, ct).ConfigureAwait(false) is { } made)
+            media.Add(made);
+
         var found = media.Count > 0 || existing.Count > 0 || ss is not null || igdb is not null || wiki is not null;
         game.MetaState = found ? MetadataState.Done : MetadataState.NotFound;
         _db.SaveMetadata(game, media);
         GameUpdated?.Invoke(game.Id);
+    }
+
+    /// <summary>
+    /// AI assistance, when the user switched it on and their AI service can do it: null otherwise. Asked for each
+    /// game, so a change in Settings takes effect at once.
+    /// </summary>
+    public Func<Ai.IAiAssist?>? Assistant { get; set; }
+
+    private bool _assistOff;
+
+    /// <summary>The AI's turn: tidy a description that a search found, and make a cover when nothing has one.</summary>
+    private async Task<MediaRecord?> AssistAsync(GameRecord game, PlatformInfo platform, bool tidy, bool cover, CancellationToken ct)
+    {
+        if (_assistOff || (!tidy && !cover) || Assistant?.Invoke() is not { } assist)
+            return null;
+        try
+        {
+            if (tidy && game.Description is { } found
+                && await assist.TidyAsync(game.Title, platform.Name, found, ct).ConfigureAwait(false) is { } tidied)
+            {
+                game.Description = tidied;
+                game.InfoSource = FallbackSources.Ai;
+            }
+            if (cover && await assist.CoverAsync(game.Title, platform.Name, game.Year, game.Genre, game.Description, ct).ConfigureAwait(false) is { } bytes)
+                return _images.Save(bytes, platform.Id, MediaType.BoxFront, FallbackSources.Ai);
+        }
+        catch (Ai.AiChatException e)
+        {
+            // A wrong key, no credit or an unknown model: say so once and leave the AI alone until the next start.
+            _assistOff = true;
+            SetStatus("AI assistance paused: " + e.Message);
+        }
+        return null;
     }
 
     /// <summary>A screenshot's address for a remake, from the remakes catalogue when it has one.</summary>

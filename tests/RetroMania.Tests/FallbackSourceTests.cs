@@ -163,6 +163,66 @@ public class FallbackSourceTests
         Assert.Empty(asked);
     }
 
+    private sealed class FakeAssist : RetroMania.Core.Ai.IAiAssist
+    {
+        public List<string> Tidied { get; } = [];
+        public int Covers { get; private set; }
+
+        public Task<string?> TidyAsync(string title, string platform, string foundText, CancellationToken ct)
+        {
+            Tidied.Add(foundText);
+            return Task.FromResult<string?>("A tidy description of the game, from what was found.");
+        }
+
+        public Task<byte[]?> CoverAsync(string title, string platform, int? year, string? genre, string? description, CancellationToken ct)
+        {
+            Covers++;
+            using var bitmap = new SkiaSharp.SKBitmap(16, 24);
+            bitmap.Erase(SkiaSharp.SKColors.Purple);
+            using var png = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            return Task.FromResult<byte[]?>(png.ToArray());
+        }
+    }
+
+    [Fact]
+    public async Task The_AI_makes_a_cover_when_nothing_has_one_and_only_tidies_text_that_was_found()
+    {
+        using var tmp = new TempDir();
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("ABCD1234", "ROMS", "Games", "Q:\\", false);
+        db.AddGames([(new GameRecord { PlatformId = "cd32", Title = "Zzyzx Homebrew Unknown", SortTitle = "zzyzx homebrew unknown" },
+            [new GameFileRecord { RootId = root.Id, RelativePath = "zz.cue", Size = 1 }])]);
+        var id = db.QueryGames(new GameQuery()).Single().Id;
+        var settings = new MetadataSettings { Databases = false, Fallbacks = true, MediaTypes = new HashSet<string> { MediaType.BoxFront } };
+        var assist = new FakeAssist();
+        using var service = new MetadataService(db, new AppPaths(Path.Combine(tmp.Path, "data")), () => settings, () => null,
+            new HttpClient(Web(req => req.RequestUri!.Host == "api.github.com" ? (HttpStatusCode.OK, """{"tree":[]}""") : null)))
+        {
+            Assistant = () => assist,
+        };
+
+        await service.ProcessAsync(db.GetGame(id)!, settings, CancellationToken.None);
+
+        // Nothing was found about the game, so nothing is written about it: the AI is never asked to describe from a name.
+        Assert.Empty(assist.Tidied);
+        Assert.Null(db.GetGame(id)!.Description);
+        Assert.Equal(1, assist.Covers);
+        Assert.Equal("AI", Assert.Single(db.GetMedia(id)).Source);
+
+        // A second look makes no second cover.
+        await service.ProcessAsync(db.GetGame(id)!, settings, CancellationToken.None);
+        Assert.Equal(1, assist.Covers);
+    }
+
+    [Fact]
+    public void A_picture_answer_is_read_with_or_without_a_data_prefix()
+    {
+        Assert.Equal([1, 2, 3], RetroMania.Core.Ai.OpenAiChat.Picture("""{"data":[{"b64_json":"AQID"}]}"""));
+        Assert.Equal([1, 2, 3], RetroMania.Core.Ai.OpenAiChat.Picture("""{"data":[{"b64_json":"data:image/png;base64,AQID"}]}"""));
+        Assert.Null(RetroMania.Core.Ai.OpenAiChat.Picture("""{"data":[]}"""));
+        Assert.Null(RetroMania.Core.Ai.OpenAiChat.Picture("not json"));
+    }
+
     [Fact]
     public void Editing_a_description_marks_it_as_yours()
     {

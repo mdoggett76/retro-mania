@@ -143,6 +143,80 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
         throw new AiChatException($"{serviceName} refused the request" + (refusal is null ? "." : ": " + refusal));
     }
 
+    /// <summary>
+    /// Asks the service's picture model for one portrait picture and returns its bytes. Services differ in what
+    /// they accept beyond the model and the prompt, so the fuller request is tried first and a plainer one after a refusal.
+    /// </summary>
+    public async Task<byte[]?> ImageAsync(string imageModel, string prompt, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(imageModel))
+            throw new AiChatException($"Choose a picture model for {serviceName} in Settings > AI Engine.");
+        var uri = Endpoint(baseUrl, "/images/generations") ?? throw BadAddress();
+        var bodies = new Func<JsonObject>[]
+        {
+            () => new JsonObject { ["model"] = imageModel.Trim(), ["prompt"] = prompt, ["n"] = 1, ["size"] = "1024x1536", ["quality"] = "low" },
+            () => new JsonObject { ["model"] = imageModel.Trim(), ["prompt"] = prompt, ["n"] = 1, ["response_format"] = "b64_json" },
+            () => new JsonObject { ["model"] = imageModel.Trim(), ["prompt"] = prompt, ["n"] = 1 },
+        };
+        string? refusal = null;
+        foreach (var body in bodies)
+        {
+            HttpResponseMessage response;
+            try
+            {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromMinutes(3));
+                using var request = Request(HttpMethod.Post, uri);
+                request.Content = new StringContent(body().ToJsonString(), Encoding.UTF8, "application/json");
+                response = await http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+            }
+            catch (HttpRequestException e)
+            {
+                throw new AiChatException($"Couldn't reach {serviceName}. Check the address and your connection.", e);
+            }
+            catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
+            {
+                throw new AiChatException($"{serviceName} took too long to make a picture.", e);
+            }
+            using (response)
+            {
+                var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                    return Picture(text);
+                if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity)
+                {
+                    refusal = Problem(text);
+                    continue;
+                }
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                    throw new AiChatException($"{serviceName} doesn't know the picture model {imageModel}. Type another in Settings > AI Engine.");
+                throw new AiChatException(Explain(response.StatusCode, Problem(text)));
+            }
+        }
+        throw new AiChatException($"{serviceName} refused to make the picture" + (refusal is null ? "." : ": " + refusal));
+    }
+
+    /// <summary>The picture in an answer: {"data":[{"b64_json":"..."}]}. Null when there is none.</summary>
+    internal static byte[]? Picture(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("data", out var data)
+                || data.ValueKind != JsonValueKind.Array || data.GetArrayLength() == 0
+                || !data[0].TryGetProperty("b64_json", out var b64) || b64.ValueKind != JsonValueKind.String)
+                return null;
+            var text = b64.GetString()!;
+            // Some services send a data address ("data:image/png;base64,....") in place of the bare text.
+            var comma = text.StartsWith("data:", StringComparison.Ordinal) ? text.IndexOf(',', StringComparison.Ordinal) : -1;
+            return Convert.FromBase64String(comma >= 0 ? text[(comma + 1)..] : text);
+        }
+        catch (Exception e) when (e is JsonException or FormatException)
+        {
+            return null;
+        }
+    }
+
     private string Explain(HttpStatusCode status, string? problem) => status switch
     {
         HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => $"{serviceName} refused the API key. Check it in Settings > AI Engine.",

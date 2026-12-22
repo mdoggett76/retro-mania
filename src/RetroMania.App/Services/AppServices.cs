@@ -73,7 +73,7 @@ public sealed class AppServices
         Launcher.GameRetroArchConfig = BezelLinesAsync;
         Launcher.MissingBios = platformId => Bios.MissingBlocking(platformId).Select(m => m.Group.Label).ToList();
         Images = new ImageCache(paths.DataFolder);
-        Metadata = new MetadataService(Db, paths, () => MetadataSettings, () => RetroArch?.RdbFolder);
+        Metadata = new MetadataService(Db, paths, () => MetadataSettings, () => RetroArch?.RdbFolder) { Assistant = Assistant };
         var remakesFolder = Path.Combine(paths.DataFolder, "Remakes");
         Remakes = new RemakeLibrary(Db, Http, remakesFolder, paths.Downloads);
         RemakeCatalog = new RemakeCatalog(Http, remakesFolder);
@@ -319,6 +319,59 @@ public sealed class AppServices
             service.Id == RetroMania.Core.Ai.AiService.Custom ? url ?? CustomAiUrl : service.BaseUrl, key ?? AiKey(service.Id), model ?? AiModel(service.Id));
 
     public const string DefaultOllamaModel = RetroMania.Core.Ai.ModelGuide.DefaultOllama;
+
+    // ---------- AI assisted image and info generation ----------
+
+    /// <summary>Whether the AI may tidy found descriptions and make covers for games no source has a cover for. Off until switched on.</summary>
+    public bool AiAssist
+    {
+        get => Db.GetSetting("ai.assist") == "1";
+        set => Db.SetSetting("ai.assist", value ? "1" : "0");
+    }
+
+    /// <summary>The picture model asked for on a service; the service's usual one unless the user typed another.</summary>
+    public string AiImageModel(string service) => Blank(Db.GetSetting($"ai.assist.model.{service}"))
+        ?? RetroMania.Core.Ai.OpenAiAssist.ImageModels.GetValueOrDefault(service, "");
+
+    public void SetAiImageModel(string service, string? model) => Db.SetSetting($"ai.assist.model.{service}",
+        Blank(model) is { } m && m != RetroMania.Core.Ai.OpenAiAssist.ImageModels.GetValueOrDefault(service) ? m : null);
+
+    /// <summary>The most covers the AI may make in all, since each one is paid for. The user raises it when they want more.</summary>
+    public int AiCoverLimit
+    {
+        get => int.TryParse(Db.GetSetting("ai.assist.limit"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n >= 0 ? n : 25;
+        set => Db.SetSetting("ai.assist.limit", Math.Max(0, value).ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>How many covers the AI has made so far.</summary>
+    public int AiCoversMade
+    {
+        get => int.TryParse(Db.GetSetting("ai.assist.made"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
+        private set => Db.SetSetting("ai.assist.made", value.ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>The AI helper for look-ups: null when switched off or when the chosen AI can't make pictures.</summary>
+    private RetroMania.Core.Ai.IAiAssist? Assistant() =>
+        AiAssist && RetroMania.Core.Ai.OpenAiAssist.Supports(ListAi) && RetroMania.Core.Ai.AiService.Find(ListAi) is { } service
+            ? new LimitedAssist(new RetroMania.Core.Ai.OpenAiAssist(AiChat(service), AiImageModel(service.Id)), this)
+            : null;
+
+    /// <summary>Stops making covers once the user's limit is reached, and counts each one made.</summary>
+    private sealed class LimitedAssist(RetroMania.Core.Ai.IAiAssist inner, AppServices services) : RetroMania.Core.Ai.IAiAssist
+    {
+        public Task<string?> TidyAsync(string title, string platform, string foundText, CancellationToken ct) =>
+            inner.TidyAsync(title, platform, foundText, ct);
+
+        public async Task<byte[]?> CoverAsync(string title, string platform, int? year, string? genre, string? description, CancellationToken ct)
+        {
+            if (services.AiCoversMade >= services.AiCoverLimit)
+                return null;
+            var bytes = await inner.CoverAsync(title, platform, year, genre, description, ct).ConfigureAwait(false);
+            if (bytes is not null)
+                services.AiCoversMade++;
+            return bytes;
+        }
+    }
 
     /// <summary>"1" once the setup wizard has been shown, or wasn't needed because the library already had games.</summary>
     public const string SetupDoneSetting = "setup.done";

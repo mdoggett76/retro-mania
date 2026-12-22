@@ -11,7 +11,10 @@ public static class FallbackSources
 {
     public const string Wikipedia = WikipediaClient.SourceName;
 
-    public static bool Is(string? source) => source is Wikipedia;
+    /// <summary>A description the AI tidied from found text, or a cover it made.</summary>
+    public const string Ai = RetroMania.Core.Ai.OpenAiAssist.SourceName;
+
+    public static bool Is(string? source) => source is Wikipedia or Ai;
 }
 
 /// <summary>
