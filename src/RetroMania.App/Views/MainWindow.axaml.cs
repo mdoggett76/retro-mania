@@ -719,6 +719,15 @@ public partial class MainWindow : Window
             if (Services is not null)
                 await new SummaryWindow { DataContext = new SummaryViewModel(Services) }.ShowDialog(this);
         };
+        vm.CompareRequested += async (_, versions) =>
+        {
+            if (Services is null)
+                return;
+            var compare = new CompareWindow(Services, versions.Game, versions.Others);
+            await compare.ShowDialog(this);
+            if (compare.Chosen is { } chosen)
+                vm.OpenGameCommand.Execute(new GameTileViewModel(chosen, RetroMania.Core.Platforms.PlatformCatalog.Find(chosen.PlatformId), Services.IsAvailable(chosen)));
+        };
         vm.SmartFixRequested += async (_, _) =>
         {
             if (Services is null)

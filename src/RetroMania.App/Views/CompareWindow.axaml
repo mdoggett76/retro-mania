@@ -1,0 +1,21 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RetroMania.App.Views.CompareWindow"
+        Icon="/Assets/retro-mania.ico"
+        Title="Version Compare"
+        Width="1040" Height="800" MinWidth="700" MinHeight="480"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="28,22">
+        <TextBlock DockPanel.Dock="Top" Text="VERSION COMPARE" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                   Foreground="{DynamicResource CyanBrush}" />
+        <TextBlock x:Name="Heading" DockPanel.Dock="Top" FontFamily="{DynamicResource DisplayFont}" FontSize="24" FontWeight="Bold"
+                   TextWrapping="Wrap" Margin="0,4,0,0" />
+        <TextBlock x:Name="Intro" DockPanel.Dock="Top" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"
+                   Margin="0,4,0,16" />
+        <Button DockPanel.Dock="Bottom" Classes="outline" Content="Close" Click="Close_Click" IsCancel="True" HorizontalAlignment="Right"
+                Margin="0,16,0,0" />
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <Grid x:Name="Table" Margin="0,0,12,12" />
+        </ScrollViewer>
+    </DockPanel>
+</Window>

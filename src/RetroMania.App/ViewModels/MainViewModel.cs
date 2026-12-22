@@ -2134,6 +2134,17 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void OpenSummary() => SummaryRequested?.Invoke(this, EventArgs.Empty);
 
+    /// <summary>Asks the window to show Version Compare for a game and its other versions.</summary>
+    public event EventHandler<(GameRecord Game, IReadOnlyList<GameRecord> Others)>? CompareRequested;
+
+    /// <summary>Opens Version Compare for the game showing: every version of it in the library, side by side.</summary>
+    [RelayCommand]
+    private void CompareVersions()
+    {
+        if (Detail is { HasAlsoOn: true } detail)
+            CompareRequested?.Invoke(this, (detail.Tile.Game, detail.AlsoOn.Select(t => t.Game).ToList()));
+    }
+
     public event EventHandler? SmartFixRequested;
 
     /// <summary>Opens Smart Fix: the library's problems, and the ones that can be fixed in a batch.</summary>
