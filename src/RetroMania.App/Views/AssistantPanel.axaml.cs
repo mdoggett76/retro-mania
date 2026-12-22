@@ -1,6 +1,5 @@
 using System;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
 using Avalonia.Threading;
 using RetroMania.App.ViewModels;
 
@@ -23,10 +22,5 @@ public partial class AssistantPanel : UserControl
         };
     }
 
-    /// <summary>Raised by the panel's own close button.</summary>
-    public event EventHandler? CloseRequested;
-
     public void FocusQuestion() => QuestionBox.Focus();
-
-    private void Close_Click(object? sender, RoutedEventArgs e) => CloseRequested?.Invoke(this, EventArgs.Empty);
 }

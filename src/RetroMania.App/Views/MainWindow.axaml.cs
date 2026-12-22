@@ -16,6 +16,9 @@ public partial class MainWindow : Window
     private CompanionWindow? _companion;
     private AssistantPanel? _assistant;
 
+    private static bool Inside(Avalonia.Visual visual, Avalonia.Visual container) =>
+        ReferenceEquals(visual, container) || Avalonia.VisualTree.VisualExtensions.IsVisualAncestorOf(container, visual);
+
     /// <summary>Keeps the Virtual Assistant's panel inside a small window.</summary>
     private void FitAssistant()
     {
@@ -738,7 +741,6 @@ public partial class MainWindow : Window
             if (_assistant is null)
             {
                 _assistant = new AssistantPanel { DataContext = new AskViewModel(Services, game => vm.OpenGameCommand.Execute(game)) };
-                _assistant.CloseRequested += (_, _) => AssistantPop.IsVisible = false;
                 AssistantPop.Child = _assistant;
             }
             (_assistant.DataContext as AskViewModel)?.RefreshEngine();
@@ -747,6 +749,15 @@ public partial class MainWindow : Window
             _assistant.FocusQuestion();
         };
         Layout.SizeChanged += (_, _) => FitAssistant();
+        // A click anywhere outside the Virtual Assistant closes it: in this window, or by going to another one.
+        AddHandler(PointerPressedEvent, (_, e) =>
+        {
+            if (!AssistantPop.IsVisible || e.Source is not Avalonia.Visual pressed)
+                return;
+            if (!Inside(pressed, AssistantPop) && !Inside(pressed, AssistantButton))
+                AssistantPop.IsVisible = false;
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => AssistantPop.IsVisible = false;
         vm.RowRevealed += (_, row) => _games.Reveal(row);
         vm.BigScreenRequested += (_, _) => ShowBigScreen();
         vm.TileRevealed += (_, tile) => _games.Reveal(tile);

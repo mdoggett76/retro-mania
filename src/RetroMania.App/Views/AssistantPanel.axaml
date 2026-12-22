@@ -5,14 +5,7 @@
         x:DataType="vm:AskViewModel"
         x:Name="Root">
     <DockPanel Margin="16,14,16,12">
-        <DockPanel DockPanel.Dock="Top">
-            <Button DockPanel.Dock="Right" Classes="viewtoggle" Padding="7" VerticalAlignment="Top" Click="Close_Click"
-                    ToolTip.Tip="Close" AutomationProperties.Name="Close the Virtual Assistant">
-                <Path Width="12" Height="12" Stretch="Uniform" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.8"
-                      StrokeLineCap="Round" Data="M4 4l16 16M20 4L4 20" />
-            </Button>
-            <TextBlock Text="Virtual Assistant" FontFamily="{DynamicResource DisplayFont}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" />
-        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Virtual Assistant" FontFamily="{DynamicResource DisplayFont}" FontSize="20" FontWeight="Bold" />
         <TextBlock DockPanel.Dock="Top" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12"
                    Text="Ask about your own collection in plain words. Every game in an answer is one you have: click it to go to it." />
         <!-- The question box -->
