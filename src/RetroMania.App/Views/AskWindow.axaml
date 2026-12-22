@@ -1,0 +1,99 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:RetroMania.App.ViewModels"
+        x:Class="RetroMania.App.Views.AskWindow"
+        x:DataType="vm:AskViewModel"
+        x:Name="Root"
+        Icon="/Assets/retro-mania.ico"
+        Title="Ask the Library"
+        Width="860" Height="760" MinWidth="620" MinHeight="460"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="28,22">
+        <TextBlock DockPanel.Dock="Top" Text="Ask the Library" FontFamily="{DynamicResource DisplayFont}" FontSize="26" FontWeight="Bold" />
+        <TextBlock DockPanel.Dock="Top" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,16"
+                   Text="Ask about your own collection in plain words. Every game in an answer is one you have: click it to go to it." />
+        <!-- The question box -->
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Engine}" FontSize="11" Foreground="{DynamicResource TextLabelBrush}" Margin="0,8,0,0" />
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <Button DockPanel.Dock="Right" Classes="primary" Content="Ask" Command="{Binding AskCommand}" IsDefault="True" Margin="10,0,0,0"
+                    MinWidth="90" HorizontalContentAlignment="Center" />
+            <TextBox x:Name="QuestionBox" Text="{Binding Question}" PlaceholderText="Ask a question about your games"
+                     AutomationProperties.Name="Your question" FontSize="15" Padding="14,11" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" FontSize="13" Foreground="{DynamicResource CyanBrush}" Margin="0,10,0,0"
+                   IsVisible="{Binding Busy}" />
+        <ScrollViewer x:Name="Scroller">
+            <StackPanel Spacing="18" Margin="0,0,12,0">
+                <!-- Things to try, until the first question -->
+                <StackPanel IsVisible="{Binding ShowSuggestions}" Spacing="10">
+                    <TextBlock Text="THINGS TO TRY" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6" Foreground="{DynamicResource TextLabelBrush}" />
+                    <ItemsControl ItemsSource="{Binding Suggestions}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <Button Classes="outline" Content="{Binding}" Margin="0,0,8,8"
+                                        Command="{Binding #Root.((vm:AskViewModel)DataContext).SuggestCommand}" CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding Entries}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AskEntry">
+                            <StackPanel Spacing="10" Margin="0,0,0,22">
+                                <Border HorizontalAlignment="Right" MaxWidth="560" Padding="14,9" CornerRadius="14"
+                                        Background="{DynamicResource MagentaSoftBrush}">
+                                    <TextBlock Text="{Binding Question}" FontSize="14" TextWrapping="Wrap" />
+                                </Border>
+                                <Border Padding="16,13" CornerRadius="14" Background="{DynamicResource PanelBrush}"
+                                        BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1">
+                                    <StackPanel Spacing="12">
+                                        <SelectableTextBlock Text="{Binding Answer}" FontSize="14" LineHeight="21" TextWrapping="Wrap" />
+                                        <ItemsControl ItemsSource="{Binding Games}" IsVisible="{Binding HasGames}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:GameTileViewModel">
+                                                    <Button Classes="similar" Width="118" Margin="0,0,6,6"
+                                                            Command="{Binding #Root.((vm:AskViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}"
+                                                            AutomationProperties.Name="{Binding Title, StringFormat='Go to {0}'}">
+                                                        <ToolTip.Tip>
+                                                            <StackPanel Spacing="2">
+                                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                                <TextBlock Text="{Binding Meta}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                                                            </StackPanel>
+                                                        </ToolTip.Tip>
+                                                        <StackPanel Spacing="4">
+                                                            <Border Height="86" CornerRadius="6" ClipToBounds="True" Background="{Binding CoverBackground}">
+                                                                <Panel>
+                                                                    <Image Source="{Binding PlaceholderWide}" Stretch="UniformToFill" IsVisible="{Binding !HasCover}" />
+                                                                    <Image Source="{Binding Cover}" Stretch="Uniform" Margin="3"
+                                                                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                                                </Panel>
+                                                            </Border>
+                                                            <TextBlock Text="{Binding Title}" FontSize="12" LineHeight="15" TextWrapping="Wrap" MaxLines="2"
+                                                                       TextTrimming="CharacterEllipsis" TextAlignment="Center" />
+                                                            <TextBlock Text="{Binding PlatformName}" FontSize="11" TextAlignment="Center"
+                                                                       Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

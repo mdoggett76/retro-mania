@@ -1,0 +1,180 @@
+using RetroMania.Core.Ai;
+using RetroMania.Core.Data;
+using RetroMania.Core.Lists;
+
+namespace RetroMania.Tests;
+
+public class LibraryAskTests
+{
+    private sealed class FakeAi(string answer) : IAiJson
+    {
+        public string Name => "Fake";
+        public string? Asked { get; private set; }
+
+        public Task<string> AskAsync(string system, string user, string schemaName, string schema, CancellationToken ct)
+        {
+            Asked = user;
+            return Task.FromResult(answer);
+        }
+    }
+
+    private static readonly ListContext Context = new(
+        [new ListPlatform("amiga", "Amiga", "Commodore", 3), new ListPlatform("snes", "SNES", "Nintendo", 1)], ["Platform", "Racing", "Shooter"]);
+
+    private static LibraryDatabase Library(TempDir tmp)
+    {
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("ABCD1234", "ROMS", "Games", "Q:\\", false);
+        GameRecord Game(string platform, string title, string genre, int year, long played = 0) => new()
+        {
+            PlatformId = platform,
+            Title = title,
+            SortTitle = title.ToLowerInvariant(),
+            Genre = genre,
+            Year = year,
+            PlaySeconds = played,
+            PlayCount = played > 0 ? 1 : 0,
+            LastPlayed = played > 0 ? "2026-12-01T10:00:00Z" : null,
+        };
+        var n = 0;
+        foreach (var g in new[]
+                 {
+                     Game("amiga", "Turrican", "Platform, Shooter", 1990, played: 3600),
+                     Game("amiga", "Turrican II", "Platform, Shooter", 1991),
+                     Game("amiga", "Lotus Turbo Challenge", "Racing", 1990, played: 60),
+                     Game("snes", "Super Mario World", "Platform", 1990),
+                 })
+            db.AddGames([(g, [new GameFileRecord { RootId = root.Id, RelativePath = $"g{n++}.rom", Size = 1 }])]);
+        foreach (var g in db.QueryGames(new GameQuery()))
+        {
+            if (g.Title == "Turrican")
+                db.RecordPlay(g.Id, new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc), 3600, "RetroArch");
+            else if (g.Title == "Lotus Turbo Challenge")
+                db.RecordPlay(g.Id, new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc), 60, "RetroArch");
+        }
+        return db;
+    }
+
+    private const string Rules = """
+        "platforms":[],"exclude_platforms":[],"exclude_terms":[],"year_from":null,"year_to":null,"min_players":null,"favourites_only":false
+        """;
+
+    [Fact]
+    public async Task A_question_is_answered_with_games_from_the_library_only()
+    {
+        using var tmp = new TempDir();
+        var db = Library(tmp);
+        var ai = new FakeAi("{" + Rules + """
+            ,"groups":[{"field":"genre","terms":["platform"]}],"played":"not_played",
+            "reply":"Platform games you haven't played yet.","like":null,"chipset":"any","sort":"title","limit":12,"wants":"games"}
+            """);
+
+        var answer = await LibraryAsk.AskAsync(ai, db, "which platform games haven't I played?", Context, CancellationToken.None);
+
+        Assert.Equal("which platform games haven't I played?", ai.Asked);
+        Assert.Equal(["Super Mario World", "Turrican II"], answer.Games.Select(g => g.Title));
+        Assert.Equal("Platform games you haven't played yet.", answer.Text);
+    }
+
+    [Fact]
+    public void How_many_gives_the_number()
+    {
+        using var tmp = new TempDir();
+        var db = Library(tmp);
+        var plan = LibraryAsk.Parse("{" + Rules + """
+            ,"groups":[],"platforms":["Commodore Amiga","amiga"],"played":"any",
+            "reply":"Amiga games in your library:","like":null,"chipset":"any","sort":"best_rated","limit":12,"wants":"count"}
+            """.Replace("\"platforms\":[],", "", StringComparison.Ordinal), Context);
+
+        var answer = LibraryAsk.Answer(db, plan);
+
+        Assert.Equal(3, answer.Total);
+        Assert.Equal("Amiga games in your library: 3.", answer.Text);
+    }
+
+    [Fact]
+    public void Games_like_one_you_own_come_from_its_similar_games()
+    {
+        using var tmp = new TempDir();
+        var db = Library(tmp);
+        var plan = LibraryAsk.Parse("{" + Rules + """
+            ,"groups":[{"field":"genre","terms":["racing"]}],"played":"any",
+            "reply":"Games like that one.","like":"Turrican","chipset":"any","sort":"best_rated","limit":5,"wants":"games"}
+            """, Context);
+
+        var answer = LibraryAsk.Answer(db, plan);
+
+        // The user's Turrican decides, not the AI's guess at its genre; the game itself is never offered back.
+        Assert.Contains(answer.Games, g => g.Title == "Turrican II");
+        Assert.DoesNotContain(answer.Games, g => g.Title is "Turrican" or "Lotus Turbo Challenge");
+    }
+
+    [Fact]
+    public void Most_played_leaves_out_games_never_played()
+    {
+        using var tmp = new TempDir();
+        var db = Library(tmp);
+        var plan = LibraryAsk.Parse("{" + Rules + """
+            ,"groups":[],"played":"any","reply":"Your most played games.","like":null,"chipset":"any","sort":"most_played","limit":10,"wants":"games"}
+            """, Context);
+
+        var answer = LibraryAsk.Answer(db, plan);
+
+        Assert.Equal(["Turrican", "Lotus Turbo Challenge"], answer.Games.Select(g => g.Title));
+    }
+
+    [Fact]
+    public void A_question_that_is_not_about_the_library_shows_no_games()
+    {
+        using var tmp = new TempDir();
+        var db = Library(tmp);
+        var plan = LibraryAsk.Parse("{" + Rules + """
+            ,"groups":[],"played":"any","reply":"I can only answer questions about the games in this library.","like":null,"chipset":"any","sort":"best_rated","limit":12,"wants":"games"}
+            """, Context);
+
+        var answer = LibraryAsk.Answer(db, plan);
+
+        Assert.Empty(answer.Games);
+        Assert.StartsWith("I can only answer", answer.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Slips_a_small_model_makes_are_put_right_from_the_question()
+    {
+        using var tmp = new TempDir();
+        var db = Library(tmp);
+        // A machine the question never named, "unplayed" written as a search word, and a play-time order for games never played.
+        var plan = LibraryAsk.Parse("""
+            {"platforms":["snes"],"exclude_platforms":[],"exclude_terms":[],"year_from":null,"year_to":null,"min_players":null,"favourites_only":false,
+            "groups":[{"field":"genre","terms":["platform"]},{"field":"text","terms":["unplayed","not played"]}],"played":"any",
+            "reply":"Which platform games haven't I played yet?","like":null,"chipset":"any","sort":"recently_played","limit":12,"wants":"games"}
+            """, Context, "Which platform games haven't I played yet?");
+
+        Assert.Empty(plan.Rules.Platforms);
+        Assert.Equal("not_played", plan.Rules.Played);
+        Assert.Single(plan.Rules.Groups);
+        Assert.Equal("best_rated", plan.Sort);
+        Assert.Equal("Here is what I found.", plan.Reply);
+        Assert.Equal(["Super Mario World", "Turrican II"], LibraryAsk.Answer(db, plan).Games.Select(g => g.Title).Order());
+    }
+
+    [Fact]
+    public void A_machine_the_question_names_is_kept()
+    {
+        var plan = LibraryAsk.Parse("{" + Rules.Replace("\"platforms\":[],", "\"platforms\":[\"amiga\"],", StringComparison.Ordinal) + """
+            ,"groups":[{"field":"genre","terms":["racing"]}],"played":"any","reply":"Racing games on your Amiga.","like":null,"chipset":"any","sort":"title","limit":12,"wants":"games"}
+            """, Context, "racing games on my Amiga");
+
+        Assert.Equal(["amiga"], plan.Rules.Platforms);
+    }
+
+    [Fact]
+    public void The_schema_asks_for_every_field()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(LibraryAsk.Schema);
+        var required = doc.RootElement.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("reply", required);
+        Assert.Contains("sort", required);
+        Assert.DoesNotContain("name", required);
+    }
+}

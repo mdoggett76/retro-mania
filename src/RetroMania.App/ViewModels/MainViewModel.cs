@@ -2112,6 +2112,12 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void OpenSummary() => SummaryRequested?.Invoke(this, EventArgs.Empty);
 
+    public event EventHandler? AskRequested;
+
+    /// <summary>Opens Ask the Library: questions about the collection in plain words.</summary>
+    [RelayCommand]
+    private void OpenAsk() => AskRequested?.Invoke(this, EventArgs.Empty);
+
     [RelayCommand]
     private void OpenBigScreen() => BigScreenRequested?.Invoke(this, EventArgs.Empty);
 

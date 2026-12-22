@@ -443,6 +443,11 @@ public sealed class AppServices
         // Retro Mania's own Ollama is started when it is needed and not already answering.
         : new RetroMania.Core.Ai.StartedListWriter(new OllamaListWriter(Http, OllamaModel), ct => Ollama.EnsureRunningAsync(ct));
 
+    /// <summary>The AI chosen in Settings, for any question whose answer is JSON: Ask the Library uses it.</summary>
+    public RetroMania.Core.Ai.IAiJson AiJson() => ListAi == "claude" ? new RetroMania.Core.Ai.ClaudeJson(ClaudeApiKey, ClaudeModel)
+        : RetroMania.Core.Ai.AiService.Find(ListAi) is { } service ? new RetroMania.Core.Ai.OpenAiJson(AiChat(service))
+        : new RetroMania.Core.Ai.OllamaJson(Http, OllamaModel, ct => Ollama.EnsureRunningAsync(ct));
+
     /// <summary>The AI chosen in Settings, for designing themes from a description in the theme editor.</summary>
     public RetroMania.Core.Themes.IThemeDesigner ThemeDesigner() => ListAi == "claude" ? new RetroMania.Core.Themes.ClaudeThemeDesigner(ClaudeApiKey, ClaudeModel)
         : RetroMania.Core.Ai.AiService.Find(ListAi) is { } service ? new RetroMania.Core.Ai.OpenAiThemeDesigner(AiChat(service))

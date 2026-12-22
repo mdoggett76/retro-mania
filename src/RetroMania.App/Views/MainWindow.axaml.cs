@@ -14,6 +14,7 @@ namespace RetroMania.App.Views;
 public partial class MainWindow : Window
 {
     private CompanionWindow? _companion;
+    private AskWindow? _ask;
 
     private WindowState _stateBeforeGame = WindowState.Normal;
 
@@ -707,6 +708,27 @@ public partial class MainWindow : Window
         {
             if (Services is not null)
                 await new SummaryWindow { DataContext = new SummaryViewModel(Services) }.ShowDialog(this);
+        };
+        vm.AskRequested += (_, _) =>
+        {
+            if (Services is null)
+                return;
+            // One window, kept beside the library so a click on a game can show it here.
+            if (_ask is { } open)
+            {
+                open.Activate();
+                return;
+            }
+            _ask = new AskWindow
+            {
+                DataContext = new AskViewModel(Services, game =>
+                {
+                    vm.OpenGameCommand.Execute(game);
+                    Activate();
+                }),
+            };
+            _ask.Closed += (_, _) => _ask = null;
+            _ask.Show(this);
         };
         vm.RowRevealed += (_, row) => _games.Reveal(row);
         vm.BigScreenRequested += (_, _) => ShowBigScreen();

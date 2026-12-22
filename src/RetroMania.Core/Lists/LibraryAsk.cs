@@ -1,0 +1,260 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using RetroMania.Core.Ai;
+using RetroMania.Core.Data;
+using RetroMania.Core.Metadata;
+
+namespace RetroMania.Core.Lists;
+
+/// <summary>
+/// What the AI makes of a question about the library: the rules that find the games, how to order them, and a
+/// sentence to introduce them. The AI never names games; Retro Mania finds them in the library itself, so every
+/// game in an answer is one the user owns.
+/// </summary>
+public sealed record AskPlan(GameListRules Rules, string Reply, string? Like, string? Chipset, string Sort, int Limit, bool CountOnly);
+
+/// <summary>The answer to a question: what to say, the games found, and how many matched in all.</summary>
+public sealed record AskAnswer(string Text, IReadOnlyList<GameRecord> Games, int Total);
+
+public static class LibraryAsk
+{
+    public const int MostShown = 60;
+
+    private static readonly string[] Sorts =
+        ["best_rated", "most_played", "least_played", "recently_played", "recently_added", "newest", "oldest", "random", "title"];
+
+    /// <summary>The list rules' schema with the extra things a question can ask for.</summary>
+    public static string Schema { get; } = BuildSchema();
+
+    private static string BuildSchema()
+    {
+        var schema = JsonNode.Parse(ListPrompt.Schema)!.AsObject();
+        var props = schema["properties"]!.AsObject();
+        props.Remove("name");
+        props.Remove("summary");
+        props["reply"] = new JsonObject { ["type"] = "string" };
+        props["like"] = new JsonObject { ["type"] = new JsonArray("string", "null") };
+        props["chipset"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("any", "ocs", "aga") };
+        props["sort"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray([.. Sorts.Select(s => (JsonNode)s)]) };
+        props["limit"] = new JsonObject { ["type"] = "integer" };
+        props["wants"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("games", "count") };
+        schema["required"] = new JsonArray([.. props.Select(p => (JsonNode)p.Key)]);
+        return schema.ToJsonString();
+    }
+
+    public static string System(ListContext context)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("""
+            You answer questions about the user's own retro game library. You cannot see the games. You write search
+            rules, and the app runs them against the library and shows the games it finds under your reply.
+            Reply with JSON only, matching the schema. Never name a game in "reply": the app lists the games.
+
+            Extra fields for questions:
+            - reply: one short friendly sentence that introduces the games the rules will find, such as
+              "Here are puzzle games you haven't played yet." For a "how many" question write the
+              sentence so that a number can follow it, such as "Racing games in your library:".
+            - like: when the user wants games like a named game ("something like Turrican"), that game's title,
+              otherwise null. Also write groups that describe that kind of game, in case the named game isn't in the library.
+            - chipset: "aga" or "ocs" only when the question is about Amiga chipsets (AGA, or OCS/ECS); otherwise "any".
+            - sort: how to order the answer. "most_played", "least_played" and "recently_played" for questions about
+              the user's own play; "recently_added" for new arrivals; "newest" and "oldest" by release year;
+              "random" for "pick me something" or "what should I play"; "best_rated" when nothing else fits.
+            - limit: how many games to show, 1 to 60. One game for "pick me a game"; about 12 for an open question.
+            - wants: "count" for "how many" questions, otherwise "games".
+            - played: "not_played" when the user asks for games they haven't played, "played" for ones they have.
+              Never put words such as "played", "unplayed", "favourite", "best" or "fun" in groups: they are not in
+              a game's text. Never name a machine in platforms unless the question names one.
+            A question about time, mood or quality ("something quick", "a relaxing game") has no rule for it: choose
+            genres that fit, for example arcade, puzzle and sports games for something quick.
+            If the question is not about games in the library, set reply to a sentence saying you can only answer
+            questions about the games in this library, and leave the rules empty.
+
+            The rules themselves work as follows.
+            """);
+        sb.AppendLine(ListPrompt.System(context));
+        return sb.ToString();
+    }
+
+    /// <summary>Reads the AI's JSON. Unusable answers throw <see cref="AiChatException"/>.</summary>
+    public static AskPlan Parse(string? json, ListContext context) => Parse(json, context, null);
+
+    private static readonly HashSet<string> PlayWords = new(StringComparer.Ordinal)
+    {
+        "played", "unplayed", "not played", "not yet played", "never played", "most played", "least played", "recently played",
+        "favourite", "favourites", "favorite", "favorites", "recent", "play", "library", "my games",
+    };
+
+    private static readonly HashSet<string> MoodWords = new(StringComparer.Ordinal)
+    {
+        "quick", "short", "easy", "fun", "light", "relaxing", "casual", "simple", "entertaining", "good", "best", "great", "tonight", "enjoyable",
+    };
+
+    private static readonly Regex Generations =
+        new(@"\b(8|16|32|64)[- ]?bit\b|handheld|console|computer|store|\bpc\b", RegexOptions.IgnoreCase);
+
+    private static readonly Regex Unplayed =
+        new(@"(have|has)(n't|n’t| not| never) (yet )?(been )?played|never played|not played|unplayed", RegexOptions.IgnoreCase);
+
+    /// <summary>Whether a question names a machine, a maker or a kind of machine at all.</summary>
+    private static bool NamesAMachine(string question, ListContext context)
+    {
+        var q = " " + new string(question.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray()) + " ";
+        bool Has(string word) => word.Length > 1 && q.Contains(" " + word.ToLowerInvariant() + " ", StringComparison.Ordinal);
+        return Generations.IsMatch(question)
+            || context.Platforms.Any(p => Has(p.Id) || Has(p.Name) || p.Maker.Split(' ').Any(Has))
+            || ListPrompt.Aliases.Keys.Any(Has);
+    }
+
+    /// <summary>
+    /// Puts right the mistakes small models make with a question: words about playing or mood written as search
+    /// terms, a machine the question never named, a play-time order for a question that isn't about play.
+    /// </summary>
+    private static AskPlan Tidy(AskPlan plan, string question, ListContext context)
+    {
+        var rules = plan.Rules;
+        var terms = rules.Groups.SelectMany(g => g.Terms).ToList();
+        var played = rules.Played;
+        if (played == "any" && terms.Any(t => t is "unplayed" or "not played" or "not yet played" or "never played"))
+            played = "not_played";
+        if (played == "any" && Unplayed.IsMatch(question))
+            played = "not_played";
+        var like = plan.Like is null ? null : TitleMatch.Key(plan.Like, numerals: true);
+        var groups = rules.Groups
+            .Select(g => g with
+            {
+                Terms = g.Terms.Where(t => !PlayWords.Contains(t) && !(g.Field == RuleField.Text && MoodWords.Contains(t))
+                    && !(plan.Chipset is not null && (t.StartsWith("aga", StringComparison.Ordinal) || t is "ocs" or "ecs" or "chipset"))).ToList(),
+            })
+            .Where(g => g.Terms.Count > 0)
+            // The game the user wants others like is found by the app: a title rule for it would find only itself.
+            .Where(g => !(like is not null && g.Field == RuleField.Title && g.Terms.Any(t => TitleMatch.Key(t, numerals: true) == like)))
+            .ToList();
+        var machines = NamesAMachine(question, context);
+        var aboutPlay = question.Contains("play", StringComparison.OrdinalIgnoreCase);
+        return plan with
+        {
+            Rules = rules with
+            {
+                Groups = groups,
+                Played = played,
+                Platforms = machines || plan.Chipset is not null ? rules.Platforms : [],
+                ExcludePlatforms = machines ? rules.ExcludePlatforms : [],
+            },
+            // Ordering by play time makes no sense for a question that isn't about play, or one about games never played.
+            Sort = plan.Sort is "most_played" or "least_played" or "recently_played" && (!aboutPlay || played == "not_played") ? "best_rated" : plan.Sort,
+            // A reply that only repeats the question says nothing.
+            Reply = plan.Reply.EndsWith('?') || plan.Reply.Equals(question.Trim(), StringComparison.OrdinalIgnoreCase) ? "Here is what I found." : plan.Reply,
+        };
+    }
+
+    /// <summary>Reads the AI's JSON for a question, putting right what the question shows to be a slip.</summary>
+    public static AskPlan Parse(string? json, ListContext context, string? question)
+    {
+        var text = (json ?? "").Trim();
+        if (text.StartsWith("```", StringComparison.Ordinal))
+        {
+            var first = text.IndexOf('\n', StringComparison.Ordinal);
+            var last = text.LastIndexOf("```", StringComparison.Ordinal);
+            if (first > 0 && last > first)
+                text = text[(first + 1)..last];
+        }
+        var rules = GameListRules.FromJson(text) ?? throw new AiChatException("The AI's answer wasn't one Retro Mania could read. Try wording the question another way.");
+        using var doc = JsonDocument.Parse(text);
+        var root = doc.RootElement;
+        string? Str(string name) => root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()?.Trim() : null;
+        var sort = Str("sort");
+        var chipset = Str("chipset");
+        var limit = root.TryGetProperty("limit", out var l) && l.TryGetInt32(out var n) ? n : 12;
+        var plan = new AskPlan(
+            ListPrompt.Fix(rules, context),
+            Str("reply") is { Length: > 0 } reply ? reply : "Here is what I found.",
+            Str("like") is { Length: > 1 } like ? like : null,
+            chipset is "aga" ? Platforms.AmigaChipset.Aga : chipset is "ocs" ? Platforms.AmigaChipset.Ocs : null,
+            Sorts.Contains(sort) ? sort! : "best_rated",
+            Math.Clamp(limit, 1, MostShown),
+            Str("wants") == "count");
+        return question is null ? plan : Tidy(plan, question, context);
+    }
+
+    /// <summary>Asks the AI what the question means, then finds the games in the library.</summary>
+    public static async Task<AskAnswer> AskAsync(IAiJson ai, LibraryDatabase db, string question, ListContext context, CancellationToken ct)
+    {
+        var json = await ai.AskAsync(System(context), question, "library_question", Schema, ct).ConfigureAwait(false);
+        var plan = Parse(json, context, question);
+        return await Task.Run(() => Answer(db, plan), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Runs a plan against the library.</summary>
+    public static AskAnswer Answer(LibraryDatabase db, AskPlan plan, Random? random = null)
+    {
+        var rules = plan.Rules;
+        // Magazines, books, soundtracks and videos aren't games: left out unless the question named them.
+        if (rules.Platforms.Count == 0)
+            rules = rules with { ExcludePlatforms = [.. rules.ExcludePlatforms.Union(Platforms.PlatformCatalog.All.Where(p => p.IsReading).Select(p => p.Id))] };
+        var empty = rules.Groups.Count == 0 && rules.Platforms.Count == 0 && plan.Rules.ExcludePlatforms.Count == 0 && rules.YearFrom is null
+            && rules.YearTo is null && rules.MinPlayers is null && !rules.FavouritesOnly && rules.Played == "any" && plan.Chipset is null;
+        // No rules and nothing to order by: the question wasn't one about the library.
+        if (empty && plan.Like is null && plan.Sort is "best_rated" or "title" && !plan.CountOnly)
+            return new AskAnswer(plan.Reply, [], 0);
+
+        // "Like Turrican": the games most like the user's own copy, when they have one.
+        if (plan.Like is { } like && Find(db, like) is { } seed)
+        {
+            var keep = rules with { Groups = [], ExcludeTerms = [] };
+            var allowed = db.QueryGames(new GameQuery(Rules: keep, Chipset: plan.Chipset, Limit: 100_000)).Select(g => g.Id).ToHashSet();
+            var similar = db.GetSimilarGames(seed, MostShown);
+            var alike = similar.Where(g => allowed.Contains(g.Id)).Take(plan.Limit).ToList();
+            if (alike.Count == 0)
+                alike = [.. similar.Take(plan.Limit)];
+            if (alike.Count > 0)
+                return new AskAnswer(plan.Reply, alike, alike.Count);
+        }
+
+        var query = new GameQuery(Rules: rules, Chipset: plan.Chipset, Limit: 100_000, Sort: GameSort.Rating);
+        var total = db.CountGames(query);
+        if (plan.CountOnly)
+            return new AskAnswer($"{plan.Reply.TrimEnd('.', ':', ' ')}: {total:N0}.", db.QueryGames(query with { Limit = Math.Min(plan.Limit, 12) }), total);
+        if (total == 0)
+            return new AskAnswer("Nothing in your library matches that. Try asking another way.", [], 0);
+        var games = db.QueryGames(query);
+        IEnumerable<GameRecord> ordered = plan.Sort switch
+        {
+            "most_played" => games.Where(g => g.PlaySeconds > 0).OrderByDescending(g => g.PlaySeconds),
+            "least_played" => games.OrderBy(g => g.PlaySeconds).ThenBy(g => g.SortTitle, StringComparer.Ordinal),
+            "recently_played" => games.Where(g => g.LastPlayed is not null).OrderByDescending(g => g.LastPlayed, StringComparer.Ordinal),
+            "recently_added" => games.OrderByDescending(g => g.Id),
+            "newest" => games.Where(g => g.Year is not null).OrderByDescending(g => g.Year),
+            "oldest" => games.Where(g => g.Year is not null).OrderBy(g => g.Year),
+            "random" => Shuffled(games, random ?? Random.Shared),
+            "title" => games.OrderBy(g => g.SortTitle, StringComparer.Ordinal),
+            _ => games,
+        };
+        // Two copies of a game on one machine are one answer.
+        var shown = ordered.DistinctBy(g => (g.PlatformId, TitleMatch.Key(g.Title))).Take(plan.Limit).ToList();
+        if (shown.Count == 0)
+            return new AskAnswer(plan.Sort is "most_played" or "recently_played"
+                ? "You haven't played any of the games that match yet." : "Nothing in your library matches that.", [], total);
+        var text = total > shown.Count && plan.Sort != "random" ? $"{plan.Reply.TrimEnd(':', ' ')}{(plan.Reply.TrimEnd().EndsWith('.') ? "" : ".")} Showing {shown.Count:N0} of {total:N0}." : plan.Reply;
+        return new AskAnswer(text, shown, total);
+    }
+
+    private static IEnumerable<GameRecord> Shuffled(IReadOnlyList<GameRecord> games, Random random)
+    {
+        var copy = games.ToArray();
+        random.Shuffle(copy);
+        return copy;
+    }
+
+    /// <summary>The user's copy of a game named in a question, the most played one when there are several.</summary>
+    private static GameRecord? Find(LibraryDatabase db, string title)
+    {
+        var key = TitleMatch.Key(title, numerals: true);
+        return db.QueryGames(new GameQuery(Search: title, Limit: 200))
+            .Where(g => TitleMatch.Key(g.Title, numerals: true) == key)
+            .OrderByDescending(g => g.PlaySeconds).ThenByDescending(g => g.Genre is not null)
+            .FirstOrDefault();
+    }
+}

@@ -129,7 +129,7 @@ public static class ListPrompt
         return sb.ToString();
     }
 
-    private static readonly Dictionary<string, string> Aliases = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly Dictionary<string, string> Aliases = new(StringComparer.OrdinalIgnoreCase)
     {
         ["genesis"] = "megadrive",
         ["sega genesis"] = "megadrive",

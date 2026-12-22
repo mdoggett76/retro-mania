@@ -1,0 +1,129 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using RetroMania.App.Services;
+using RetroMania.Core.Ai;
+using RetroMania.Core.Lists;
+using RetroMania.Core.Platforms;
+
+namespace RetroMania.App.ViewModels;
+
+/// <summary>One question and its answer: what was said, and the games from the library that answer it.</summary>
+public sealed class AskEntry(string question, string answer, IReadOnlyList<GameTileViewModel> games, bool isError)
+{
+    public string Question { get; } = question;
+    public string Answer { get; } = answer;
+    public IReadOnlyList<GameTileViewModel> Games { get; } = games;
+    public bool HasGames => Games.Count > 0;
+    public bool IsError { get; } = isError;
+}
+
+/// <summary>
+/// Ask the Library: questions about the user's own collection in plain words. The AI turns a question into
+/// search rules and Retro Mania finds the games, so every game in an answer is one the user has.
+/// </summary>
+public partial class AskViewModel : ObservableObject
+{
+    private readonly AppServices _services;
+    private readonly Action<GameTileViewModel> _open;
+    private CancellationTokenSource? _asking;
+
+    public AskViewModel(AppServices services, Action<GameTileViewModel> open)
+    {
+        _services = services;
+        _open = open;
+        Engine = "Answered by " + services.AiJson().Name + ". Change it in Settings, AI Engine.";
+    }
+
+    public ObservableCollection<AskEntry> Entries { get; } = [];
+
+    public IReadOnlyList<string> Suggestions { get; } =
+    [
+        "What should I play tonight?",
+        "What are my most played games?",
+        "Which platform games haven't I played yet?",
+        "How many racing games do I have?",
+        "Two player games from the 90s",
+        "Which of my Amiga games need AGA?",
+    ];
+
+    public string Engine { get; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AskCommand))]
+    public partial string Question { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AskCommand))]
+    [NotifyPropertyChangedFor(nameof(ShowSuggestions))]
+    public partial bool Busy { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "";
+
+    public bool ShowSuggestions => Entries.Count == 0 && !Busy;
+
+    /// <summary>Raised after an answer is added, so the view can scroll to it.</summary>
+    public event EventHandler? Answered;
+
+    private bool CanAsk() => !Busy && !string.IsNullOrWhiteSpace(Question);
+
+    [RelayCommand]
+    private Task Suggest(string? question)
+    {
+        if (Busy || string.IsNullOrWhiteSpace(question))
+            return Task.CompletedTask;
+        Question = question;
+        return AskAsync();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanAsk))]
+    private async Task AskAsync()
+    {
+        var question = Question.Trim();
+        Busy = true;
+        Status = "Thinking…";
+        _asking = new CancellationTokenSource();
+        try
+        {
+            var ai = _services.AiJson();
+            var context = await Task.Run(_services.ListContext);
+            var answer = await LibraryAsk.AskAsync(ai, _services.Db, question, context, _asking.Token);
+            var tiles = answer.Games.Select(g => new GameTileViewModel(g, PlatformCatalog.Find(g.PlatformId), _services.IsAvailable(g))).ToList();
+            Entries.Add(new AskEntry(question, answer.Text, tiles, false));
+            Question = "";
+        }
+        catch (AiChatException e)
+        {
+            Entries.Add(new AskEntry(question, e.Message, [], true));
+        }
+        catch (ListWriterException e)
+        {
+            Entries.Add(new AskEntry(question, e.Message, [], true));
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            Busy = false;
+            Status = "";
+            OnPropertyChanged(nameof(ShowSuggestions));
+            Answered?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    [RelayCommand]
+    private void Open(GameTileViewModel? game)
+    {
+        if (game is not null)
+            _open(game);
+    }
+
+    public void Cancel() => _asking?.Cancel();
+}

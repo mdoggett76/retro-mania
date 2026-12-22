@@ -34,6 +34,8 @@
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
+                <Button Classes="topmenu" Content="Ask" Command="{Binding OpenAskCommand}" AutomationProperties.Name="Ask the Library"
+                        ToolTip.Tip="Ask the Library: questions about your own collection in plain words" />
                 <Button Classes="topmenu" Content="Summary" Command="{Binding OpenSummaryCommand}"
                         ToolTip.Tip="What you have played, when and for how long" />
                 <Button Classes="topmenu" Content="Settings" Command="{Binding OpenSettingsCommand}" />
