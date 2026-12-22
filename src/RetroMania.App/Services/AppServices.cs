@@ -443,6 +443,10 @@ public sealed class AppServices
         // Retro Mania's own Ollama is started when it is needed and not already answering.
         : new RetroMania.Core.Ai.StartedListWriter(new OllamaListWriter(Http, OllamaModel), ct => Ollama.EnsureRunningAsync(ct));
 
+    /// <summary>Game manuals from the retrokit library on the Internet Archive, kept in the library's Manuals folder.</summary>
+    public RetroMania.Core.Companion.ManualLibrary Manuals => field ??= new(Http,
+        Path.Combine(Paths.DataFolder, "cache", "manuals"), Path.Combine(Paths.DataFolder, "Manuals"));
+
     /// <summary>Smart Fix, set up with the user's duplicate rules and artwork choices.</summary>
     public RetroMania.Core.Library.SmartFix SmartFix() => new(Db, Roots, DuplicateOptions,
         platformId => Bios.Groups.Count == 0 ? [] : Bios.MissingBlocking(platformId).Select(m => m.Group.Label).ToList(),

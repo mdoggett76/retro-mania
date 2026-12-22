@@ -34,6 +34,7 @@ public partial class CompanionWindow : Window
         PlaceholderText = "Anything worth remembering about this game: how to start it, a cheat, a password, where you got to.",
     };
     private string? _manual;
+    private string? _manualNote;
     private StackPanel? _manualSection;
 
     public CompanionWindow()
@@ -181,11 +182,19 @@ public partial class CompanionWindow : Window
         else
         {
             content = Text(_manual is not null ? $"The manual you attached, {Path.GetFileName(_manual)}, is no longer where it was."
-                : _inGame ? "No manual is attached." : "No manual is attached. Attach one below if you have it.");
+                : _inGame ? "No manual is attached." : "No manual is attached. Look for it online, or attach one you have, with the buttons below.");
+        }
+        if (_manualNote is { } note)
+        {
+            var line = Text(note);
+            line.FontSize = 12;
+            line[!TextBlock.ForegroundProperty] = this.GetResourceObservable("TextSecondaryBrush").ToBinding();
+            content = new StackPanel { Spacing = 8, Children = { content, line } };
         }
         _manualSection.Children.RemoveAt(1);
         _manualSection.Children.Add(content);
         RemoveButton.IsVisible = _manual is not null;
+        FindButton.IsVisible = !_inGame && !has && _game is not null && ManualLibrary.Covers(_game.PlatformId);
     }
 
     private void OpenManual()
@@ -210,8 +219,49 @@ public partial class CompanionWindow : Window
         }
     }
 
+    /// <summary>Looks for the game's manual online, downloads it into the library and attaches it.</summary>
+    private async void Find_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_services is null || _game is null)
+            return;
+        FindButton.IsEnabled = false;
+        try
+        {
+            _manualNote = "Looking in " + ManualLibrary.SourceName + "…";
+            ShowManual();
+            var entry = await _services.Manuals.FindAsync(_game);
+            if (entry is null)
+            {
+                _manualNote = $"There is no manual for this game in {ManualLibrary.SourceName}. If you have one, attach it below.";
+                ShowManual();
+                return;
+            }
+            var size = entry.Size / 1024.0 / 1024.0;
+            var progress = new Progress<double>(p =>
+            {
+                _manualNote = $"Downloading {entry.File} ({size:0.#} MB): {p:P0}";
+                ShowManual();
+            });
+            var path = await _services.Manuals.DownloadAsync(_game.PlatformId, entry, progress);
+            _manual = path;
+            _manualNote = "From " + ManualLibrary.SourceName + ".";
+            // Kept at once, so it isn't lost if the window is closed from its corner.
+            _services.Db.SaveGameNote(_game.Id, _services.Db.GetGameNote(_game.Id).Notes, path);
+        }
+        catch (ManualException problem)
+        {
+            _manualNote = problem.Message;
+        }
+        finally
+        {
+            FindButton.IsEnabled = true;
+            ShowManual();
+        }
+    }
+
     private void Remove_Click(object? sender, RoutedEventArgs e)
     {
+        _manualNote = null;
         _manual = null;
         ShowManual();
     }

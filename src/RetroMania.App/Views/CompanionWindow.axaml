@@ -14,9 +14,11 @@
                        TextWrapping="Wrap" Margin="0,4,0,0" />
             <TextBlock x:Name="Machine" DockPanel.Dock="Top" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2,0,14" />
             <StackPanel x:Name="Buttons" DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,18,0,0">
-                <Button x:Name="AttachButton" Classes="outline" Content="Attach a manual…" Click="Attach_Click"
+                <Button x:Name="FindButton" Classes="outline" Content="Find manual online" Click="Find_Click"
+                        ToolTip.Tip="Looks for this game's manual in the retrokit manuals library on the Internet Archive and downloads it into your library" />
+                <Button x:Name="AttachButton" Classes="outline" Content="Attach…" Click="Attach_Click"
                         ToolTip.Tip="Choose the game's manual, a PDF or any other file you have. It stays where it is." />
-                <Button x:Name="RemoveButton" Classes="outline" Content="Remove manual" Click="Remove_Click" />
+                <Button x:Name="RemoveButton" Classes="outline" Content="Remove" Click="Remove_Click" ToolTip.Tip="Take the manual off this game. The file stays where it is." />
                 <Button Classes="primary" Content="Save and close" Click="Close_Click" IsDefault="True" />
             </StackPanel>
             <TextBlock x:Name="Footer" DockPanel.Dock="Bottom" FontSize="12" Foreground="{DynamicResource TextLabelBrush}" TextWrapping="Wrap"
