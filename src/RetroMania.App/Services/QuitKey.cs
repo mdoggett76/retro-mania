@@ -15,8 +15,8 @@ public sealed partial class QuitKey : IDisposable
 {
     public const string Shortcut = "Ctrl+Shift+Q";
 
-    private const int HotkeyId = 0x524D;
-    private const uint ModControl = 0x2, ModShift = 0x4, ModNoRepeat = 0x4000, VkQ = 0x51;
+    private const int HotkeyId = 0x524D, CompanionId = 0x524E;
+    private const uint ModControl = 0x2, ModShift = 0x4, ModNoRepeat = 0x4000, VkQ = 0x51, VkH = 0x48;
     private const uint WmHotkey = 0x0312, WmQuit = 0x0012;
 
     private readonly Action<Process> _close;
@@ -24,6 +24,9 @@ public sealed partial class QuitKey : IDisposable
     private uint _threadId;
 
     public QuitKey(Action<Process> close) => _close = close;
+
+    /// <summary>Ctrl+Shift+H was pressed while a game runs: open or close the Game Companion.</summary>
+    public event EventHandler? CompanionRequested;
 
     /// <summary>Listens for the shortcut until <see cref="Stop"/>, closing <paramref name="process"/> when it is pressed.</summary>
     public void Watch(Process process)
@@ -34,8 +37,9 @@ public sealed partial class QuitKey : IDisposable
         {
             _threadId = GetCurrentThreadId();
             var registered = RegisterHotKey(IntPtr.Zero, HotkeyId, ModControl | ModShift | ModNoRepeat, VkQ);
+            var companion = RegisterHotKey(IntPtr.Zero, CompanionId, ModControl | ModShift | ModNoRepeat, VkH);
             ready.Set();
-            if (!registered)
+            if (!registered && !companion)
                 return;
             while (GetMessageW(out var msg, IntPtr.Zero, 0, 0) > 0)
             {
@@ -50,8 +54,13 @@ public sealed partial class QuitKey : IDisposable
                     {
                     }
                 }
+                else if (msg.Message == WmHotkey && (int)msg.WParam == CompanionId)
+                {
+                    CompanionRequested?.Invoke(this, EventArgs.Empty);
+                }
             }
             UnregisterHotKey(IntPtr.Zero, HotkeyId);
+            UnregisterHotKey(IntPtr.Zero, CompanionId);
         })
         { IsBackground = true, Name = "Quit key" };
         _thread.Start();

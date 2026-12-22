@@ -270,5 +270,14 @@ internal static class Migrations
             END
         WHERE IFNULL(Description, '') <> '';
         """,
+
+        // 13: the user's own notes on a game and the manual they attached, shown in the Game Companion
+        """
+        CREATE TABLE IF NOT EXISTS GameNote (
+            GameId INTEGER PRIMARY KEY REFERENCES Game(Id) ON DELETE CASCADE,
+            Notes TEXT,
+            Manual TEXT
+        );
+        """,
     ];
 }

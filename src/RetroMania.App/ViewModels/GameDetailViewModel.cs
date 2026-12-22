@@ -459,7 +459,7 @@ public sealed partial class GameDetailViewModel : ViewModelBase
         var art = mediaSources.Where(s => s.Length > 0).Select(Label).Distinct(StringComparer.Ordinal).ToList();
         if (art.Count > 0)
             parts.Add("Artwork: " + string.Join(", ", art));
-        return string.Join("\n", parts);
+        return string.Join(" · ", parts);
     }
 
     private async Task LoadArtAsync(AppServices services)

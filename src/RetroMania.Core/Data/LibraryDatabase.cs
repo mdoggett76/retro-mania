@@ -1272,6 +1272,27 @@ public sealed class LibraryDatabase
         return c.ExecuteScalar<string?>("SELECT Value FROM Setting WHERE Key = @key", new { key });
     }
 
+    /// <summary>The user's notes on a game and the manual file they attached; both null when there are none.</summary>
+    public (string? Notes, string? Manual) GetGameNote(long gameId)
+    {
+        using var c = Open();
+        return c.QuerySingleOrDefault<(string?, string?)>("SELECT Notes, Manual FROM GameNote WHERE GameId = @gameId", new { gameId });
+    }
+
+    public void SaveGameNote(long gameId, string? notes, string? manual)
+    {
+        notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        manual = string.IsNullOrWhiteSpace(manual) ? null : manual;
+        using var c = Open();
+        if (notes is null && manual is null)
+            c.Execute("DELETE FROM GameNote WHERE GameId = @gameId", new { gameId });
+        else
+            c.Execute("""
+                INSERT INTO GameNote (GameId, Notes, Manual) VALUES (@gameId, @notes, @manual)
+                ON CONFLICT (GameId) DO UPDATE SET Notes = excluded.Notes, Manual = excluded.Manual
+                """, new { gameId, notes, manual });
+    }
+
     public void SetSetting(string key, string? value)
     {
         using var c = Open();

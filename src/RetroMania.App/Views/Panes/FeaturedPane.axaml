@@ -57,6 +57,14 @@
                                        TextTrimming="CharacterEllipsis" />
                         </Border>
                     </Grid>
+                    <!-- Where the description and pictures came from, at the bottom left of the picture -->
+                    <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,64,12" Padding="8,3" CornerRadius="6"
+                            Background="{DynamicResource ScrimLabelBrush}"
+                            IsVisible="{Binding Sources, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                            ToolTip.Tip="Where this game's description and pictures came from. ScreenScraper and IGDB always come first; Wikipedia and the AI stand in when they have nothing.">
+                        <TextBlock Text="{Binding Sources}" FontSize="11" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextNavBrush}" />
+                    </Border>
                     <!-- The video's sound, at the bottom right of the video -->
                     <Panel x:Name="SoundLayer">
                     <Button Classes="videosound" IsVisible="{Binding HasVideo}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -165,6 +173,15 @@
                               StrokeJoin="Round" Data="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
                     </Button>
                     <Button Classes="outline" Width="46" Height="46" Padding="0"
+                            Command="{Binding #Root.((vm:MainViewModel)DataContext).OpenCompanionCommand}"
+                            AutomationProperties.Name="Game Companion"
+                            ToolTip.Tip="Game Companion: this game's controls, how to start it, your notes and its manual"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                        <Path Width="18" Height="18" Stretch="Uniform" Stroke="{DynamicResource CyanBrush}" StrokeThickness="1.7"
+                              StrokeJoin="Round" StrokeLineCap="Round"
+                              Data="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z M4 21V5 M9 8h6 M9 12h6" />
+                    </Button>
+                    <Button Classes="outline" Width="46" Height="46" Padding="0"
                             Command="{Binding #Root.((vm:MainViewModel)DataContext).EditGameCommand}"
                             AutomationProperties.Name="Edit game" ToolTip.Tip="Edit the game's details, pictures and video"
                             HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
@@ -205,12 +222,6 @@
                             </Flyout>
                         </Button.Flyout>
                     </Button>
-                    <!-- Where the description and pictures came from, beside the buttons so the card grows no taller -->
-                    <TextBlock Text="{Binding Sources}" FontSize="11" LineHeight="15" TextWrapping="Wrap" MaxWidth="150" MaxLines="3"
-                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0,0,0"
-                               IsVisible="{Binding Sources, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                               ToolTip.Tip="Where this game's description and pictures came from. ScreenScraper and IGDB always come first; Wikipedia stands in when they have nothing."
-                               Foreground="{DynamicResource TextLabelBrush}" />
                     </StackPanel>
             </DockPanel>
 

@@ -13,6 +13,8 @@ namespace RetroMania.App.Views;
 
 public partial class MainWindow : Window
 {
+    private CompanionWindow? _companion;
+
     private WindowState _stateBeforeGame = WindowState.Normal;
 
     // The five panes and the status line. They are made once and docked again whenever the theme changes.
@@ -736,6 +738,30 @@ public partial class MainWindow : Window
             if (edit.Saved)
                 await vm.GameEditedAsync();
         };
+        vm.CompanionRequested += async (_, game) =>
+        {
+            if (Services is { } s)
+                await new CompanionWindow(s, game, inGame: false).ShowDialog(this);
+        };
+        if (Services is { } app)
+        {
+            // During a game: the shortcut opens the companion over it, and pressing it again, or the game ending, closes it.
+            app.CompanionRequested += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (_companion is { } open)
+                {
+                    _companion = null;
+                    open.Close();
+                }
+                else if (app.Launcher.Playing is { } playing)
+                {
+                    _companion = new CompanionWindow(app, playing, inGame: true);
+                    _companion.Closed += (_, _) => _companion = null;
+                    _companion.Show();
+                }
+            });
+            app.GameClosed += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => _companion?.Close());
+        }
         vm.GameSettingsRequested += async (_, settings) =>
         {
             await new GameSettingsWindow { DataContext = settings }.ShowDialog(this);

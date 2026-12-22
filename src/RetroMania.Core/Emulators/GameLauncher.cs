@@ -270,7 +270,23 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     private static string? DiscId(string path, Func<string, string?> read) => DiscIds.GetOrAdd(path, read);
 
     /// <summary>Starts the game and completes when the emulator exits.</summary>
+    /// <summary>The game being played right now, for the Game Companion. Null between games.</summary>
+    public GameRecord? Playing { get; private set; }
+
     public async Task<PlayResult> PlayAsync(GameRecord game, SaveState? state = null, CancellationToken ct = default, IProgress<string>? status = null)
+    {
+        Playing = game;
+        try
+        {
+            return await PlayGameAsync(game, state, ct, status);
+        }
+        finally
+        {
+            Playing = null;
+        }
+    }
+
+    private async Task<PlayResult> PlayGameAsync(GameRecord game, SaveState? state, CancellationToken ct, IProgress<string>? status)
     {
         if (PlatformOf(game).Emulator == EmulatorKind.Reader)
             return await ReadAsync(game);

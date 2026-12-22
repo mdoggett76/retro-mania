@@ -2122,6 +2122,16 @@ public partial class MainViewModel : ViewModelBase
             GameSettingsRequested?.Invoke(this, new GameSettingsViewModel(_services, tile.Game));
     }
 
+    public event EventHandler<GameRecord>? CompanionRequested;
+
+    /// <summary>Opens the Game Companion for the game on the card: its controls, how it starts, the user's notes and manual.</summary>
+    [RelayCommand]
+    private void OpenCompanion()
+    {
+        if (_services is not null && Detail?.Tile is { } tile && tile.Platform is not { IsReading: true })
+            CompanionRequested?.Invoke(this, tile.Game);
+    }
+
     [RelayCommand]
     private void EditGame()
     {

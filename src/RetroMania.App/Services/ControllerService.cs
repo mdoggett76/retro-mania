@@ -55,6 +55,9 @@ public sealed unsafe class ControllerService : IDisposable
     /// <summary>The quit combo closed the running emulator.</summary>
     public event EventHandler? QuitRequested;
 
+    /// <summary>View + Y was pressed while a game runs: open or close the Game Companion.</summary>
+    public event EventHandler? CompanionRequested;
+
     public IReadOnlyList<PadInfo> Pads => _pads;
 
     public bool Available { get; private set; }
@@ -80,6 +83,7 @@ public sealed unsafe class ControllerService : IDisposable
 
         var held = new Dictionary<uint, HashSet<SDL_GamepadButton>>();
         var comboSince = (DateTime?)null;
+        var companionHeld = false;
         while (!_stop)
         {
             SDL_Event e;
@@ -112,6 +116,11 @@ public sealed unsafe class ControllerService : IDisposable
                         break;
                 }
             }
+
+            var companion = held.Values.Any(s => s.Contains(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK) && s.Contains(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH));
+            if (companion && !companionHeld && _watched is not null)
+                CompanionRequested?.Invoke(this, EventArgs.Empty);
+            companionHeld = companion;
 
             var combo = held.Values.Any(s => s.Contains(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK) && s.Contains(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START));
             if (combo && _watched is { } process)

@@ -64,7 +64,10 @@ public sealed class AppServices
         {
             Controllers.Watch(process);
             QuitKey.Watch(process);
+            _ = process.WaitForExitAsync().ContinueWith(_ => GameClosed?.Invoke(this, EventArgs.Empty), TaskScheduler.Default);
         };
+        Controllers.CompanionRequested += (_, _) => CompanionRequested?.Invoke(this, EventArgs.Empty);
+        QuitKey.CompanionRequested += (_, _) => CompanionRequested?.Invoke(this, EventArgs.Empty);
         Launcher.ExtraRetroArchConfig = () => [.. RetroArchControllerLines(), .. RetroAchievementsLines()];
         Bezels = new BezelProject(Http, Path.Combine(paths.DataFolder, "bezels"));
         Ollama = new RetroMania.Core.Ai.OllamaLocal(Http, Path.Combine(paths.DataFolder, "ollama"), paths.Downloads);
@@ -167,6 +170,12 @@ public sealed class AppServices
 
     public static string AppVersion =>
         typeof(AppServices).Assembly.GetName().Version?.ToString(3) ?? "0";
+
+    /// <summary>The pad or keyboard shortcut for the Game Companion was pressed during a game. Raised off the UI thread.</summary>
+    public event EventHandler? CompanionRequested;
+
+    /// <summary>The emulator or game that was running has closed. Raised off the UI thread.</summary>
+    public event EventHandler? GameClosed;
 
     public HttpClient Http { get; }
     public ControllerService Controllers { get; }
