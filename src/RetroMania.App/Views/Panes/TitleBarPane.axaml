@@ -24,6 +24,10 @@
                         <MenuFlyout Placement="BottomEdgeAlignedLeft">
                             <MenuItem Header="Import ROMs" Command="{Binding ImportRomsCommand}"
                                       ToolTip.Tip="ROM files for the emulated machines, and remakes you downloaded" />
+                            <MenuItem Header="Import a single ROM from File" Click="ImportRom_Click"
+                                      ToolTip.Tip="A game you downloaded or bought for an old machine: a ROM, a disk or tape image, or a zip holding one. It is copied into your library, listed under its machine and played in that machine's emulator." />
+                            <MenuItem Header="Import a Windows Game" Click="ImportWindows_Click"
+                                      ToolTip.Tip="A Windows game you have, a remake or any other: its zip or 7z, which is unpacked into your library, or its program, which stays where it is. It is listed under Microsoft, Windows." />
                             <MenuItem Header="Import MAME" Command="{Binding ImportMameCommand}" ToolTip.Tip="Arcade games from your MAME sets" />
                             <MenuItem Header="Import C64 Dreams" Command="{Binding ImportC64DreamsCommand}" />
                             <MenuItem Header="Import eXoDOS" Command="{Binding ImportExoDosCommand}" />

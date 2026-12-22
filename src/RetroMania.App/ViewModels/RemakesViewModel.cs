@@ -374,10 +374,11 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
     /// Adds games downloaded for old machines: each is copied into the library, filed under its machine (so it
     /// starts in that machine's emulator) and marked as a modern retro game.
     /// </summary>
-    public async Task ImportRetroAsync(IReadOnlyList<string> files)
+    public async Task<bool> ImportRetroAsync(IReadOnlyList<string> files)
     {
         if (Busy || files.Count == 0)
-            return;
+            return false;
+        var unknown = false;
         Busy = true;
         StatusIsError = false;
         Status = files.Count == 1 ? "Adding " + Path.GetFileName(files[0]) + "…" : $"Adding {files.Count:N0} files…";
@@ -400,16 +401,17 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
                     + " already in your library, and now counted as modern retro.");
             if (result.Unknown.Count > 0)
                 parts.Add($"Retro Mania couldn't tell which machine {string.Join(", ", result.Unknown.Take(3))} "
-                    + $"{(result.Unknown.Count == 1 ? "is" : "are")} for. Pick the machine beside the button and import again.");
+                    + $"{(result.Unknown.Count == 1 ? "is" : "are")} for.");
+            unknown = result.Unknown.Count > 0;
             if (result.Errors.Count > 0)
                 parts.Add(result.Errors[0]);
             if (parts.Count == 0)
                 parts.Add("No game was found in what you chose.");
             StatusIsError = result.Added.Count == 0 && result.AlreadyThere.Count == 0;
             Status = string.Join(" ", parts);
+            ImportMachine = WorkItOut;
             if (result.Added.Count > 0)
             {
-                ImportMachine = WorkItOut;
                 _ = services.PrefetchBezelsAsync(started, CancellationToken.None);
             }
             if (result.Added.Count > 0 || result.AlreadyThere.Count > 0)
@@ -424,6 +426,7 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
         {
             Busy = false;
         }
+        return unknown;
     }
 
     /// <summary>Adds a Windows game the user has: a zip or 7z is unpacked into the library, a program stays where it is.</summary>
@@ -818,7 +821,7 @@ public sealed partial class RemakeRowViewModel : ViewModelBase
             if (_download is null)
             {
                 CanInstall = false;
-                Status = "This project has no ready-made Windows download Retro Mania can unpack. Open its page to get the game, then press \"Import a Windows game\" above.";
+                Status = "This project has no ready-made Windows download Retro Mania can unpack. Open its page to get the game, then choose Import Games, Import a Windows Game.";
                 return;
             }
             var host = new Uri(_download.Url).Host;
