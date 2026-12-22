@@ -279,5 +279,23 @@ internal static class Migrations
             Manual TEXT
         );
         """,
+
+        // 14: journeys, guided tours through games in the library; a stop goes when its game does
+        """
+        CREATE TABLE IF NOT EXISTS Journey (
+            Id INTEGER PRIMARY KEY AUTOINCREMENT,
+            Name TEXT NOT NULL,
+            Intro TEXT NOT NULL DEFAULT '',
+            Prompt TEXT NOT NULL DEFAULT '',
+            CreatedAt TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS JourneyStop (
+            JourneyId INTEGER NOT NULL REFERENCES Journey(Id) ON DELETE CASCADE,
+            Position INTEGER NOT NULL,
+            GameId INTEGER NOT NULL REFERENCES Game(Id) ON DELETE CASCADE,
+            Note TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY (JourneyId, Position)
+        );
+        """,
     ];
 }

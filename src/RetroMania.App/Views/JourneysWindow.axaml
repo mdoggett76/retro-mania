@@ -1,0 +1,127 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:RetroMania.App.ViewModels"
+        x:Class="RetroMania.App.Views.JourneysWindow"
+        x:DataType="vm:JourneysViewModel"
+        x:Name="Root"
+        Icon="/Assets/retro-mania.ico"
+        Title="Journeys"
+        Width="1080" Height="820" MinWidth="820" MinHeight="520"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="28,22">
+        <TextBlock DockPanel.Dock="Top" Text="Journeys" FontFamily="{DynamicResource DisplayFont}" FontSize="26" FontWeight="Bold" />
+        <TextBlock DockPanel.Dock="Top" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,14"
+                   Text="Guided tours through games you own. Say what you'd like a journey about and the AI plans the stops, in order, from your own library. A stop is ticked once you have played its game." />
+
+        <!-- Plan a new journey -->
+        <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,14">
+            <StackPanel Spacing="10">
+                <TextBlock Text="PLAN A NEW JOURNEY" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6" Foreground="{DynamicResource TextLabelBrush}" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="primary" Content="Plan journey" Command="{Binding PlanCommand}" Margin="10,0,0,0" IsDefault="True" />
+                    <TextBox Text="{Binding Prompt}" PlaceholderText="For example: the story of racing games, from the arcade to the PlayStation"
+                             AutomationProperties.Name="What the journey is about" MinHeight="44" VerticalContentAlignment="Center" />
+                </DockPanel>
+                <ItemsControl ItemsSource="{Binding Suggestions}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <Button Classes="chip" Content="{Binding}" Margin="0,0,8,6" FontSize="12"
+                                    Command="{Binding #Root.((vm:JourneysViewModel)DataContext).SuggestCommand}" CommandParameter="{Binding}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <ProgressBar IsIndeterminate="True" Width="80" Height="4" MinHeight="4" VerticalAlignment="Center" IsVisible="{Binding Busy}"
+                                 Foreground="{DynamicResource MagentaBrush}" />
+                    <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource CyanBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+            <Button DockPanel.Dock="Right" Classes="outline" Content="Close" Click="Close_Click" IsCancel="True" />
+            <TextBlock Text="{Binding Engine}" FontSize="11" Foreground="{DynamicResource TextLabelBrush}" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <Grid ColumnDefinitions="270,18,*">
+            <!-- The journeys made so far -->
+            <DockPanel Grid.Column="0">
+                <TextBlock DockPanel.Dock="Top" Text="YOUR JOURNEYS" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6" Margin="0,0,0,8"
+                           Foreground="{DynamicResource TextLabelBrush}" />
+                <TextBlock DockPanel.Dock="Top" Text="None yet. Plan one above." FontSize="13" Foreground="{DynamicResource TextMutedBrush}"
+                           IsVisible="{Binding !HasJourneys}" />
+                <ListBox ItemsSource="{Binding Journeys}" SelectedItem="{Binding Selected}" Background="Transparent"
+                         AutomationProperties.Name="Your journeys">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:JourneyRow">
+                            <StackPanel Spacing="2" Margin="0,4">
+                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock Text="{Binding Progress}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+
+            <!-- The journey picked: what it is about, how far along, and its stops in order -->
+            <DockPanel Grid.Column="2" IsVisible="{Binding HasSelected}">
+                <DockPanel DockPanel.Dock="Top">
+                    <Button DockPanel.Dock="Right" Classes="link" Padding="0" FontSize="12" Content="Delete journey" VerticalAlignment="Top"
+                            Foreground="{DynamicResource MagentaSoftBrush}" Command="{Binding DeleteCommand}"
+                            ToolTip.Tip="Removes this journey. Your games are untouched." />
+                    <TextBlock Text="{Binding Selected.Name}" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{Binding Intro}" FontSize="13" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                <ProgressBar DockPanel.Dock="Top" Minimum="0" Maximum="1" Value="{Binding Fraction}" Height="6" MinHeight="6" Margin="0,12,0,4"
+                             Foreground="{DynamicResource MagentaBrush}" AutomationProperties.Name="Journey progress" />
+                <TextBlock DockPanel.Dock="Top" Text="{Binding ProgressText}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,10" />
+                <ScrollViewer>
+                    <ItemsControl ItemsSource="{Binding Stops}" Margin="0,0,12,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:StopRow">
+                                <Border Padding="12,10" Margin="0,0,0,8" CornerRadius="10" BorderThickness="1" Background="{DynamicResource PanelBrush}"
+                                        BorderBrush="{DynamicResource PanelBorderBrush}" Classes.next="{Binding IsNext}">
+                                    <Border.Styles>
+                                        <Style Selector="Border.next">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                                        </Style>
+                                    </Border.Styles>
+                                    <Grid ColumnDefinitions="34,70,*,Auto">
+                                        <TextBlock Grid.Column="0" Text="{Binding Number}" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"
+                                                   Foreground="{DynamicResource TextLabelBrush}" />
+                                        <Border Grid.Column="1" Width="58" Height="58" CornerRadius="6" ClipToBounds="True" HorizontalAlignment="Left"
+                                                Background="{Binding Tile.CoverBackground}">
+                                            <Panel>
+                                                <Image Source="{Binding Tile.PlaceholderWide}" Stretch="UniformToFill" IsVisible="{Binding !Tile.HasCover}" />
+                                                <Image Source="{Binding Tile.Cover}" Stretch="Uniform" Margin="2" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                            </Panel>
+                                        </Border>
+                                        <StackPanel Grid.Column="2" Spacing="3" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="380" />
+                                                <TextBlock Text="{Binding State}" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource CyanBrush}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Meta}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" />
+                                            <TextBlock Text="{Binding Note}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasNote}"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="3" Classes="outline" Content="Go to game" VerticalAlignment="Center"
+                                                Command="{Binding #Root.((vm:JourneysViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{Binding Title, StringFormat='Go to {0}'}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

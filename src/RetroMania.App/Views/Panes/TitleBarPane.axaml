@@ -34,6 +34,8 @@
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
+                <Button Classes="topmenu" Content="Journeys" Command="{Binding OpenJourneysCommand}"
+                        ToolTip.Tip="Guided tours through games you own, with your progress" />
                 <Button Classes="topmenu" Content="Smart Fix" Command="{Binding OpenSmartFixCommand}"
                         ToolTip.Tip="Find problems across your library and fix them in one go" />
                 <Button Classes="topmenu" Content="Summary" Command="{Binding OpenSummaryCommand}"

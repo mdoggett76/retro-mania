@@ -728,6 +728,15 @@ public partial class MainWindow : Window
             if (compare.Chosen is { } chosen)
                 vm.OpenGameCommand.Execute(new GameTileViewModel(chosen, RetroMania.Core.Platforms.PlatformCatalog.Find(chosen.PlatformId), Services.IsAvailable(chosen)));
         };
+        vm.JourneysRequested += async (_, _) =>
+        {
+            if (Services is null)
+                return;
+            var journeys = new JourneysViewModel(Services);
+            await new JourneysWindow { DataContext = journeys }.ShowDialog(this);
+            if (journeys.Chosen is { } game)
+                vm.OpenGameCommand.Execute(game);
+        };
         vm.SmartFixRequested += async (_, _) =>
         {
             if (Services is null)

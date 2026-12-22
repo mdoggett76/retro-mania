@@ -1301,6 +1301,51 @@ public sealed class LibraryDatabase
         return c.ExecuteScalar<string?>("SELECT Value FROM Setting WHERE Key = @key", new { key });
     }
 
+    // ---------- Journeys ----------
+
+    /// <summary>Saves a planned journey with its stops, in order. Returns its id.</summary>
+    public long AddJourney(Lists.JourneyDraft draft, string prompt)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        var id = c.ExecuteScalar<long>(
+            "INSERT INTO Journey (Name, Intro, Prompt, CreatedAt) VALUES (@Name, @Intro, @prompt, @now); SELECT last_insert_rowid();",
+            new { draft.Name, draft.Intro, prompt, now = DateTime.UtcNow.ToString("O") }, tx);
+        for (var i = 0; i < draft.Stops.Count; i++)
+            c.Execute("INSERT INTO JourneyStop (JourneyId, Position, GameId, Note) VALUES (@id, @i, @game, @Note)",
+                new { id, i, game = draft.Stops[i].Game.Id, draft.Stops[i].Note }, tx);
+        tx.Commit();
+        return id;
+    }
+
+    /// <summary>Every journey, newest first.</summary>
+    public IReadOnlyList<Lists.JourneyRecord> GetJourneys()
+    {
+        using var c = Open();
+        return c.Query<Lists.JourneyRecord>("SELECT * FROM Journey ORDER BY Id DESC").AsList();
+    }
+
+    /// <summary>A journey's stops in order, each with its game as it is now.</summary>
+    public IReadOnlyList<Lists.JourneyStop> GetJourneyStops(long journeyId)
+    {
+        using var c = Open();
+        var stops = c.Query<(long GameId, string Note)>(
+            "SELECT GameId, Note FROM JourneyStop WHERE JourneyId = @journeyId ORDER BY Position", new { journeyId }).AsList();
+        var list = new List<Lists.JourneyStop>();
+        foreach (var (gameId, note) in stops)
+        {
+            if (GetGame(gameId) is { } game)
+                list.Add(new Lists.JourneyStop(game, note));
+        }
+        return list;
+    }
+
+    public void DeleteJourney(long journeyId)
+    {
+        using var c = Open();
+        c.Execute("DELETE FROM Journey WHERE Id = @journeyId", new { journeyId });
+    }
+
     /// <summary>The user's notes on a game and the manual file they attached; both null when there are none.</summary>
     public (string? Notes, string? Manual) GetGameNote(long gameId)
     {

@@ -2145,6 +2145,12 @@ public partial class MainViewModel : ViewModelBase
             CompareRequested?.Invoke(this, (detail.Tile.Game, detail.AlsoOn.Select(t => t.Game).ToList()));
     }
 
+    public event EventHandler? JourneysRequested;
+
+    /// <summary>Opens Journeys: guided tours through the user's own games.</summary>
+    [RelayCommand]
+    private void OpenJourneys() => JourneysRequested?.Invoke(this, EventArgs.Empty);
+
     public event EventHandler? SmartFixRequested;
 
     /// <summary>Opens Smart Fix: the library's problems, and the ones that can be fixed in a batch.</summary>
