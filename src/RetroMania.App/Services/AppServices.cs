@@ -223,6 +223,8 @@ public sealed class AppServices
         get => _metadataSettings ??= new MetadataSettings
         {
             Enabled = Db.GetSetting(MetaPrefix + "enabled") != "0",
+            Databases = Db.GetSetting(MetaPrefix + "databases") != "0",
+            Fallbacks = Db.GetSetting(MetaPrefix + "fallbacks") != "0",
             Region = Db.GetSetting(MetaPrefix + "region") ?? "Europe",
             ScreenScraperUser = Db.GetSetting(MetaPrefix + "ss.user"),
             ScreenScraperPassword = SecretStore.Unprotect(Db.GetSetting(MetaPrefix + "ss.password")),
@@ -233,6 +235,8 @@ public sealed class AppServices
         {
             var old = MetadataSettings;
             Db.SetSetting(MetaPrefix + "enabled", value.Enabled ? "1" : "0");
+            Db.SetSetting(MetaPrefix + "databases", value.Databases ? "1" : "0");
+            Db.SetSetting(MetaPrefix + "fallbacks", value.Fallbacks ? "1" : "0");
             Db.SetSetting(MetaPrefix + "region", value.Region);
             Db.SetSetting(MetaPrefix + "ss.user", Blank(value.ScreenScraperUser));
             Db.SetSetting(MetaPrefix + "ss.password", SecretStore.Protect(Blank(value.ScreenScraperPassword)));
@@ -241,6 +245,9 @@ public sealed class AppServices
             // A new ScreenScraper login can find games the free sources missed: give those another go.
             if (value.HasScreenScraper && value.ScreenScraperUser != old.ScreenScraperUser)
                 Db.ResetMetadata();
+            // A source switched on can fill games the others left empty.
+            if ((value.Fallbacks && !old.Fallbacks) || (value.Databases && !old.Databases))
+                Db.RequeueGamesWithoutInfo();
             Metadata.Wake();
         }
     }

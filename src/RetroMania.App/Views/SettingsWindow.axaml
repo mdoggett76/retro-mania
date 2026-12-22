@@ -194,6 +194,21 @@
                                         <TextBlock Classes="hint" Text="Runs in the background and pauses while you play. Box art, title screens and screenshots come from libretro-thumbnails, which needs no account." />
                                     </StackPanel>
                                 </CheckBox>
+                                <TextBlock Text="Where to look" FontSize="13" Margin="0,4,0,0" />
+                                <CheckBox IsChecked="{Binding UseDatabases}" IsEnabled="{Binding MetadataEnabled}" Margin="20,0,0,0"
+                                          AutomationProperties.Name="Use the games databases">
+                                    <StackPanel>
+                                        <TextBlock Text="Games databases: ScreenScraper and IGDB" FontSize="14" />
+                                        <TextBlock Classes="hint" Text="Always used first when ticked. Your ScreenScraper login below makes it faster." />
+                                    </StackPanel>
+                                </CheckBox>
+                                <CheckBox IsChecked="{Binding UseFallbacks}" IsEnabled="{Binding MetadataEnabled}" Margin="20,0,0,0"
+                                          AutomationProperties.Name="Use found info and artwork">
+                                    <StackPanel>
+                                        <TextBlock Text="Found elsewhere: Wikipedia" FontSize="14" />
+                                        <TextBlock Classes="hint" Text="Fills in games the databases know nothing about. Each game card shows where its info and artwork came from, and the databases replace these if they later have the game." TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </CheckBox>
                                 <DockPanel>
                                     <TextBlock Text="Preferred region for names and box art" FontSize="13" VerticalAlignment="Center" Width="300" />
                                     <ComboBox ItemsSource="{Binding Regions}" SelectedItem="{Binding Region}" MinWidth="180" />

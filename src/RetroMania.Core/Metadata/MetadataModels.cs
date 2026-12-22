@@ -33,7 +33,10 @@ public sealed record MetadataSettings
     /// <summary>The user's own collections of artwork and videos, searched before any website.</summary>
     public IReadOnlyList<string> LocalFolders { get; init; } = [];
 
-    /// <summary>Whether to try the stand-in sources (Wikipedia) for a game the games databases have nothing on.</summary>
+    /// <summary>Whether to use the games databases: ScreenScraper and IGDB. They always come first when on.</summary>
+    public bool Databases { get; init; } = true;
+
+    /// <summary>Whether to try the stand-in sources (Wikipedia) for a game the games databases have nothing on, or when they are off.</summary>
     public bool Fallbacks { get; init; } = true;
 
     public bool HasScreenScraper =>

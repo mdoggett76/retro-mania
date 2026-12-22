@@ -124,6 +124,46 @@ public class FallbackSourceTests
     }
 
     [Fact]
+    public async Task With_the_games_databases_switched_off_only_the_stand_in_is_used()
+    {
+        using var tmp = new TempDir();
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("ABCD1234", "ROMS", "Games", "Q:\\", false);
+        db.AddGames([(new GameRecord { PlatformId = "cd32", Title = "Ghosts and Goblins", SortTitle = "ghosts and goblins" },
+            [new GameFileRecord { RootId = root.Id, RelativePath = "data.cue", Size = 1 }])]);
+        var id = db.QueryGames(new GameQuery()).Single().Id;
+        var asked = new List<string>();
+        var web = Web(req =>
+        {
+            asked.Add(req.RequestUri!.Host);
+            return null;
+        });
+        var settings = new MetadataSettings
+        {
+            ScreenScraperDevId = "dev",
+            ScreenScraperDevPassword = "pw",
+            IgdbClientId = "id",
+            IgdbClientSecret = "secret",
+            Databases = false,
+            MediaTypes = new HashSet<string>(),
+        };
+        using var service = new MetadataService(db, new AppPaths(Path.Combine(tmp.Path, "data")), () => settings, () => null, new HttpClient(web));
+
+        await service.ProcessAsync(db.GetGame(id)!, settings, CancellationToken.None);
+
+        Assert.Equal("Wikipedia", db.GetGame(id)!.InfoSource);
+        Assert.All(asked, host => Assert.EndsWith("wikipedia.org", host, StringComparison.Ordinal));
+
+        // And with the stand-in off as well, nothing is asked at all.
+        asked.Clear();
+        var none = settings with { Fallbacks = false };
+        var again = db.GetGame(id)!;
+        again.Description = null;
+        await service.ProcessAsync(again, none, CancellationToken.None);
+        Assert.Empty(asked);
+    }
+
+    [Fact]
     public void Editing_a_description_marks_it_as_yours()
     {
         using var tmp = new TempDir();

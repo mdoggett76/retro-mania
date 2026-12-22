@@ -38,6 +38,8 @@ public partial class SettingsViewModel : ViewModelBase
 
         var m = services.MetadataSettings;
         MetadataEnabled = m.Enabled;
+        UseDatabases = m.Databases;
+        UseFallbacks = m.Fallbacks;
         Region = Regions.FirstOrDefault(r => r.Value == m.Region) ?? Regions[0];
         ScreenScraperUser = m.ScreenScraperUser ?? "";
         ScreenScraperPassword = m.ScreenScraperPassword ?? "";
@@ -447,6 +449,14 @@ public partial class SettingsViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial bool MetadataEnabled { get; set; }
+
+    /// <summary>Look games up in ScreenScraper and IGDB.</summary>
+    [ObservableProperty]
+    public partial bool UseDatabases { get; set; }
+
+    /// <summary>Search elsewhere (Wikipedia) for what the games databases don't have.</summary>
+    [ObservableProperty]
+    public partial bool UseFallbacks { get; set; }
 
     [ObservableProperty]
     public partial RegionOption Region { get; set; }
@@ -1249,6 +1259,8 @@ public partial class SettingsViewModel : ViewModelBase
     private MetadataSettings BuildSettings() => new()
     {
         Enabled = MetadataEnabled,
+        Databases = UseDatabases,
+        Fallbacks = UseFallbacks,
         Region = Region.Value,
         ScreenScraperUser = ScreenScraperUser,
         ScreenScraperPassword = ScreenScraperPassword,

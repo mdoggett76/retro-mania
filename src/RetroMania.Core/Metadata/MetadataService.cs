@@ -279,7 +279,7 @@ public sealed class MetadataService : IDisposable
         FoundInfo? ss = null;
         // ScreenScraper counts every lookup against a daily quota: skip it when nothing more is needed from it.
         var needScreenScraper = stillWanted.Count > 0 || (wantsInfo && !settings.HasIgdb);
-        if (needScreenScraper && settings.HasScreenScraper && ScreenScraperAllowed(settings))
+        if (needScreenScraper && settings.Databases && settings.HasScreenScraper && ScreenScraperAllowed(settings))
         {
             try
             {
@@ -302,7 +302,7 @@ public sealed class MetadataService : IDisposable
                     candidates.TryAdd(m.Type, m);
 
         FoundInfo? igdb = null;
-        if (wantsInfo && settings.HasIgdb && _igdbOffFor != Key(settings))
+        if (wantsInfo && settings.Databases && settings.HasIgdb && _igdbOffFor != Key(settings))
         {
             try
             {
