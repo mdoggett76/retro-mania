@@ -92,6 +92,22 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         };
     }
 
+    /// <summary>Why a machine's games can't start for want of an emulator, in words; null when they can.</summary>
+    public string? EmulatorProblem(PlatformInfo platform)
+    {
+        var ra = emulators.RetroArch;
+        var core = ra is not null && ra.ChooseCore(platform) is not null;
+        return platform.Emulator switch
+        {
+            EmulatorKind.RetroArch when ra is null => "RetroArch isn't set up",
+            EmulatorKind.RetroArch when !core => "RetroArch has no core installed for it",
+            EmulatorKind.Dolphin when emulators.Dolphin is not { IsInstalled: true } && !core => "Dolphin isn't set up",
+            EmulatorKind.Pcsx2 when emulators.Pcsx2 is not { IsInstalled: true } && !core => "PCSX2 isn't set up",
+            EmulatorKind.Mame when emulators.Mame is null => "MAME isn't set up",
+            _ => null,
+        };
+    }
+
     /// <summary>The emulators that could run this platform, for the per-game choice.</summary>
     public static IReadOnlyList<EmulatorKind> EmulatorsFor(PlatformInfo platform)
     {

@@ -1,0 +1,85 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:RetroMania.App.ViewModels"
+        x:Class="RetroMania.App.Views.SmartFixWindow"
+        x:DataType="vm:SmartFixViewModel"
+        Icon="/Assets/retro-mania.ico"
+        Title="Smart Fix"
+        Width="900" Height="780" MinWidth="640" MinHeight="460"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="28,22">
+        <TextBlock DockPanel.Dock="Top" Text="Smart Fix" FontFamily="{DynamicResource DisplayFont}" FontSize="26" FontWeight="Bold" />
+        <TextBlock DockPanel.Dock="Top" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,16"
+                   Text="Looks across your whole library for problems and fixes the ones it safely can. Nothing changes until you press Fix selected, and no fix deletes a game's files from your drive." />
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Button Classes="outline" Content="Scan again" Command="{Binding ScanCommand}" />
+                <Button Classes="primary" Content="Fix selected" Command="{Binding FixCommand}" />
+                <Button Classes="outline" Content="Close" Click="Close_Click" IsCancel="True" />
+            </StackPanel>
+            <TextBlock Text="{Binding Status}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"
+                       Foreground="{DynamicResource CyanBrush}" />
+        </DockPanel>
+        <ProgressBar DockPanel.Dock="Bottom" IsIndeterminate="True" IsVisible="{Binding Busy}" Height="3" Margin="0,12,0,0" />
+        <ScrollViewer>
+            <StackPanel Spacing="12" Margin="0,0,12,0">
+                <!-- What the fixes so far did -->
+                <Border IsVisible="{Binding HasDone}" Padding="16,12" CornerRadius="10" BorderThickness="1"
+                        BorderBrush="{DynamicResource CyanBrush}" Background="{DynamicResource PanelBrush}">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="DONE" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6" Foreground="{DynamicResource CyanBrush}" />
+                        <ItemsControl ItemsSource="{Binding Done}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Text="{Binding}" FontSize="13" TextWrapping="Wrap" Margin="0,2" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+                <Border IsVisible="{Binding AllClear}" Padding="20,28" CornerRadius="10" BorderThickness="1"
+                        BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBrush}">
+                    <StackPanel Spacing="6" HorizontalAlignment="Center">
+                        <TextBlock Text="No problems found" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock Text="Every check passed: files, duplicates, info, artwork, emulators and BIOS files." FontSize="13"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" TextAlignment="Center" />
+                    </StackPanel>
+                </Border>
+                <ItemsControl ItemsSource="{Binding Findings}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:FindingRow">
+                            <Border Padding="16,14" Margin="0,0,0,12" CornerRadius="10" BorderThickness="1"
+                                    BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBrush}">
+                                <Grid ColumnDefinitions="34,*,Auto">
+                                    <CheckBox Grid.Column="0" IsChecked="{Binding IsChecked}" IsVisible="{Binding CanFix}" VerticalAlignment="Top"
+                                              MinWidth="0" Padding="0" AutomationProperties.Name="{Binding Title, StringFormat='Fix: {0}'}" />
+                                    <TextBlock Grid.Column="0" Text="i" IsVisible="{Binding AdviceOnly}" FontSize="15" FontWeight="Bold" Margin="6,3,0,0"
+                                               Foreground="{DynamicResource TextLabelBrush}" VerticalAlignment="Top"
+                                               ToolTip.Tip="Retro Mania can't fix this one for you" />
+                                    <StackPanel Grid.Column="1" Spacing="6">
+                                        <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding Detail}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        <ItemsControl ItemsSource="{Binding Examples}" IsVisible="{Binding HasExamples}" Margin="0,2,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="x:String">
+                                                    <TextBlock Text="{Binding}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,1"
+                                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="{Binding Action}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"
+                                                   Foreground="{DynamicResource TextNavBrush}" />
+                                    </StackPanel>
+                                    <Border Grid.Column="2" VerticalAlignment="Top" Margin="14,0,0,0" Padding="10,3" CornerRadius="10"
+                                            Background="{DynamicResource MagentaSoftBrush}">
+                                        <TextBlock Text="{Binding Count}" FontSize="13" FontWeight="SemiBold" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

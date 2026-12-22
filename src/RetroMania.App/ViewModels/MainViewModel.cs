@@ -2112,6 +2112,12 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void OpenSummary() => SummaryRequested?.Invoke(this, EventArgs.Empty);
 
+    public event EventHandler? SmartFixRequested;
+
+    /// <summary>Opens Smart Fix: the library's problems, and the ones that can be fixed in a batch.</summary>
+    [RelayCommand]
+    private void OpenSmartFix() => SmartFixRequested?.Invoke(this, EventArgs.Empty);
+
     public event EventHandler? AskRequested;
 
     /// <summary>Opens Ask the Library: questions about the collection in plain words.</summary>

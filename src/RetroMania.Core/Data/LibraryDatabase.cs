@@ -47,6 +47,16 @@ public sealed record GameQuery(
     bool MissingMedia = false,
     string? Chipset = null);
 
+/// <summary>A game and the first of its files.</summary>
+public sealed class FirstFile
+{
+    public long GameId { get; set; }
+    public string Title { get; set; } = "";
+    public string PlatformId { get; set; } = "";
+    public long RootId { get; set; }
+    public string RelativePath { get; set; } = "";
+}
+
 /// <summary>The SQLite catalogue (library.db). Safe to call from any thread; each call opens a pooled connection.</summary>
 public sealed class LibraryDatabase
 {
@@ -501,6 +511,18 @@ public sealed class LibraryDatabase
         return c.QuerySingleOrDefault<GameRecord>(
             $"SELECT {GameSelect} FROM Game g WHERE g.Id = @id",
             new { id });
+    }
+
+    /// <summary>The first file of every game Retro Mania starts itself (not store games or collections with their own launcher), for checking it is still there.</summary>
+    public IReadOnlyList<FirstFile> GetFirstFiles()
+    {
+        using var c = Open();
+        return c.Query<FirstFile>("""
+            SELECT g.Id AS GameId, g.Title, g.PlatformId, f.RootId, f.RelativePath
+            FROM Game g JOIN GameFile f ON f.Id = (
+                SELECT x.Id FROM GameFile x WHERE x.GameId = g.Id ORDER BY COALESCE(x.DiscNumber, 0), x.RelativePath LIMIT 1)
+            WHERE g.Emulator IS NULL
+            """).AsList();
     }
 
     public IReadOnlyList<GameFileRecord> GetFiles(long gameId)
@@ -1110,6 +1132,13 @@ public sealed class LibraryDatabase
     {
         using var c = Open();
         return c.Execute("UPDATE Game SET MetaState = 0 WHERE MetaState IN (1, 2) AND (Description IS NULL OR Description = '')");
+    }
+
+    /// <summary>Queues every looked-up game that has no pictures or videos at all. Returns how many.</summary>
+    public int RequeueGamesWithoutMedia()
+    {
+        using var c = Open();
+        return c.Execute("UPDATE Game SET MetaState = 0 WHERE MetaState IN (1, 2) AND NOT EXISTS (SELECT 1 FROM Media m WHERE m.GameId = Game.Id)");
     }
 
     /// <summary>Queues every looked-up game that lacks one of these kinds of media. Returns how many.</summary>

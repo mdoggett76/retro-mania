@@ -709,6 +709,15 @@ public partial class MainWindow : Window
             if (Services is not null)
                 await new SummaryWindow { DataContext = new SummaryViewModel(Services) }.ShowDialog(this);
         };
+        vm.SmartFixRequested += async (_, _) =>
+        {
+            if (Services is null)
+                return;
+            var fix = new SmartFixViewModel(Services);
+            await new SmartFixWindow { DataContext = fix }.ShowDialog(this);
+            if (fix.Changed)
+                await vm.LibraryChangedAsync();
+        };
         vm.AskRequested += (_, _) =>
         {
             if (Services is null)
