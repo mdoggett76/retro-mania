@@ -11,5 +11,13 @@ public partial class SummaryWindow : Window
         InitializeComponent();
     }
 
+    private async void Review_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not RetroMania.App.ViewModels.SummaryViewModel vm)
+            return;
+        var (png, name) = await System.Threading.Tasks.Task.Run(vm.ReviewPicture);
+        await new ReviewWindow(png, name).ShowDialog(this);
+    }
+
     private void Done_Click(object? sender, RoutedEventArgs e) => Close();
 }

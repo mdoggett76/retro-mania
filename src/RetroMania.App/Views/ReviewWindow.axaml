@@ -1,0 +1,25 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RetroMania.App.Views.ReviewWindow"
+        Icon="/Assets/retro-mania.ico"
+        Title="Year in Review"
+        Width="620" Height="860" MinWidth="460" MinHeight="520"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="24,20">
+        <TextBlock DockPanel.Dock="Top" Text="Year in Review" FontFamily="{DynamicResource DisplayFont}" FontSize="24" FontWeight="Bold" />
+        <TextBlock DockPanel.Dock="Top" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,14"
+                   Text="A picture of what you played, to save and share. It follows the year and month chosen on the Summary screen." />
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+                <Button Classes="primary" Content="Save picture…" Click="Save_Click" />
+                <Button Classes="outline" Content="Close" Click="Close_Click" IsCancel="True" />
+            </StackPanel>
+            <TextBlock x:Name="Status" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,14,0"
+                       Foreground="{DynamicResource CyanBrush}" />
+        </DockPanel>
+        <Border CornerRadius="12" ClipToBounds="True" HorizontalAlignment="Center">
+            <Image x:Name="Picture" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality"
+                   AutomationProperties.Name="Your Year in Review picture" />
+        </Border>
+    </DockPanel>
+</Window>

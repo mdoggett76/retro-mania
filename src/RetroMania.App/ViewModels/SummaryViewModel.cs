@@ -193,6 +193,22 @@ public partial class SummaryViewModel : ViewModelBase
         amounts.Select(a => new ChartColumn(a.Name, a.Seconds,
             $"{name(a)}: {Time(a.Seconds)} over {Count(a.Sessions, "session", "sessions")}")).ToList();
 
+    /// <summary>Year in Review: the period showing, drawn as one picture to share, and a file name for it.</summary>
+    public (byte[] Png, string Name) ReviewPicture()
+    {
+        var period = new StatsPeriod(SelectedYear?.Value, SelectedYear?.Value is null ? null : SelectedMonth?.Value);
+        // Games only: magazines, books, soundtracks and videos stay on the Summary screen.
+        var games = _sessions.Where(x => PlatformCatalog.Find(x.PlatformId) is not { IsReading: true }).ToList();
+        var stats = PlayStats.Build(games, period, MachineName);
+        var top = stats.Games.Take(5).Select(g =>
+        {
+            var thumb = _services.Db.GetGame(g.GameId)?.BoxThumb;
+            return new ReviewGame(g.Title, MachineName(g.PlatformId), g.Seconds,
+                thumb is null ? null : System.IO.Path.Combine(_services.Paths.DataFolder, thumb));
+        }).ToList();
+        return (YearInReview.Render(stats, top), "Retro Mania " + (period.Year is null ? "so far" : period.Name));
+    }
+
     private void Rebuild()
     {
         var period = new StatsPeriod(SelectedYear?.Value, SelectedYear?.Value is null ? null : SelectedMonth?.Value);

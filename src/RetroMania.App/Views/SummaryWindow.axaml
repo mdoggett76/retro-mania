@@ -52,6 +52,8 @@
         <DockPanel DockPanel.Dock="Top" Margin="0,0,12,16">
             <!-- The time shown: everything, a year, or a month of it -->
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <Button Classes="outline" Content="Year in Review" Click="Review_Click" IsEnabled="{Binding HasPlay}"
+                        ToolTip.Tip="Make a picture of what you played in the time shown, to save and share" />
                 <ComboBox Classes="filter" ItemsSource="{Binding Years}" SelectedItem="{Binding SelectedYear}"
                           AutomationProperties.Name="Year" />
                 <ComboBox Classes="filter" ItemsSource="{Binding Months}" SelectedItem="{Binding SelectedMonth}"
