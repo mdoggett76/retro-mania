@@ -31,7 +31,7 @@ public partial class CompanionWindow : Window
         TextWrapping = TextWrapping.Wrap,
         MinHeight = 84,
         MaxHeight = 180,
-        Watermark = "Anything worth remembering about this game: how to start it, a cheat, a password, where you got to.",
+        PlaceholderText = "Anything worth remembering about this game: how to start it, a cheat, a password, where you got to.",
     };
     private string? _manual;
     private StackPanel? _manualSection;
