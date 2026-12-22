@@ -19,6 +19,25 @@ public interface IAiAssist
     Task<byte[]?> CoverAsync(string title, string platform, int? year, string? genre, string? description, CancellationToken ct);
 }
 
+/// <summary>
+/// AI help split by what each engine can do: any engine that writes (Claude, Ollama and the rest) tidies
+/// descriptions, and only a service that makes pictures paints covers. Either half may be missing.
+/// </summary>
+public sealed class SplitAssist(IAiJson? writer, IAiAssist? painter) : IAiAssist
+{
+    public async Task<string?> TidyAsync(string title, string platform, string foundText, CancellationToken ct)
+    {
+        if (writer is null)
+            return null;
+        var json = await writer.AskAsync(OpenAiAssist.TidySystem, OpenAiAssist.TidyUser(title, platform, foundText),
+            "game_description", OpenAiAssist.TidySchema, ct).ConfigureAwait(false);
+        return OpenAiAssist.ReadTidy(json);
+    }
+
+    public Task<byte[]?> CoverAsync(string title, string platform, int? year, string? genre, string? description, CancellationToken ct) =>
+        painter is null ? Task.FromResult<byte[]?>(null) : painter.CoverAsync(title, platform, year, genre, description, ct);
+}
+
 /// <summary>AI assistance through a service with OpenAI's chat and picture calls: OpenAI itself and Google Gemini.</summary>
 public sealed class OpenAiAssist(OpenAiChat chat, string imageModel) : IAiAssist
 {
@@ -33,24 +52,29 @@ public sealed class OpenAiAssist(OpenAiChat chat, string imageModel) : IAiAssist
 
     public static bool Supports(string? serviceId) => serviceId is not null && ImageModels.ContainsKey(serviceId);
 
-    private const string TidySchema = """
+    internal const string TidySchema = """
         {"type":"object","properties":{"description":{"type":"string"}},"required":["description"],"additionalProperties":false}
         """;
 
-    public async Task<string?> TidyAsync(string title, string platform, string foundText, CancellationToken ct)
+    internal const string TidySystem = """
+        You write the description shown on a game's card in a retro games library. You are given a game's name, the
+        machine the user's copy runs on, and text found about the game. Write two to four plain sentences describing
+        the game. Use only facts stated in the text: never add a fact, a date, a name or a claim that is not there.
+        If the text is about a different machine's version, describe the game itself and do not claim details for
+        this machine. If the text is not about this game, answer with an empty description.
+        """;
+
+    internal static string TidyUser(string title, string platform, string foundText) => $"Game: {title}\nMachine: {platform}\nText found:\n{foundText}";
+
+    public async Task<string?> TidyAsync(string title, string platform, string foundText, CancellationToken ct) =>
+        ReadTidy(await chat.AskAsync(TidySystem, TidyUser(title, platform, foundText), "game_description", TidySchema, 0, ct).ConfigureAwait(false));
+
+    /// <summary>The description in the AI's answer; null when there is none worth showing or it can't be read.</summary>
+    internal static string? ReadTidy(string? json)
     {
-        const string system = """
-            You write the description shown on a game's card in a retro games library. You are given a game's name, the
-            machine the user's copy runs on, and text found about the game. Write two to four plain sentences describing
-            the game. Use only facts stated in the text: never add a fact, a date, a name or a claim that is not there.
-            If the text is about a different machine's version, describe the game itself and do not claim details for
-            this machine. If the text is not about this game, answer with an empty description.
-            """;
-        var json = await chat.AskAsync(system, $"Game: {title}\nMachine: {platform}\nText found:\n{foundText}", "game_description", TidySchema, 0, ct)
-            .ConfigureAwait(false);
         try
         {
-            using var doc = JsonDocument.Parse(json);
+            using var doc = JsonDocument.Parse(json ?? "");
             var text = doc.RootElement.TryGetProperty("description", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString()?.Trim() : null;
             return text is { Length: > 20 } ? text : null;
         }

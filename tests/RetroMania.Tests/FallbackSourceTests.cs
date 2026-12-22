@@ -252,3 +252,36 @@ public class FallbackSourceTests
         }
     }
 }
+
+public class SplitAssistTests
+{
+    private sealed class Writer(string answer) : RetroMania.Core.Ai.IAiJson
+    {
+        public string Name => "Fake";
+        public string? Asked { get; private set; }
+
+        public Task<string> AskAsync(string system, string user, string schemaName, string schema, CancellationToken ct)
+        {
+            Asked = user;
+            return Task.FromResult(answer);
+        }
+    }
+
+    [Fact]
+    public async Task An_engine_that_only_writes_tidies_info_and_makes_no_cover()
+    {
+        var writer = new Writer("""{"description":"A fast platform game across six worlds, from what was found."}""");
+        var assist = new RetroMania.Core.Ai.SplitAssist(writer, null);
+
+        Assert.Equal("A fast platform game across six worlds, from what was found.", await assist.TidyAsync("Zool", "Amiga", "Zool is a platform game.", CancellationToken.None));
+        Assert.Contains("Zool is a platform game.", writer.Asked, StringComparison.Ordinal);
+        Assert.Null(await assist.CoverAsync("Zool", "Amiga", 1992, "Platform", null, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task With_info_off_nothing_is_tidied_and_an_unreadable_answer_gives_none()
+    {
+        Assert.Null(await new RetroMania.Core.Ai.SplitAssist(null, null).TidyAsync("Zool", "Amiga", "text", CancellationToken.None));
+        Assert.Null(await new RetroMania.Core.Ai.SplitAssist(new Writer("Sure! Zool is great."), null).TidyAsync("Zool", "Amiga", "text", CancellationToken.None));
+    }
+}

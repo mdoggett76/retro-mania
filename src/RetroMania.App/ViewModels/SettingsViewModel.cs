@@ -65,7 +65,8 @@ public partial class SettingsViewModel : ViewModelBase
         ListAiCustom = services.ListAi == RetroMania.Core.Ai.AiService.Custom;
         foreach (var id in RetroMania.Core.Ai.OpenAiAssist.ImageModels.Keys)
             _aiImage[id] = services.AiImageModel(id);
-        AiAssist = services.AiAssist;
+        AiAssistInfo = services.AiAssistInfo;
+        AiAssistPictures = services.AiAssistPictures;
         AiCoverLimit = services.AiCoverLimit.ToString(CultureInfo.CurrentCulture);
         AiCoversMade = $"{services.AiCoversMade:N0} made so far.";
         ShowAssist();
@@ -595,16 +596,22 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly Dictionary<string, string> _aiImage = [];
     private string? _aiImageShown;
 
-    /// <summary>Tidy found descriptions and make covers with the AI, for games no source has them for.</summary>
+    /// <summary>Tidy descriptions found elsewhere with the AI; any AI engine can.</summary>
     [ObservableProperty]
-    public partial bool AiAssist { get; set; }
+    public partial bool AiAssistInfo { get; set; }
+
+    /// <summary>Make covers with the AI, for games no source has one for.</summary>
+    [ObservableProperty]
+    public partial bool AiAssistPictures { get; set; }
 
     /// <summary>Only OpenAI and Google Gemini can make pictures.</summary>
     public bool AiAssistAvailable => ListAiOpenAi || ListAiGemini;
 
+    public string AiAssistInfoHint => "For games the databases know nothing about: the AI tidies a description found elsewhere, using only what it says. Works with every AI engine above, Claude and Ollama included. It is labelled AI on the game card, and the games databases replace it if they later have the game.";
+
     public string AiAssistHint => AiAssistAvailable
-        ? "For games the databases know nothing about: the AI tidies a description found elsewhere, using only what it says, and paints a cover when no source has one. Both are labelled AI on the game card, and the games databases replace them if they later have the game. Each cover is paid for from your account with the AI service."
-        : "Needs an AI engine that can make pictures: choose OpenAI or Google Gemini above.";
+        ? "The AI paints a cover when no source has one, labelled AI on the game card. Each cover is paid for from your account with the AI service."
+        : "Needs an AI engine that can make pictures: choose OpenAI or Google Gemini above. Claude and Ollama write text only.";
 
     [ObservableProperty]
     public partial string AiImageModel { get; set; } = "";
@@ -634,14 +641,19 @@ public partial class SettingsViewModel : ViewModelBase
             _services.SetAiImageModel(id, model);
         if (int.TryParse(AiCoverLimit, NumberStyles.Integer, CultureInfo.CurrentCulture, out var limit))
             _services.AiCoverLimit = limit;
-        var on = AiAssist && AiAssistAvailable;
-        var turnedOn = on && !_services.AiAssist;
-        _services.AiAssist = on;
+        // The pictures switch is kept as set when the engine can't make pictures, so it comes back with one that can.
+        var infoOn = AiAssistInfo && !_services.AiAssistInfo;
+        var picturesOn = AiAssistPictures && AiAssistAvailable && !_services.AiAssistPictures;
+        _services.AiAssistInfo = AiAssistInfo;
+        if (AiAssistAvailable)
+            _services.AiAssistPictures = AiAssistPictures;
         // Newly on: games still without a description or a cover get another look.
-        if (turnedOn)
+        if (infoOn || picturesOn)
         {
-            _services.Db.RequeueGamesWithoutInfo();
-            _services.Db.RequeueGamesMissingMedia([RetroMania.Core.Data.MediaType.BoxFront]);
+            if (infoOn)
+                _services.Db.RequeueGamesWithoutInfo();
+            if (picturesOn)
+                _services.Db.RequeueGamesMissingMedia([RetroMania.Core.Data.MediaType.BoxFront]);
             _services.Metadata.Wake();
         }
     }

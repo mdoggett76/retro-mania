@@ -331,11 +331,21 @@ public sealed class AppServices
 
     // ---------- AI assisted image and info generation ----------
 
-    /// <summary>Whether the AI may tidy found descriptions and make covers for games no source has a cover for. Off until switched on.</summary>
-    public bool AiAssist
+    /// <summary>Whether the AI may make covers for games no source has a cover for. Off until switched on. Needs a service that makes pictures.</summary>
+    public bool AiAssistPictures
     {
         get => Db.GetSetting("ai.assist") == "1";
         set => Db.SetSetting("ai.assist", value ? "1" : "0");
+    }
+
+    /// <summary>
+    /// Whether the AI may tidy descriptions a search found; any AI engine can. Off until switched on. Before the
+    /// two were split, one switch covered both, so a library with no answer here follows the pictures switch.
+    /// </summary>
+    public bool AiAssistInfo
+    {
+        get => (Db.GetSetting("ai.assist.info") ?? Db.GetSetting("ai.assist")) == "1";
+        set => Db.SetSetting("ai.assist.info", value ? "1" : "0");
     }
 
     /// <summary>The picture model asked for on a service; the service's usual one unless the user typed another.</summary>
@@ -359,11 +369,19 @@ public sealed class AppServices
         private set => Db.SetSetting("ai.assist.made", value.ToString(CultureInfo.InvariantCulture));
     }
 
-    /// <summary>The AI helper for look-ups: null when switched off or when the chosen AI can't make pictures.</summary>
-    private RetroMania.Core.Ai.IAiAssist? Assistant() =>
-        AiAssist && RetroMania.Core.Ai.OpenAiAssist.Supports(ListAi) && RetroMania.Core.Ai.AiService.Find(ListAi) is { } service
-            ? new LimitedAssist(new RetroMania.Core.Ai.OpenAiAssist(AiChat(service), AiImageModel(service.Id)), this)
-            : null;
+    /// <summary>
+    /// The AI helper for look-ups: the chosen engine tidies info when that is on, and paints covers when that is
+    /// on and the engine can make pictures. Null when neither applies.
+    /// </summary>
+    private RetroMania.Core.Ai.IAiAssist? Assistant()
+    {
+        var writer = AiAssistInfo ? AiJson() : null;
+        RetroMania.Core.Ai.IAiAssist? painter =
+            AiAssistPictures && RetroMania.Core.Ai.OpenAiAssist.Supports(ListAi) && RetroMania.Core.Ai.AiService.Find(ListAi) is { } service
+                ? new LimitedAssist(new RetroMania.Core.Ai.OpenAiAssist(AiChat(service), AiImageModel(service.Id)), this)
+                : null;
+        return writer is null && painter is null ? null : new RetroMania.Core.Ai.SplitAssist(writer, painter);
+    }
 
     /// <summary>Stops making covers once the user's limit is reached, and counts each one made.</summary>
     private sealed class LimitedAssist(RetroMania.Core.Ai.IAiAssist inner, AppServices services) : RetroMania.Core.Ai.IAiAssist

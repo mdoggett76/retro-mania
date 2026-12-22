@@ -378,9 +378,13 @@
                         <Border Classes="card">
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="label" Text="AI ASSISTED IMAGE AND INFO GENERATION" />
-                                <CheckBox IsChecked="{Binding AiAssist}" IsEnabled="{Binding AiAssistAvailable}"
-                                          AutomationProperties.Name="AI assisted image and info generation">
-                                    <TextBlock Text="Use the AI for artwork and info that can't be found" FontSize="14" />
+                                <CheckBox IsChecked="{Binding AiAssistInfo}" AutomationProperties.Name="AI assisted info">
+                                    <TextBlock Text="Use the AI for info that can't be found" FontSize="14" />
+                                </CheckBox>
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding AiAssistInfoHint}" />
+                                <CheckBox IsChecked="{Binding AiAssistPictures}" IsEnabled="{Binding AiAssistAvailable}"
+                                          AutomationProperties.Name="AI assisted images">
+                                    <TextBlock Text="Use the AI for covers that can't be found" FontSize="14" />
                                 </CheckBox>
                                 <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding AiAssistHint}" />
                                 <DockPanel IsVisible="{Binding AiAssistAvailable}">

@@ -313,6 +313,10 @@ Version 2.1.0:
 - AI assisted image and info generation (OpenAI or Google Gemini only, off by default): the AI tidies a description found elsewhere and paints a cover when no source has one, both labelled AI.
 - Importing a single ROM from a file and importing a Windows game are in the Import Games menu.
 
+Version 2.1.1:
+
+- AI assisted image and info generation is two switches. Info works with every AI engine, Claude and Ollama included: the AI tidies a description found elsewhere. Covers still need OpenAI or Google Gemini, since the other engines write text only.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
