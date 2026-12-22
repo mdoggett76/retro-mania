@@ -300,6 +300,19 @@ Version 2.0.4:
 - A downloaded game whose disc file has an everyday name such as data or game is named after the download, and gets a folder of its own.
 - When the filters don't fit on one line, the drop-downs run in a row above the sort buttons, no longer in a narrow column.
 
+Version 2.1.0:
+
+- Virtual Assistant: a chat button at the bottom right of the window opens a panel where you ask about your own collection in plain words ("which platform games haven't I played yet?"). The AI engine turns the question into search rules and Retro Mania finds the games, so every game in an answer is one you have; a click goes to it. A click outside the panel closes it.
+- Game Companion: a panel with a game's controls on an Xbox-style pad, how games on its machine start, your own notes and its manual. It opens from the game card, and over a running game with View + Y on the pad or Ctrl+Shift+H. "Find manual online" fetches the game's manual from the retrokit manuals library on the Internet Archive, one PDF at a time.
+- Smart Fix: scans the whole library for games split across disks, duplicate copies, games with no info or artwork, files that are gone, and machines missing an emulator or BIOS file, and fixes the ones you tick. No fix deletes a file.
+- Journeys: guided tours through games you own. Say what a journey is about and the AI plans the stops in order from your library; a stop is ticked once its game has been played.
+- Version Compare: "Compare" beside Also On shows every version of a game you have side by side, with the differences marked.
+- Year in Review: a button on Summary draws what you played in a year or month as a picture to save and share.
+- Intelligent Game Lists opens on two clear choices, Gaming Ideas and Build a List.
+- Games nothing was found for get a description and cover from Wikipedia where it has them. Every description and picture is labelled with where it came from, the games databases always come first, and Settings chooses which sources are used.
+- AI assisted image and info generation (OpenAI or Google Gemini only, off by default): the AI tidies a description found elsewhere and paints a cover when no source has one, both labelled AI.
+- Importing a single ROM from a file and importing a Windows game are in the Import Games menu.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
