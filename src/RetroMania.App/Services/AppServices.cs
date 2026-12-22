@@ -134,8 +134,9 @@ public sealed class AppServices
     /// </summary>
     private void RequeueWhenSourcesChange()
     {
-        var sources = (BuildHasIgdb ? "igdb" : "") + (BuildHasScreenScraper ? ",ss" : "");
-        if (sources.Length == 0 || Db.GetSetting(MetaPrefix + "sources") == sources)
+        // Wikipedia joined as a stand-in source: games nothing was found for get one more look.
+        var sources = (BuildHasIgdb ? "igdb" : "") + (BuildHasScreenScraper ? ",ss" : "") + ",wiki";
+        if (Db.GetSetting(MetaPrefix + "sources") == sources)
             return;
         Db.RequeueGamesWithoutInfo();
         // ScreenScraper has kinds the free sources don't (box backs, logos, fan art, videos).

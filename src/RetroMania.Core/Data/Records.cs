@@ -60,6 +60,12 @@ public sealed class GameRecord
     /// <summary>Amiga games: the chipset the game is for (OCS, ECS or AGA). Null on other machines.</summary>
     public string? Chipset { get; set; }
 
+    /// <summary>
+    /// Where the description came from: "ScreenScraper", "IGDB", a store's name, "Wikipedia", or "you" when
+    /// the user wrote it. Null when not known (a package's own text, say).
+    /// </summary>
+    public string? InfoSource { get; set; }
+
     /// <summary>True once the user edited the game's details by hand: look-ups and store syncs then leave them alone.</summary>
     public bool IsEdited { get; set; }
 

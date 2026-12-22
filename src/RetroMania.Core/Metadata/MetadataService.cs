@@ -25,6 +25,7 @@ public sealed class MetadataService : IDisposable
     private readonly LibretroThumbnails _libretro;
     private readonly ScreenScraperClient _screenScraper;
     private readonly IgdbClient _igdb;
+    private readonly WikipediaClient _wikipedia;
     private readonly AppPaths _paths;
     private readonly LocalMedia _local = new();
     private readonly ConcurrentQueue<long> _priority = new();
@@ -49,6 +50,7 @@ public sealed class MetadataService : IDisposable
         _libretro = new LibretroThumbnails(_http, Path.Combine(paths.DataFolder, "cache", "libretro-thumbnails"));
         _screenScraper = new ScreenScraperClient(_http);
         _igdb = new IgdbClient(_http);
+        _wikipedia = new WikipediaClient(_http);
     }
 
     /// <summary>A game's info or artwork changed. Raised on a background thread.</summary>
@@ -259,15 +261,20 @@ public sealed class MetadataService : IDisposable
         var fileName = platform.Id == "arcade" && game.Serial is { } set ? set + ".zip"
             : first is null ? null : Path.GetFileName(first.RelativePath);
         var request = new LookupRequest(game, platform, fileName, platform.Id == "arcade" ? null : first?.Size, first?.Crc32);
-        var have = _db.GetMedia(game.Id).Select(m => m.Type).ToHashSet(StringComparer.Ordinal);
+        // A picture from a stand-in source doesn't count as had: the games databases may still replace it.
+        var existing = _db.GetMedia(game.Id);
+        var have = existing.Where(m => !FallbackSources.Is(m.Source)).Select(m => m.Type).ToHashSet(StringComparer.Ordinal);
+        var standIns = existing.Where(m => FallbackSources.Is(m.Source)).Select(m => m.Type).ToHashSet(StringComparer.Ordinal);
         var candidates = new Dictionary<string, MediaCandidate>(StringComparer.Ordinal);
+        // Likewise a description from a stand-in source, unless the user has since edited the game.
+        var standInInfo = FallbackSources.Is(game.InfoSource) && !game.IsEdited;
 
         // The user's own collection first: it costs nothing and needs no internet.
         foreach (var m in _local.Find(settings.LocalFolders, request, settings.Region))
             if (settings.MediaTypes.Contains(m.Type))
                 candidates.TryAdd(m.Type, m);
         var stillWanted = settings.MediaTypes.Where(t => !have.Contains(t) && !candidates.ContainsKey(t)).ToList();
-        var wantsInfo = game.Description is null || game.Genre is null || game.Series is null;
+        var wantsInfo = game.Description is null || game.Genre is null || game.Series is null || standInInfo;
 
         FoundInfo? ss = null;
         // ScreenScraper counts every lookup against a daily quota: skip it when nothing more is needed from it.
@@ -315,6 +322,8 @@ public sealed class MetadataService : IDisposable
             {
                 if (await Stores.GogStore.DetailsAsync(_http, gogId, ct).ConfigureAwait(false) is { } gog)
                 {
+                    if (game.Description is null && gog.Description is not null)
+                        game.InfoSource = "GOG";
                     game.Description ??= gog.Description;
                     game.Developer ??= gog.Developer;
                     game.Publisher ??= gog.Publisher;
@@ -329,6 +338,12 @@ public sealed class MetadataService : IDisposable
             {
                 // GOG can't be reached just now: the other sources still get their turn.
             }
+        }
+        if ((ss?.Description ?? igdb?.Description) is { } better && (standInInfo || game.Description is null))
+        {
+            // The games databases always win over a stand-in.
+            game.Description = better;
+            game.InfoSource = ss?.Description is not null ? ScreenScraperClient.SourceName : IgdbClient.SourceName;
         }
         Merge(game, ss, igdb);
         // A store's own pictures of its game come first.
@@ -347,10 +362,38 @@ public sealed class MetadataService : IDisposable
             && RemakeImage?.Invoke(game) is { } screenshot)
             candidates.TryAdd(MediaType.BoxFront, new MediaCandidate(MediaType.BoxFront, screenshot, "Open Source Game Clones"));
 
+        // Nothing from the games databases: Wikipedia stands in, for the description, the cover, or both.
+        FoundInfo? wiki = null;
+        var needsCover = settings.MediaTypes.Contains(MediaType.BoxFront) && !have.Contains(MediaType.BoxFront)
+            && !standIns.Contains(MediaType.BoxFront) && !candidates.ContainsKey(MediaType.BoxFront);
+        if (settings.Fallbacks && (game.Description is null || needsCover))
+        {
+            try
+            {
+                wiki = await _wikipedia.LookUpAsync(request, ct).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is HttpRequestException or System.Text.Json.JsonException)
+            {
+                // Wikipedia can't be reached just now: the game keeps what the other sources gave.
+            }
+            if (wiki is not null)
+            {
+                if (game.Description is null && wiki.Description is not null)
+                {
+                    game.Description = wiki.Description;
+                    game.InfoSource = FallbackSources.Wikipedia;
+                }
+                game.Year ??= wiki.Year;
+                foreach (var m in wiki.Media)
+                    if (settings.MediaTypes.Contains(m.Type))
+                        candidates.TryAdd(m.Type, m);
+            }
+        }
+
         var media = new List<MediaRecord>();
         foreach (var candidate in candidates.Values)
         {
-            if (have.Contains(candidate.Type))
+            if (have.Contains(candidate.Type) || (FallbackSources.Is(candidate.Source) && standIns.Contains(candidate.Type)))
                 continue;
             if (candidate.Source == LocalMedia.SourceName)
             {
@@ -373,7 +416,7 @@ public sealed class MetadataService : IDisposable
                 media.Add(saved);
         }
 
-        var found = media.Count > 0 || have.Count > 0 || ss is not null || igdb is not null;
+        var found = media.Count > 0 || existing.Count > 0 || ss is not null || igdb is not null || wiki is not null;
         game.MetaState = found ? MetadataState.Done : MetadataState.NotFound;
         _db.SaveMetadata(game, media);
         GameUpdated?.Invoke(game.Id);
@@ -421,6 +464,8 @@ public sealed class MetadataService : IDisposable
         }
         if (details is not null)
         {
+            if (game.Description is null && details.Description is not null)
+                game.InfoSource = "Steam";
             game.Description ??= details.Description;
             game.Developer ??= details.Developer;
             game.Publisher ??= details.Publisher;

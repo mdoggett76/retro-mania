@@ -256,5 +256,19 @@ internal static class Migrations
         """
         ALTER TABLE Game ADD COLUMN Chipset TEXT;
         """,
+
+        // 12: where a game's description came from, so stand-in sources can be told from the games databases.
+        // Older games are labelled by their best guess: the database that matched them.
+        """
+        ALTER TABLE Game ADD COLUMN InfoSource TEXT;
+        UPDATE Game SET InfoSource = CASE
+                WHEN IsEdited = 1 THEN 'you'
+                WHEN PlatformId = 'steam' THEN 'Steam'
+                WHEN PlatformId = 'gog' THEN 'GOG'
+                WHEN ScreenScraperId IS NOT NULL THEN 'ScreenScraper'
+                WHEN IgdbId IS NOT NULL THEN 'IGDB'
+            END
+        WHERE IFNULL(Description, '') <> '';
+        """,
     ];
 }

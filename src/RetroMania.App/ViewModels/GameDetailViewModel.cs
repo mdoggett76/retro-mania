@@ -439,9 +439,34 @@ public sealed partial class GameDetailViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShowBoxAlone));
     }
 
+    /// <summary>Where the description and the pictures came from, so stand-ins can be told from the games databases.</summary>
+    [ObservableProperty]
+    public partial string Sources { get; set; } = "";
+
+    /// <summary>"Info: Wikipedia" and "Artwork: ScreenScraper, Wikipedia", on a line each. Empty when nothing is known.</summary>
+    public static string SourcesLine(string? infoSource, IEnumerable<string> mediaSources)
+    {
+        static string Label(string source) => source switch
+        {
+            MediaRecord.Yours => "you",
+            RetroMania.Core.Metadata.LocalMedia.SourceName => "your folders",
+            RetroMania.Core.Metadata.LibretroThumbnails.SourceName => "libretro",
+            _ => source,
+        };
+        var parts = new List<string>(2);
+        if (!string.IsNullOrEmpty(infoSource))
+            parts.Add("Info: " + Label(infoSource));
+        var art = mediaSources.Where(s => s.Length > 0).Select(Label).Distinct(StringComparer.Ordinal).ToList();
+        if (art.Count > 0)
+            parts.Add("Artwork: " + string.Join(", ", art));
+        return string.Join("\n", parts);
+    }
+
     private async Task LoadArtAsync(AppServices services)
     {
         var media = await Task.Run(() => services.Db.GetMedia(Tile.Game.Id));
+        var sources = SourcesLine(Tile.Game.InfoSource, media.Select(m => m.Source));
+        Dispatcher.UIThread.Post(() => Sources = sources);
         var video = media.FirstOrDefault(m => m.Type == MediaType.Video) is { } v ? Path.Combine(services.Paths.DataFolder, v.File) : null;
         Dispatcher.UIThread.Post(() => VideoPath = video is not null && System.IO.File.Exists(video) ? video : null);
         var box = media.FirstOrDefault(m => m.Type == MediaType.BoxFront);

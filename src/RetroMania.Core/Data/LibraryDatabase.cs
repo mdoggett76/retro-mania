@@ -944,15 +944,19 @@ public sealed class LibraryDatabase
         // Details the user edited by hand stay as they wrote them; the look-up still records what it found.
         if (c.QuerySingleOrDefault<GameRecord>("SELECT * FROM Game WHERE Id = @Id AND IsEdited = 1", new { game.Id }, tx) is { } kept)
         {
-            (game.Year, game.Publisher, game.Developer, game.Genre) = (kept.Year, kept.Publisher, kept.Developer, kept.Genre);
-            (game.Players, game.Description, game.Series) = (kept.Players, kept.Description, kept.Series);
+            // What they wrote stays; what they left empty can still be filled in.
+            if (kept.Description is not null)
+                game.InfoSource = kept.InfoSource;
+            (game.Year, game.Publisher, game.Developer, game.Genre) =
+                (kept.Year ?? game.Year, kept.Publisher ?? game.Publisher, kept.Developer ?? game.Developer, kept.Genre ?? game.Genre);
+            (game.Players, game.Description, game.Series) = (kept.Players ?? game.Players, kept.Description ?? game.Description, kept.Series ?? game.Series);
             game.IsEdited = true;
         }
         c.Execute(
             """
             UPDATE Game SET Year = @Year, Publisher = @Publisher, Developer = @Developer, Genre = @Genre, Players = @Players,
                 Description = @Description, Series = @Series, Rating = @Rating, DbName = @DbName, MetaState = @MetaState,
-                MetaUpdatedAt = @MetaUpdatedAt, IgdbId = @IgdbId, ScreenScraperId = @ScreenScraperId
+                MetaUpdatedAt = @MetaUpdatedAt, IgdbId = @IgdbId, ScreenScraperId = @ScreenScraperId, InfoSource = @InfoSource
             WHERE Id = @Id
             """, game, tx);
         foreach (var m in media)
@@ -984,7 +988,9 @@ public sealed class LibraryDatabase
         c.Execute(
             """
             UPDATE Game SET Title = @Title, SortTitle = @SortTitle, Year = @Year, Publisher = @Publisher, Developer = @Developer,
-                Genre = @Genre, Players = @Players, Description = @Description, IsEdited = 1, MetaState = @MetaState
+                Genre = @Genre, Players = @Players, Description = @Description, IsEdited = 1, MetaState = @MetaState,
+                InfoSource = CASE WHEN IFNULL(Description, '') = IFNULL(@Description, '') THEN InfoSource
+                                  WHEN IFNULL(@Description, '') = '' THEN NULL ELSE 'you' END
             WHERE Id = @Id
             """, game, tx);
         RebuildAutoCategories(c, tx, game);

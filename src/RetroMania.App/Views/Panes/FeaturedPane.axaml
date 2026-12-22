@@ -205,6 +205,12 @@
                             </Flyout>
                         </Button.Flyout>
                     </Button>
+                    <!-- Where the description and pictures came from, beside the buttons so the card grows no taller -->
+                    <TextBlock Text="{Binding Sources}" FontSize="11" LineHeight="15" TextWrapping="Wrap" MaxWidth="150" MaxLines="3"
+                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="4,0,0,0"
+                               IsVisible="{Binding Sources, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                               ToolTip.Tip="Where this game's description and pictures came from. ScreenScraper and IGDB always come first; Wikipedia stands in when they have nothing."
+                               Foreground="{DynamicResource TextLabelBrush}" />
                     </StackPanel>
             </DockPanel>
 

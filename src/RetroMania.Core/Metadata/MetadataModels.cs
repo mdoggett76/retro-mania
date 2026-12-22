@@ -33,6 +33,9 @@ public sealed record MetadataSettings
     /// <summary>The user's own collections of artwork and videos, searched before any website.</summary>
     public IReadOnlyList<string> LocalFolders { get; init; } = [];
 
+    /// <summary>Whether to try the stand-in sources (Wikipedia) for a game the games databases have nothing on.</summary>
+    public bool Fallbacks { get; init; } = true;
+
     public bool HasScreenScraper =>
         !string.IsNullOrWhiteSpace(ScreenScraperDevId) && !string.IsNullOrWhiteSpace(ScreenScraperDevPassword);
 
@@ -90,7 +93,8 @@ public static class TitleMatch
             words.Add(sb.ToString());
         if (words.Count > 1 && words[0] == "the")
             words.RemoveAt(0);
-        words.RemoveAll(w => w == "and");
+        // "Ghosts 'n Goblins" and "Ghosts and Goblins" are one name.
+        words.RemoveAll(w => w is "and" or "n");
         if (numerals)
             for (var i = 0; i < words.Count; i++)
                 words[i] = words[i] switch
