@@ -244,6 +244,8 @@ public sealed class RomScanner(LibraryDatabase db, ScanOptions options)
         var (platform, method) = PlatformDetector.Detect(path, effectiveExt, headerPath, isArchive);
         if (platform is null && !isArchive && !PlatformCatalog.All.Any(p => p.Claims(ext)))
             return null; // not a ROM type we know: ignore silently rather than list it as unknown
+        if (platform is null && PlatformCatalog.AmbiguousExtensions.Contains(effectiveExt))
+            return null; // a .rom or .dsk that no folder places: more likely a system file than a game
         game.Platform = platform;
         game.Method = method;
 

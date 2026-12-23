@@ -171,6 +171,7 @@ public sealed partial class EmulatorInstaller(HttpClient http, string emulatorsF
                 await DownloadAsync($"https://buildbot.libretro.com/nightly/windows/x86_64/latest/{core}_libretro.dll.zip", zip, null, null, ct);
                 System.IO.Compression.ZipFile.ExtractToDirectory(zip, coresFolder, overwriteFiles: true);
                 done.Add(core);
+                await InstallSupportPackAsync(retroArchFolder, core, ct);
             }
             catch (HttpRequestException)
             {
@@ -184,6 +185,40 @@ public sealed partial class EmulatorInstaller(HttpClient http, string emulatorsF
         }
         progress?.Report(new InstallProgress($"{done.Count} cores installed.", 1));
         return done;
+    }
+
+    /// <summary>
+    /// The support files a few cores can't run without, from the same libretro buildbot RetroArch's own
+    /// "Core System Files Downloader" uses: PPSSPP's fonts and the MSX machine definitions. Not BIOS files.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> SupportPacks = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["ppsspp"] = "PPSSPP.zip",
+        ["bluemsx"] = "blueMSX.zip",
+    };
+
+    /// <summary>Unpacks a core's support files into RetroArch's system folder. A failure leaves the core installed.</summary>
+    private async Task InstallSupportPackAsync(string retroArchFolder, string core, CancellationToken ct)
+    {
+        if (!SupportPacks.TryGetValue(core, out var pack))
+            return;
+        var zip = Path.Combine(downloadsFolder, pack);
+        try
+        {
+            await DownloadAsync("https://buildbot.libretro.com/assets/system/" + Uri.EscapeDataString(pack), zip, null, null, ct);
+            var system = Path.Combine(retroArchFolder, "system");
+            Directory.CreateDirectory(system);
+            System.IO.Compression.ZipFile.ExtractToDirectory(zip, system, overwriteFiles: true);
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            // The core is still there; RetroArch's own Online Updater can fetch the files later.
+        }
+        finally
+        {
+            if (File.Exists(zip))
+                File.Delete(zip);
+        }
     }
 
     private async Task DownloadAsync(string url, string path, string? stage, IProgress<InstallProgress>? progress, CancellationToken ct)

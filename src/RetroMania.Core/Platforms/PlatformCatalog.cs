@@ -66,6 +66,18 @@ public static class PlatformCatalog
             FolderAliases = ["nintendo wii", "wii"],
             Cores = ["dolphin"], IsDiscBased = true, Emulator = EmulatorKind.Dolphin },
 
+        new() { Id = "virtualboy", Name = "Virtual Boy", Maker = "Nintendo", Year = 1995, Accent = "#EF4444",
+            LibretroSystem = "Nintendo - Virtual Boy",
+            Extensions = [".vb", ".vboy"],
+            FolderAliases = ["virtual boy", "virtualboy"],
+            Cores = ["mednafen_vb"] },
+
+        new() { Id = "pokemini", Name = "Pokémon Mini", Maker = "Nintendo", Year = 2001, Accent = "#FDE047",
+            LibretroSystem = "Nintendo - Pokemon Mini",
+            Extensions = [".min"],
+            FolderAliases = ["pokemon mini", "pokémon mini", "pokemini"],
+            Cores = ["pokemini"] },
+
         new() { Id = "megadrive", Name = "Mega Drive", Maker = "Sega", Year = 1988, Accent = "#3B82F6",
             LibretroSystem = "Sega - Mega Drive - Genesis",
             Extensions = [".md", ".gen", ".smd"], SharedExtensions = [".bin"],
@@ -108,6 +120,12 @@ public static class PlatformCatalog
             FolderAliases = ["dreamcast"],
             Cores = ["flycast"], IsDiscBased = true },
 
+        new() { Id = "sg1000", Name = "SG-1000", Maker = "Sega", Year = 1983, Accent = "#93C5FD",
+            LibretroSystem = "Sega - SG-1000",
+            Extensions = [".sg"],
+            FolderAliases = ["sg-1000", "sg1000", "sg 1000"],
+            Cores = ["genesis_plus_gx", "gearsystem"] },
+
         new() { Id = "psx", Name = "PlayStation", Maker = "Sony", Year = 1994, Accent = "#22E4F2",
             LibretroSystem = "Sony - PlayStation",
             Extensions = [".pbp"], SharedExtensions = DiscSheets,
@@ -120,11 +138,23 @@ public static class PlatformCatalog
             FolderAliases = ["sony playstation 2", "playstation 2", "ps2"],
             Cores = ["pcsx2", "play"], Emulator = EmulatorKind.Pcsx2, IsDiscBased = true },
 
+        new() { Id = "psp", Name = "PlayStation Portable", Maker = "Sony", Year = 2004, Accent = "#818CF8",
+            LibretroSystem = "Sony - PlayStation Portable",
+            SharedExtensions = [".iso", ".cso", ".pbp"],
+            FolderAliases = ["playstation portable", "psp"],
+            Cores = ["ppsspp"], IsDiscBased = true },
+
         new() { Id = "pce", Name = "PC Engine", Maker = "NEC", Year = 1987, Accent = "#FB923C",
             LibretroSystem = "NEC - PC Engine - TurboGrafx 16",
-            Extensions = [".pce"],
+            Extensions = [".pce", ".sgx"],
             FolderAliases = ["pc engine", "pcengine", "turbografx"],
             Cores = ["mednafen_pce_fast", "mednafen_pce"] },
+
+        new() { Id = "pcecd", Name = "PC Engine CD", Maker = "NEC", Year = 1988, Accent = "#F59E0B",
+            LibretroSystem = "NEC - PC Engine CD - TurboGrafx-CD",
+            SharedExtensions = DiscSheets,
+            FolderAliases = ["pc engine cd", "pcengine cd", "pcenginecd", "pce-cd", "pcecd", "turbografx cd", "turbografx-cd", "tg-cd"],
+            Cores = ["mednafen_pce", "mednafen_pce_fast"], IsDiscBased = true },
 
         new() { Id = "atari2600", Name = "Atari 2600", Maker = "Atari", Year = 1977, Accent = "#D97706",
             LibretroSystem = "Atari - 2600",
@@ -144,6 +174,30 @@ public static class PlatformCatalog
             FolderAliases = ["jaguar"],
             Cores = ["virtualjaguar"] },
 
+        new() { Id = "atari5200", Name = "Atari 5200", Maker = "Atari", Year = 1982, Accent = "#B45309",
+            LibretroSystem = "Atari - 5200",
+            Extensions = [".a52"], SharedExtensions = [".bin"],
+            FolderAliases = ["atari 5200", "5200"],
+            Cores = ["a5200", "atari800"] },
+
+        new() { Id = "atari7800", Name = "Atari 7800", Maker = "Atari", Year = 1986, Accent = "#92400E",
+            LibretroSystem = "Atari - 7800",
+            Extensions = [".a78"], SharedExtensions = [".bin"],
+            FolderAliases = ["atari 7800", "7800"],
+            Cores = ["prosystem"] },
+
+        new() { Id = "atari800", Name = "Atari 8-bit", Maker = "Atari", Year = 1979, Accent = "#CA8A04",
+            LibretroSystem = "Atari - 8-bit Family",
+            Extensions = [".atr", ".xex", ".xfd", ".atx"], SharedExtensions = [".cas", ".car", ".rom", ".bin"],
+            FolderAliases = ["atari 8-bit", "atari 8bit", "atari 800", "atari800", "atari xl", "atari xe", "atari xegs"],
+            Cores = ["atari800"] },
+
+        new() { Id = "atarist", Name = "Atari ST", Maker = "Atari", Year = 1985, Accent = "#A8A29E",
+            LibretroSystem = "Atari - ST",
+            Extensions = [".st", ".stx", ".msa"], SharedExtensions = [".ipf", ".dim"],
+            FolderAliases = ["atari st", "atarist", "atari ste"],
+            Cores = ["hatari"] },
+
         // .rp9 packages open in Amiga Forever; loose disk images use the RetroArch PUAE core.
         new() { Id = "amiga", Name = "Amiga", Maker = "Commodore", Year = 1985, Accent = "#F59E0B",
             LibretroSystem = "Commodore - Amiga",
@@ -162,6 +216,103 @@ public static class PlatformCatalog
             Extensions = [".d64", ".t64", ".tap", ".prg", ".crt", ".g64"], SharedExtensions = [".rp9"],
             FolderAliases = ["commodore 64", "c64"],
             Cores = ["vice_x64sc", "vice_x64"] },
+
+        // More machines that run in RetroArch. Extensions several of them share (.dsk, .tap, .rom, .bin) are settled by the folder name.
+        new() { Id = "vic20", Name = "VIC-20", Maker = "Commodore", Year = 1980, Accent = "#C4B5FD",
+            LibretroSystem = "Commodore - VIC-20",
+            Extensions = [".20", ".40", ".60", ".a0", ".b0"], SharedExtensions = [".prg", ".crt", ".tap", ".d64", ".t64"],
+            FolderAliases = ["vic-20", "vic20", "vic 20"],
+            Cores = ["vice_xvic"] },
+
+        new() { Id = "ngp", Name = "Neo Geo Pocket", Maker = "SNK", Year = 1998, Accent = "#94A3B8",
+            LibretroSystem = "SNK - Neo Geo Pocket",
+            Extensions = [".ngp"],
+            FolderAliases = ["neo geo pocket", "neogeo pocket", "ngp"],
+            Cores = ["mednafen_ngp", "race"] },
+
+        new() { Id = "ngpc", Name = "Neo Geo Pocket Color", Maker = "SNK", Year = 1999, Accent = "#38BDF8",
+            LibretroSystem = "SNK - Neo Geo Pocket Color",
+            Extensions = [".ngc"],
+            FolderAliases = ["neo geo pocket color", "neogeo pocket color", "ngpc"],
+            Cores = ["mednafen_ngp", "race"] },
+
+        new() { Id = "neogeocd", Name = "Neo Geo CD", Maker = "SNK", Year = 1994, Accent = "#EAB308",
+            LibretroSystem = "SNK - Neo Geo CD",
+            SharedExtensions = DiscSheets,
+            FolderAliases = ["neo geo cd", "neogeo cd", "neogeocd", "ngcd"],
+            Cores = ["neocd"], IsDiscBased = true },
+
+        new() { Id = "wonderswan", Name = "WonderSwan", Maker = "Bandai", Year = 1999, Accent = "#A1A1AA",
+            LibretroSystem = "Bandai - WonderSwan",
+            Extensions = [".ws"],
+            FolderAliases = ["wonderswan"],
+            Cores = ["mednafen_wswan"] },
+
+        new() { Id = "wonderswancolor", Name = "WonderSwan Color", Maker = "Bandai", Year = 2000, Accent = "#2DD4BF",
+            LibretroSystem = "Bandai - WonderSwan Color",
+            Extensions = [".wsc"],
+            FolderAliases = ["wonderswan color", "wonderswancolor"],
+            Cores = ["mednafen_wswan"] },
+
+        new() { Id = "colecovision", Name = "ColecoVision", Maker = "Coleco", Year = 1982, Accent = "#F87171",
+            LibretroSystem = "Coleco - ColecoVision",
+            Extensions = [".col"], SharedExtensions = [".rom", ".bin"],
+            FolderAliases = ["colecovision", "coleco"],
+            Cores = ["gearcoleco", "bluemsx"] },
+
+        new() { Id = "intellivision", Name = "Intellivision", Maker = "Mattel", Year = 1979, Accent = "#D4A373",
+            LibretroSystem = "Mattel - Intellivision",
+            Extensions = [".int"], SharedExtensions = [".bin", ".rom"],
+            FolderAliases = ["intellivision"],
+            Cores = ["freeintv"] },
+
+        new() { Id = "vectrex", Name = "Vectrex", Maker = "GCE", Year = 1982, Accent = "#E5E7EB",
+            LibretroSystem = "GCE - Vectrex",
+            Extensions = [".vec"], SharedExtensions = [".bin"],
+            FolderAliases = ["vectrex"],
+            Cores = ["vecx"] },
+
+        new() { Id = "odyssey2", Name = "Odyssey 2", Maker = "Magnavox", Year = 1978, Accent = "#FCA5A5",
+            LibretroSystem = "Magnavox - Odyssey2",
+            Extensions = [".o2"], SharedExtensions = [".bin"],
+            FolderAliases = ["odyssey 2", "odyssey2", "videopac"],
+            Cores = ["o2em"] },
+
+        new() { Id = "channelf", Name = "Channel F", Maker = "Fairchild", Year = 1976, Accent = "#86EFAC",
+            LibretroSystem = "Fairchild - Channel F",
+            Extensions = [".chf"], SharedExtensions = [".bin"],
+            FolderAliases = ["channel f", "channelf"],
+            Cores = ["freechaf"] },
+
+        new() { Id = "3do", Name = "3DO", Maker = "3DO", Year = 1993, Accent = "#FB7185",
+            LibretroSystem = "The 3DO Company - 3DO",
+            SharedExtensions = DiscSheets,
+            FolderAliases = ["3do"],
+            Cores = ["opera"], IsDiscBased = true },
+
+        new() { Id = "msx", Name = "MSX", Maker = "Microsoft", Year = 1983, Accent = "#5EEAD4",
+            LibretroSystem = "Microsoft - MSX",
+            Extensions = [".mx1", ".mx2"], SharedExtensions = [".rom", ".dsk", ".cas"],
+            FolderAliases = ["msx", "msx2", "msx 2"],
+            Cores = ["bluemsx", "fmsx"] },
+
+        new() { Id = "zxspectrum", Name = "ZX Spectrum", Maker = "Sinclair", Year = 1982, Accent = "#F43F5E",
+            LibretroSystem = "Sinclair - ZX Spectrum",
+            Extensions = [".tzx", ".z80", ".szx"], SharedExtensions = [".tap", ".sna", ".dsk", ".scl", ".trd"],
+            FolderAliases = ["zx spectrum", "zxspectrum", "spectrum"],
+            Cores = ["fuse"] },
+
+        new() { Id = "amstradcpc", Name = "Amstrad CPC", Maker = "Amstrad", Year = 1984, Accent = "#4ADE80",
+            LibretroSystem = "Amstrad - CPC",
+            Extensions = [".cdt", ".cpr"], SharedExtensions = [".dsk", ".sna"],
+            FolderAliases = ["amstrad cpc", "amstradcpc", "amstrad", "cpc"],
+            Cores = ["cap32", "crocods"] },
+
+        new() { Id = "x68000", Name = "X68000", Maker = "Sharp", Year = 1987, Accent = "#64748B",
+            LibretroSystem = "Sharp - X68000",
+            Extensions = [".xdf", ".hdm", ".2hd", ".d88"], SharedExtensions = [".dim", ".hdf"],
+            FolderAliases = ["x68000", "x68k"],
+            Cores = ["px68k"] },
 
         // DOS games come from the eXoDOS collection, which brings its own DOSBox builds and settings for each game.
         new() { Id = "dos", Name = "MS-DOS", Maker = "Microsoft", Year = 1981, Accent = "#7DD3FC",
@@ -208,6 +359,12 @@ public static class PlatformCatalog
 
     /// <summary>Extensions Retro Mania treats as archives it can look inside.</summary>
     public static readonly IReadOnlySet<string> ArchiveExtensions = new HashSet<string>([".zip", ".7z"]);
+
+    /// <summary>
+    /// Extensions several home computers share that are also common for files that are not games (system ROMs,
+    /// blank disks). One of these outside a folder that names its machine is left out, not listed as unknown.
+    /// </summary>
+    public static readonly IReadOnlySet<string> AmbiguousExtensions = new HashSet<string>([".rom", ".dsk", ".cas", ".sna", ".car", ".dim", ".scl", ".trd"]);
 
     /// <summary>Files that sit beside ROMs but are never games themselves.</summary>
     public static readonly IReadOnlySet<string> IgnoredExtensions = new HashSet<string>(

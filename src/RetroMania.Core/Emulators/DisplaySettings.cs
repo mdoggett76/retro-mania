@@ -66,14 +66,16 @@ public sealed record DisplaySettings
     }
 
     private static readonly HashSet<string> Crt240p =
-        ["nes", "snes", "megadrive", "mastersystem", "32x", "segacd", "pce", "atari2600", "amiga", "cd32", "c64", "arcade"];
+        ["nes", "snes", "megadrive", "mastersystem", "32x", "segacd", "pce", "atari2600", "amiga", "cd32", "c64", "arcade",
+         "pcecd", "sg1000", "atari5200", "atari7800", "atari800", "atarist", "vic20", "neogeocd", "colecovision", "intellivision",
+         "odyssey2", "channelf", "msx", "zxspectrum", "amstradcpc", "x68000"];
 
-    private static readonly HashSet<string> Crt3D = ["n64", "psx", "saturn", "jaguar"];
+    private static readonly HashSet<string> Crt3D = ["n64", "psx", "saturn", "jaguar", "3do"];
 
-    private static readonly HashSet<string> Lcd = ["gb", "gbc", "gba", "gamegear", "lynx"];
+    private static readonly HashSet<string> Lcd = ["gb", "gbc", "gba", "gamegear", "lynx", "pokemini", "ngp", "ngpc", "wonderswan", "wonderswancolor", "psp"];
 
     private static readonly HashSet<string> RunAheadFriendly =
-        ["nes", "snes", "megadrive", "mastersystem", "pce", "atari2600", "gb", "gbc", "gamegear"];
+        ["nes", "snes", "megadrive", "mastersystem", "pce", "atari2600", "gb", "gbc", "gamegear", "sg1000", "colecovision", "atari7800"];
 
     /// <summary>
     /// The recommended look: a CRT shader and whole-number scaling for 240p consoles and computers,

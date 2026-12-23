@@ -51,6 +51,30 @@ public static partial class BiosCatalog
         new("pce", "NEC - PC Engine - TurboGrafx 16 - SuperGrafx", "PC Engine CD system card", @"^syscard3\.pce$", false, false,
             "Only needed for CD-ROM games."),
         new("jaguar", "Atari - Jaguar", "Jaguar boot ROM", @"^jagboot\.rom$", false, false),
+        new("pcecd", "NEC - PC Engine - TurboGrafx 16 - SuperGrafx", "PC Engine CD system card", @"^syscard3\.pce$", true, true,
+            "Every CD game needs the Super CD-ROM system card, version 3."),
+        new("neogeocd", "SNK - NeoGeo CD", "Neo Geo CD BIOS", @"^neocd/(neocd_s?z\.rom|neocd\.bin|front-sp1\.bin|neocd_s?[ft]\.rom)$", true, true,
+            "Any one works. It goes in a folder named neocd, and the core also wants 000-lo.lo beside it."),
+        new("3do", "3DO Company, The - 3DO", "3DO BIOS", @"^(panafz10|panafz1|panafz10-norsa|panafz1j|goldstar|sanyotry)\.bin$", true, true,
+            "Any one console's BIOS works; panafz10.bin is the usual choice."),
+        new("atarist", "Atari - ST", "Atari ST TOS", @"^tos\.img$", true, true,
+            "Hatari needs a TOS image named tos.img; TOS 1.02 or 1.04 suits most games."),
+        new("colecovision", "Coleco - ColecoVision", "ColecoVision BIOS", @"^colecovision\.rom$", true, true),
+        new("intellivision", "Mattel - Intellivision", "Intellivision Executive and graphics ROMs", @"^(exec|grom)\.bin$", true, true,
+            "Both files are needed."),
+        new("odyssey2", "Magnavox - Odyssey2", "Odyssey 2 BIOS", @"^o2rom\.bin$", true, true),
+        new("channelf", "Fairchild Channel F", "Channel F BIOS", @"^(sl31253|sl31254)\.bin$", true, true,
+            "Both files are needed."),
+        new("x68000", "Sharp - X68000", "X68000 system ROMs", @"^keropi/(iplrom|cgrom)\.dat$", true, true,
+            "Both files are needed, in a folder named keropi."),
+        new("atari5200", "Atari - 5200", "Atari 5200 BIOS", @"^5200\.rom$", false, false,
+            "The core has a built-in replacement; the real BIOS runs more games."),
+        new("atari7800", "Atari - 7800", "Atari 7800 BIOS", @"^7800 BIOS \([EU]\)\.rom$", false, false,
+            "Only shows the start-up logo; games run without it."),
+        new("atari800", "Atari - 400-800", "Atari 8-bit system ROMs", @"^(ATARIXL|ATARIBAS|ATARIOSB)\.ROM$", false, false,
+            "The core has a built-in replacement; the real ROMs run more games."),
+        new("pokemini", "Nintendo - Pokemon Mini", "Pokémon Mini BIOS", @"^bios\.min$", false, false,
+            "The core has a free replacement."),
     ];
 
     [GeneratedRegex("""rom \( name (?:"(?<q>[^"]+)"|(?<n>\S+)) size (?<size>\d+) crc \S+ md5 (?<md5>[0-9a-fA-F]{32})""")]
@@ -93,5 +117,5 @@ public static partial class BiosCatalog
     }
 
     /// <summary>Groups where every listed file is needed rather than any one of them.</summary>
-    public static bool NeedsAll(BiosGroup group) => group.PlatformId == "cd32";
+    public static bool NeedsAll(BiosGroup group) => group.PlatformId is "cd32" or "intellivision" or "channelf" or "x68000";
 }

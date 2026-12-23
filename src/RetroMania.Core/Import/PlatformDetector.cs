@@ -54,10 +54,12 @@ public static class PlatformDetector
     {
         ext = ext.ToLowerInvariant();
         var exclusive = PlatformCatalog.All.Where(p => p.Extensions.Contains(ext)).ToList();
-        if (exclusive.Count == 1)
-            return (exclusive[0], DetectionMethod.Extension);
-
         var folder = FromFolders(path);
+        // An extension that is one machine's own decides it, unless the folder names another machine that also
+        // uses it: a .tap in a "ZX Spectrum" folder is a Spectrum tape, though .tap alone means the Commodore 64.
+        if (exclusive.Count == 1)
+            return folder is not null && folder != exclusive[0] && folder.Claims(ext) ? (folder, DetectionMethod.Folder) : (exclusive[0], DetectionMethod.Extension);
+
         var candidates = PlatformCatalog.All.Where(p => p.Claims(ext)).ToList();
 
         // A folder name beats the weak "small .bin means Atari 2600" guess, but not a real header signature.

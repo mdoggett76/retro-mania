@@ -120,6 +120,25 @@ public sealed record CompanionGuide(
                 return ([C("Left stick", "Control stick"), C("Right stick", "C stick"), C("A, B, X, Y", "A, B, X and Y"), C("LT, RT", "L and R"), C("RB", "Z"), C("Menu", "Start")],
                     "These are Dolphin's usual settings for an Xbox pad. Wii games made for the Wii Remote need it set up in Dolphin under Controllers.",
                     ["Menu is the Start button."]);
+            case "zxspectrum" or "amstradcpc" or "msx" or "atari800" or "atarist" or "vic20" or "x68000":
+                return ([C("D-pad or left stick", "Joystick"), C("A", "Fire"), C("Keyboard", "Menus, and games that have no joystick option")],
+                    "This is a home computer, so many games are played from the keyboard. " + remapped,
+                    ["Tape and disk games can take a while to load, sometimes with a striped or blank screen.",
+                     "Many games first ask which controls to use: choose a joystick option (Kempston on the Spectrum) to play with the pad.",
+                     "RetroArch's menu (F1), Core Options, sets the computer model when a game needs a particular one."]);
+            case "colecovision" or "intellivision":
+                return ([.. Move, C("A, B", "The side fire buttons"), C("Keyboard 0 to 9", "The controller's number pad")], remapped,
+                    ["Most games start by picking a skill level on the number pad: press 1 on the keyboard.",
+                     "The number pad can be put on pad buttons in RetroArch's menu (F1), Controls."]);
+            case "psp":
+                return ([C("D-pad", "D-pad"), C("Left stick", "Analogue nub"), C("A", "Cross"), C("B", "Circle"), C("X", "Square"), C("Y", "Triangle"), C("LB, RB", "L and R"), C("View", "Select"), C("Menu", "Start")],
+                    remapped, ["Menu is the Start button."]);
+            case "vectrex":
+                return ([C("Left stick", "Joystick"), C("A, B, X, Y", "Buttons 1 to 4")], remapped,
+                    ["Games start from their title screen with a button; a few first ask for the number of players with buttons 1 and 2."]);
+            case "3do":
+                return ([.. Move, C("A", "B"), C("B", "C"), C("X", "A"), C("LB, RB", "L and R"), C("View", "X (stop)"), C("Menu", "P (play and pause)")], remapped,
+                    ["Menu is the pad's P button, which starts and pauses most games."]);
             case "jaguar":
                 return ([.. Move, C("A, B, X", "The pad's B, A and C, depending on the core"), C("View", "Option"), C("Menu", "Pause")],
                     "The Jaguar pad also has a number pad that some games need: check Controls in RetroArch's menu (F1).",

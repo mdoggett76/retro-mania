@@ -47,6 +47,11 @@ public static class RaHash
                 if (rom.Length % 0x2000 == 512)
                     rom = rom[512..];
                 break;
+            case "atari7800":
+                // A 128-byte header with "ATARI7800" from its second byte is left out.
+                if (rom.Length > 128 && rom[1..].StartsWith("ATARI7800"u8))
+                    rom = rom[128..];
+                break;
             case "lynx":
                 if (rom.Length > 64 && rom.StartsWith("LYNX\0"u8))
                     rom = rom[64..];
