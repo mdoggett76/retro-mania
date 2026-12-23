@@ -108,6 +108,7 @@ public static class StartupChecks
             EmulatorKind.Dolphin => services.Dolphin is { IsInstalled: true } || HasCore() ? null : "Dolphin isn't installed. Install it in Settings > Emulators.",
             EmulatorKind.Pcsx2 => services.Pcsx2 is { IsInstalled: true } || HasCore() ? null : "PCSX2 isn't installed. Install it in Settings > Emulators.",
             EmulatorKind.Mame => services.Mame is { IsInstalled: true } ? null : "MAME isn't installed. Install it in Settings > Emulators.",
+            var k when StandaloneEmulators.For(k) is { } spec => services.Standalone(k) is { IsInstalled: true } ? null : $"{spec.Name} isn't installed. Install it in Settings > Emulators.",
             EmulatorKind.AmigaForever => RetroPlatformAdapter.FindAmigaForever() is not null ? null : "Amiga Forever isn't installed.",
             EmulatorKind.C64Forever => RetroPlatformAdapter.FindC64Forever() is not null ? null : "C64 Forever isn't installed.",
             _ => null,

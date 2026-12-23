@@ -66,6 +66,19 @@ public static class PlatformCatalog
             FolderAliases = ["nintendo wii", "wii"],
             Cores = ["dolphin"], IsDiscBased = true, Emulator = EmulatorKind.Dolphin },
 
+        // Unpacked Wii U games (a folder with code, content and meta) are found by the scanner as one game.
+        new() { Id = "wiiu", Name = "Wii U", Maker = "Nintendo", Year = 2012, Accent = "#0EA5E9",
+            LibretroSystem = "Nintendo - Wii U",
+            Extensions = [".wua", ".wud", ".wux", ".rpx"],
+            FolderAliases = ["nintendo wii u", "wii u", "wiiu"],
+            Cores = [], Emulator = EmulatorKind.Cemu, IsDiscBased = true },
+
+        new() { Id = "3ds", Name = "Nintendo 3DS", Maker = "Nintendo", Year = 2011, Accent = "#DC2626",
+            LibretroSystem = "Nintendo - Nintendo 3DS",
+            Extensions = [".3ds", ".cci", ".cxi", ".3dsx", ".zcci", ".zcxi"],
+            FolderAliases = ["nintendo 3ds", "3ds"],
+            Cores = [], Emulator = EmulatorKind.Azahar, IsDiscBased = true },
+
         new() { Id = "virtualboy", Name = "Virtual Boy", Maker = "Nintendo", Year = 1995, Accent = "#EF4444",
             LibretroSystem = "Nintendo - Virtual Boy",
             Extensions = [".vb", ".vboy"],
@@ -138,6 +151,13 @@ public static class PlatformCatalog
             FolderAliases = ["sony playstation 2", "playstation 2", "ps2"],
             Cores = ["pcsx2", "play"], Emulator = EmulatorKind.Pcsx2, IsDiscBased = true },
 
+        // Unpacked PS3 games (a folder holding PS3_GAME) are found by the scanner as one game.
+        new() { Id = "ps3", Name = "PlayStation 3", Maker = "Sony", Year = 2006, Accent = "#1E40AF",
+            LibretroSystem = "Sony - PlayStation 3",
+            SharedExtensions = [".iso"],
+            FolderAliases = ["sony playstation 3", "playstation 3", "ps3"],
+            Cores = [], Emulator = EmulatorKind.Rpcs3, IsDiscBased = true },
+
         new() { Id = "psp", Name = "PlayStation Portable", Maker = "Sony", Year = 2004, Accent = "#818CF8",
             LibretroSystem = "Sony - PlayStation Portable",
             SharedExtensions = [".iso", ".cso", ".pbp"],
@@ -188,7 +208,7 @@ public static class PlatformCatalog
 
         new() { Id = "atari800", Name = "Atari 8-bit", Maker = "Atari", Year = 1979, Accent = "#CA8A04",
             LibretroSystem = "Atari - 8-bit Family",
-            Extensions = [".atr", ".xex", ".xfd", ".atx"], SharedExtensions = [".cas", ".car", ".rom", ".bin"],
+            Extensions = [".atr", ".xfd", ".atx"], SharedExtensions = [".xex", ".cas", ".car", ".rom", ".bin"],
             FolderAliases = ["atari 8-bit", "atari 8bit", "atari 800", "atari800", "atari xl", "atari xe", "atari xegs"],
             Cores = ["atari800"] },
 
@@ -313,6 +333,19 @@ public static class PlatformCatalog
             Extensions = [".xdf", ".hdm", ".2hd", ".d88"], SharedExtensions = [".dim", ".hdf"],
             FolderAliases = ["x68000", "x68k"],
             Cores = ["px68k"] },
+
+        // "xbox" is the Xbox app's store shelf, so the 2001 console has its own id and name.
+        new() { Id = "xboxog", Name = "Original Xbox", Maker = "Microsoft", Year = 2001, Accent = "#22C55E",
+            LibretroSystem = "Microsoft - Xbox",
+            SharedExtensions = [".iso"],
+            FolderAliases = ["microsoft xbox", "original xbox", "xbox"],
+            Cores = [], Emulator = EmulatorKind.Xemu, IsDiscBased = true },
+
+        new() { Id = "xbox360", Name = "Xbox 360", Maker = "Microsoft", Year = 2005, Accent = "#84CC16",
+            LibretroSystem = "Microsoft - Xbox 360",
+            Extensions = [".zar"], SharedExtensions = [".iso", ".xex"],
+            FolderAliases = ["microsoft xbox 360", "xbox 360", "xbox360", "x360"],
+            Cores = [], Emulator = EmulatorKind.Xenia, IsDiscBased = true },
 
         // DOS games come from the eXoDOS collection, which brings its own DOSBox builds and settings for each game.
         new() { Id = "dos", Name = "MS-DOS", Maker = "Microsoft", Year = 1981, Accent = "#7DD3FC",

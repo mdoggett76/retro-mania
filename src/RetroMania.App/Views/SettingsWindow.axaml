@@ -44,6 +44,9 @@
                                                             AutomationProperties.Name="{Binding Name, StringFormat='Install {0}'}" />
                                                     <Button Classes="outline" Content="Download page…" Command="{Binding OpenWebsiteCommand}" IsVisible="{Binding !IsInstalled}"
                                                             ToolTip.Tip="Opens the emulator's own download page, for installing it yourself." />
+                                                    <Button Classes="outline" Content="Open" Command="{Binding OpenCommand}" IsVisible="{Binding CanOpen}"
+                                                            AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}"
+                                                            ToolTip.Tip="Opens the emulator itself, for its first-time set-up." />
                                                     <Button Classes="outline" Content="Check for a new version" Command="{Binding CheckMameCommand}"
                                                             IsVisible="{Binding CanCheckMame}" IsEnabled="{Binding CanInstall}" />
                                                 </StackPanel>

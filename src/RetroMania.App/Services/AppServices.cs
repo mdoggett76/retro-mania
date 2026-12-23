@@ -50,7 +50,7 @@ public sealed class AppServices
         Roots = new RootResolver(Db);
         Http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
         Http.DefaultRequestHeaders.UserAgent.ParseAdd($"RetroMania/{AppVersion} (+https://github.com/mdoggett76/retro-mania)");
-        Launcher = new GameLauncher(Db, Roots, new EmulatorSet(() => RetroArch, () => Dolphin, () => Pcsx2, () => Mame));
+        Launcher = new GameLauncher(Db, Roots, new EmulatorSet(() => RetroArch, () => Dolphin, () => Pcsx2, () => Mame, Standalone));
         Arcade = new MameLibrary(Db, paths, Http);
         Installer = new EmulatorInstaller(Http, paths.Emulators, paths.Downloads);
         Bios = new BiosService(Db, paths, Http)
@@ -862,6 +862,20 @@ public sealed class AppServices
         _dolphin = null;
         _pcsx2 = null;
         _mame = null;
+        _standalone.Clear();
+    }
+
+    private readonly Dictionary<EmulatorKind, StandaloneAdapter?> _standalone = [];
+
+    /// <summary>RPCS3, xemu, Xenia, Cemu or Azahar: null when it isn't on this PC.</summary>
+    public StandaloneAdapter? Standalone(EmulatorKind kind)
+    {
+        if (_standalone.TryGetValue(kind, out var known))
+            return known;
+        // "Not here" is remembered too, so the drives aren't searched again until a folder is set.
+        if (StandaloneEmulators.For(kind) is not { } spec)
+            return null;
+        return _standalone[kind] = ResolveFolder(kind, spec.ExeName, () => StandaloneAdapter.Detect(spec)) is { } folder ? new StandaloneAdapter(spec, folder) : null;
     }
 
     /// <summary>The folder set for a standalone emulator, or null to detect it.</summary>

@@ -86,6 +86,9 @@ public sealed class RomScanner(LibraryDatabase db, ScanOptions options)
 {
     private readonly ConcurrentDictionary<string, Lazy<Dictionary<uint, RdbEntry>?>> _rdbCache = new();
 
+    /// <summary>Games that are whole folders, keyed by the file that starts each.</summary>
+    private readonly ConcurrentDictionary<string, GameFolder> _folderGames = new(StringComparer.OrdinalIgnoreCase);
+
     public async Task<IReadOnlyList<ScannedGame>> ScanAsync(
         IEnumerable<string> folders, IProgress<ScanProgress>? progress = null, CancellationToken ct = default)
     {
@@ -107,9 +110,15 @@ public sealed class RomScanner(LibraryDatabase db, ScanOptions options)
                 companions[sheet] = refs;
                 owned.UnionWith(refs);
             }
+            // An unpacked PS3, Wii U or Xbox 360 game is thousands of files: only the one that starts it is listed.
+            var gameFolders = GameFolders.Find(files);
+            foreach (var g in gameFolders)
+                _folderGames[g.LaunchFile] = g;
             foreach (var f in files)
             {
                 if (owned.Contains(f) || PlatformCatalog.IgnoredExtensions.Contains(Ext(f)))
+                    continue;
+                if (!_folderGames.ContainsKey(f) && gameFolders.Any(g => GameFolders.Holds(g.Root, f)))
                     continue;
                 work.Add((folder, f, companions.GetValueOrDefault(f) ?? []));
             }
@@ -198,6 +207,19 @@ public sealed class RomScanner(LibraryDatabase db, ScanOptions options)
             Publisher = name.Publisher,
         };
         uint? crc = null;
+
+        if (_folderGames.TryGetValue(path, out var folderGame))
+        {
+            game.Platform = PlatformCatalog.Get(folderGame.PlatformId);
+            game.Method = DetectionMethod.Folder;
+            var titled = GameName.Parse(folderGame.Title);
+            game.Title = titled.Title;
+            game.Region = titled.Region;
+            game.Tags = titled.Tags;
+            game.Serial = folderGame.Serial;
+            game.Files.Add(new ScannedFile(path, size, null, null, companions));
+            return game;
+        }
 
         if (ext == ".rp9")
         {

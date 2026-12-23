@@ -133,6 +133,7 @@ public sealed class LocalMedia
             ("tg16", "pce"), ("turbografx16", "pce"), ("turbografx", "pce"), ("pcengine", "pce"), ("necturbografx16", "pce"),
             ("necpcengine", "pce"), ("pcenginecd", "pce"), ("2600", "atari2600"), ("atarilynx", "lynx"), ("atarijaguar", "jaguar"),
             ("commodoreamiga", "amiga"), ("c64dreams", "c64"), ("exodos", "dos"), ("ibmpc", "dos"), ("amigacd32", "cd32"), ("commodoreamigacd32", "cd32"), ("commodore64", "c64"),
+            ("sonyplaystation3", "ps3"), ("playstation3", "ps3"), ("microsoftxbox", "xboxog"), ("microsoftxbox360", "xbox360"), ("nintendowiiu", "wiiu"), ("nintendo3ds", "3ds"),
             ("sonypsp", "psp"), ("necturbografxcd", "pcecd"), ("turbografxcd", "pcecd"), ("necpcenginecd", "pcecd"), ("segasg1000", "sg1000"),
             ("snkneogeopocket", "ngp"), ("snkneogeopocketcolor", "ngpc"), ("snkneogeocd", "neogeocd"), ("gcevectrex", "vectrex"),
             ("mattelintellivision", "intellivision"), ("magnavoxodyssey2", "odyssey2"), ("philipsvideopac", "odyssey2"), ("microsoftmsx", "msx"), ("microsoftmsx2", "msx"),

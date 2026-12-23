@@ -26,10 +26,11 @@ public sealed partial class EmulatorInstaller(HttpClient http, string emulatorsF
         EmulatorKind.Dolphin => "Dolphin",
         EmulatorKind.Pcsx2 => "PCSX2",
         EmulatorKind.Mame => "MAME",
-        _ => throw new ArgumentOutOfRangeException(nameof(kind)),
+        _ => StandaloneEmulators.For(kind)?.Folder ?? throw new ArgumentOutOfRangeException(nameof(kind)),
     });
 
-    public static bool CanInstall(EmulatorKind kind) => kind is EmulatorKind.RetroArch or EmulatorKind.Dolphin or EmulatorKind.Pcsx2 or EmulatorKind.Mame;
+    public static bool CanInstall(EmulatorKind kind) =>
+        kind is EmulatorKind.RetroArch or EmulatorKind.Dolphin or EmulatorKind.Pcsx2 or EmulatorKind.Mame || StandaloneEmulators.Is(kind);
 
     /// <summary>Where the newest stable build is, and its version.</summary>
     public async Task<(string Url, string Version)> FindLatestAsync(EmulatorKind kind, CancellationToken ct)
@@ -87,10 +88,27 @@ public sealed partial class EmulatorInstaller(HttpClient http, string emulatorsF
                     }
                     throw new InstallException("MAME's latest release has no Windows download.");
                 }
+            case var k when StandaloneEmulators.For(k) is { } spec:
+                {
+                    using var doc = JsonDocument.Parse(await http.GetStringAsync($"https://api.github.com/repos/{spec.Repository}/releases/latest", ct));
+                    var tag = doc.RootElement.GetProperty("tag_name").GetString() ?? "";
+                    var assets = doc.RootElement.GetProperty("assets").EnumerateArray()
+                        .ToDictionary(a => a.GetProperty("name").GetString() ?? "", a => a.GetProperty("browser_download_url").GetString() ?? "");
+                    if (spec.PickAsset(assets.Keys) is not { } name)
+                        throw new InstallException($"{spec.Name}'s latest release has no Windows download.");
+                    return (assets[name], StandaloneVersion(k, tag, name));
+                }
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind));
         }
     }
+
+    /// <summary>RPCS3 tags its builds with a commit, so its version is read from the file name: "rpcs3-v0.0.44-20783-…" → "0.0.44-20783".</summary>
+    public static string StandaloneVersion(EmulatorKind kind, string tag, string asset) =>
+        kind == EmulatorKind.Rpcs3 && Rpcs3Build().Match(asset) is { Success: true } m ? m.Groups[1].Value : tag.TrimStart('v');
+
+    [GeneratedRegex(@"^rpcs3-v([\d.]+-\d+)")]
+    private static partial Regex Rpcs3Build();
 
     /// <summary>"mame0289" → "0.289".</summary>
     public static string MameVersion(string tag) =>
@@ -132,6 +150,10 @@ public sealed partial class EmulatorInstaller(HttpClient http, string emulatorsF
                     File.Delete(inner);
                 }
             }
+            else if (archive.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                ExtractZip(archive, target);
+            }
             else
             {
                 Extract7z(archive, target);
@@ -147,6 +169,13 @@ public sealed partial class EmulatorInstaller(HttpClient http, string emulatorsF
                 break;
             case EmulatorKind.Pcsx2:
                 File.WriteAllText(Path.Combine(target, "portable.ini"), "");
+                break;
+            case var k when StandaloneEmulators.For(k) is { PortableMarker: { } marker }:
+                var at = Path.Combine(target, marker.TrimEnd('/'));
+                if (marker.EndsWith('/'))
+                    Directory.CreateDirectory(at);
+                else if (!File.Exists(at))
+                    File.WriteAllText(at, "");
                 break;
         }
         progress?.Report(new InstallProgress($"{name} {version} installed.", 1));
@@ -281,6 +310,26 @@ public sealed partial class EmulatorInstaller(HttpClient http, string emulatorsF
     }
 
     /// <summary>Unpacks a 7z, dropping a single top-level folder (RetroArch-Win64\, Dolphin-x64\, …).</summary>
+    /// <summary>Unpacks a zip into <paramref name="target"/>, leaving out a single folder that wraps everything.</summary>
+    public static void ExtractZip(string archive, string target)
+    {
+        using var zip = System.IO.Compression.ZipFile.OpenRead(archive);
+        var files = zip.Entries.Select(e => (Entry: e, Key: e.FullName.Replace('\\', '/'))).Where(x => !x.Key.EndsWith('/')).ToList();
+        var first = files.Select(x => x.Key.Split('/')[0]).Distinct().ToList();
+        var strip = first.Count == 1 && files.All(x => x.Key.Contains('/')) ? first[0] + "/" : "";
+
+        Directory.CreateDirectory(target);
+        var root = Path.GetFullPath(target) + Path.DirectorySeparatorChar;
+        foreach (var (entry, key) in files)
+        {
+            var dest = Path.GetFullPath(Path.Combine(target, key[strip.Length..]));
+            if (!dest.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                continue; // never write outside the target folder
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+            System.IO.Compression.ZipFileExtensions.ExtractToFile(entry, dest, overwrite: true);
+        }
+    }
+
     public static void Extract7z(string archive, string target)
     {
         using var sz = SevenZipArchive.Open(archive);

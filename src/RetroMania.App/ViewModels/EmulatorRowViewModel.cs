@@ -78,7 +78,7 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
             EmulatorKind.Dolphin => _services.Dolphin?.InstallFolder,
             EmulatorKind.Pcsx2 => _services.Pcsx2?.InstallFolder,
             EmulatorKind.Mame => _services.Mame?.InstallFolder,
-            _ => null,
+            _ => _services.Standalone(Kind)?.InstallFolder,
         };
         IsInstalled = folder is not null;
         Folder = folder ?? "";
@@ -86,6 +86,7 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsManaged));
         OnPropertyChanged(nameof(ShowInstall));
         OnPropertyChanged(nameof(CanCheckMame));
+        OnPropertyChanged(nameof(CanOpen));
         HasMissingCores = Kind == EmulatorKind.RetroArch && _services.RetroArch is { } r &&
             PlatformCatalog.All.Any(p => p.Emulator == EmulatorKind.RetroArch && p.Cores.Count > 0 && r.ChooseCore(p) is null);
         OnPropertyChanged(nameof(HasMissingCores));
@@ -98,6 +99,9 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
                 EmulatorKind.RetroArch => CoreSummary(),
                 EmulatorKind.Pcsx2 when _services.Pcsx2 is { Managed: true } => "Installed by Retro Mania. Its BIOS and save states live in your library data folder.",
                 EmulatorKind.Mame => MameSummary(folder),
+                _ when StandaloneEmulators.For(Kind) is { } spec =>
+                    (EmulatorDetection.IsInside(folder, _services.Paths.Emulators) ? "Installed by Retro Mania." : "Found on this PC. Retro Mania only launches it and never changes its settings.")
+                    + (spec.Setup is null ? "" : " " + spec.Setup),
                 _ => EmulatorDetection.IsInside(folder, _services.Paths.Emulators) ? "Installed by Retro Mania." : "Found on this PC. Retro Mania only launches it and never changes its settings.",
             };
     }
@@ -117,6 +121,24 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
     }
 
     public bool CanCheckMame => Kind == EmulatorKind.Mame && IsInstalled;
+
+    /// <summary>An emulator with its own set-up screens (firmware, BIOS, keys) can be opened from here.</summary>
+    public bool CanOpen => IsInstalled && StandaloneEmulators.Is(Kind);
+
+    [RelayCommand]
+    private void Open()
+    {
+        if (_services.Standalone(Kind) is not { IsInstalled: true } emulator)
+            return;
+        try
+        {
+            System.Diagnostics.Process.Start(emulator.Open())?.Dispose();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Status = $"Couldn't open {Name}: {e.Message}";
+        }
+    }
 
     /// <summary>Asks mamedev for its newest release now, rather than waiting for the daily check.</summary>
     [RelayCommand]
@@ -158,7 +180,7 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
             EmulatorKind.RetroArch => "retroarch.exe",
             EmulatorKind.Dolphin => DolphinAdapter.ExeName,
             EmulatorKind.Mame => MameAdapter.ExeName,
-            _ => Pcsx2Adapter.ExeName,
+            _ => StandaloneEmulators.For(Kind)?.ExeName ?? Pcsx2Adapter.ExeName,
         };
         if (!File.Exists(Path.Combine(path, exe)))
         {
@@ -176,7 +198,7 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
         EmulatorKind.RetroArch => "https://www.retroarch.com/?page=platforms",
         EmulatorKind.Dolphin => "https://dolphin-emu.org/download/",
         EmulatorKind.Mame => "https://www.mamedev.org/release.html",
-        _ => "https://pcsx2.net/downloads",
+        _ => StandaloneEmulators.For(Kind)?.Website ?? "https://pcsx2.net/downloads",
     })
     { UseShellExecute = true });
 
@@ -188,7 +210,7 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
             EmulatorKind.RetroArch => RetroArchAdapter.Detect(),
             EmulatorKind.Dolphin => DolphinAdapter.Detect(),
             EmulatorKind.Mame => MameAdapter.Detect(),
-            _ => Pcsx2Adapter.Detect(),
+            _ => StandaloneEmulators.For(Kind) is { } spec ? StandaloneAdapter.Detect(spec) : Pcsx2Adapter.Detect(),
         };
         if (found is null)
         {

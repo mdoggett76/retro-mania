@@ -30,6 +30,7 @@ public partial class SettingsViewModel : ViewModelBase
             new EmulatorRowViewModel(services, EmulatorKind.Dolphin),
             new EmulatorRowViewModel(services, EmulatorKind.Pcsx2),
             new EmulatorRowViewModel(services, EmulatorKind.Mame),
+            .. StandaloneEmulators.All.Select(s => new EmulatorRowViewModel(services, s.Kind)),
         ];
         Themes = new ThemesViewModel(services);
         DataFolder = services.Paths.DataFolder;

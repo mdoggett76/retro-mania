@@ -12,8 +12,12 @@ public sealed record PlayResult(TimeSpan Duration, string Emulator, string? Note
 
 /// <summary>The emulators Retro Mania can use right now. Each is null when it isn't set up.</summary>
 public sealed class EmulatorSet(
-    Func<RetroArchAdapter?> retroArch, Func<DolphinAdapter?>? dolphin = null, Func<Pcsx2Adapter?>? pcsx2 = null, Func<MameAdapter?>? mame = null)
+    Func<RetroArchAdapter?> retroArch, Func<DolphinAdapter?>? dolphin = null, Func<Pcsx2Adapter?>? pcsx2 = null, Func<MameAdapter?>? mame = null,
+    Func<EmulatorKind, StandaloneAdapter?>? standalone = null)
 {
+    /// <summary>RPCS3, xemu, Xenia, Cemu or Azahar, when it is on this PC.</summary>
+    public StandaloneAdapter? Standalone(EmulatorKind kind) => standalone?.Invoke(kind);
+
     public MameAdapter? Mame => mame?.Invoke();
     public RetroArchAdapter? RetroArch => retroArch();
     public DolphinAdapter? Dolphin => dolphin?.Invoke();
@@ -110,6 +114,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
             EmulatorKind.Dolphin when emulators.Dolphin is not { IsInstalled: true } && !core => "Dolphin isn't set up",
             EmulatorKind.Pcsx2 when emulators.Pcsx2 is not { IsInstalled: true } && !core => "PCSX2 isn't set up",
             EmulatorKind.Mame when emulators.Mame is null => "MAME isn't set up",
+            var k when StandaloneEmulators.For(k) is { } spec && emulators.Standalone(k) is not { IsInstalled: true } => $"{spec.Name} isn't set up",
             _ => null,
         };
     }
@@ -129,6 +134,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         EmulatorKind.Dolphin => DolphinAdapter.Name,
         EmulatorKind.Pcsx2 => Pcsx2Adapter.Name,
         EmulatorKind.Mame => "MAME",
+        EmulatorKind.Rpcs3 or EmulatorKind.Xemu or EmulatorKind.Xenia or EmulatorKind.Cemu or EmulatorKind.Azahar => StandaloneEmulators.For(kind)!.Name,
         EmulatorKind.AmigaForever => "Amiga Forever",
         EmulatorKind.C64Forever => "C64 Forever",
         EmulatorKind.C64Dreams => Collections.C64Dreams.EmulatorName,
@@ -180,6 +186,9 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
                 var mame = emulators.Mame ?? throw new LaunchException("MAME is not set up. Install it or choose its folder in Settings → Emulators.");
                 var set = game.Serial ?? Path.GetFileNameWithoutExtension(paths[0]);
                 return mame.Plan(set, Path.GetDirectoryName(paths[0]), DisplaySettings.For(platform.Id, game.Display), state is { IsAuto: false } ms ? ms.Slot : null, CurrentScreen?.Invoke());
+            case var k when StandaloneEmulators.For(k) is { } spec:
+                var own = emulators.Standalone(k) ?? throw new LaunchException($"{spec.Name} is not set up. Install it or choose its folder in Settings → Emulators.");
+                return own.Plan(paths[0]);
             default:
                 throw new LaunchException($"{platform.Name} games can't be launched yet.");
         }
@@ -239,6 +248,10 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
                 return emulators.Pcsx2 is { IsInstalled: true }
                     ? Pcsx2Adapter.Name
                     : throw new LaunchException("PCSX2 isn't installed. Install it from Settings → Emulators.");
+            case var k when StandaloneEmulators.For(k) is { } spec:
+                return emulators.Standalone(k) is { IsInstalled: true }
+                    ? spec.Name
+                    : throw new LaunchException($"{spec.Name} isn't installed. Install it from Settings → Emulators.");
             case EmulatorKind.C64Dreams:
                 return "C64 Dreams · RetroArch VICE";
             case EmulatorKind.ExoDos:

@@ -78,7 +78,7 @@ public static class PlatformDetector
     /// <summary>Recognises a few systems from magic bytes. Returns a platform id or null.</summary>
     internal static string? SniffHeader(string path, string ext)
     {
-        if (ext is not (".bin" or ".iso" or ".md"))
+        if (ext is not (".bin" or ".iso" or ".md" or ".xex"))
             return null;
         try
         {
@@ -87,6 +87,14 @@ public static class PlatformDetector
             var read = fs.ReadAtLeast(buf, buf.Length, throwOnEndOfStream: false);
             if (read < 0x20)
                 return null;
+
+            if (ext == ".xex")
+            {
+                // An Xbox 360 program starts "XEX2"; an Atari 8-bit one starts with two FF bytes.
+                if (buf[0] == 'X' && buf[1] == 'E' && buf[2] == 'X')
+                    return "xbox360";
+                return buf[0] == 0xFF && buf[1] == 0xFF ? "atari800" : null;
+            }
 
             if (ext == ".iso")
             {
