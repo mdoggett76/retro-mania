@@ -74,6 +74,8 @@ public sealed class AppServices
         Machines = new Machines(Http, Path.Combine(paths.DataFolder, "machines"));
         PrepareMediaLibrary();
         Launcher.GameRetroArchConfig = BezelLinesAsync;
+        MameBezels = new RetroMania.Core.Mame.MameBezels(Http, Path.Combine(paths.DataFolder, "bezels"));
+        Launcher.GameMameArtwork = MameBezelAsync;
         Launcher.MissingBios = platformId => Bios.MissingBlocking(platformId).Select(m => m.Group.Label).ToList();
         Images = new ImageCache(paths.DataFolder);
         Metadata = new MetadataService(Db, paths, () => MetadataSettings, () => RetroArch?.RdbFolder) { Assistant = Assistant };
@@ -776,6 +778,61 @@ public sealed class AppServices
         catch (Exception e) when (e is OperationCanceledException or IOException or Microsoft.Data.Sqlite.SqliteException)
         {
         }
+    }
+
+    /// <summary>The Bezel Project's arcade bezels, for standalone MAME.</summary>
+    public RetroMania.Core.Mame.MameBezels MameBezels { get; }
+
+    /// <summary>Before an arcade game starts: fetches its bezel if MAME has no artwork for it. Never holds the game up for long.</summary>
+    private async Task MameBezelAsync(GameRecord game, string set, CancellationToken ct)
+    {
+        if (!BezelsEnabled || DisplaySettings.FromJson(game.Display) is { Bezel: false } || Mame is not { IsInstalled: true } mame)
+            return;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(8));
+            await MameBezels.EnsureAsync(mame.InstallFolder, set, timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException or UnauthorizedAccessException)
+        {
+            // No bezel this time; it is tried again the next time the game is played.
+        }
+    }
+
+    /// <summary>
+    /// Downloads the bezel of every arcade game in the library that MAME has no artwork for. Returns how many
+    /// were added, how many games The Bezel Project has none for, and how many already had artwork.
+    /// </summary>
+    public async Task<(int Added, int None, int Had)> DownloadMameBezelsAsync(IProgress<string>? progress, CancellationToken ct)
+    {
+        if (Mame is not { IsInstalled: true } mame)
+            throw new InvalidOperationException("MAME isn't set up yet. Set it up in Import Games, Import MAME.");
+        var names = await MameBezels.NamesAsync(ct).ConfigureAwait(false);
+        var games = await Task.Run(() => Db.QueryGames(new GameQuery(PlatformId: "arcade", Limit: int.MaxValue)), ct).ConfigureAwait(false);
+        int added = 0, none = 0, had = 0, done = 0;
+        foreach (var game in games)
+        {
+            ct.ThrowIfCancellationRequested();
+            done++;
+            var set = game.Serial ?? (Db.GetFiles(game.Id).FirstOrDefault() is { } f ? Path.GetFileNameWithoutExtension(f.RelativePath) : null);
+            if (set is null)
+                continue;
+            if (RetroMania.Core.Mame.MameBezels.HasArtwork(mame.InstallFolder, set))
+                had++;
+            else if (!names.Contains(set))
+                none++;
+            else if (await MameBezels.EnsureAsync(mame.InstallFolder, set, ct).ConfigureAwait(false))
+            {
+                added++;
+                progress?.Report($"Downloading arcade bezels: {added:N0} so far, game {done:N0} of {games.Count:N0}…");
+            }
+            else
+            {
+                none++;
+            }
+        }
+        return (added, none, had);
     }
 
     private async Task<IReadOnlyList<string>> BezelLinesAsync(GameRecord game, PlatformInfo platform, string fileStem, CancellationToken ct)

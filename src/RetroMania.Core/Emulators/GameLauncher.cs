@@ -42,6 +42,12 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     /// </summary>
     public Func<GameRecord, PlatformInfo, string, CancellationToken, Task<IReadOnlyList<string>>>? GameRetroArchConfig { get; set; }
 
+    /// <summary>
+    /// Called just before a MAME game starts, with the game and its set name, so bezel artwork can be put in
+    /// MAME's artwork folder first. It never stops the game: any failure is the callee's to swallow.
+    /// </summary>
+    public Func<GameRecord, string, CancellationToken, Task>? GameMameArtwork { get; set; }
+
     /// <summary>The PC game stores, for games that are started through a store's app.</summary>
     public Stores.StoreLibrary? Stores { get; set; }
 
@@ -315,6 +321,8 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
             if (!IsRp9(files[0]))
                 gameLines = await extra(game, PlatformOf(game), Path.GetFileNameWithoutExtension(files[0]), ct);
         }
+        if (GameMameArtwork is { } artwork && ChooseEmulator(game) == EmulatorKind.Mame)
+            await artwork(game, game.Serial ?? Path.GetFileNameWithoutExtension(ResolveFiles(game)[0]), ct);
         if (ChooseEmulator(game) == EmulatorKind.ExoDos)
         {
             // eXoDOS games are unzipped the first time they are played.

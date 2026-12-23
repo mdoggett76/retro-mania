@@ -135,6 +135,53 @@ public partial class SettingsViewModel : ViewModelBase
     partial void OnBezelSystemFallbackChanged(bool value) => _services.BezelSystemFallback = value;
 
 
+    // ---------- Arcade bezels ----------
+
+    private CancellationTokenSource? _arcadeBezels;
+
+    [ObservableProperty]
+    public partial string ArcadeBezelStatus { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ArcadeBezelButton))]
+    public partial bool ArcadeBezelsBusy { get; set; }
+
+    public string ArcadeBezelButton => ArcadeBezelsBusy ? "Stop" : "Download arcade bezels now";
+
+    /// <summary>Downloads the bezels for every arcade game in the library; pressed again while running, it stops.</summary>
+    [RelayCommand]
+    private async Task DownloadArcadeBezelsAsync()
+    {
+        if (ArcadeBezelsBusy)
+        {
+            _arcadeBezels?.Cancel();
+            return;
+        }
+        ArcadeBezelsBusy = true;
+        _arcadeBezels = new CancellationTokenSource();
+        ArcadeBezelStatus = "Fetching the list of arcade bezels…";
+        try
+        {
+            var progress = new Progress<string>(s => ArcadeBezelStatus = s);
+            var (added, none, had) = await Task.Run(() => _services.DownloadMameBezelsAsync(progress, _arcadeBezels.Token));
+            var text = string.Format(CultureInfo.CurrentCulture, "Done. {0:N0} bezels added; {1:N0} games already had artwork; The Bezel Project has none for {2:N0}.", added, had, none);
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => ArcadeBezelStatus = text, Avalonia.Threading.DispatcherPriority.Background);
+        }
+        catch (OperationCanceledException)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => ArcadeBezelStatus = "Stopped. The bezels downloaded so far are kept; press the button to carry on.", Avalonia.Threading.DispatcherPriority.Background);
+        }
+        catch (Exception e) when (e is System.Net.Http.HttpRequestException or InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            var message = e.Message;
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => ArcadeBezelStatus = message, Avalonia.Threading.DispatcherPriority.Background);
+        }
+        finally
+        {
+            ArcadeBezelsBusy = false;
+        }
+    }
+
     // ---------- Start-up checks ----------
 
     public ObservableCollection<CheckRow> Checks { get; } = [];

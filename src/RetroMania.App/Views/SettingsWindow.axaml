@@ -578,6 +578,19 @@
                         </Border>
                         <Border Classes="card">
                             <StackPanel Spacing="8">
+                                <TextBlock Classes="label" Text="ARCADE BEZELS FOR MAME" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="MAME comes without bezel artwork. With bezels switched on above, an arcade game's bezel is downloaded from The Bezel Project the first time you play it and put in MAME's artwork folder. Artwork already in that folder is never replaced. To have them all in place now, for playing offline, download them for every arcade game in your library; a few thousand games take around half a gigabyte." />
+                                <StackPanel Orientation="Horizontal" Spacing="12">
+                                    <Button Classes="outline" Content="{Binding ArcadeBezelButton}" Command="{Binding DownloadArcadeBezelsCommand}"
+                                            AutomationProperties.Name="Download arcade bezels now" />
+                                    <ProgressBar IsIndeterminate="True" Width="80" Height="4" MinHeight="4" VerticalAlignment="Center"
+                                                 IsVisible="{Binding ArcadeBezelsBusy}" Foreground="{DynamicResource MagentaBrush}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding ArcadeBezelStatus}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource CyanBrush}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="8">
                                 <TextBlock Classes="label" Text="PLATFORMS WITH BEZELS" />
                                 <TextBlock Text="{Binding BezelPlatforms}" FontSize="13" TextWrapping="Wrap" />
                             </StackPanel>
