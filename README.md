@@ -317,6 +317,13 @@ Version 2.1.1:
 
 - AI assisted image and info generation is two switches. Info works with every AI engine, Claude and Ollama included: the AI tidies a description found elsewhere. Covers still need OpenAI or Google Gemini, since the other engines write text only.
 
+Version 2.2.0:
+
+- Five more emulators, each with Install, Find, Browse and Open in Settings, Emulators: RPCS3 for PlayStation 3, xemu for the original Xbox, Xenia Canary for Xbox 360, Cemu for Wii U and Azahar for Nintendo 3DS. Each needs its own first-time set-up (firmware, BIOS or keys), which its row explains. An unpacked PS3, Wii U or Xbox 360 game folder is listed as one game.
+- 25 more machines through RetroArch: PlayStation Portable, PC Engine CD, Neo Geo Pocket, Neo Geo Pocket Color, Neo Geo CD, WonderSwan, WonderSwan Color, Virtual Boy, Pokémon Mini, SG-1000, Atari 5200, 7800, 8-bit and ST, ColecoVision, Intellivision, Vectrex, Odyssey 2, Channel F, 3DO, MSX, ZX Spectrum, Amstrad CPC, VIC-20 and X68000, with artwork look-up, machine facts, BIOS checks, bezels and screen presets. SuperGrafx games load under PC Engine.
+- Home computers share file types, so a folder named for a machine decides which machine a .tap, .dsk or .rom belongs to.
+- Arcade bezels for MAME: a game's bezel is fetched from The Bezel Project the first time it is played, and Settings, Bezels can download them all.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
