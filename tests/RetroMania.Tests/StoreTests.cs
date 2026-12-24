@@ -132,6 +132,32 @@ public class StoreTests : IDisposable
     }
 
     [Fact]
+    public void Epic_reads_the_installed_list_when_no_manifest_describes_a_game()
+    {
+        var game = Directory.CreateDirectory(Path.Combine(_root, "Epic Games", "Rocket League")).FullName.Replace("\\", "\\\\");
+        Write("LauncherInstalled.dat", $$"""
+            {"InstallationList":[
+              {"InstallLocation":"{{game}}","NamespaceId":"ns","ItemId":"item","AppName":"Sugar"},
+              {"InstallLocation":"{{game}}","AppName":"UE_5.4"},
+              {"InstallLocation":"C:\\\\nowhere\\\\gone","AppName":"Gone"}]}
+            """);
+
+        var store = new EpicStore(Path.Combine(_root, "Manifests"));
+        Assert.True(store.IsPresent);
+        var found = Assert.Single(store.Installed());
+        Assert.Equal("ns:item:Sugar", found.Id);
+        Assert.Equal("Rocket League", found.Title);
+    }
+
+    [Fact]
+    public void Epic_finds_the_program_in_a_link_handlers_command()
+    {
+        Assert.Equal(@"C:\Users\me\AppData\Local\Epic Games\Launcher\EpicGamesLauncher.exe",
+            EpicStore.LauncherExe("\"C:\\Users\\me\\AppData\\Local\\Epic Games\\Launcher\\EpicGamesLauncher.exe\" %1"));
+        Assert.Equal(@"C:\Epic\EpicGamesLauncher.exe", EpicStore.LauncherExe(@"C:\Epic\EpicGamesLauncher.exe %1"));
+    }
+
+    [Fact]
     public void Xbox_works_out_the_app_id_from_a_games_config()
     {
         // Microsoft's own publisher name gives the id every Microsoft app carries.

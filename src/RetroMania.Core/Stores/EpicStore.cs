@@ -20,14 +20,52 @@ public sealed class EpicStore(string? manifests = null) : IGameStore
     public string Manifests { get; } = manifests
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic", "EpicGamesLauncher", "Data", "Manifests");
 
-    public bool IsPresent => Directory.Exists(Manifests);
+    /// <summary>The launcher's list of what it has installed, kept by the old launcher and the new one alike.</summary>
+    public string InstalledList { get; init; } = manifests is null
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Epic", "UnrealEngineLauncher", "LauncherInstalled.dat")
+        : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(manifests)) ?? manifests, "LauncherInstalled.dat");
+
+    private readonly bool _thisPc = manifests is null;
+
+    /// <summary>
+    /// The old launcher makes its manifests folder when it is installed. The new one (installed per user, under
+    /// AppData) makes nothing there until a game is installed, so its link handler is looked for as well.
+    /// </summary>
+    public bool IsPresent => Directory.Exists(Manifests) || File.Exists(InstalledList) || (_thisPc && LauncherRegistered());
+
+    private static bool LauncherRegistered()
+    {
+        if (!OperatingSystem.IsWindows())
+            return false;
+        foreach (var hive in new[] { Microsoft.Win32.Registry.CurrentUser, Microsoft.Win32.Registry.LocalMachine })
+        {
+            try
+            {
+                using var key = hive.OpenSubKey(@"Software\Classes\com.epicgames.launcher\shell\open\command");
+                if (key?.GetValue(null) is string command && LauncherExe(command) is { } exe && File.Exists(exe))
+                    return true;
+            }
+            catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+            {
+            }
+        }
+        return false;
+    }
+
+    /// <summary>The program in a link handler's command: "C:\…\EpicGamesLauncher.exe" %1 → the path.</summary>
+    public static string? LauncherExe(string command)
+    {
+        command = command.Trim();
+        if (command.StartsWith('"'))
+            return command.IndexOf('"', 1) is > 1 and var end ? command[1..end] : null;
+        var exe = command.IndexOf(".exe", StringComparison.OrdinalIgnoreCase);
+        return exe > 0 ? command[..(exe + 4)] : null;
+    }
 
     public IReadOnlyList<StoreGame> Installed()
     {
         var games = new List<StoreGame>();
-        if (!IsPresent)
-            return games;
-        foreach (var file in Directory.EnumerateFiles(Manifests, "*.item"))
+        foreach (var file in Directory.Exists(Manifests) ? Directory.EnumerateFiles(Manifests, "*.item") : [])
         {
             try
             {
@@ -54,7 +92,37 @@ public sealed class EpicStore(string? manifests = null) : IGameStore
             {
             }
         }
+        AddFromInstalledList(games);
         return games;
+    }
+
+    /// <summary>
+    /// Games in the launcher's installed list that no manifest described. The list has no titles, so the
+    /// install folder's name stands in. Unreal Engine itself (UE_…) is left out.
+    /// </summary>
+    private void AddFromInstalledList(List<StoreGame> games)
+    {
+        try
+        {
+            if (!File.Exists(InstalledList))
+                return;
+            using var doc = JsonDocument.Parse(File.ReadAllText(InstalledList));
+            if (!doc.RootElement.TryGetProperty("InstallationList", out var list) || list.ValueKind != JsonValueKind.Array)
+                return;
+            foreach (var m in list.EnumerateArray())
+            {
+                string? Text(string name) => m.ValueKind == JsonValueKind.Object && m.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } s ? s : null;
+                if (Text("AppName") is not { } app || Text("InstallLocation") is not { } folder || app.StartsWith("UE_", StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (!Directory.Exists(folder) || games.Any(g => g.Id == app || g.Id.EndsWith(":" + app, StringComparison.Ordinal)))
+                    continue;
+                var id = Text("NamespaceId") is { } ns && Text("ItemId") is { } item ? $"{ns}:{item}:{app}" : app;
+                games.Add(new StoreGame(StoreId, id, Path.GetFileName(folder.TrimEnd('\\', '/')), folder));
+            }
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
+        {
+        }
     }
 
     /// <summary>The launcher's own note of the account's library: one file, written as base64 over a JSON list.</summary>
