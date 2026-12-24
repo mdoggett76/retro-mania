@@ -330,7 +330,87 @@ public sealed partial class EmulatorInstaller(HttpClient http, string emulatorsF
         }
     }
 
+    /// <summary>
+    /// Unpacks a .7z into a folder, dropping a single wrapping folder. Windows' own tar does the work, since it takes
+    /// seconds where the managed reader takes hours on an archive of many small files; the managed reader is the fallback.
+    /// </summary>
     public static void Extract7z(string archive, string target)
+    {
+        if (!ExtractWithTar(archive, target))
+            Extract7zManaged(archive, target);
+    }
+
+    /// <summary>False when Windows has no tar, or tar could not read the archive; the target is then left as it was.</summary>
+    public static bool ExtractWithTar(string archive, string target)
+    {
+        var tar = Path.Combine(Environment.SystemDirectory, "tar.exe");
+        if (!File.Exists(tar))
+            return false;
+        var staging = Path.GetFullPath(target).TrimEnd(Path.DirectorySeparatorChar) + ".unpacking";
+        try
+        {
+            if (Directory.Exists(staging))
+                Directory.Delete(staging, recursive: true);
+            Directory.CreateDirectory(staging);
+            var start = new System.Diagnostics.ProcessStartInfo(tar)
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true,
+            };
+            foreach (var a in new[] { "-xf", archive, "-C", staging })
+                start.ArgumentList.Add(a);
+            using var process = System.Diagnostics.Process.Start(start);
+            if (process is null)
+                return false;
+            process.StandardError.ReadToEnd();
+            process.WaitForExit();
+            if (process.ExitCode != 0)
+                return false;
+
+            // One wrapping folder and nothing else beside it is dropped, as the managed reader does.
+            var from = staging;
+            if (Directory.GetFiles(staging).Length == 0 && Directory.GetDirectories(staging) is [var only])
+                from = only;
+            if (!Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories).Any())
+                return false;
+            MoveInto(from, target);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(staging))
+                    Directory.Delete(staging, recursive: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+
+    /// <summary>Moves a folder's contents into another, replacing files already there and keeping the rest.</summary>
+    private static void MoveInto(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var dir in Directory.GetDirectories(from))
+        {
+            var dest = Path.Combine(to, Path.GetFileName(dir));
+            if (Directory.Exists(dest))
+                MoveInto(dir, dest);
+            else
+                Directory.Move(dir, dest);
+        }
+        foreach (var file in Directory.GetFiles(from))
+            File.Move(file, Path.Combine(to, Path.GetFileName(file)), overwrite: true);
+    }
+
+    public static void Extract7zManaged(string archive, string target)
     {
         using var sz = SevenZipArchive.Open(archive);
         var files = sz.Entries.Where(e => !e.IsDirectory && e.Key is not null).Select(e => e.Key!.Replace('\\', '/')).ToList();
