@@ -15,6 +15,12 @@ public abstract class NavRow : ObservableObject
     public virtual bool IsHeading => false;
 }
 
+/// <summary>The faint line between the pages at the top of the sidebar and the lists of games. Never selected.</summary>
+public sealed class NavRule : NavRow
+{
+    public override bool IsHeading => true;
+}
+
 /// <summary>A heading over rows that can be folded away: a category (Platforms, Stores) or a maker within one.</summary>
 public sealed partial class NavHeading(string key, string name, bool isCategory) : NavRow
 {
@@ -27,6 +33,10 @@ public sealed partial class NavHeading(string key, string name, bool isCategory)
     public bool IsCategory { get; } = isCategory;
 
     public bool IsMaker => !IsCategory;
+
+    /// <summary>A category that follows the line drawn above the row of all installed games has no line of its own.</summary>
+    [ObservableProperty]
+    public partial bool NoRule { get; set; }
 
     public override bool IsHeading => true;
 
@@ -74,6 +84,12 @@ public sealed partial class SearchKindItem(string key, string name, bool isOn) :
 public sealed partial class SectionItem(string name, Core.Data.LibrarySection section) : NavRow
 {
     public string Name { get; } = name;
+
+    /// <summary>Shown in a heading's capitals and colour: the row for every installed game, which sits above Platforms.</summary>
+    public bool IsCaption { get; init; }
+
+    /// <summary>What the page is called above its games, when that isn't the row's own name.</summary>
+    public string Title { get => field ?? Name; init; }
 
     /// <summary>How many games the row holds, where that is shown (the All row).</summary>
     [ObservableProperty]

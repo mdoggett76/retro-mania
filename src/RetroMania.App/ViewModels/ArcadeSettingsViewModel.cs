@@ -183,6 +183,9 @@ public sealed partial class ArcadeSettingsViewModel : ViewModelBase
             var result = await Task.Run(() => _services.Arcade.Import(scan, filters));
             ShowScan(scan);
             Status = $"Done: {result.Added:N0} games added, {result.Removed:N0} removed, {result.Kept:N0} already in your library.";
+            // The new games' bezels are fetched now, in the background, as Settings, Bezels would.
+            if (result.Added > 0 && _services.StartMameBezelDownload())
+                Status += " Their arcade bezels are downloading in the background.";
         }
         catch (OperationCanceledException)
         {

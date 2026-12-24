@@ -34,7 +34,7 @@ public partial class SettingsViewModel : ViewModelBase
         ];
         Themes = new ThemesViewModel(services);
         DataFolder = services.Paths.DataFolder;
-        ScanRetroPlatform();
+        FindRetroPlatform();
         RetroPlatformStatus = "";
 
         var m = services.MetadataSettings;
@@ -1577,9 +1577,39 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     public partial string RetroPlatformStatus { get; set; } = "";
 
-    /// <summary>Looks for Amiga Forever and C64 Forever again, for when they were installed after Retro Mania.</summary>
+    /// <summary>Looks for Amiga Forever and C64 Forever again, for when they were installed after Retro Mania, and adds their games.</summary>
     [RelayCommand]
-    private void ScanRetroPlatform()
+    private async Task ScanRetroPlatformAsync()
+    {
+        FindRetroPlatform();
+        await ImportRetroPlatformAsync();
+    }
+
+    /// <summary>True once games were added here, so the main window reads the library again.</summary>
+    public bool RetroPlatformImported { get; private set; }
+
+    /// <summary>Adds the games that came with Amiga Forever and C64 Forever, when either is installed, and says how many.</summary>
+    public async Task ImportRetroPlatformAsync()
+    {
+        if (AmigaForeverMissing && C64ForeverMissing)
+            return;
+        var found = RetroPlatformStatus;
+        RetroPlatformStatus = (found.Length > 0 ? found + " " : "") + "Looking for their games…";
+        try
+        {
+            var added = await _services.ImportRetroPlatformGamesAsync();
+            RetroPlatformImported |= added > 0;
+            RetroPlatformStatus = (found.Length > 0 ? found + " " : "") + (added > 0
+                ? $"{added:N0} of their games were added to your library."
+                : "Their games are already in your library.");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            RetroPlatformStatus = "Their games could not be added: " + e.Message;
+        }
+    }
+
+    private void FindRetroPlatform()
     {
         var amiga = RetroPlatformAdapter.FindAmigaForever();
         var c64 = RetroPlatformAdapter.FindC64Forever();

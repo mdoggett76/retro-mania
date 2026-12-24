@@ -33,6 +33,15 @@
         <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
     </Style>
 
+    <!-- The row for every installed game: a row to pick, in the capitals and colour of the Platforms and Stores headings -->
+    <Style Selector="ListBox.nav TextBlock.caption">
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Bold" />
+        <Setter Property="LetterSpacing" Value="2" />
+        <Setter Property="Foreground" Value="{DynamicResource CyanBrush}" />
+    </Style>
+
     <!-- Sidebar headings (Platforms, Stores, and each maker): press to fold the group away -->
     <Style Selector="ListBox.nav ListBoxItem.heading">
         <Setter Property="Padding" Value="0" />
@@ -78,6 +87,10 @@
         <Setter Property="BorderThickness" Value="0,1,0,0" />
         <Setter Property="CornerRadius" Value="0" />
         <Setter Property="Padding" Value="12,12,12,8" />
+    </Style>
+    <Style Selector="Button.navheading.category.norule">
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="12,6,12,8" />
     </Style>
     <Style Selector="Button.navheading.category TextBlock.headingtext">
         <Setter Property="FontSize" Value="12" />

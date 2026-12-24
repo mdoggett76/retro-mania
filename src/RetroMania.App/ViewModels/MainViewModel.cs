@@ -25,6 +25,12 @@ public sealed partial class PlatformNavItem(PlatformInfo info, int count) : NavR
     public string? Label { get; init; }
 
     public string Name => Label ?? Info.Name;
+
+    /// <summary>A store's two pages: true for the games on this PC, false for the ones still to install. Null for every other row.</summary>
+    public bool? InstalledOnly { get; init; }
+
+    /// <summary>What the page is called above its games: "Steam: Installed" for a store's page, else the row's own name.</summary>
+    public string Title => InstalledOnly is null ? Info.Name : $"{Info.Name}: {Label}";
     public IBrush Accent { get; } = new SolidColorBrush(Color.Parse(info.Accent)).ToImmutable();
     public string CountText => Count.ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
 
@@ -75,7 +81,7 @@ public partial class MainViewModel : ViewModelBase
 
         Sections =
         [
-            new("All", LibrarySection.All),
+            new("SHOW ALL INSTALLED GAMES", LibrarySection.All) { IsCaption = true, Title = "All Installed Games" },
             new("Favourites", LibrarySection.Favourites),
             new("Recently played", LibrarySection.RecentlyPlayed),
             new("Intelligent Game Lists", LibrarySection.GameLists),
@@ -433,6 +439,7 @@ public partial class MainViewModel : ViewModelBase
     private readonly HashSet<string> _collapsed;
     private readonly Dictionary<string, NavHeading> _headings = [];
     private bool _syncingNav;
+    private readonly NavRule _rule = new();
 
     /// <summary>
     /// Everything in the sidebar as one list: favourites and recently played, then the Platforms heading with All
@@ -479,6 +486,12 @@ public partial class MainViewModel : ViewModelBase
             case NavHeading { Key: "cat:stores" }:
                 (items, what) = (Stores.ToList(), "every store");
                 break;
+            case NavHeading { IsMaker: true } storeHeading when storeHeading.Key.StartsWith("store:", StringComparison.Ordinal):
+                (items, what) = (Stores.Where(p => "store:" + p.Info.Id == storeHeading.Key).ToList(), storeHeading.Name);
+                break;
+            case PlatformNavItem page when _storePages.Contains(page):
+                (items, what) = ([page], page.Title);
+                break;
             case NavHeading { IsMaker: true } maker:
                 (items, what) = (Platforms.Where(p => p.Info.Maker == maker.Name).ToList(), maker.Name);
                 break;
@@ -509,7 +522,8 @@ public partial class MainViewModel : ViewModelBase
         var dupeIds = ids.Where(RetroMania.Core.Library.Duplicates.Applies).ToList();
         if (dupeIds.Count > 0 && row is not NavHeading { IsCategory: true })
             actions.Add(new("Remove duplicates…", () => RemoveGroupDuplicatesAsync(dupeIds, what)));
-        var isStore = row is PlatformNavItem storeItem && Stores.Contains(storeItem);
+        var isStore = (row is PlatformNavItem storeItem && _storePages.Contains(storeItem))
+            || row is NavHeading { IsMaker: true } aStore && aStore.Key.StartsWith("store:", StringComparison.Ordinal);
         if (row is PlatformNavItem && !isStore && row != _remakesItem)
             actions.Add(new("Import ROMs…", () =>
             {
@@ -647,21 +661,25 @@ public partial class MainViewModel : ViewModelBase
         foreach (var s in Sections.Skip(1))
             rows.Add(s);
 
+        // Everything that can be played now: every machine's games, the extras, and the store games on this PC.
+        Sections[0].CountText = Platforms.Concat(_reading).Concat(_storePages.Where(p => p.InstalledOnly == true)).Sum(p => p.Count)
+            .ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
+        // The line that sets the lists of games apart comes first, so this row belongs with them.
+        rows.Add(_rule);
+        rows.Add(Sections[0]);
+
         if (Platforms.Count > 0)
         {
             var platforms = Heading("cat:platforms", "PLATFORMS", true);
+            platforms.NoRule = true;
+            platforms.Indent = default;
             rows.Add(platforms);
             if (platforms.IsExpanded)
             {
-                Sections[0].Indent = new Avalonia.Thickness(6, 0, 0, 0);
-                // All lists every game, the stores' too, so its count is all of them.
-                Sections[0].CountText = Platforms.Concat(Stores).Concat(_reading).Sum(p => p.Count)
-                    .ToString("N0", System.Globalization.CultureInfo.CurrentCulture);
-                rows.Add(Sections[0]);
                 // Makers in the order their first machine comes in the catalogue.
                 foreach (var group in Platforms.GroupBy(p => p.Info.Maker))
                 {
-                    // Arcade machines come from many makers, so Arcade sits on its own beside All.
+                    // Arcade machines come from many makers, so Arcade sits on its own.
                     if (group.Key == "Various")
                     {
                         foreach (var p in group)
@@ -684,10 +702,6 @@ public partial class MainViewModel : ViewModelBase
                 }
             }
         }
-        else
-        {
-            rows.Add(Sections[0]);
-        }
 
         if (_reading.Count > 0)
         {
@@ -706,10 +720,19 @@ public partial class MainViewModel : ViewModelBase
             var stores = Heading("cat:stores", "STORES", true);
             rows.Add(stores);
             if (stores.IsExpanded)
+                // Each store folds like a maker, over its two pages: the games on this PC and the ones still to install.
                 foreach (var s in Stores)
                 {
-                    s.Indent = new Avalonia.Thickness(6, 0, 0, 0);
-                    rows.Add(s);
+                    var store = Heading("store:" + s.Info.Id, s.Info.Name, false);
+                    store.Icon ??= s.Icon;
+                    rows.Add(store);
+                    if (!store.IsExpanded)
+                        continue;
+                    foreach (var page in _storePages.Where(p => p.Info.Id == s.Info.Id))
+                    {
+                        page.Indent = new Avalonia.Thickness(20, 0, 0, 0);
+                        rows.Add(page);
+                    }
                 }
         }
 
@@ -848,6 +871,18 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>PC game stores with games in the library.</summary>
     public ObservableCollection<PlatformNavItem> Stores { get; } = [];
+
+    /// <summary>The rows under each store in the sidebar: Installed, then Available.</summary>
+    private readonly List<PlatformNavItem> _storePages = [];
+
+    /// <summary>
+    /// Whether the open page wants only installed games (true), only games still to install (false) or does not mind (null).
+    /// A store's page says which; the page of all games leaves out store games that are not on this PC.
+    /// </summary>
+    private bool? InstalledWanted() =>
+        ActivePlatform is { } page ? page.InstalledOnly
+        : SelectedSection?.Section == LibrarySection.All ? true
+        : null;
 
     [ObservableProperty]
     public partial bool HasStores { get; set; }
@@ -1008,6 +1043,9 @@ public partial class MainViewModel : ViewModelBase
             if (await _services.Machines.EnsureAsync(item.Info.Id))
                 item.Icon = await MachineViewModel.LoadPictureAsync(_services.Machines.ImagePath(item.Info.Id), 64);
         }
+        foreach (var store in Stores)
+            if (store.Icon is not null && _headings.TryGetValue("store:" + store.Info.Id, out var heading))
+                heading.Icon ??= store.Icon;
     }
 
     [ObservableProperty]
@@ -1039,7 +1077,6 @@ public partial class MainViewModel : ViewModelBase
 
     public bool HasActiveFilter =>
         ModernOnly || MissingInfoOnly || MissingMediaOnly || SelectedGenre?.CategoryId is not null || SelectedDecade?.CategoryId is not null || SelectedPlayers?.CategoryId is not null
-        || (ShowInstallFilter && SelectedInstall != InstallOptions[0])
         || (ShowChipsetFilter && SelectedChipset != ChipsetOptions[0]);
 
     /// <summary>Only modern retro games: new games for old machines, and remakes for Windows.</summary>
@@ -1072,15 +1109,6 @@ public partial class MainViewModel : ViewModelBase
             FilterChanged();
     }
 
-    // On a store's page: every game, only those on this PC, or only those still to install.
-    public IReadOnlyList<string> InstallOptions { get; } = ["Installed or not", "Installed", "Not installed"];
-
-    [ObservableProperty]
-    public partial string SelectedInstall { get; set; } = "Installed or not";
-
-    /// <summary>The installed filter belongs to the PC game stores; remakes and extras are always installed.</summary>
-    public bool ShowInstallFilter => ActivePlatform is { Info.IsStore: true } && ActivePlatform != _remakesItem;
-
     // On the Amiga's page: every game, the ones for the original machines, or the ones that need an A1200 or better.
     public IReadOnlyList<string> ChipsetOptions { get; } = ["Any chipset", "OCS/ECS", "AGA"];
 
@@ -1093,15 +1121,6 @@ public partial class MainViewModel : ViewModelBase
     {
         if (value is null)
             SelectedChipset = ChipsetOptions[0];
-        else if (!_suppressReload)
-            FilterChanged();
-    }
-
-    partial void OnSelectedInstallChanged(string value)
-    {
-        // The drop-down briefly reports nothing picked while it is rebuilt.
-        if (value is null)
-            SelectedInstall = InstallOptions[0];
         else if (!_suppressReload)
             FilterChanged();
     }
@@ -1125,7 +1144,6 @@ public partial class MainViewModel : ViewModelBase
         SelectedGenre = Genres[0];
         SelectedDecade = Decades[0];
         SelectedPlayers = PlayerCounts[0];
-        SelectedInstall = InstallOptions[0];
         SelectedChipset = ChipsetOptions[0];
         ModernOnly = false;
         MissingInfoOnly = false;
@@ -1234,7 +1252,6 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShowListsAboveInfo));
         OnPropertyChanged(nameof(ShowListsWithGames));
         OnPropertyChanged(nameof(IsRemakesPage));
-        OnPropertyChanged(nameof(ShowInstallFilter));
         OnPropertyChanged(nameof(ShowChipsetFilter));
         OnPropertyChanged(nameof(ShowGames));
         OnPropertyChanged(nameof(ShowFilters));
@@ -1259,7 +1276,6 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnSelectedPlatformChanged(PlatformNavItem? value)
     {
-        OnPropertyChanged(nameof(ShowInstallFilter));
         OnPropertyChanged(nameof(ShowChipsetFilter));
         if (value is null && SelectedStore is not null)
             return;
@@ -1278,7 +1294,6 @@ public partial class MainViewModel : ViewModelBase
 
     partial void OnSelectedStoreChanged(PlatformNavItem? value)
     {
-        OnPropertyChanged(nameof(ShowInstallFilter));
         OnPropertyChanged(nameof(ShowChipsetFilter));
         OnPropertyChanged(nameof(HasActiveFilter));
         if (value is null && SelectedPlatform is not null)
@@ -1399,7 +1414,7 @@ public partial class MainViewModel : ViewModelBase
         else if (Platforms.Count == 0 && Stores.Count > 0)
         {
             _suppressReload = true;
-            SelectedStore = Stores[0];
+            SelectedStore = _storePages.FirstOrDefault();
             _suppressReload = false;
         }
         progress?.Report("Loading games…");
@@ -1421,7 +1436,7 @@ public partial class MainViewModel : ViewModelBase
 
     /// <summary>The open page as saved text: "section:Favourites" for a sidebar section, "platform:nes" for a machine, store or extras row.</summary>
     private string? CurrentPlace() =>
-        ActivePlatform is { } platform ? "platform:" + platform.Info.Id
+        ActivePlatform is { } platform ? "platform:" + platform.Info.Id + (platform.InstalledOnly == false ? ":available" : "")
         : SelectedSection is { } section ? "section:" + section.Section
         : null;
 
@@ -1451,10 +1466,14 @@ public partial class MainViewModel : ViewModelBase
         SectionItem? section = null;
         if (kind == "platform")
         {
+            // A store's page of games still to install is saved as "steam:available".
+            var available = value.EndsWith(":available", StringComparison.Ordinal);
+            if (available)
+                value = value[..^":available".Length];
             machine = Platforms.FirstOrDefault(p => p.Info.Id == value);
             other = machine is not null ? null
                 : value == RetroMania.Core.Remakes.RemakeLibrary.PlatformId ? _remakesItem
-                : Stores.Concat(_reading).FirstOrDefault(p => p.Info.Id == value);
+                : _storePages.Concat(_reading).FirstOrDefault(p => p.Info.Id == value && (p.InstalledOnly ?? true) == !available);
         }
         else if (kind == "section" && Enum.TryParse<LibrarySection>(value, out var wanted))
             section = Sections.FirstOrDefault(s => s.Section == wanted);
@@ -1506,7 +1525,7 @@ public partial class MainViewModel : ViewModelBase
         var searching = !string.IsNullOrWhiteSpace(SearchText);
         var among = searching
             ? new GameQuery(Search: SearchText, PlatformIds: SearchPlatforms())
-            : new GameQuery(PlatformId: ActivePlatform?.Info.Id);
+            : new GameQuery(PlatformId: ActivePlatform?.Info.Id, Installed: InstalledWanted());
         _filtersFor = FiltersKey();
         var db = _services.Db;
         var (genres, decades, players) = await Task.Run(() => (
@@ -1582,16 +1601,19 @@ public partial class MainViewModel : ViewModelBase
         var counts = await Task.Run(() =>
         {
             _services.Roots.Refresh();
-            return _services.Db.GetPlatformCounts();
+            return (_services.Db.GetPlatformCounts(), _services.Db.GetNotInstalledCounts());
         });
-        var byId = counts.ToDictionary(c => c.PlatformId, c => c.Games);
+        var byId = counts.Item1.ToDictionary(c => c.PlatformId, c => c.Games);
+        var toInstall = counts.Item2.ToDictionary(c => c.PlatformId, c => c.Games);
         var selectedId = SelectedPlatform?.Info.Id;
         var selectedStoreId = SelectedStore?.Info.Id;
+        var selectedStoreInstalled = SelectedStore?.InstalledOnly;
 
         _suppressReload = true;
         var icons = Platforms.Concat(Stores).Concat(_reading).Where(p => p.Icon is not null).ToDictionary(p => p.Info.Id, p => p.Icon);
         Platforms.Clear();
         Stores.Clear();
+        _storePages.Clear();
         _reading.Clear();
         const string remakesId = RetroMania.Core.Remakes.RemakeLibrary.PlatformId;
         _remakesItem = null;
@@ -1604,14 +1626,21 @@ public partial class MainViewModel : ViewModelBase
                     Platforms.Add(_remakesItem = item);
                 else if (p.IsReading)
                     _reading.Add(item);
+                else if (p.IsStore)
+                {
+                    Stores.Add(item);
+                    var waiting = toInstall.GetValueOrDefault(p.Id);
+                    _storePages.Add(new PlatformNavItem(p, n - waiting) { Label = "Installed", InstalledOnly = true });
+                    _storePages.Add(new PlatformNavItem(p, waiting) { Label = "Available", InstalledOnly = false });
+                }
                 else
-                    (p.IsStore ? Stores : Platforms).Add(item);
+                    Platforms.Add(item);
             }
         HasStores = Stores.Count > 0;
         if (selectedId is not null)
             SelectedPlatform = Platforms.FirstOrDefault(p => p.Info.Id == selectedId);
         if (selectedStoreId is not null)
-            SelectedStore = Stores.Concat(_reading).FirstOrDefault(p => p.Info.Id == selectedStoreId);
+            SelectedStore = _storePages.Concat(_reading).FirstOrDefault(p => p.Info.Id == selectedStoreId && p.InstalledOnly == selectedStoreInstalled);
         // The last game of the open page was removed: fall back to the whole library.
         if ((selectedStoreId ?? selectedId) is not null && SelectedStore is null && SelectedPlatform is null && SelectedSection is null)
             SelectedSection = Sections[0];
@@ -1654,7 +1683,7 @@ public partial class MainViewModel : ViewModelBase
                     .Select(f => f?.CategoryId).OfType<long>().ToList(),
                 Rules: !searching && SelectedSection?.Section == LibrarySection.GameLists ? SelectedGameList?.Rules : null,
                 PlatformIds: searching ? SearchPlatforms() : null,
-                Installed: !searching && ShowInstallFilter && SelectedInstall != InstallOptions[0] ? SelectedInstall == InstallOptions[1] : null,
+                Installed: searching ? null : InstalledWanted(),
                 Modern: ModernOnly,
                 MissingInfo: MissingInfoOnly,
                 MissingMedia: MissingMediaOnly,
@@ -1662,7 +1691,7 @@ public partial class MainViewModel : ViewModelBase
                     ? (SelectedChipset == ChipsetOptions[2] ? AmigaChipset.Aga : AmigaChipset.Ocs) : null);
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
-                ? ActivePlatform?.Info.Name ?? (IsListsPage && IsIdeas ? "Gaming Ideas" : IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Name) ?? "Library"
+                ? ActivePlatform?.Title ?? (IsListsPage && IsIdeas ? "Gaming Ideas" : IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Title) ?? "Library"
                 : "Search results";
             IsLoading = true;
             var services = _services;
@@ -1705,7 +1734,7 @@ public partial class MainViewModel : ViewModelBase
                 : searching ? (_tiles.Count == 1 ? "1 found in your library" : $"{_tiles.Count:N0} found in your library")
                 : IsRemakesPage ? ""
                 // A store page with nothing left to install says why, rather than only "0 games".
-                : _tiles.Count == 0 && ShowInstallFilter && SelectedInstall == InstallOptions[2]
+                : _tiles.Count == 0 && ActivePlatform?.InstalledOnly == false
                     ? ActivePlatform is { Info.Id: "steam" } && string.IsNullOrWhiteSpace(services.SteamApiKey)
                         ? "Nothing to install is listed. Steam shows only installed games until your free Steam Web API key is added in Settings > Stores."
                         : "Nothing to install: every game listed for this store is on this PC."
@@ -1808,7 +1837,7 @@ public partial class MainViewModel : ViewModelBase
                 var list = new List<PlatformNavItem?> { null };
                 list.AddRange(Platforms);
                 list.AddRange(_reading);
-                list.AddRange(Stores);
+                list.AddRange(_storePages);
                 var i = list.IndexOf(ActivePlatform);
                 var j = Math.Clamp(i + (button == Services.PadButton.RightShoulder ? 1 : -1), 0, list.Count - 1);
                 if (j != i)
@@ -1995,7 +2024,8 @@ public partial class MainViewModel : ViewModelBase
         var machine = Platforms.FirstOrDefault(p => p.Info.Id == platformId);
         var other = machine is not null ? null
             : platformId == RetroMania.Core.Remakes.RemakeLibrary.PlatformId ? _remakesItem
-            : Stores.Concat(_reading).FirstOrDefault(p => p.Info.Id == platformId);
+            : _storePages.Concat(_reading).FirstOrDefault(p => p.Info.Id == platformId
+                && (p.InstalledOnly is null || p.InstalledOnly == (game.Game.Tags != RetroMania.Core.Stores.StoreLibrary.NotInstalled)));
         if (machine is null && other is null)
             return;
         _wantedGame = id;

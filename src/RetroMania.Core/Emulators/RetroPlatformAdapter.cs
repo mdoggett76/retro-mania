@@ -46,6 +46,46 @@ public static class RetroPlatformAdapter
         return null;
     }
 
+    /// <summary>
+    /// The folders of games that came with Amiga Forever and C64 Forever (their Titles\Games folders), from where
+    /// each says it keeps its files, else beside the program or in the shared documents.
+    /// </summary>
+    public static IReadOnlyList<string> GameFolders()
+    {
+        var found = new List<string>();
+        void Add(string? files)
+        {
+            if (string.IsNullOrWhiteSpace(files))
+                return;
+            var games = Path.Combine(files, "Titles", "Games");
+            if (Directory.Exists(games) && !found.Contains(games, StringComparer.OrdinalIgnoreCase))
+                found.Add(games);
+        }
+
+        var products = new[] { ("Amiga Forever", "AmigaFiles", "Amiga Files", FindAmigaForever()), ("C64 Forever", "CBMFiles", "CBM Files", FindC64Forever()) };
+        foreach (var (product, value, folder, exe) in products)
+        {
+            if (exe is null)
+                continue;
+            if (OperatingSystem.IsWindows())
+            {
+                foreach (var view in new[] { RegistryView.Registry32, RegistryView.Registry64 })
+                {
+                    using var machine = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+                    using var key = machine.OpenSubKey($@"Software\Cloanto\{product}");
+                    foreach (var version in key?.GetSubKeyNames() ?? [])
+                    {
+                        using var sub = key!.OpenSubKey(version);
+                        Add(sub?.GetValue(value) as string);
+                    }
+                }
+            }
+            Add(Path.Combine(Path.GetDirectoryName(exe)!, folder));
+            Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments), folder));
+        }
+        return found;
+    }
+
     public static LaunchPlan Plan(string platformId, string rp9Path)
     {
         var (exe, product) = platformId == "c64"

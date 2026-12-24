@@ -23,7 +23,7 @@ public partial class NavigationPane : UserControl
     {
         InitializeComponent();
         // Headings look and behave differently from the rows you pick.
-        SideNav.ContainerPrepared += (_, e) => e.Container.Classes.Set("heading", e.Container.DataContext is NavHeading);
+        SideNav.ContainerPrepared += (_, e) => e.Container.Classes.Set("heading", e.Container.DataContext is NavRow { IsHeading: true });
         Resizer.DragDelta += (_, e) => ResizeDragged?.Invoke(this, _edge == PaneEdge.Right ? -e.Vector.X : e.Vector.X);
         Resizer.DragCompleted += (_, _) => ResizeCompleted?.Invoke(this, EventArgs.Empty);
 

@@ -801,6 +801,57 @@ public sealed class AppServices
     }
 
     /// <summary>
+    /// Adds the games that came with Amiga Forever and C64 Forever to the library, where they are, leaving out the
+    /// ones already there. Returns how many were added; nothing when neither program is installed.
+    /// </summary>
+    public async Task<int> ImportRetroPlatformGamesAsync(CancellationToken ct = default)
+    {
+        var folders = await Task.Run(RetroMania.Core.Emulators.RetroPlatformAdapter.GameFolders, ct).ConfigureAwait(false);
+        if (folders.Count == 0)
+            return 0;
+        var started = DateTime.UtcNow.AddSeconds(-2);
+        var scanner = new RetroMania.Core.Import.RomScanner(Db, new RetroMania.Core.Import.ScanOptions { RdbFolder = RetroArch?.RdbFolder });
+        var games = await Task.Run(() => scanner.ScanAsync(folders, null, ct), ct).ConfigureAwait(false);
+        var importer = new RetroMania.Core.Import.LibraryImporter(Db, Paths.ManagedRoms);
+        var result = await Task.Run(() => importer.ImportAsync(games, RetroMania.Core.Import.ImportMode.LeaveInPlace, null, ct), ct).ConfigureAwait(false);
+        if (result.Added > 0)
+        {
+            _ = PrefetchBezelsAsync(started, CancellationToken.None);
+            if (RemoveDuplicatesOnImport)
+            {
+                var options = DuplicateOptions;
+                foreach (var platform in games.Select(g => g.Platform?.Id).OfType<string>().Distinct().ToList())
+                    await Task.Run(() => RetroMania.Core.Library.Duplicates.Run(Db, options, platform), ct).ConfigureAwait(false);
+            }
+            Metadata.Wake();
+        }
+        return result.Added;
+    }
+
+    private Task? _mameBezelRun;
+
+    /// <summary>
+    /// Fetches the arcade bezels in the background, as Settings, Bezels does, unless that is already under way or
+    /// bezels are switched off. Used after MAME games are imported; failures are left for the button in Settings.
+    /// </summary>
+    public bool StartMameBezelDownload()
+    {
+        if (!BezelsEnabled || Mame is not { IsInstalled: true } || _mameBezelRun is { IsCompleted: false })
+            return false;
+        _mameBezelRun = Task.Run(async () =>
+        {
+            try
+            {
+                await DownloadMameBezelsAsync(null, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is HttpRequestException or IOException or InvalidOperationException or TaskCanceledException or UnauthorizedAccessException)
+            {
+            }
+        });
+        return true;
+    }
+
+    /// <summary>
     /// Downloads the bezel of every arcade game in the library that MAME has no artwork for. Returns how many
     /// were added, how many games The Bezel Project has none for, and how many already had artwork.
     /// </summary>

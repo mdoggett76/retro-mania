@@ -57,9 +57,13 @@ public partial class MainWindow
             return;
         // Marked as shown before it opens: the wizard runs by itself on the first launch only, however that launch ends.
         Services.Db.SetSetting(RetroMania.App.Services.AppServices.SetupDoneSetting, "1");
-        var window = new SettingsWindow { DataContext = new SettingsViewModel(Services) { InWizard = true } };
+        var settings = new SettingsViewModel(Services) { InWizard = true };
+        var window = new SettingsWindow { DataContext = settings };
         window.BeWizard();
+        // Amiga Forever and C64 Forever come with games: when either is installed, they are added while the wizard is open.
+        var forever = settings.ImportRetroPlatformAsync();
         await window.ShowDialog(this);
+        await forever;
         if (Vm is { } vm)
         {
             await vm.LibraryChangedAsync();

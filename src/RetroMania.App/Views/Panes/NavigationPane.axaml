@@ -70,7 +70,7 @@
                             <DockPanel Margin="{Binding Indent}">
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="12" Margin="10,0,4,0"
                                            Foreground="{DynamicResource TextLabelBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" Classes.caption="{Binding IsCaption}" />
                             </DockPanel>
                         </DataTemplate>
                         <DataTemplate DataType="vm:PlatformNavItem">
@@ -86,8 +86,11 @@
                                            ToolTip.Tip="{Binding Name}" />
                             </DockPanel>
                         </DataTemplate>
+                        <DataTemplate DataType="vm:NavRule">
+                            <Border Height="1" Margin="0,14,0,4" Background="{DynamicResource PanelBorderBrush}" />
+                        </DataTemplate>
                         <DataTemplate DataType="vm:NavHeading">
-                            <Button Classes="navheading" Classes.category="{Binding IsCategory}" Classes.maker="{Binding IsMaker}" Margin="{Binding Indent}"
+                            <Button Classes="navheading" Classes.category="{Binding IsCategory}" Classes.maker="{Binding IsMaker}" Classes.norule="{Binding NoRule}" Margin="{Binding Indent}"
                                     Command="{Binding #Root.((vm:MainViewModel)DataContext).ToggleGroupCommand}" CommandParameter="{Binding}"
                                     AutomationProperties.Name="{Binding ToggleName}" ToolTip.Tip="{Binding ToggleName}">
                                 <DockPanel>

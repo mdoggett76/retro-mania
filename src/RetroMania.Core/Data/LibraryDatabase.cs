@@ -132,6 +132,13 @@ public sealed class LibraryDatabase
         return c.Query<PlatformCount>("SELECT PlatformId, COUNT(*) AS Games FROM Game GROUP BY PlatformId").AsList();
     }
 
+    /// <summary>For each store, how many of its games are listed but not on this PC.</summary>
+    public IReadOnlyList<PlatformCount> GetNotInstalledCounts()
+    {
+        using var c = Open();
+        return c.Query<PlatformCount>("SELECT PlatformId, COUNT(*) AS Games FROM Game WHERE Tags = 'Not installed' GROUP BY PlatformId").AsList();
+    }
+
     // ---------- Library roots ----------
 
     public IReadOnlyList<LibraryRootRecord> GetRoots()

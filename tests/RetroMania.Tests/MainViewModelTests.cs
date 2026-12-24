@@ -9,7 +9,8 @@ public class MainViewModelTests
     {
         var vm = new MainViewModel();
 
-        Assert.Equal("All", vm.SelectedSection?.Name);
+        Assert.Equal("SHOW ALL INSTALLED GAMES", vm.SelectedSection?.Name);
+        Assert.Equal("All Installed Games", vm.SelectedSection?.Title);
         Assert.Equal("A–Z", vm.SelectedSort?.Name);
         Assert.Null(vm.SelectedPlatform);
         Assert.Equal("dev build", vm.VersionText);
