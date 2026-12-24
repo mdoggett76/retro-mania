@@ -328,6 +328,10 @@ Version 2.2.1:
 
 - Installing RetroArch, MAME or RPCS3 unpacks in seconds. Before, unpacking RetroArch could take hours and looked stuck.
 
+Version 2.2.2:
+
+- Uninstalling keeps your files. The library and any other folder kept inside the install folder are moved to a "kept files" folder beside it before the program is removed, so the uninstall takes seconds. If a folder is in use, the uninstall stops before deleting anything and says which folder to close.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
