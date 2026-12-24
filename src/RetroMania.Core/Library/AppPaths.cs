@@ -6,7 +6,7 @@ namespace RetroMania.Core.Library;
 /// Where Retro Mania keeps its data, in this order: a folder named in the pointer file
 /// %APPDATA%\RetroMania\location.json; a <c>Library</c> folder inside the install folder (so the app
 /// and everything it keeps live in one place); otherwise %LOCALAPPDATA%\RetroMania Library.
-/// An in-folder library is moved out before an uninstall (see <see cref="KeepLibraryOnUninstall"/>).
+/// Whatever is kept inside the install folder is moved out before an uninstall (see <see cref="KeepUserFilesOnUninstall()"/>).
 /// </summary>
 public sealed class AppPaths
 {
@@ -54,34 +54,127 @@ public sealed class AppPaths
         }
     }
 
+    /// <summary>What <see cref="KeepUserFilesOnUninstall(string, TimeSpan)"/> did: where the files went, or what could not be moved.</summary>
+    public sealed record KeepResult(bool Ok, string? KeptIn, string? Blocked);
+
+    private static readonly string[] InstallFolders = ["current", "packages"];
+    private static readonly string[] InstallFiles = [".portable", "sq.version"];
+
+    private static bool IsInstallFile(string name) =>
+        InstallFiles.Contains(name, StringComparer.OrdinalIgnoreCase) ||
+        name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".log", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The uninstall hook of an installed copy: see <see cref="KeepUserFilesOnUninstall(string, TimeSpan)"/>.</summary>
+    public static KeepResult KeepUserFilesOnUninstall() =>
+        InstallRoot is { } root ? KeepUserFilesOnUninstall(root, TimeSpan.FromSeconds(20)) : new KeepResult(true, null, null);
+
     /// <summary>
-    /// Velopack deletes the whole install folder on uninstall. Before it does, a library kept inside
-    /// it is moved beside it (a rename on the same drive, so it is instant) as "Retro Mania Library".
+    /// Velopack deletes everything in the install folder on uninstall. Before it does, whatever in there is not
+    /// part of the program (the library, and any folder the user put there) is moved to a folder beside it,
+    /// "&lt;install folder&gt; kept files": a rename on the same drive, so it is instant. A folder in use is tried
+    /// again until the time is up; if one still cannot be moved, everything is put back and the result names it,
+    /// so the caller can stop the uninstall rather than lose the files. The pointer file follows a moved library.
     /// </summary>
-    public static void KeepLibraryOnUninstall()
+    public static KeepResult KeepUserFilesOnUninstall(string root, TimeSpan retryFor)
     {
-        if (InstallRoot is not { } root || Directory.GetParent(root) is not { } parent)
-            return;
-        var library = Path.Combine(root, InFolderName);
-        if (!Directory.Exists(library))
-            return;
-        var target = Path.Combine(parent.FullName, "Retro Mania Library");
-        for (var n = 2; Directory.Exists(target); n++)
-            target = Path.Combine(parent.FullName, $"Retro Mania Library ({n})");
-        Directory.Move(library, target);
+        root = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar);
+        if (Directory.GetParent(root) is not { } parent || !Directory.Exists(root))
+            return new KeepResult(true, null, null);
+        var items = Directory.GetDirectories(root).Where(d => !InstallFolders.Contains(Path.GetFileName(d), StringComparer.OrdinalIgnoreCase))
+            .Concat(Directory.GetFiles(root).Where(f => !IsInstallFile(Path.GetFileName(f)))).ToList();
+        if (items.Count == 0)
+            return new KeepResult(true, null, null);
+
+        var kept = Path.Combine(parent.FullName, Path.GetFileName(root) + " kept files");
+        for (var n = 2; Directory.Exists(kept); n++)
+            kept = Path.Combine(parent.FullName, $"{Path.GetFileName(root)} kept files ({n})");
+        Directory.CreateDirectory(kept);
+
+        var deadline = DateTime.UtcNow + retryFor;
+        var moved = new List<(string From, string To)>();
+        foreach (var item in items)
+        {
+            var to = Path.Combine(kept, Path.GetFileName(item));
+            while (true)
+            {
+                try
+                {
+                    Move(item, to);
+                    moved.Add((item, to));
+                    break;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    if (DateTime.UtcNow < deadline)
+                    {
+                        Thread.Sleep(500);
+                        continue;
+                    }
+                    foreach (var (from, at) in moved)
+                    {
+                        try
+                        {
+                            Move(at, from);
+                        }
+                        catch (Exception back) when (back is IOException or UnauthorizedAccessException)
+                        {
+                            // It stays in the kept folder, which is then left in place below.
+                        }
+                    }
+                    if (!Directory.EnumerateFileSystemEntries(kept).Any())
+                        Directory.Delete(kept);
+                    return new KeepResult(false, null, Path.GetFileName(item));
+                }
+            }
+        }
+
+        try
+        {
+            if (PointerFolder() is { } data && Path.GetFullPath(data) is var full &&
+                full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                SaveLocation(Path.Combine(kept, full[(root.Length + 1)..]));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // The files are safe; the next install asks where the library is.
+        }
+        return new KeepResult(true, kept, null);
+    }
+
+    private static void Move(string from, string to)
+    {
+        if (Directory.Exists(from))
+            Directory.Move(from, to);
+        else
+            File.Move(from, to);
+    }
+
+    private static string? PointerFolder()
+    {
+        try
+        {
+            return File.Exists(PointerFile) && JsonSerializer.Deserialize<Pointer>(File.ReadAllText(PointerFile)) is { DataFolder: { Length: > 0 } folder }
+                ? folder
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     public static AppPaths Load()
     {
-        try
+        if (PointerFolder() is { } folder)
         {
-            if (File.Exists(PointerFile) &&
-                JsonSerializer.Deserialize<Pointer>(File.ReadAllText(PointerFile)) is { DataFolder: { Length: > 0 } folder })
+            try
+            {
                 return new AppPaths(folder);
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            // Fall back to the default below.
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Fall back to the default below.
+            }
         }
         if (InstallRoot is { } root && Directory.Exists(Path.Combine(root, InFolderName)))
             return new AppPaths(Path.Combine(root, InFolderName));

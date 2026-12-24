@@ -16,7 +16,7 @@ sealed class Program
         if (OperatingSystem.IsWindows())
         {
             velopack.OnBeforeUpdateFastCallback(_ => Services.Shortcuts.RememberBeforeUpdate());
-            velopack.OnBeforeUninstallFastCallback(_ => Core.Library.AppPaths.KeepLibraryOnUninstall());
+            velopack.OnBeforeUninstallFastCallback(_ => Services.UninstallGuard.Run());
         }
         velopack.Run();
 
