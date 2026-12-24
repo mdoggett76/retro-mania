@@ -324,6 +324,10 @@ Version 2.2.0:
 - Home computers share file types, so a folder named for a machine decides which machine a .tap, .dsk or .rom belongs to.
 - Arcade bezels for MAME: a game's bezel is fetched from The Bezel Project the first time it is played, and Settings, Bezels can download them all.
 
+Version 2.2.1:
+
+- Installing RetroArch, MAME or RPCS3 unpacks in seconds. Before, unpacking RetroArch could take hours and looked stuck.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
