@@ -332,6 +332,14 @@ Version 2.2.2:
 
 - Uninstalling keeps your files. The library and any other folder kept inside the install folder are moved to a "kept files" folder beside it before the program is removed, so the uninstall takes seconds. If a folder is in use, the uninstall stops before deleting anything and says which folder to close.
 
+Version 2.2.3:
+
+- Each store in the sidebar has two pages, Installed and Available, each with its own count. The installed filter is gone.
+- "All" is now SHOW ALL INSTALLED GAMES, above Platforms. It leaves out store games that are not on this PC.
+- The games that come with Amiga Forever and C64 Forever are added when the programs are found, in the setup wizard and with Scan again in Settings.
+- Arcade bezels download by themselves after MAME games are imported.
+- The new Epic Games launcher is found.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
