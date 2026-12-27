@@ -905,6 +905,13 @@ public sealed class LibraryDatabase
         return list.Count > limit ? list.GetRange(0, limit) : list;
     }
 
+    /// <summary>For each platform, how many of its games still wait for artwork and info.</summary>
+    public IReadOnlyList<PlatformCount> GetPendingMetadataByPlatform()
+    {
+        using var c = Open();
+        return c.Query<PlatformCount>("SELECT PlatformId, COUNT(*) AS Games FROM Game WHERE MetaState = 0 GROUP BY PlatformId ORDER BY COUNT(*) DESC").AsList();
+    }
+
     public (int Pending, int Done, int NotFound) GetMetadataCounts()
     {
         var (pending, done, notFound, _) = GetMetadataCountsWithSkipped();

@@ -15,8 +15,61 @@
                         Foreground="{DynamicResource CyanBrush}" Command="{Binding RestartToUpdateCommand}">
                     <TextBlock FontSize="12" Text="{Binding UpdateVersion, StringFormat='Update {0} ready · Restart now'}" />
                 </Button>
-                <TextBlock Text="{Binding MetadataStatus}" FontSize="12" VerticalAlignment="Center"
-                           Foreground="{DynamicResource TextMutedBrush}" />
+                <!-- Artwork progress: click it for what is being done now and what is left -->
+                <Button x:Name="WorkButton" Classes="link" Padding="0" VerticalAlignment="Center" Cursor="Hand"
+                        IsVisible="{Binding HasMetadataStatus}" Foreground="{DynamicResource TextMutedBrush}"
+                        ToolTip.Tip="Show what is being done and what is left">
+                    <TextBlock Text="{Binding MetadataStatus}" FontSize="12" />
+                    <Button.Flyout>
+                        <Flyout Placement="TopEdgeAlignedRight" FlyoutPresenterClasses="nav">
+                            <StackPanel Spacing="10" Width="300" DataContext="{Binding Work}" x:DataType="vm:BackgroundWork">
+                                <TextBlock Text="ARTWORK AND GAME INFO" FontSize="12" FontWeight="Bold" LetterSpacing="2"
+                                           Foreground="{DynamicResource CyanBrush}" />
+                                <TextBlock Text="{Binding Status}" FontSize="13" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <StackPanel Spacing="4" IsVisible="{Binding HasNow}">
+                                    <TextBlock Text="LOOKING UP NOW" FontSize="11" LetterSpacing="1.5"
+                                               Foreground="{DynamicResource TextLabelBrush}" />
+                                    <ItemsControl ItemsSource="{Binding Now}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <TextBlock Text="{Binding}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                                <StackPanel Spacing="4" IsVisible="{Binding HasRemaining}">
+                                    <TextBlock Text="STILL TO DO" FontSize="11" LetterSpacing="1.5"
+                                               Foreground="{DynamicResource TextLabelBrush}" />
+                                    <ItemsControl ItemsSource="{Binding Remaining}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:WorkLine">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" FontSize="12" Margin="12,0,0,0"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                    <TextBlock Text="{Binding Name}" FontSize="12" TextTrimming="CharacterEllipsis"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding MoreRemaining}" FontSize="12" TextWrapping="Wrap"
+                                               IsVisible="{Binding MoreRemaining, Converter={x:Static ObjectConverters.IsNotNull}}"
+                                               Foreground="{DynamicResource TextMutedBrush}" />
+                                </StackPanel>
+                                <StackPanel Spacing="4" IsVisible="{Binding Bezels, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                    <TextBlock Text="ARCADE BEZELS" FontSize="11" LetterSpacing="1.5"
+                                               Foreground="{DynamicResource TextLabelBrush}" />
+                                    <TextBlock Text="{Binding Bezels}" FontSize="12" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                </StackPanel>
+                                <TextBlock Text="{Binding Totals}" FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                        </Flyout>
+                    </Button.Flyout>
+                </Button>
                 <TextBlock Text="{Binding VersionText}" FontSize="12" VerticalAlignment="Center"
                            Foreground="{DynamicResource TextLabelBrush}" />
             </StackPanel>

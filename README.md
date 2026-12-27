@@ -344,6 +344,10 @@ Version 2.2.4:
 
 - Add folder on the Import ROMs and Arcade screens takes several folders at once: hold Ctrl or Shift in the folder window, then press Select Folder.
 
+Version 2.2.5:
+
+- Click "Fetching artwork and game info" at the bottom right for a small window that shows the games being looked up now, how many are left on each platform, the arcade bezel download when it is running, and the totals so far. It updates while open and closes when you click anywhere else.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

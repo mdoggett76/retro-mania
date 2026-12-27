@@ -60,6 +60,11 @@ public sealed class MetadataService : IDisposable
     public event Action<string>? StatusChanged;
 
     public string Status { get; private set; } = "";
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<long, string> _working = new();
+
+    /// <summary>The games being looked up at this moment, by title.</summary>
+    public IReadOnlyList<string> WorkingOn => [.. _working.Values.Order(StringComparer.CurrentCultureIgnoreCase)];
     public IgdbClient Igdb => _igdb;
 
     /// <summary>The user's own artwork and video folders.</summary>
@@ -170,6 +175,7 @@ public sealed class MetadataService : IDisposable
                         {
                             if (_paused)
                                 return;
+                            _working[game.Id] = game.Title;
                             try
                             {
                                 await ProcessAsync(game, settings, token).ConfigureAwait(false);
@@ -180,6 +186,13 @@ public sealed class MetadataService : IDisposable
                                 Interlocked.Increment(ref networkFailures);
                                 lock (_failedThisSession)
                                     _failedThisSession.Add(game.Id);
+                            }
+                            finally
+                            {
+                                _working.TryRemove(game.Id, out _);
+                                var (left, _, _) = _db.GetMetadataCounts();
+                                if (left > 0 && !batchCts.IsCancellationRequested)
+                                    SetStatus(string.Format(CultureInfo.CurrentCulture, "Fetching artwork and game info · {0:N0} to go", left));
                             }
                         }).ConfigureAwait(false);
                 }
@@ -193,6 +206,7 @@ public sealed class MetadataService : IDisposable
                 finally
                 {
                     _batchCts = null;
+                    _working.Clear();
                 }
 
                 if (networkFailures == batch.Count)

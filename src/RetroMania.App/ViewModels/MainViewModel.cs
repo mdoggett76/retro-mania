@@ -1064,7 +1064,23 @@ public partial class MainViewModel : ViewModelBase
     public partial string? UpdateVersion { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMetadataStatus))]
     public partial string MetadataStatus { get; set; } = "";
+
+    public bool HasMetadataStatus => MetadataStatus.Length > 0;
+
+    /// <summary>The lines of the small window that opens from the artwork status: what is under way and what is left.</summary>
+    [ObservableProperty]
+    public partial BackgroundWork? Work { get; set; }
+
+    /// <summary>Reads the state of the background work again, for the window that shows it.</summary>
+    public async Task RefreshWorkAsync()
+    {
+        if (_services is not { } services)
+            return;
+        var status = MetadataStatus;
+        Work = await Task.Run(() => BackgroundWork.Read(services, status));
+    }
 
     [ObservableProperty]
     public partial FilterOption? SelectedGenre { get; set; }

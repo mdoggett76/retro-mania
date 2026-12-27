@@ -830,6 +830,14 @@ public sealed class AppServices
 
     private Task? _mameBezelRun;
 
+    /// <summary>What the background arcade bezel download is doing, or empty when it isn't running.</summary>
+    public string MameBezelStatus { get; private set; } = "";
+
+    private sealed class Report(Action<string> to) : IProgress<string>
+    {
+        void IProgress<string>.Report(string value) => to(value);
+    }
+
     /// <summary>
     /// Fetches the arcade bezels in the background, as Settings, Bezels does, unless that is already under way or
     /// bezels are switched off. Used after MAME games are imported; failures are left for the button in Settings.
@@ -842,10 +850,15 @@ public sealed class AppServices
         {
             try
             {
-                await DownloadMameBezelsAsync(null, CancellationToken.None).ConfigureAwait(false);
+                MameBezelStatus = "Fetching the list of arcade bezels…";
+                await DownloadMameBezelsAsync(new Report(s => MameBezelStatus = s), CancellationToken.None).ConfigureAwait(false);
             }
             catch (Exception e) when (e is HttpRequestException or IOException or InvalidOperationException or TaskCanceledException or UnauthorizedAccessException)
             {
+            }
+            finally
+            {
+                MameBezelStatus = "";
             }
         });
         return true;
