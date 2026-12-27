@@ -377,6 +377,10 @@ Version 2.3.3:
 
 - The app icon shows the R and the M side by side on one line, in the middle of the square.
 
+Version 2.3.4:
+
+- The app icon has rounded corners.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
