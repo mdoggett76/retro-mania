@@ -348,6 +348,13 @@ Version 2.2.5:
 
 - Click "Fetching artwork and game info" at the bottom right for a small window that shows the games being looked up now, how many are left on each platform, the arcade bezel download when it is running, and the totals so far. It updates while open and closes when you click anywhere else.
 
+Version 2.2.6:
+
+- A game you have on several machines, or more than once on one machine, shows once in the game lists. Its tile says how many versions there are.
+- A Switch version button in the game information lists every version by platform, region and source. Picking one changes the information shown, and Play starts that version.
+- The list view's column is headed Platform(s) and names every platform the game is on.
+- Also on now finds games whose names start with a mark, such as 'Nam 1965-1975.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
