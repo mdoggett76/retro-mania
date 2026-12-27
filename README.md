@@ -355,6 +355,14 @@ Version 2.2.6:
 - The list view's column is headed Platform(s) and names every platform the game is on.
 - Also on now finds games whose names start with a mark, such as 'Nam 1965-1975.
 
+Version 2.3.0:
+
+- Only the game list can be pinned. It is always down the left of the window in every theme, with its pin at its top right. Unpinned, a narrow bar with the logo on its side stands in its place; move the pointer over it to slide the list out.
+- The other panes no longer have pins.
+- A theme arranges the main display only: the menu bar, game information, games and machine info. Themes you made before are converted when they load, and four of the built-in themes were redrawn.
+- The game information keeps its buttons clear of the save states and similar games when the window is made narrower.
+- The description's tooltip shows the whole description.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
