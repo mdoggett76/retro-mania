@@ -84,8 +84,8 @@ public partial class MainWindow
         _overlay = MakeOverlay(vm);
         _overlay.EmptyText = "A blank canvas. Press Add beside a pane in the editor's Panes list to put it here, then drag it where you want it.";
         EditLayer.Children.Add(_overlay);
-        // The frames lie over the panes, not over the status line.
-        EditLayer.Margin = new Thickness(0, 0, 0, _status.Bounds.Height > 0 ? _status.Bounds.Height : 33);
+        // The frames lie over the main display: not over the game list, which a theme doesn't lay out, nor the status line.
+        EditLayer.Margin = new Thickness(_sidebarWidth, 0, 0, _status.Bounds.Height > 0 ? _status.Bounds.Height : 33);
         EditLayer.IsVisible = true;
         AssistantPop.IsVisible = AssistantButton.IsVisible = false;
 

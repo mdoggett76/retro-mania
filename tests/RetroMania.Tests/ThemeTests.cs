@@ -55,10 +55,11 @@ public class ThemeTests
             (theme.Name, theme.Colours.Background, theme.Fonts.Display, theme.Fonts.Body, theme.Fonts.Scale, theme.BackgroundImage));
         Assert.Equal("#AABBCC", Assert.Single(theme.Colours.Overrides).Value);
         Assert.Equal("PanelBorder", theme.Colours.Overrides.Keys.Single());
-        Assert.Equal([PaneId.Info, PaneId.TitleBar, PaneId.Navigation, PaneId.Featured], theme.Layout.Select(d => d.Pane));
+        // The game list always comes first, down the left, whatever the file said.
+        Assert.Equal([PaneId.Navigation, PaneId.Info, PaneId.TitleBar, PaneId.Featured], theme.Layout.Select(d => d.Pane));
         Assert.Equal((PaneEdge.Bottom, 360d), (theme.Dock(PaneId.Info).Edge, theme.Dock(PaneId.Info).Size));
         Assert.Equal((PaneEdge.Top, true, 0d), (theme.Dock(PaneId.TitleBar).Edge, theme.Dock(PaneId.TitleBar).Visible, theme.Dock(PaneId.TitleBar).Size));
-        Assert.Equal((PaneEdge.Right, 200d, true), (theme.Dock(PaneId.Navigation).Edge, theme.Dock(PaneId.Navigation).Size, theme.Dock(PaneId.Navigation).Visible));
+        Assert.Equal((PaneEdge.Left, 200d, true), (theme.Dock(PaneId.Navigation).Edge, theme.Dock(PaneId.Navigation).Size, theme.Dock(PaneId.Navigation).Visible));
     }
 
     [Fact]
@@ -68,7 +69,9 @@ public class ThemeTests
         var start = new Theme { Placed = Theme.DefaultPlacement() }.Normalise();
         Assert.Empty(start.Overlaps());
         Assert.Equal(48 * 27, start.Placed!.Sum(r => r.W * r.H));
-        Assert.Equal((false, true), (start.Rect(PaneId.Navigation)!.IsHorizontal, start.Rect(PaneId.TitleBar)!.IsHorizontal));
+        // The game list is not on the canvas: it is always down the left of the window.
+        Assert.Null(start.Rect(PaneId.Navigation));
+        Assert.True(start.Rect(PaneId.TitleBar)!.IsHorizontal);
 
         var theme = new Theme
         {
@@ -80,7 +83,7 @@ public class ThemeTests
                 new() { Pane = PaneId.Featured, X = double.NaN, Y = 0, W = 10, H = 10 },
             ],
         }.Normalise();
-        Assert.Equal([PaneId.Info, PaneId.Games, PaneId.Navigation, PaneId.TitleBar, PaneId.Featured], theme.Placed!.Select(r => r.Pane));
+        Assert.Equal([PaneId.Info, PaneId.Games, PaneId.TitleBar, PaneId.Featured], theme.Placed!.Select(r => r.Pane));
         var info = theme.Rect(PaneId.Info)!;
         Assert.Equal((27.5, 0d, 20.5, 5d), (info.X, info.Y, info.W, info.H));
         var games = theme.Rect(PaneId.Games)!;
@@ -90,23 +93,22 @@ public class ThemeTests
         using var tmp = new TempDir();
         var store = new ThemeStore(Path.Combine(tmp.Path, "Themes"));
         var saved = store.Copy(start, "Free");
-        saved.Rect(PaneId.Navigation)!.X = 40;
+        saved.Rect(PaneId.Info)!.X = 30;
         store.Save(saved);
-        Assert.Equal(40, store.Load(saved.Id).Rect(PaneId.Navigation)!.X);
+        Assert.Equal(30, store.Load(saved.Id).Rect(PaneId.Info)!.X);
     }
 
     [Fact]
     public void A_docked_layout_can_be_read_as_rectangles_for_a_preview()
     {
-        var cells = BuiltInThemes.NeonArcade().AsPlaced(1456, 868);
-        Assert.Equal(5, cells.Count);
-        var nav = cells.First(r => r.Pane == PaneId.Navigation);
-        Assert.Equal((0d, 0d, 27d), (nav.X, nav.Y, nav.H));
-        Assert.Equal(248d / 1456 * 48, nav.W, 6);
+        // The rectangles are those of the main display: the game list, down the left, is not among them.
+        var cells = BuiltInThemes.NeonArcade().AsPlaced(1208, 868);
+        Assert.Equal(4, cells.Count);
+        Assert.DoesNotContain(cells, r => r.Pane == PaneId.Navigation);
         var games = cells.First(r => r.Pane == PaneId.Games);
         var info = cells.First(r => r.Pane == PaneId.Info);
-        // The games fill what the others leave: beside the navigation, under the featured pane, left of the info pane.
-        Assert.Equal(nav.W, games.X, 6);
+        // The games fill what the others leave: under the featured pane, left of the info pane.
+        Assert.Equal(0d, games.X, 6);
         Assert.Equal(info.X, games.Right, 6);
         Assert.Equal(27d, games.Bottom, 6);
         Assert.Equal(48 * 27, cells.Sum(r => r.W * r.H), 6);
@@ -174,16 +176,40 @@ public class ThemeTests
         var classic = Theme.DefaultPlacement();
         PaneRect Of(List<PaneRect> rects, PaneId pane) => rects.First(r => r.Pane == pane);
 
-        // Navigation slid off the left: everything beside it grows to the left edge.
-        var noNav = Theme.Reflow(classic, r => r.Pane == PaneId.Navigation);
-        Assert.Equal(4, noNav.Count);
-        Assert.All(noNav.Where(r => r.Pane != PaneId.Info), r => Assert.Equal(0, r.X));
-        Assert.Equal((0d, 30d + 8), (Of(noNav, PaneId.Games).X, Of(noNav, PaneId.Games).W));
-        Assert.Equal(38, Of(noNav, PaneId.Info).X);
+        // A layout from before the game list was fixed down the left: the others are stretched over the room it leaves.
+        List<PaneRect> old =
+        [
+            new() { Pane = PaneId.Navigation, X = 0, Y = 0, W = 8, H = 27 }, new() { Pane = PaneId.TitleBar, X = 8, Y = 0, W = 40, H = 3 },
+            new() { Pane = PaneId.Featured, X = 8, Y = 3, W = 40, H = 10 }, new() { Pane = PaneId.Games, X = 8, Y = 13, W = 30, H = 14 },
+            new() { Pane = PaneId.Info, X = 38, Y = 13, W = 10, H = 14 },
+        ];
+        var noNav = Theme.WithoutNavigation(old);
+        Assert.Equal(classic.Select(r => (r.Pane, r.X, r.Y, r.W, r.H)), noNav.Select(r => (r.Pane, r.X, r.Y, r.W, r.H)));
+        // One that ran along the top: the others are stretched upwards, and still fill the grid without overlapping.
+        List<PaneRect> top =
+        [
+            new() { Pane = PaneId.Navigation, X = 0, Y = 0, W = 48, H = 3 }, new() { Pane = PaneId.TitleBar, X = 0, Y = 3, W = 48, H = 3 },
+            new() { Pane = PaneId.Featured, X = 0, Y = 6, W = 48, H = 9 }, new() { Pane = PaneId.Games, X = 0, Y = 15, W = 36, H = 12 },
+            new() { Pane = PaneId.Info, X = 36, Y = 15, W = 12, H = 12 },
+        ];
+        var fromTop = new Theme { Placed = top }.Normalise();
+        Assert.Null(fromTop.Rect(PaneId.Navigation));
+        Assert.Empty(fromTop.Problems());
+        Assert.Equal(48 * 27, fromTop.Placed!.Sum(r => r.W * r.H));
+        // One that was neither: its neighbours take its space.
+        List<PaneRect> corner =
+        [
+            new() { Pane = PaneId.Featured, X = 0, Y = 0, W = 12, H = 27 }, new() { Pane = PaneId.TitleBar, X = 12, Y = 0, W = 36, H = 3 },
+            new() { Pane = PaneId.Navigation, X = 40, Y = 3, W = 8, H = 24 }, new() { Pane = PaneId.Games, X = 12, Y = 3, W = 28, H = 15 },
+            new() { Pane = PaneId.Info, X = 12, Y = 18, W = 28, H = 9 },
+        ];
+        var fromCorner = new Theme { Placed = corner }.Normalise();
+        Assert.Empty(fromCorner.Problems());
+        Assert.Equal(48 * 27, fromCorner.Placed!.Sum(r => r.W * r.H));
 
         // Machine info away: the games take its place. The featured game away: the two below move up.
         var noInfo = Theme.Reflow(classic, r => r.Pane == PaneId.Info);
-        Assert.Equal(40, Of(noInfo, PaneId.Games).W);
+        Assert.Equal(48, Of(noInfo, PaneId.Games).W);
         var noFeatured = Theme.Reflow(classic, r => r.Pane == PaneId.Featured);
         Assert.Equal((3d, 24d), (Of(noFeatured, PaneId.Games).Y, Of(noFeatured, PaneId.Games).H));
         Assert.Equal((3d, 24d), (Of(noFeatured, PaneId.Info).Y, Of(noFeatured, PaneId.Info).H));
@@ -191,14 +217,14 @@ public class ThemeTests
         // A pane the theme hides is treated the same way, and nothing ends up overlapping.
         var hidden = ThemeLayouts.All.First(a => a.Name == "Games only").Copy();
         var shown = Theme.Reflow(hidden, _ => false);
-        Assert.Equal(3, shown.Count);
+        Assert.Equal(2, shown.Count);
         Assert.Empty(new Theme { Placed = shown }.Overlaps());
         Assert.Equal(classic.Select(r => (r.X, r.W)), Theme.DefaultPlacement().Select(r => (r.X, r.W)));
 
         // Two panes away at once: the games take the info pane's place first, and can then take all the
         // space the featured game left. The menu bar never grows thicker to fill a space.
         var two = Theme.Reflow(classic, r => r.Pane is PaneId.Featured or PaneId.Info);
-        Assert.Equal((8d, 3d, 40d, 24d), (Of(two, PaneId.Games).X, Of(two, PaneId.Games).Y, Of(two, PaneId.Games).W, Of(two, PaneId.Games).H));
+        Assert.Equal((0d, 3d, 48d, 24d), (Of(two, PaneId.Games).X, Of(two, PaneId.Games).Y, Of(two, PaneId.Games).W, Of(two, PaneId.Games).H));
         Assert.Equal(3, Of(two, PaneId.TitleBar).H);
     }
 
@@ -239,7 +265,7 @@ public class ThemeTests
         Assert.Contains("lie over each other", overlapping.Problems()[0]);
 
         // The classic docked layout turns into the same rectangles on the grid.
-        var snapped = BuiltInThemes.NeonArcade().AsSnapped(1456, 868);
+        var snapped = BuiltInThemes.NeonArcade().AsSnapped(1208, 868);
         Assert.Empty(new Theme { Placed = snapped }.Overlaps());
         Assert.Equal(48 * 27, snapped.Sum(r => r.W * r.H));
     }
@@ -272,7 +298,8 @@ public class ThemeTests
     public void An_AI_design_is_checked_before_it_changes_a_theme()
     {
         // The schema names every font and arrangement the AI may answer with.
-        Assert.Contains("Navigation along the top", ThemeDesignPrompt.Schema);
+        Assert.Contains("Featured game down the left", ThemeDesignPrompt.Schema);
+        Assert.DoesNotContain("Navigation", ThemeDesignPrompt.Schema);
         Assert.Contains("Georgia", ThemeDesignPrompt.Schema);
         var theme = new Theme { Placed = Theme.DefaultPlacement() };
         Assert.Contains("background " + theme.Colours.Background, ThemeDesignPrompt.System(theme, false, [new DesignTurn("darker", "Made it darker.")]));
@@ -282,7 +309,7 @@ public class ThemeTests
         var design = ThemeDesignPrompt.Parse("""
             ```json
             {"summary":"Warm colours.","background":"#201008","panel":null,"text":"not a colour","accent":"ff8800","accent2":null,
-             "display_font":"georgia","body_font":"keep","arrangement":"Navigation on the right","panes":[],
+             "display_font":"georgia","body_font":"keep","arrangement":"Machine info on the left","panes":[],
              "featured_picture":"box","save_states":"hide"}
             ```
             """);
@@ -294,7 +321,7 @@ public class ThemeTests
         Assert.Equal(("#201008", "#FF8800", text), (theme.Colours.Background, theme.Colours.Accent, theme.Colours.Text));
         Assert.Empty(theme.Colours.Overrides);
         Assert.Equal(("Georgia", ThemeFonts.DefaultBody), (theme.Fonts.Display, theme.Fonts.Body));
-        Assert.Equal(PaneEdge.Right, theme.EdgeOf(PaneId.Navigation));
+        Assert.Equal(PaneEdge.Left, theme.EdgeOf(PaneId.Info));
         Assert.Equal(("box", "hide"), (theme.Option(PaneId.Featured, Theme.PictureOption), theme.Option(PaneId.Featured, Theme.SavesOption)));
         Assert.Empty(theme.Problems());
 
@@ -305,8 +332,8 @@ public class ThemeTests
         var kept = theme.Placed!.Select(r => (r.X, r.Y, r.W, r.H)).ToList();
         var bad = ThemeDesignPrompt.Parse("""
             {"summary":"x","arrangement":"custom","panes":[
-              {"pane":"Navigation","x":0,"y":0,"w":8,"h":27,"visible":true},
-              {"pane":"TitleBar","x":8,"y":0,"w":40,"h":3,"visible":true},
+              {"pane":"Info","x":0,"y":0,"w":10,"h":27,"visible":true},
+              {"pane":"TitleBar","x":10,"y":0,"w":38,"h":3,"visible":true},
               {"pane":"Games","x":4,"y":3,"w":44,"h":24,"visible":true}]}
             """);
         (changed, notes) = ThemeDesignPrompt.Apply(bad, theme, theme.Colours, theme.Fonts, layout: true);
@@ -318,12 +345,12 @@ public class ThemeTests
         var good = ThemeDesignPrompt.Parse("""
             {"summary":"x","arrangement":"custom","panes":[
               {"pane":"TitleBar","x":0,"y":0,"w":48,"h":3,"visible":true},
-              {"pane":"Navigation","x":0,"y":3,"w":8.2,"h":24,"visible":true},
+              {"pane":"Info","x":0,"y":3,"w":8.2,"h":24,"visible":true},
               {"pane":"Games","x":8,"y":3,"w":40,"h":24,"visible":true}]}
             """);
         (changed, notes) = ThemeDesignPrompt.Apply(good, theme, theme.Colours, theme.Fonts, layout: true);
         Assert.True(changed);
-        Assert.Equal(8, theme.Rect(PaneId.Navigation)!.W);
+        Assert.Equal(8, theme.Rect(PaneId.Info)!.W);
         Assert.False(theme.Rect(PaneId.Featured)!.Visible);
         Assert.Empty(theme.Problems());
 
@@ -349,11 +376,11 @@ public class ThemeTests
         var mine = store.Copy(store.Load("ember"), "My Ember!");
         Assert.Equal(("my-ember", false, "My Ember!"), (mine.Id, mine.BuiltIn, mine.Name));
         mine.Colours.Accent = "#00FF00";
-        mine.Dock(PaneId.Navigation).Edge = PaneEdge.Right;
+        mine.Dock(PaneId.Info).Edge = PaneEdge.Bottom;
         mine.Panes[PaneId.Featured] = new() { ["image"] = "screenshot" };
         store.Save(mine);
         var again = store.Load("my-ember");
-        Assert.Equal(("#00FF00", PaneEdge.Right, "screenshot"), (again.Colours.Accent, again.Dock(PaneId.Navigation).Edge, again.Option(PaneId.Featured, "image")));
+        Assert.Equal(("#00FF00", PaneEdge.Bottom, "screenshot"), (again.Colours.Accent, again.Dock(PaneId.Info).Edge, again.Option(PaneId.Featured, "image")));
         Assert.Equal("my-ember-2", store.Copy(again, "My Ember").Id);
         Assert.Equal(BuiltInThemes.All.Count + 2, store.List().Count);
 

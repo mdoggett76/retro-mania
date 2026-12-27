@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -72,13 +73,20 @@ public sealed class ThemePreview : Control
         Box(window, B("Background"));
         var area = new Rect(window.X, window.Y, w, h - StatusHeight * s);
 
-        foreach (var cell in theme.AsPlaced(WindowWidth, WindowHeight - StatusHeight))
+        // The game list is always down the left, the window's whole height; the theme's panes share the rest.
+        const double navigation = 248;
+        var main = new Rect(area.X + navigation * s, area.Y, area.Width - navigation * s, area.Height);
+        var cells = theme.AsPlaced(WindowWidth - navigation, WindowHeight - StatusHeight).Where(c => c.Pane != PaneId.Navigation)
+            .Prepend(new PaneRect { Pane = PaneId.Navigation });
+        foreach (var cell in cells)
         {
             if (!cell.Visible)
                 continue;
-            var r = new Rect(
-                area.X + cell.X / PaneRect.Columns * area.Width, area.Y + cell.Y / PaneRect.Rows * area.Height,
-                cell.W / PaneRect.Columns * area.Width, cell.H / PaneRect.Rows * area.Height);
+            var r = cell.Pane == PaneId.Navigation
+                ? new Rect(window.X, window.Y, navigation * s, h)
+                : new Rect(
+                    main.X + cell.X / PaneRect.Columns * main.Width, main.Y + cell.Y / PaneRect.Rows * main.Height,
+                    cell.W / PaneRect.Columns * main.Width, cell.H / PaneRect.Rows * main.Height);
             using var paneClip = context.PushClip(r);
             var wide = r.Width > r.Height * 2;
             switch (cell.Pane)

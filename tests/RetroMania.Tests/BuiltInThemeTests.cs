@@ -14,13 +14,14 @@ public class BuiltInThemeTests
     }
 
     [Fact]
-    public void EveryLayoutShowsAllFivePanesWithoutOverlapAndFillsTheWindow()
+    public void EveryLayoutShowsTheMainDisplaysFourPanesWithoutOverlapAndFillsIt()
     {
         foreach (var theme in BuiltInThemes.All)
         {
             Assert.Empty(theme.Problems());
             var placed = theme.AsPlaced();
-            Assert.Equal(5, placed.Count(r => r.Visible));
+            Assert.Equal(4, placed.Count(r => r.Visible));
+            Assert.DoesNotContain(placed, r => r.Pane == PaneId.Navigation);
             Assert.Equal(PaneRect.Columns * PaneRect.Rows, placed.Sum(r => r.W * r.H), 1);
         }
     }
@@ -30,7 +31,7 @@ public class BuiltInThemeTests
     {
         var placed = BuiltInThemes.All.Where(t => t.Placed is not null).ToList();
         Assert.True(placed.Count >= 7);
-        foreach (var pane in new[] { PaneId.Navigation, PaneId.Featured, PaneId.Info })
+        foreach (var pane in new[] { PaneId.Featured, PaneId.Info })
         {
             Assert.Contains(placed, t => t.Placed!.First(r => r.Pane == pane).IsHorizontal);
             Assert.Contains(placed, t => !t.Placed!.First(r => r.Pane == pane).IsHorizontal);

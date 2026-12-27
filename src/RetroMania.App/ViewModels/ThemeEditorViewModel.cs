@@ -129,7 +129,7 @@ public partial class ThemeEditorViewModel : ViewModelBase
     private string Folder => _services.Themes.FolderOf(Draft.Id);
 
     /// <summary>The size of the main window's canvas, for turning a docked layout into a free one. Set by the window.</summary>
-    public Func<Size> CanvasSize { get; set; } = () => new Size(1456, 868);
+    public Func<Size> CanvasSize { get; set; } = () => new Size(1208, 868);
 
     /// <summary>Asks a yes or no question: title, heading, body, the yes button's words. Set by the window.</summary>
     public Func<string, string, string, string, Task<bool>>? Confirm { get; set; }
@@ -365,7 +365,8 @@ public partial class ThemeEditorViewModel : ViewModelBase
         }
         else
         {
-            foreach (var pane in new[] { PaneId.Navigation, PaneId.TitleBar, PaneId.Featured, PaneId.Games, PaneId.Info })
+            // The game list is always down the left of the window: a theme lays out the rest, the main display.
+            foreach (var pane in new[] { PaneId.TitleBar, PaneId.Featured, PaneId.Games, PaneId.Info })
                 Parts.Add(new EditorPartRow(pane.ToString(), Theme.NameOf(pane), Theme.IsRequired(pane)));
         }
     }

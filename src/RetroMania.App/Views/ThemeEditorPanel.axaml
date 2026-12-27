@@ -137,7 +137,7 @@
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
                             <TextBlock Classes="hint" TextWrapping="Wrap"
-                                       Text="A pane at an edge of the window gets a pin, so whoever uses the theme can let it slide away. A pane that isn't shown gives its space to its neighbours." />
+                                       Text="The game list always stays down the left of the window: a theme arranges the rest. A pane that isn't shown gives its space to its neighbours." />
                         </StackPanel>
                     </StackPanel>
                 </Expander>

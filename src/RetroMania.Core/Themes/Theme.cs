@@ -351,8 +351,11 @@ public sealed class Theme
         _ => "Button hints",
     };
 
-    /// <summary>The panes a theme can't do without: the games, a way to move between them, and the menu that opens Settings.</summary>
-    public static bool IsRequired(PaneId pane) => pane is PaneId.Games or PaneId.Navigation or PaneId.TitleBar;
+    /// <summary>
+    /// The panes a theme can't do without on its canvas: the games, and the menu that opens Settings. The
+    /// navigation is not on the canvas: it is always down the left of the window, outside what a theme lays out.
+    /// </summary>
+    public static bool IsRequired(PaneId pane) => pane is PaneId.Games or PaneId.TitleBar;
 
     /// <summary>A new theme with nothing on its canvas yet: every pane waits to be placed, at the spot it has in the classic layout.</summary>
     public static Theme Blank(string name)
@@ -385,6 +388,8 @@ public sealed class Theme
     {
         if (pane == PaneId.Games)
             return null;
+        if (pane == PaneId.Navigation)
+            return PaneEdge.Left;
         if (Placed is null)
             return Layout.FirstOrDefault(d => d.Pane == pane) is { Visible: true } dock ? dock.Edge : null;
         return Rect(pane) is { Visible: true } rect ? EdgeIn(Placed, rect) : null;
@@ -534,22 +539,72 @@ public sealed class Theme
 
     public PaneRect? Rect(PaneId pane) => Placed?.FirstOrDefault(r => r.Pane == pane);
 
-    /// <summary>The classic layout as rectangles: where a free layout starts from.</summary>
+    /// <summary>
+    /// The classic layout as rectangles: where a free layout starts from. The grid covers the main display,
+    /// which is everything to the right of the navigation.
+    /// </summary>
     public static List<PaneRect> DefaultPlacement() =>
     [
-        new() { Pane = PaneId.Navigation, X = 0, Y = 0, W = 8, H = 27 },
-        new() { Pane = PaneId.TitleBar, X = 8, Y = 0, W = 40, H = 3 },
-        new() { Pane = PaneId.Featured, X = 8, Y = 3, W = 40, H = 10 },
-        new() { Pane = PaneId.Games, X = 8, Y = 13, W = 30, H = 14 },
-        new() { Pane = PaneId.Info, X = 38, Y = 13, W = 10, H = 14 },
+        new() { Pane = PaneId.TitleBar, X = 0, Y = 0, W = 48, H = 3 },
+        new() { Pane = PaneId.Featured, X = 0, Y = 3, W = 48, H = 10 },
+        new() { Pane = PaneId.Games, X = 0, Y = 13, W = 36, H = 14 },
+        new() { Pane = PaneId.Info, X = 36, Y = 13, W = 12, H = 14 },
     ];
+
+    /// <summary>
+    /// A free layout from before the navigation was fixed down the left, as it is now: the navigation's
+    /// rectangle is taken out and the other panes take the whole grid. Where the navigation ran the length of
+    /// one side, the others are stretched across the room it leaves, so they keep their proportions; anywhere
+    /// else its space goes to its neighbours. A layout without a navigation rectangle is returned as it is.
+    /// </summary>
+    public static List<PaneRect> WithoutNavigation(IReadOnlyList<PaneRect> placed)
+    {
+        if (placed.FirstOrDefault(r => r.Pane == PaneId.Navigation) is not { } nav)
+            return placed.Select(r => r.Clone()).ToList();
+        const double eps = 0.01;
+        static double Half(double v) => Math.Round(v * 2) / 2;
+        var others = placed.Where(r => r.Pane != PaneId.Navigation).Select(r => r.Clone()).ToList();
+        var shown = others.Where(r => r.Visible).ToList();
+        var fullHeight = nav.Y <= eps && nav.Bottom >= PaneRect.Rows - eps;
+        var fullWidth = nav.X <= eps && nav.Right >= PaneRect.Columns - eps;
+        if (!nav.Visible || nav.W <= eps || nav.H <= eps)
+            return others;
+        if (fullHeight && (nav.X <= eps || nav.Right >= PaneRect.Columns - eps) && nav.W < PaneRect.Columns && !shown.Any(nav.Overlaps))
+        {
+            // Down the left or right: the rest is stretched sideways. Edges are rounded one by one, so panes that touched still touch.
+            var from = nav.X <= eps ? nav.W : 0;
+            var scale = PaneRect.Columns / (PaneRect.Columns - nav.W);
+            foreach (var r in others)
+            {
+                var (left, right) = (Half((r.X - from) * scale), Half((r.Right - from) * scale));
+                (r.X, r.W) = (Math.Max(0, left), Math.Max(0.5, right - Math.Max(0, left)));
+            }
+            return others;
+        }
+        if (fullWidth && (nav.Y <= eps || nav.Bottom >= PaneRect.Rows - eps) && nav.H < PaneRect.Rows && !shown.Any(nav.Overlaps))
+        {
+            // Along the top or bottom: the rest is stretched up and down.
+            var from = nav.Y <= eps ? nav.H : 0;
+            var scale = PaneRect.Rows / (PaneRect.Rows - nav.H);
+            foreach (var r in others)
+            {
+                var (top, bottom) = (Half((r.Y - from) * scale), Half((r.Bottom - from) * scale));
+                (r.Y, r.H) = (Math.Max(0, top), Math.Max(0.5, bottom - Math.Max(0, top)));
+            }
+            return others;
+        }
+        // Anywhere else: its neighbours take its space.
+        var hidden = others.Where(r => !r.Visible).ToList();
+        var reflowed = Reflow(placed.Where(r => r.Visible), r => r.Pane == PaneId.Navigation);
+        return [.. reflowed, .. hidden];
+    }
 
     /// <summary>
     /// Where every pane sits, as rectangles on the grid, whichever kind of layout the theme has. A docked
     /// layout is worked out for a window of the given size (the space above the status line), so the result
     /// is what that window shows; a free layout is returned as it is.
     /// </summary>
-    public List<PaneRect> AsPlaced(double width = 1456, double height = 868)
+    public List<PaneRect> AsPlaced(double width = 1208, double height = 868)
     {
         if (Placed is not null)
             return Placed.Select(r => r.Clone()).ToList();
@@ -564,7 +619,8 @@ public sealed class Theme
             H = Math.Max(0, h) / height * PaneRect.Rows,
             Visible = visible,
         };
-        foreach (var dock in Layout.Where(d => d.Pane != PaneId.Games))
+        // The navigation is outside the grid: the size given is that of the main display beside it.
+        foreach (var dock in Layout.Where(d => d.Pane is not (PaneId.Games or PaneId.Navigation)))
         {
             if (!dock.Visible)
             {
@@ -650,17 +706,25 @@ public sealed class Theme
                 continue;
             }
             if (dock.Pane == PaneId.Navigation)
+            {
+                // The navigation is always down the left of the window.
                 dock.Visible = true;
+                dock.Edge = PaneEdge.Left;
+            }
             var (min, max) = Limits(dock.Pane, dock.IsHorizontal);
             dock.Size = !double.IsFinite(dock.Size) || dock.Size <= 0 ? 0 : Math.Clamp(dock.Size, min, max);
         }
+        // The navigation comes first, so it keeps the window's whole height.
+        layout = [.. layout.Where(d => d.Pane == PaneId.Navigation), .. layout.Where(d => d.Pane != PaneId.Navigation)];
         Layout = layout;
 
         if (Placed is not null)
         {
             // Every pane once, inside the grid, on half cells, and no smaller than it can work at.
             var placed = new List<PaneRect>();
-            foreach (var rect in Placed)
+            // A theme from before the navigation was fixed down the left gives its space to the other panes.
+            var known = Placed.Where(r => r is not null && double.IsFinite(r.X) && double.IsFinite(r.Y) && double.IsFinite(r.W) && double.IsFinite(r.H)).ToList();
+            foreach (var rect in known.Any(r => r.Pane == PaneId.Navigation) ? WithoutNavigation(known) : Placed)
             {
                 if (rect is null || !Enum.IsDefined(rect.Pane) || placed.Any(r => r.Pane == rect.Pane)
                     || !double.IsFinite(rect.X) || !double.IsFinite(rect.Y) || !double.IsFinite(rect.W) || !double.IsFinite(rect.H))
@@ -680,8 +744,8 @@ public sealed class Theme
                 rect.H = Math.Clamp(Half(rect.H), minH, PaneRect.Rows);
                 rect.X = Math.Clamp(Half(rect.X), 0, PaneRect.Columns - rect.W);
                 rect.Y = Math.Clamp(Half(rect.Y), 0, PaneRect.Rows - rect.H);
-                // The games, the navigation and the menu bar can't be hidden.
-                if (rect.Pane is PaneId.Games or PaneId.Navigation or PaneId.TitleBar)
+                // The games and the menu bar can't be hidden.
+                if (rect.Pane is PaneId.Games or PaneId.TitleBar)
                     rect.Visible = true;
             }
             Placed = placed;
