@@ -21,7 +21,7 @@
             <Panel>
             <DockPanel x:Name="Column">
                 <DockPanel x:Name="LogoHost" DockPanel.Dock="Top" Margin="8,0,0,20">
-                <!-- The logo is pixel art at 32 high: shown a little smaller so it fits the side bar. -->
+                <!-- The logo is wide: in a narrow side bar it is shown smaller, to fit. -->
                 <Image Source="/Assets/logo.png" Height="28" Stretch="Uniform" HorizontalAlignment="Left"
                        RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="Retro Mania" />
                 </DockPanel>

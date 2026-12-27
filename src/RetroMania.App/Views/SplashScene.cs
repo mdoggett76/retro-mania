@@ -366,14 +366,14 @@ public sealed class SplashScene : Control
             }
     }
 
-    /// <summary>The Retro Mania logo: pixel art, so it is enlarged a whole number of times and kept sharp-edged.</summary>
+    /// <summary>The Retro Mania logo, across most of the width and scaled smoothly.</summary>
     private void DrawTitle(DrawingContext dc, double w, double h)
     {
         if (_logo is null)
             return;
-        var scale = Math.Max(1, Math.Round(w * 0.66 / _logo.Size.Width));
+        var scale = w * 0.7 / _logo.Size.Width;
         double width = _logo.Size.Width * scale, height = _logo.Size.Height * scale;
-        using (dc.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
+        using (dc.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.HighQuality }))
             dc.DrawImage(_logo, new Rect(Math.Round((w - width) / 2), Math.Round(h * 0.035), width, height));
     }
 
