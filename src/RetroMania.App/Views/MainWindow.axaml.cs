@@ -59,6 +59,11 @@ public partial class MainWindow : Window
         SidebarHandle.PointerEntered += (_, _) => OpenDrawerOf(PaneId.Navigation);
         SidebarHandle.PointerExited += (_, _) => _hideDrawers.Start();
         _hideDrawers.Tick += (_, _) => HideDrawers();
+        _closeDrawer.Tick += (_, _) => DrawerClosed();
+        SidebarHandle.Transitions = [Slide()];
+        // Where the pointer is, so the list stays out for as long as the pointer is anywhere over it.
+        AddHandler(PointerMovedEvent, (_, e) => _pointer = e.GetPosition(this), Avalonia.Interactivity.RoutingStrategies.Tunnel, handledEventsToo: true);
+        PointerExited += (_, _) => _pointer = null;
         KeyDown += (_, e) =>
         {
             if (IsEditingTheme)
@@ -90,6 +95,31 @@ public partial class MainWindow : Window
     private double _sidebarWidth = 248;
     private bool _sidebarWidthChosen;
     private readonly Avalonia.Threading.DispatcherTimer _hideDrawers = new() { Interval = TimeSpan.FromMilliseconds(350) };
+
+    /// <summary>How long the game list takes to slide out or away.</summary>
+    private static readonly TimeSpan SlideTime = TimeSpan.FromMilliseconds(220);
+
+    /// <summary>Hides the drawer once it has slid away.</summary>
+    private readonly Avalonia.Threading.DispatcherTimer _closeDrawer = new() { Interval = SlideTime + TimeSpan.FromMilliseconds(30) };
+
+    /// <summary>True while the unpinned game list is out, or on its way out.</summary>
+    private bool _drawerOut;
+
+    /// <summary>Where the pointer last was in the window; null once it has left.</summary>
+    private Point? _pointer;
+
+    private static Avalonia.Animation.TransformOperationsTransition Slide() => new()
+    {
+        Property = RenderTransformProperty,
+        Duration = SlideTime,
+        Easing = new Avalonia.Animation.Easings.CubicEaseOut(),
+    };
+
+    private static readonly Avalonia.Media.Transformation.TransformOperations Home = Avalonia.Media.Transformation.TransformOperations.Parse("translateX(0px)");
+
+    /// <summary>Off the left of the window: where the unpinned game list waits, shadow and all.</summary>
+    private Avalonia.Media.Transformation.TransformOperations Away() => Avalonia.Media.Transformation.TransformOperations.Parse(
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"translateX({-(_sidebarWidth + 40):0}px)"));
 
     /// <summary>The width of the bar that stands in for the game list while it is unpinned and slid away.</summary>
     private const double NavStripWidth = 36;
@@ -157,7 +187,7 @@ public partial class MainWindow : Window
                 LayoutTransform = new Avalonia.Media.RotateTransform(-90),
                 HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
                 VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top,
-                Margin = new Thickness(0, 56, 0, 0),
+                Margin = new Thickness(0, 18, 0, 0),
                 Child = logo,
             },
         };
@@ -182,8 +212,9 @@ public partial class MainWindow : Window
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Stretch,
             BorderThickness = new Thickness(0, 0, 1, 0),
             BoxShadow = Avalonia.Media.BoxShadows.Parse("0 0 28 0 #90000000"),
-            Transitions = [new Avalonia.Animation.DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromMilliseconds(120) }],
+            RenderTransform = Away(),
         };
+        box.Transitions = [Slide()];
         box.Bind(Border.BackgroundProperty, box.GetResourceObservable("BackgroundBrush"));
         box.Bind(Border.BorderBrushProperty, box.GetResourceObservable("SidebarBorderBrush"));
         var strip = new Border
@@ -204,18 +235,27 @@ public partial class MainWindow : Window
         _drawers[edge] = new Drawer { Box = box, Stack = stack, Strip = strip };
     }
 
+    /// <summary>Slides the unpinned game list out from the left.</summary>
     private void OpenDrawer(PaneEdge edge)
     {
         var drawer = _drawers[edge];
         if (drawer.Panes.Count == 0)
             return;
         _hideDrawers.Stop();
-        if (drawer.Box.IsVisible)
+        if (_drawerOut)
             return;
-        drawer.Box.Opacity = 0;
+        _drawerOut = true;
+        _closeDrawer.Stop();
         drawer.Box.IsVisible = true;
         PlacePin();
-        Avalonia.Threading.Dispatcher.UIThread.Post(() => drawer.Box.Opacity = 1, Avalonia.Threading.DispatcherPriority.Background);
+        // Once it is in the window, off to the left, it is sent home: the transition slides it there.
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (!_drawerOut)
+                return;
+            drawer.Box.RenderTransform = Home;
+            SidebarHandle.RenderTransform = Home;
+        }, Avalonia.Threading.DispatcherPriority.Render);
     }
 
     /// <summary>Brings out the drawer a pane is in, if it is unpinned.</summary>
@@ -228,37 +268,49 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Puts away the drawer once the pointer has left it, unless something in it is still in use.</summary>
+    /// <summary>
+    /// Slides the game list away once the pointer has left it. For as long as the pointer is anywhere over the
+    /// list, its pin included, or something in it is in use, it stays and this looks again shortly.
+    /// </summary>
     private void HideDrawers()
     {
         _hideDrawers.Stop();
-        foreach (var drawer in _drawers.Values.Where(d => d.Box.IsVisible))
+        if (!_drawerOut)
+            return;
+        var drawer = _drawers[PaneEdge.Left];
+        var over = _pointer is { } p && p.X <= _sidebarWidth + 10 || SidebarHandle.IsPointerOver;
+        // The search box being typed in, or a menu opened from the list.
+        var busy = _navigation.IsSearchFocused
+            || drawer.Box.GetVisualDescendantsOfType<Button>().Any(b => b.Flyout?.IsOpen == true);
+        if (over || busy)
         {
-            if (drawer.Box.IsPointerOver || drawer.Strip.IsPointerOver || _navStrip.IsPointerOver || SidebarHandle.IsPointerOver)
-                continue;
-            // The search box being typed in, or a menu opened from the drawer: look again shortly.
-            var busy = _navigation.IsSearchFocused
-                || drawer.Box.GetVisualDescendantsOfType<Button>().Any(b => b.Flyout?.IsOpen == true);
-            if (busy)
-            {
-                _hideDrawers.Start();
-            }
-            else
-            {
-                drawer.Box.IsVisible = false;
-                PlacePin();
-            }
+            _hideDrawers.Start();
+            return;
         }
+        _drawerOut = false;
+        drawer.Box.RenderTransform = Away();
+        SidebarHandle.RenderTransform = Away();
+        _closeDrawer.Start();
+    }
+
+    /// <summary>The list has slid away: takes it, and its pin, out of the window.</summary>
+    private void DrawerClosed()
+    {
+        _closeDrawer.Stop();
+        if (_drawerOut)
+            return;
+        _drawers[PaneEdge.Left].Box.IsVisible = false;
+        PlacePin();
     }
 
     /// <summary>
-    /// Puts the pin at the top right of the game list: of the list itself while it is in view (pinned, or slid
-    /// out), and of the bar that stands in for it while it is away.
+    /// Keeps the pin at the top right of the game list. It is always in the same place on the list, so it never
+    /// moves from under the pointer; while the unpinned list is away the pin is away with it.
     /// </summary>
     private void PlacePin()
     {
-        var listInView = !NavigationUnpinned || _drawers[PaneEdge.Left].Box.IsVisible;
-        SidebarHandle.Margin = new Thickness(listInView ? _sidebarWidth - 40 : (NavStripWidth - 28) / 2, 6, 0, 0);
+        SidebarHandle.Margin = new Thickness(_sidebarWidth - 40, 6, 0, 0);
+        SidebarHandle.IsVisible = !ThemeService.IsDraft && (!NavigationUnpinned || _drawers[PaneEdge.Left].Box.IsVisible);
     }
 
     /// <summary>What lies on one side of the space still to be filled, as panes are docked one after another.</summary>
@@ -349,7 +401,8 @@ public partial class MainWindow : Window
         }
         DockPanel.SetDock(_status, Dock.Bottom);
         Host.Children.Add(_status);
-        SidebarHandle.IsVisible = !ThemeService.IsDraft;
+        _drawers[PaneEdge.Left].Box.RenderTransform = Away();
+        SidebarHandle.RenderTransform = NavigationUnpinned ? Away() : Home;
         PlacePin();
     }
 
@@ -473,6 +526,8 @@ public partial class MainWindow : Window
             drawer.Panes.Clear();
             drawer.Box.IsVisible = false;
         }
+        _drawerOut = false;
+        _closeDrawer.Stop();
     }
 
     /// <summary>The width the game list takes of the window: its own, or the bar's while it is unpinned.</summary>
