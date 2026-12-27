@@ -373,6 +373,10 @@ Version 2.3.2:
 - A new Retro Mania logo in the Mania lettering, yellow at the top to red at the bottom, on the splash screen, the game list and Big Screen.
 - A new app icon: R and M in white with a black border, on a square that runs from yellow at the top left to red at the bottom right.
 
+Version 2.3.3:
+
+- The app icon shows the R and the M side by side on one line, in the middle of the square.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
