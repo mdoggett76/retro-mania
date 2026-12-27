@@ -140,8 +140,15 @@
                     </StackPanel>
                     <TextBlock x:Name="DescriptionText" Text="{Binding Description}" FontSize="14" LineHeight="21"
                                TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
-                               ToolTip.Tip="{Binding Description}"
-                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                               Foreground="{DynamicResource TextSecondaryBrush}">
+                        <!-- The whole description, however long: the pane itself shows only its first lines -->
+                        <ToolTip.Tip>
+                            <ToolTip MaxWidth="640">
+                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" MaxWidth="600" FontSize="13" LineHeight="19"
+                                           MaxLines="0" TextTrimming="None" />
+                            </ToolTip>
+                        </ToolTip.Tip>
+                    </TextBlock>
                 </StackPanel>
                 <!-- Play, then the icon buttons: favourite, game settings, look up media and info -->
                     <StackPanel x:Name="ButtonsRow" Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">

@@ -41,8 +41,8 @@ public partial class FeaturedPane : UserControl
             if (_detail is not null)
                 _detail.PropertyChanged += OnDetailChanged;
             ShowPicture();
-            if (!_showSaves)
-                Refit();
+            // The row of buttons differs from game to game (a store game has one more).
+            Refit();
         };
     }
 
@@ -58,6 +58,9 @@ public partial class FeaturedPane : UserControl
             ShowPicture();
         // The side column is there for the similar games even where the theme hides the save states.
         if (e.PropertyName == nameof(RetroMania.App.ViewModels.GameDetailViewModel.HasSideGames) && !_showSaves)
+            Refit();
+        // One more button in the row: the parts may need a smaller shape to keep it clear of the side column.
+        if (e.PropertyName is nameof(RetroMania.App.ViewModels.GameDetailViewModel.HasVersions))
             Refit();
     }
 
@@ -106,11 +109,41 @@ public partial class FeaturedPane : UserControl
         _ => Shape.Upright,
     };
 
+    // What the parts beside the details take of the pane's width in each shape: the padding, the picture, the
+    // gaps and (with a side column) the save states.
+    private const double WideSide = 752, WideAlone = 468, CompactSide = 574, CompactAlone = 334;
+
+    /// <summary>
+    /// The shape for a pane this wide whose details need <paramref name="details"/> across (the row of buttons
+    /// is the widest thing there): a shape that would leave the details less is passed over for a smaller one,
+    /// so the buttons never run under the save states and similar games.
+    /// </summary>
+    public static Shape ShapeFor(double width, double details, bool side)
+    {
+        var shape = ShapeFor(width);
+        if (shape == Shape.Wide && width - (side ? WideSide : WideAlone) < details)
+            shape = Shape.Compact;
+        if (shape == Shape.Compact && width - (side ? CompactSide : CompactAlone) < details)
+            shape = Shape.Narrow;
+        if (shape == Shape.Narrow && width - CompactAlone < details)
+            shape = Shape.Upright;
+        return shape;
+    }
+
+    /// <summary>How wide the row of Play and the icon buttons is for the game on show.</summary>
+    private double ButtonsWidth()
+    {
+        // Play, then favourite, settings, companion, edit and look up; a gap of 10 between each.
+        const double play = 104, icon = 56;
+        var icons = 5 + (_detail?.HasVersions == true ? 1 : 0) + (_detail?.HasStoreActions == true ? 1 : 0);
+        return play + (icons * icon) + 8;
+    }
+
     private void Fit(double width)
     {
         if (width <= 0)
             return;
-        var shape = ShapeFor(width);
+        var shape = ShapeFor(width, ButtonsWidth(), _showSaves || _detail?.HasSideGames == true);
         if (shape == Shape.Upright)
             // The picture keeps its proportions as the pane is made wider or narrower.
             PicturePart.Height = Math.Clamp(Math.Round((width - 50) * 0.62), 150, 320);
