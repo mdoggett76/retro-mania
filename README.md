@@ -363,6 +363,11 @@ Version 2.3.0:
 - The game information keeps its buttons clear of the save states and similar games when the window is made narrower.
 - The description's tooltip shows the whole description.
 
+Version 2.3.1:
+
+- The unpinned game list slides in and out instead of appearing at once.
+- Its pin stays at the top right of the list and moves with it, so it is easy to pin the list again. The list stays out for as long as the pointer is anywhere over it.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
