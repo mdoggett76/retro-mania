@@ -368,6 +368,11 @@ Version 2.3.1:
 - The unpinned game list slides in and out instead of appearing at once.
 - Its pin stays at the top right of the list and moves with it, so it is easy to pin the list again. The list stays out for as long as the pointer is anywhere over it.
 
+Version 2.3.2:
+
+- A new Retro Mania logo in the Mania lettering, yellow at the top to red at the bottom, on the splash screen, the game list and Big Screen.
+- A new app icon: R and M in white with a black border, on a square that runs from yellow at the top left to red at the bottom right.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
