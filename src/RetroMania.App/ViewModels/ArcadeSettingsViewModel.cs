@@ -42,7 +42,7 @@ public sealed partial class ArcadeSettingsViewModel : ViewModelBase
     }
 
     /// <summary>Asks the window for a folder. Set by the view.</summary>
-    public Func<string, Task<string?>>? PickFolder { get; set; }
+    public Func<string, Task<IReadOnlyList<string>>>? PickFolders { get; set; }
 
     public ObservableCollection<string> RomFolders { get; }
 
@@ -131,9 +131,12 @@ public sealed partial class ArcadeSettingsViewModel : ViewModelBase
     [RelayCommand]
     private async Task AddFolder()
     {
-        if (PickFolder is null || await PickFolder("Choose a folder of MAME sets") is not { } path)
+        if (PickFolders is null)
             return;
-        if (!RomFolders.Contains(path, StringComparer.OrdinalIgnoreCase))
+        var picked = await PickFolders("Choose folders of MAME sets");
+        if (picked.Count == 0)
+            return;
+        foreach (var path in picked.Where(p => !RomFolders.Contains(p, StringComparer.OrdinalIgnoreCase)))
             RomFolders.Add(path);
         _services.MameRomFolders = [.. RomFolders];
     }

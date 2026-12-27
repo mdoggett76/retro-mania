@@ -340,6 +340,10 @@ Version 2.2.3:
 - Arcade bezels download by themselves after MAME games are imported.
 - The new Epic Games launcher is found.
 
+Version 2.2.4:
+
+- Add folder on the Import ROMs and Arcade screens takes several folders at once: hold Ctrl or Shift in the folder window, then press Select Folder.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

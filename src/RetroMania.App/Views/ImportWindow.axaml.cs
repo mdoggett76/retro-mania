@@ -23,10 +23,10 @@ public partial class ImportWindow : Window
         {
             vm.CloseRequested += (_, _) => Close();
             if (vm.Arcade is { } arcade)
-                arcade.PickFolder = async title =>
+                arcade.PickFolders = async title =>
                 {
-                    var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title });
-                    return picked.Select(f => f.TryGetLocalPath()).OfType<string>().FirstOrDefault();
+                    var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = true });
+                    return [.. picked.Select(f => f.TryGetLocalPath()).OfType<string>()];
                 };
         }
     }
@@ -74,7 +74,7 @@ public partial class ImportWindow : Window
             return;
         var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
-            Title = "Choose folders that hold your games",
+            Title = "Choose folders that hold your games (hold Ctrl or Shift to pick several)",
             AllowMultiple = true,
         });
         foreach (var path in folders.Select(f => f.TryGetLocalPath()).OfType<string>())
