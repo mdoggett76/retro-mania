@@ -70,9 +70,44 @@ public partial class GameTileViewModel : ViewModelBase
     }
 
     public GameRecord Game { get; private set; }
-    public PlatformInfo? Platform { get; }
-    public bool IsAvailable { get; }
+    public PlatformInfo? Platform { get; private set; }
+    public bool IsAvailable { get; private set; }
     public string Title => Game.Title;
+
+    /// <summary>
+    /// Every version of this game the tile stands for, the one on show included: the game on other machines,
+    /// or more than once on this one. Empty for a game there is one of.
+    /// </summary>
+    public IReadOnlyList<GameRecord> Versions { get; private set; } = [];
+
+    public bool HasVersions => Versions.Count > 1;
+
+    /// <summary>The machines the game is on, for the list view: one name, or each version's.</summary>
+    public string PlatformsText => HasVersions
+        ? string.Join(", ", Versions.Select(v => PlatformCatalog.Find(v.PlatformId)?.Name ?? v.PlatformId).Distinct(StringComparer.OrdinalIgnoreCase))
+        : PlatformName;
+
+    public void SetVersions(IReadOnlyList<GameRecord> versions) => Versions = versions.Count > 1 ? versions : [];
+
+    /// <summary>Puts another version of the game on show: its name, details, artwork and machine.</summary>
+    public void Switch(GameRecord version, PlatformInfo? platform, bool isAvailable)
+    {
+        Platform = platform;
+        IsAvailable = isAvailable;
+        Refresh(version);
+        OnPropertyChanged(nameof(Platform));
+        OnPropertyChanged(nameof(PlatformName));
+        OnPropertyChanged(nameof(IsAvailable));
+    }
+
+    /// <summary>A version that isn't on show changed (its artwork arrived, say): keep the new details for when it is picked.</summary>
+    public void UpdateVersion(GameRecord updated)
+    {
+        if (updated.Id == Game.Id)
+            Refresh(updated);
+        else if (HasVersions)
+            Versions = [.. Versions.Select(v => v.Id == updated.Id ? updated : v)];
+    }
 
     public string Meta
     {
@@ -81,6 +116,12 @@ public partial class GameTileViewModel : ViewModelBase
             var parts = new List<string>(3);
             if (Game.Year is { } y)
                 parts.Add(y.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            // Several versions: the region and chipset differ from one to the next, so the count is shown instead.
+            if (HasVersions)
+            {
+                parts.Add($"{Versions.Count} versions");
+                return string.Join(" · ", parts);
+            }
             if (!string.IsNullOrEmpty(Game.Region))
                 parts.Add(Game.Region!);
             if (Game.Chipset is { } chipset)
@@ -169,6 +210,8 @@ public partial class GameTileViewModel : ViewModelBase
     {
         var newCover = updated.BoxThumb != Game.BoxThumb;
         Game = updated;
+        if (HasVersions)
+            Versions = [.. Versions.Select(v => v.Id == updated.Id ? updated : v)];
         IsFavourite = updated.IsFavourite;
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(Meta));

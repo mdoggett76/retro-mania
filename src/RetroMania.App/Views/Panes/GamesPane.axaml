@@ -399,7 +399,7 @@
                                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}"
                                                VerticalAlignment="Center" />
                                 </DockPanel>
-                                <TextBlock Grid.Column="2" Classes="cell" Text="{Binding PlatformName}" />
+                                <TextBlock Grid.Column="2" Classes="cell" Text="{Binding PlatformsText}" ToolTip.Tip="{Binding PlatformsText}" />
                                 <TextBlock Grid.Column="3" Classes="cell" Text="{Binding YearText}" />
                                 <TextBlock Grid.Column="4" Classes="cell" Text="{Binding PublisherText}" />
                                 <TextBlock Grid.Column="5" Classes="cell" Text="{Binding GenreText}" />

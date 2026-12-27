@@ -249,6 +249,13 @@ public sealed partial class GameDetailViewModel : ViewModelBase
 
     public bool HasAlsoOn => AlsoOn.Count > 0;
 
+    /// <summary>The versions joined into this game's tile, to pick the one on show and played. Empty for a game there is one of.</summary>
+    public ObservableCollection<GameVersionChoice> Versions { get; } = [];
+
+    public bool HasVersions => Versions.Count > 1;
+
+    public string VersionsTip => $"Switch version: you have {Versions.Count} versions of this game";
+
     /// <summary>True when the side column has games to show: other versions of this one, or ones like it.</summary>
     public bool HasSideGames => HasSimilar || HasAlsoOn;
 
@@ -257,9 +264,18 @@ public sealed partial class GameDetailViewModel : ViewModelBase
         try
         {
             var game = Tile.Game;
-            var (games, versions) = await Task.Run(() => (services.Db.GetSimilarGames(game), services.Db.GetAlsoOn(game)), ct);
+            var joined = Tile.Versions;
+            var (games, versions, labels) = await Task.Run(() =>
+            {
+                var files = joined.Select(v => (v, services.Db.GetFiles(v.Id).FirstOrDefault()?.RelativePath)).ToList();
+                return (services.Db.GetSimilarGames(game), services.Db.GetAlsoOn(game), RetroMania.Core.Library.GameVersions.Labels(files));
+            }, ct);
             if (ct.IsCancellationRequested)
                 return;
+            for (var i = 0; i < joined.Count; i++)
+                Versions.Add(new GameVersionChoice(joined[i], labels[i], joined[i].Id == game.Id));
+            OnPropertyChanged(nameof(HasVersions));
+            OnPropertyChanged(nameof(VersionsTip));
             foreach (var g in versions)
                 AlsoOn.Add(new GameTileViewModel(g, RetroMania.Core.Platforms.PlatformCatalog.Find(g.PlatformId), services.IsAvailable(g)));
             foreach (var g in games)
@@ -598,3 +614,6 @@ file static class ListExtensions
         return result;
     }
 }
+
+/// <summary>One version of a game, where the user picks which is on show.</summary>
+public sealed record GameVersionChoice(RetroMania.Core.Data.GameRecord Game, string Label, bool IsActive);

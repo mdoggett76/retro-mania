@@ -1207,7 +1207,7 @@ public partial class MainViewModel : ViewModelBase
     public string ListArrow(string column) => _listColumn == column ? (_listDescending ? " ▼" : " ▲") : "";
 
     public string TitleHeader => "Title" + ListArrow("title");
-    public string PlatformHeader => "Platform" + ListArrow("platform");
+    public string PlatformHeader => "Platform(s)" + ListArrow("platform");
     public string YearHeader => "Year" + ListArrow("year");
     public string PublisherHeader => "Publisher" + ListArrow("publisher");
     public string GenreHeader => "Genre" + ListArrow("genre");
@@ -1240,7 +1240,7 @@ public partial class MainViewModel : ViewModelBase
         static int Blank(string? s) => string.IsNullOrEmpty(s) ? 1 : 0;
         IOrderedEnumerable<GameTileViewModel> ordered = _listColumn switch
         {
-            "platform" => Order(t => t.PlatformName, StringComparer.CurrentCultureIgnoreCase),
+            "platform" => Order(t => t.PlatformsText, StringComparer.CurrentCultureIgnoreCase),
             "year" => _tiles.OrderBy(t => t.Game.Year is null ? 1 : 0).ThenBy(t => t.Game.Year ?? 0, Direction),
             "publisher" => _tiles.OrderBy(t => Blank(t.Game.Publisher)).ThenBy(t => t.Game.Publisher ?? "", Flip(StringComparer.CurrentCultureIgnoreCase)),
             "genre" => _tiles.OrderBy(t => Blank(t.GenreText)).ThenBy(t => t.GenreText, Flip(StringComparer.CurrentCultureIgnoreCase)),
@@ -1601,6 +1601,12 @@ public partial class MainViewModel : ViewModelBase
         {
             if (!_tileById.TryGetValue(id, out var tile) || _services.Db.GetGame(id) is not { } updated)
                 continue;
+            // A version that isn't the one on show keeps its new details for when it is picked.
+            if (tile.Game.Id != id)
+            {
+                tile.UpdateVersion(updated);
+                continue;
+            }
             tile.Refresh(updated);
             if (Detail?.Tile == tile)
                 Select(tile);
@@ -1727,11 +1733,13 @@ public partial class MainViewModel : ViewModelBase
                 inList = list.Count;
                 if (most > 0 && list.Count > most)
                     list = list.Take(most).ToList();
+                // A game on several machines, or more than once on one, is shown once: its versions are joined.
+                var joined = RetroMania.Core.Library.GameVersions.Group(list);
                 var last = query.Section == LibrarySection.All && query.PlatformId is null && string.IsNullOrWhiteSpace(query.Search) &&
                            query.CategoryIds is not { Count: > 0 }
                     ? services.Db.GetLastPlayed()
                     : null;
-                return (list, last);
+                return (joined, last);
             }, cts.Token);
             if (cts.IsCancellationRequested)
                 return;
@@ -1739,11 +1747,18 @@ public partial class MainViewModel : ViewModelBase
             if (basis is not null)
                 IdeasBasis = basis;
             var previous = Detail?.Tile.Game.Id;
-            _tiles = games.Select(g => new GameTileViewModel(g, PlatformCatalog.Find(g.PlatformId), services.IsAvailable(g))
+            _tileById = [];
+            _tiles = new List<GameTileViewModel>(games.Count);
+            foreach (var versions in games)
             {
-                IsFavourite = g.IsFavourite,
-            }).ToList();
-            _tileById = _tiles.ToDictionary(t => t.Game.Id);
+                // The version on show: the one the user switched to, else the first (the one played last).
+                var g = versions.Count > 1 ? versions.FirstOrDefault(v => _pickedVersions.Contains(v.Id)) ?? versions[0] : versions[0];
+                var tile = new GameTileViewModel(g, PlatformCatalog.Find(g.PlatformId), services.IsAvailable(g)) { IsFavourite = g.IsFavourite };
+                tile.SetVersions(versions);
+                _tiles.Add(tile);
+                foreach (var v in versions)
+                    _tileById[v.Id] = tile;
+            }
             BuildRows();
             CountText = searching && _tiles.Count == 0 && SearchKinds.Any(k => !k.IsOn)
                 ? "Nothing found. The button in the search box chooses what a search looks for."
@@ -1761,10 +1776,12 @@ public partial class MainViewModel : ViewModelBase
                 : _tiles.Count == 1 ? "1 game" : $"{_tiles.Count:N0} games";
 
             // A game asked for by name (from Similar Games) comes first, and is brought into view.
-            var wanted = _wantedGame is { } want ? _tiles.FirstOrDefault(t => t.Game.Id == want) : null;
+            var wanted = _wantedGame is { } want ? _tileById.GetValueOrDefault(want) : null;
+            if (wanted is not null && _wantedGame is { } version)
+                ShowVersion(wanted, version);
             var select = wanted
-                ?? _tiles.FirstOrDefault(t => t.Game.Id == previous)
-                ?? (featured is not null ? _tiles.FirstOrDefault(t => t.Game.Id == featured.Id) : null)
+                ?? (previous is { } before ? _tileById.GetValueOrDefault(before) : null)
+                ?? (featured is not null ? _tileById.GetValueOrDefault(featured.Id) : null)
                 ?? _tiles.FirstOrDefault();
             Select(select);
             // Asked for once: a game that isn't on this page isn't looked for on the next.
@@ -2032,6 +2049,8 @@ public partial class MainViewModel : ViewModelBase
         var id = game.Game.Id;
         if (_tileById.TryGetValue(id, out var listed))
         {
+            // One of the versions joined into a tile: that version goes on show.
+            ShowVersion(listed, id);
             Select(listed);
             Reveal(listed);
             return;
@@ -2058,6 +2077,30 @@ public partial class MainViewModel : ViewModelBase
             SelectedStore = other;
         // Picking the machine loads its games; this covers the machine that was already open.
         _ = RefreshFiltersThenReloadAsync();
+    }
+
+    // The versions the user switched to, so each stays on show when the page is loaded again.
+    private readonly HashSet<long> _pickedVersions = [];
+
+    /// <summary>Puts one of a tile's versions on show, without changing what is selected.</summary>
+    private void ShowVersion(GameTileViewModel tile, long gameId)
+    {
+        if (_services is null || tile.Game.Id == gameId || tile.Versions.All(v => v.Id != gameId) || _services.Db.GetGame(gameId) is not { } version)
+            return;
+        foreach (var v in tile.Versions)
+            _pickedVersions.Remove(v.Id);
+        _pickedVersions.Add(gameId);
+        tile.Switch(version, PlatformCatalog.Find(version.PlatformId), _services.IsAvailable(version));
+    }
+
+    /// <summary>The switch-version button: the game information, and Play, change to the version picked.</summary>
+    [RelayCommand]
+    private void SwitchVersion(GameVersionChoice? choice)
+    {
+        if (choice is null || Detail?.Tile is not { } tile || tile.Game.Id == choice.Game.Id)
+            return;
+        ShowVersion(tile, choice.Game.Id);
+        ShowDetail(tile);
     }
 
     private void Reveal(GameTileViewModel tile)

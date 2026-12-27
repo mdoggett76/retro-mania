@@ -197,6 +197,37 @@
                               StrokeJoin="Round" StrokeLineCap="Round"
                               Data="M23 4v6h-6 M1 20v-6h6 M3.51 9a9 9 0 0 1 14.85-3.36L23 10 M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
                     </Button>
+                    <!-- A game there are several versions of (other machines, or other copies on this one): pick the one on show -->
+                    <Button x:Name="VersionButton" Classes="outline" Width="46" Height="46" Padding="0" IsVisible="{Binding HasVersions}"
+                            AutomationProperties.Name="Switch version" ToolTip.Tip="{Binding VersionsTip}"
+                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
+                        <Path Width="18" Height="18" Stretch="Uniform" Stroke="{DynamicResource CyanBrush}" StrokeThickness="1.8"
+                              StrokeJoin="Round" StrokeLineCap="Round"
+                              Data="M12 2L2 7l10 5 10-5-10-5z M2 12l10 5 10-5 M2 17l10 5 10-5" />
+                        <Button.Flyout>
+                            <Flyout Placement="TopEdgeAlignedLeft">
+                                <StackPanel Spacing="2" MinWidth="260">
+                                    <TextBlock Text="SWITCH VERSION" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                                               Foreground="{DynamicResource TextLabelBrush}" Margin="10,2,10,6" />
+                                    <ItemsControl ItemsSource="{Binding Versions}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:GameVersionChoice">
+                                                <Button Classes="menuitem" Click="Version_Click"
+                                                        AutomationProperties.Name="{Binding Label, StringFormat='Version: {0}'}">
+                                                    <DockPanel>
+                                                        <Panel DockPanel.Dock="Left" Width="18">
+                                                            <TextBlock Text="&#x2713;" IsVisible="{Binding IsActive}" Foreground="{DynamicResource CyanBrush}" />
+                                                        </Panel>
+                                                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" MaxWidth="340" />
+                                                    </DockPanel>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
                     <!-- A store game: what the store's own app can do for it -->
                     <Button x:Name="StoreButton" Classes="outline" Width="46" Height="46" Padding="0" IsVisible="{Binding HasStoreActions}"
                             AutomationProperties.Name="Store actions" ToolTip.Tip="{Binding StoreActionsTip}"

@@ -419,8 +419,10 @@ public sealed class LibraryDatabase
         if (key.Length < 2)
             return [];
         // Narrowed in the database by how the name starts (with and without a leading "The"), then compared properly.
+        // A name may open with a mark ("'Nam 1965-1975", "...A Personal Nightmare"): the letters after it are what count.
         var starts = new[] { game.SortTitle, game.Title }
-            .Select(t => new string(t.Trim().ToLowerInvariant().TakeWhile(ch => char.IsLetterOrDigit(ch) || ch == ' ').Take(3).ToArray()).TrimEnd())
+            .Select(t => new string(t.Trim().ToLowerInvariant().SkipWhile(ch => !char.IsLetterOrDigit(ch))
+                .TakeWhile(ch => char.IsLetterOrDigit(ch) || ch == ' ').Take(3).ToArray()).TrimEnd())
             .Where(s => s.Length > 0).Distinct().ToList();
         if (starts.Count == 0)
             return [];
@@ -432,8 +434,13 @@ public sealed class LibraryDatabase
         for (var i = 0; i < starts.Count; i++)
         {
             like.Add($"g.SortTitle LIKE @start{i} OR g.Title LIKE @start{i} OR g.Title LIKE @the{i}");
+            // "_" stands for one character, so a mark or two before the letters still matches.
+            like.Add($"g.Title LIKE @mark{i} OR g.Title LIKE @marks{i} OR g.Title LIKE @dots{i}");
             args.Add($"start{i}", starts[i] + "%");
             args.Add($"the{i}", "the " + starts[i] + "%");
+            args.Add($"mark{i}", "_" + starts[i] + "%");
+            args.Add($"marks{i}", "__" + starts[i] + "%");
+            args.Add($"dots{i}", "___" + starts[i] + "%");
         }
         using var c = Open();
         var order = Platforms.PlatformCatalog.All.Select((p, i) => (p.Id, i)).ToDictionary(x => x.Id, x => x.i);

@@ -160,4 +160,12 @@ public partial class FeaturedPane : UserControl
             detail.RunStoreActionCommand.Execute(action);
         StoreButton.Flyout?.Hide();
     }
+
+    /// <summary>A version was picked from the list: put the list away, then show that version.</summary>
+    private void Version_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        VersionButton.Flyout?.Hide();
+        if (sender is Button { DataContext: ViewModels.GameVersionChoice choice } && DataContext is ViewModels.MainViewModel vm)
+            vm.SwitchVersionCommand.Execute(choice);
+    }
 }
