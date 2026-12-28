@@ -403,6 +403,10 @@ Version 2.4.3:
 - Import MAME: "Add CHDs from a folder" takes only the missing CHDs from a folder you have, checks each is the version your MAME needs, copies it into place and checks your sets again. Retro Mania does not download CHDs.
 - Arcade: a "Needs a CHD" filter shows only the games that load a CHD. Check your sets once more to mark the games already in your library.
 
+Version 2.4.4:
+
+- Import MAME: the Missing CHDs list says how many more CHDs are for other versions of games you already have, and a tick box adds them to the list.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
