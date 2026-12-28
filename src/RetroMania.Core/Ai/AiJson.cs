@@ -77,7 +77,7 @@ public sealed class ClaudeJson(string? apiKey, string model) : IAiJson
         }
         catch (AnthropicRateLimitException e)
         {
-            throw new AiChatException("Claude is busy. Try again in a minute.", e);
+            throw new AiChatException("Claude is busy. Try again in a minute.", e) { Kind = AiFailure.Busy };
         }
         catch (AnthropicApiException e) when (e.Message.Contains("credit balance", StringComparison.OrdinalIgnoreCase))
         {

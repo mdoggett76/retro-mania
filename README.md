@@ -407,6 +407,11 @@ Version 2.4.4:
 
 - Import MAME: the Missing CHDs list says how many more CHDs are for other versions of games you already have, and a tick box adds them to the list.
 
+Version 2.4.5:
+
+- AI Engine: "Search the web for games nothing else knows". With Claude or OpenAI as the game info engine, a game no other source has a description for is looked up on the web by the AI, which writes a few sentences from the pages it finds and nothing when it finds none about the game. Off until you tick it, with a limit on how many games it searches for, since each search is paid for.
+- AI covers and descriptions: one picture the service refuses, or is too slow to make, no longer stops the AI for every game after it. A busy service is waited for and asked again.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

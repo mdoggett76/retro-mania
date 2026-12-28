@@ -431,9 +431,12 @@ public sealed class MetadataService : IDisposable
                     source = FallbackSources.Wikipedia;
                     break;
                 case SourceKind.Ai:
-                    // The AI only rewrites what a search found: it is never asked to describe a game from its name.
+                    // The AI rewrites what a search found. With nothing found, an engine that can search the web
+                    // itself (and is allowed to) looks the game up; it is never asked to describe a game from its name.
                     if ((await WikipediaAsync().ConfigureAwait(false))?.Description is { } article)
                         text = await TidyAsync(game, platform, article, ct).ConfigureAwait(false);
+                    else if (ss?.Description is null && igdb?.Description is null)
+                        text = await ResearchAsync(game, platform, ct).ConfigureAwait(false);
                     source = FallbackSources.Ai;
                     break;
             }
@@ -537,6 +540,21 @@ public sealed class MetadataService : IDisposable
         return await AskAssistAsync(game, () => assist.TidyAsync(game.Title, platform.Name, found, ct), ct).ConfigureAwait(false);
     }
 
+    private bool _researchOff;
+
+    /// <summary>The AI searches the web for the game and describes it from what it found. Null when it can't or found nothing.</summary>
+    private async Task<string?> ResearchAsync(GameRecord game, PlatformInfo platform, CancellationToken ct)
+    {
+        if (_assistOff || _researchOff || Assistant?.Invoke() is not { } assist)
+            return null;
+        // A fault here (a model that can't search, say) stops the searching only: tidying and covers carry on.
+        return await AskAssistAsync(game, () => assist.ResearchAsync(game.Title, platform.Name, game.Year, ct), ct, e =>
+        {
+            _researchOff = true;
+            SetStatus("AI web search paused: " + e.Message);
+        }).ConfigureAwait(false);
+    }
+
     /// <summary>The AI paints a cover for the game. Null when it can't, or isn't set up.</summary>
     private async Task<MediaRecord?> CoverAsync(GameRecord game, PlatformInfo platform, CancellationToken ct)
     {
@@ -554,7 +572,7 @@ public sealed class MetadataService : IDisposable
     /// costs that game only; a busy service is waited for and asked twice more; anything else, which needs
     /// putting right in Settings, stops the AI until the next start.
     /// </summary>
-    private async Task<T?> AskAssistAsync<T>(GameRecord game, Func<Task<T?>> ask, CancellationToken ct)
+    private async Task<T?> AskAssistAsync<T>(GameRecord game, Func<Task<T?>> ask, CancellationToken ct, Action<Ai.AiChatException>? stop = null)
         where T : class
     {
         for (var attempt = 0; ; attempt++)
@@ -575,7 +593,7 @@ public sealed class MetadataService : IDisposable
             }
             catch (Ai.AiChatException e)
             {
-                PauseAssist(e);
+                (stop ?? PauseAssist)(e);
                 return null;
             }
         }

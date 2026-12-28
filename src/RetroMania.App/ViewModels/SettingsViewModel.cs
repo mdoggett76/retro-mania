@@ -70,6 +70,9 @@ public partial class SettingsViewModel : ViewModelBase
         MediaEngine = MediaEngines.FirstOrDefault(e => e.Id == services.MediaAi) ?? MediaEngines[0];
         AiCoverLimit = services.AiCoverLimit.ToString(CultureInfo.CurrentCulture);
         AiCoversMade = $"{services.AiCoversMade:N0} made so far.";
+        AiWebSearch = services.AiInfoWebSearch;
+        AiSearchLimit = services.AiSearchLimit.ToString(CultureInfo.CurrentCulture);
+        AiSearchesMade = $"{services.AiSearchesMade:N0} searched for so far.";
         _enginesLoaded = true;
         RefreshEngines();
         foreach (var choice in RetroMania.Core.Ai.ModelGuide.Ollama)
@@ -573,6 +576,8 @@ public partial class SettingsViewModel : ViewModelBase
         SaveListAi();
         SaveAssist();
         _services.MetadataSettings = BuildSettings();
+        // After the source lists, so that turning it on with the AI newly ticked for info sends games for another look.
+        _services.AiInfoWebSearch = _pendingWebSearch;
         SaveSteamKey();
         SaveRetroAchievements();
         SaveDuplicates();
@@ -759,6 +764,12 @@ public partial class SettingsViewModel : ViewModelBase
         if (!_enginesLoaded)
             return;
         var (main, info, media) = (MainEngineId, InfoEngineId, MediaEngine?.Id);
+        AiWebSearchAvailable = RetroMania.Core.Ai.AiResearch.Supports(info);
+        AiWebSearchHint = AiWebSearchAvailable
+            ? $"For a game no other source has a description for, {EngineName(info)} searches the web and writes a few sentences from the pages it finds; "
+              + "it writes nothing when it finds no page clearly about the game. Each search is paid for from your account, on top of the usual cost, "
+              + "so there is a limit. The AI must be ticked for game info on the Artwork and info tab."
+            : $"{EngineName(info)} can't search the web. Choose Claude or OpenAI as the game info engine to use this.";
         ShowOllamaCard = main == "ollama" || info == "ollama";
         ShowClaudeCard = main == "claude" || info == "claude";
         var inUse = new[] { main, info, media }.Where(id => RetroMania.Core.Ai.AiService.Find(id) is not null).Distinct().ToList();
@@ -821,8 +832,29 @@ public partial class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(AiAssistAvailable));
     }
 
+    /// <summary>Let the engine for game info search the web itself for a game nothing else knows.</summary>
+    [ObservableProperty]
+    public partial bool AiWebSearch { get; set; }
+
+    /// <summary>Only Claude and OpenAI run web searches for the model.</summary>
+    [ObservableProperty]
+    public partial bool AiWebSearchAvailable { get; set; }
+
+    [ObservableProperty]
+    public partial string AiWebSearchHint { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string AiSearchLimit { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string AiSearchesMade { get; set; } = "";
+
+    private bool _pendingWebSearch;
+
     private void SaveAssist()
     {
+        if (int.TryParse(AiSearchLimit, NumberStyles.Integer, CultureInfo.CurrentCulture, out var searches))
+            _services.AiSearchLimit = searches;
         if (_aiImageShown is not null)
             _aiImage[_aiImageShown] = AiImageModel;
         foreach (var (id, model) in _aiImage)
@@ -832,6 +864,7 @@ public partial class SettingsViewModel : ViewModelBase
         // Whether the AI is used for info and media is ticked in the source lists, and saved with them.
         _services.InfoAiChoice = InfoEngine?.Id is { Length: > 0 } info ? info : null;
         _services.MediaAi = MediaEngine?.Id;
+        _pendingWebSearch = AiWebSearch && AiWebSearchAvailable;
     }
 
     partial void OnListAiOpenRouterChanged(bool value) => RefreshEngines();

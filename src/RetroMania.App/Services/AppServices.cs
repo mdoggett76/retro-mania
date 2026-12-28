@@ -413,6 +413,51 @@ public sealed class AppServices
     }
 
     /// <summary>
+    /// Whether the engine for game info may search the web itself for a game nothing else knows. Off until the
+    /// user asks, since each search is paid for. Turning it on sends games without a description for another look.
+    /// </summary>
+    public bool AiInfoWebSearch
+    {
+        get => Db.GetSetting("ai.info.websearch") == "1";
+        set
+        {
+            var was = AiInfoWebSearch;
+            Db.SetSetting("ai.info.websearch", value ? "1" : "0");
+            if (value && !was && AiAssistInfo)
+            {
+                Db.RequeueGamesWithoutInfo();
+                Metadata.Wake();
+            }
+        }
+    }
+
+    /// <summary>The most games the AI may search the web for in all, since each search is paid for.</summary>
+    public int AiSearchLimit
+    {
+        get => int.TryParse(Db.GetSetting("ai.info.websearch.limit"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n >= 0 ? n : 100;
+        set => Db.SetSetting("ai.info.websearch.limit", Math.Max(0, value).ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>How many games the AI has searched the web for so far, whether or not it found anything.</summary>
+    public int AiSearchesMade
+    {
+        get => int.TryParse(Db.GetSetting("ai.info.websearch.made"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
+        private set => Db.SetSetting("ai.info.websearch.made", value.ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>Stops searching once the user's limit is reached, and counts each game searched for.</summary>
+    private sealed class LimitedResearch(RetroMania.Core.Ai.IAiResearch inner, AppServices services) : RetroMania.Core.Ai.IAiResearch
+    {
+        public async Task<string?> ResearchAsync(string title, string platform, int? year, CancellationToken ct)
+        {
+            if (services.AiSearchesMade >= services.AiSearchLimit)
+                return null;
+            services.AiSearchesMade++;
+            return await inner.ResearchAsync(title, platform, year, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
     /// The AI helper for look-ups: the engine chosen for info tidies descriptions when the AI is ticked for info,
     /// and the engine chosen for media paints covers when the AI is ticked for media. Null when neither applies.
     /// </summary>
@@ -423,7 +468,13 @@ public sealed class AppServices
             AiAssistPictures && RetroMania.Core.Ai.AiService.Find(MediaAi) is { } service
                 ? new LimitedAssist(new RetroMania.Core.Ai.OpenAiAssist(AiChat(service), AiImageModel(service.Id)), this)
                 : null;
-        return writer is null && painter is null ? null : new RetroMania.Core.Ai.SplitAssist(writer, painter);
+        RetroMania.Core.Ai.IAiResearch? researcher = !AiAssistInfo || !AiInfoWebSearch ? null
+            : InfoAi == "claude" ? new RetroMania.Core.Ai.ClaudeResearch(ClaudeApiKey, ClaudeModel)
+            : InfoAi == "openai" && RetroMania.Core.Ai.AiService.Find(InfoAi) is { } openAi ? new RetroMania.Core.Ai.OpenAiResearch(AiChat(openAi))
+            : null;
+        if (researcher is not null)
+            researcher = new LimitedResearch(researcher, this);
+        return writer is null && painter is null ? null : new RetroMania.Core.Ai.SplitAssist(writer, painter, researcher);
     }
 
     /// <summary>Stops making covers once the user's limit is reached, and counts each one made.</summary>

@@ -389,6 +389,15 @@
                                 </DockPanel>
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
                                            Text="Tidies a description a web search found into a few plain sentences, using only what it says. Every engine can do this." />
+                                <CheckBox IsChecked="{Binding AiWebSearch}" IsEnabled="{Binding AiWebSearchAvailable}"
+                                          Content="Search the web for games nothing else knows" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding AiWebSearchHint}" />
+                                <DockPanel IsVisible="{Binding AiWebSearchAvailable}">
+                                    <TextBlock Text="Search for no more than this many games" FontSize="13" VerticalAlignment="Center" Width="300" />
+                                    <TextBox Text="{Binding AiSearchLimit}" Width="80" HorizontalAlignment="Left" DockPanel.Dock="Left"
+                                             AutomationProperties.Name="Most games to search the web for" />
+                                    <TextBlock Classes="hint" Text="{Binding AiSearchesMade}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                                </DockPanel>
                                 <DockPanel>
                                     <TextBlock Text="Media engine" FontSize="13" VerticalAlignment="Center" Width="300" />
                                     <ComboBox ItemsSource="{Binding MediaEngines}" SelectedItem="{Binding MediaEngine}" MinWidth="320" HorizontalAlignment="Left"

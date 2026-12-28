@@ -212,6 +212,79 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
         throw new AiChatException($"{serviceName} refused to make the picture" + (refusal is null ? "." : ": " + refusal)) { Kind = AiFailure.ThisRequest };
     }
 
+    /// <summary>
+    /// Asks with the service's own web search switched on (OpenAI's Responses API) and returns the answer's text.
+    /// Null when the answer has none.
+    /// </summary>
+    public async Task<string?> SearchAsync(string system, string user, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(model))
+            throw new AiChatException($"Choose a model for {serviceName} in Settings > AI Engine.");
+        var uri = Endpoint(baseUrl, "/responses") ?? throw BadAddress();
+        var body = new JsonObject
+        {
+            ["model"] = model.Trim(),
+            ["instructions"] = system,
+            ["input"] = user,
+            ["tools"] = new JsonArray { new JsonObject { ["type"] = "web_search" } },
+        };
+        HttpResponseMessage response;
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromMinutes(3));
+            using var request = Request(HttpMethod.Post, uri);
+            request.Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+            response = await http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+        }
+        catch (HttpRequestException e)
+        {
+            throw new AiChatException($"Couldn't reach {serviceName}. Check the address and your connection.", e) { Kind = AiFailure.ThisRequest };
+        }
+        catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
+        {
+            throw new AiChatException($"{serviceName} took too long to search the web.", e) { Kind = AiFailure.ThisRequest };
+        }
+        using (response)
+        {
+            var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            if (response.IsSuccessStatusCode)
+                return SearchAnswer(text);
+            if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity or HttpStatusCode.NotFound)
+                throw new AiChatException($"{serviceName} couldn't search the web with the model {model}" + (Problem(text) is { } why ? ": " + why : ". Choose another in Settings > AI Engine."));
+            throw Failure(response.StatusCode, Problem(text));
+        }
+    }
+
+    /// <summary>The text of a Responses answer: every output_text part of its message items, joined.</summary>
+    internal static string? SearchAnswer(string body)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("output", out var output) || output.ValueKind != JsonValueKind.Array)
+                return null;
+            var sb = new StringBuilder();
+            foreach (var item in output.EnumerateArray())
+            {
+                if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("type", out var type) || type.GetString() != "message"
+                    || !item.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Array)
+                    continue;
+                foreach (var part in content.EnumerateArray())
+                {
+                    if (part.ValueKind == JsonValueKind.Object && part.TryGetProperty("type", out var kind) && kind.GetString() == "output_text"
+                        && part.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String)
+                        sb.Append(t.GetString());
+                }
+            }
+            return sb.Length == 0 ? null : sb.ToString();
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The picture in an answer: {"data":[{"b64_json":"..."}]}. Null when there is none.</summary>
     internal static byte[]? Picture(string body)
     {

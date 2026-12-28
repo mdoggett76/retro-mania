@@ -17,14 +17,23 @@ public interface IAiAssist
 
     /// <summary>A cover picture for the game, as image bytes. Null when none could be made.</summary>
     Task<byte[]?> CoverAsync(string title, string platform, int? year, string? genre, string? description, CancellationToken ct);
+
+    /// <summary>
+    /// Searches the web for a game no source knows and describes it from the pages found. Null when the engine
+    /// can't search, the user hasn't asked for it, or nothing clearly about the game was found.
+    /// </summary>
+    Task<string?> ResearchAsync(string title, string platform, int? year, CancellationToken ct) => Task.FromResult<string?>(null);
 }
 
 /// <summary>
 /// AI help split by what each engine can do: any engine that writes (Claude, Ollama and the rest) tidies
 /// descriptions, and only a service that makes pictures paints covers. Either half may be missing.
 /// </summary>
-public sealed class SplitAssist(IAiJson? writer, IAiAssist? painter) : IAiAssist
+public sealed class SplitAssist(IAiJson? writer, IAiAssist? painter, IAiResearch? researcher = null) : IAiAssist
 {
+    public Task<string?> ResearchAsync(string title, string platform, int? year, CancellationToken ct) =>
+        researcher is null ? Task.FromResult<string?>(null) : researcher.ResearchAsync(title, platform, year, ct);
+
     public async Task<string?> TidyAsync(string title, string platform, string foundText, CancellationToken ct)
     {
         if (writer is null)

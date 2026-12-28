@@ -169,6 +169,17 @@ public class FallbackSourceTests
         public List<string> Tidied { get; } = [];
         public int Covers { get; private set; }
 
+        /// <summary>What a web search by the AI finds for a title. Titles asked for are in <see cref="Researched"/>.</summary>
+        public Dictionary<string, string> Found { get; } = [];
+
+        public List<string> Researched { get; } = [];
+
+        public Task<string?> ResearchAsync(string title, string platform, int? year, CancellationToken ct)
+        {
+            Researched.Add(title);
+            return Task.FromResult(Found.GetValueOrDefault(title));
+        }
+
         /// <summary>What goes wrong for a game of this title, in turn; then the cover is made.</summary>
         public Dictionary<string, Queue<RetroMania.Core.Ai.AiFailure>> Fails { get; } = [];
 
@@ -251,6 +262,75 @@ public class FallbackSourceTests
         Assert.Empty(db.GetMedia(ids["Key Zzyzx"]));
         Assert.Empty(db.GetMedia(ids["After Zzyzx"]));
         Assert.Equal(2, assist.Covers);
+    }
+
+    [Fact]
+    public async Task A_game_nothing_knows_is_described_from_the_AIs_own_web_search_and_only_from_what_it_found()
+    {
+        using var tmp = new TempDir();
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("ABCD1234", "ROMS", "Games", "Q:\\", false);
+        string[] titles = ["Known Zzyzx", "Unknown Zzyzx"];
+        db.AddGames([.. titles.Select((t, i) => (new GameRecord { PlatformId = "cd32", Title = t, SortTitle = t.ToLowerInvariant() },
+            (IReadOnlyList<GameFileRecord>)[new GameFileRecord { RootId = root.Id, RelativePath = i + ".cue", Size = 1 }]))]);
+        var ids = db.QueryGames(new GameQuery()).ToDictionary(g => g.Title, g => g.Id);
+        var settings = new MetadataSettings { Media = SourceOrder.DefaultMedia.Without(SourceKind.Databases, SourceKind.Ai), Info = SourceOrder.DefaultInfo.Without(SourceKind.Databases), MediaTypes = new HashSet<string> { MediaType.BoxFront } };
+        var assist = new FakeAssist();
+        assist.Found["Known Zzyzx"] = "A homebrew platform game released in 2019 for the CD32.";
+        using var service = new MetadataService(db, new AppPaths(Path.Combine(tmp.Path, "data")), () => settings, () => null,
+            new HttpClient(Web(req => req.RequestUri!.Host == "api.github.com" ? (HttpStatusCode.OK, """{"tree":[]}""") : null)))
+        {
+            Assistant = () => assist,
+        };
+
+        foreach (var title in titles)
+            await service.ProcessAsync(db.GetGame(ids[title])!, settings, CancellationToken.None);
+
+        var known = db.GetGame(ids["Known Zzyzx"])!;
+        Assert.Equal("A homebrew platform game released in 2019 for the CD32.", known.Description);
+        Assert.Equal("AI", known.InfoSource);
+        Assert.Null(db.GetGame(ids["Unknown Zzyzx"])!.Description);
+        Assert.Equal(titles, assist.Researched);
+    }
+
+    [Fact]
+    public void The_description_is_read_from_a_web_search_answer_without_its_links()
+    {
+        Assert.Equal("A maze game for the NES made in 2021 by a small team. It has forty levels.",
+            RetroMania.Core.Ai.AiResearch.Read("I searched.\n<description>A maze game for the NES made in 2021 by a small team ([itch.io](https://x.itch.io/g)). It has\nforty [levels](https://e.com).</description>"));
+        Assert.Null(RetroMania.Core.Ai.AiResearch.Read("<description></description>"));
+        Assert.Null(RetroMania.Core.Ai.AiResearch.Read("A maze game for the NES, with no tags around the words at all."));
+        Assert.Null(RetroMania.Core.Ai.AiResearch.Read(null));
+        Assert.True(RetroMania.Core.Ai.AiResearch.Supports("claude"));
+        Assert.True(RetroMania.Core.Ai.AiResearch.Supports("openai"));
+        Assert.False(RetroMania.Core.Ai.AiResearch.Supports("ollama"));
+        Assert.False(RetroMania.Core.Ai.AiResearch.Supports("gemini"));
+    }
+
+    [Fact]
+    public async Task OpenAI_is_asked_with_its_web_search_tool_and_its_answer_is_read()
+    {
+        string? sent = null;
+        string? path = null;
+        var handler = new FakeHandler(req =>
+        {
+            path = req.RequestUri!.AbsolutePath;
+            sent = req.Content!.ReadAsStringAsync().Result;
+            return (HttpStatusCode.OK, """
+                {"output":[{"type":"web_search_call","status":"completed"},
+                 {"type":"message","content":[{"type":"output_text","text":"<description>A puzzle game for the Game Boy released in 2020 by one author.</description>","annotations":[]}]}]}
+                """);
+        });
+        var chat = new RetroMania.Core.Ai.OpenAiChat(new HttpClient(handler), "OpenAI", "https://api.openai.com/v1", "k", "gpt-x");
+
+        var text = await new RetroMania.Core.Ai.OpenAiResearch(chat).ResearchAsync("Zzyzx", "Game Boy", 2020, CancellationToken.None);
+
+        Assert.Equal("A puzzle game for the Game Boy released in 2020 by one author.", text);
+        Assert.Equal("/v1/responses", path);
+        using var body = System.Text.Json.JsonDocument.Parse(sent!);
+        Assert.Equal("web_search", body.RootElement.GetProperty("tools")[0].GetProperty("type").GetString());
+        Assert.Equal("gpt-x", body.RootElement.GetProperty("model").GetString());
+        Assert.Contains("Game: Zzyzx", body.RootElement.GetProperty("input").GetString());
     }
 
     [Fact]
