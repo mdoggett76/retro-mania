@@ -381,6 +381,13 @@ Version 2.3.4:
 
 - The app icon has rounded corners.
 
+Version 2.4.0:
+
+- Themes: the list has two tabs. Original holds the themes Retro Mania has always had and your own. Theme Mania holds ten new ones that match the desktop themes of Theme Mania: Reactor, Aqua, Aurora, Flight, Frontier, Glacial, Jungle, Lava, Nightmare and Shipwrecked.
+- Artwork and info: two lists, one for media and one for game info, of where to look: local library (media only), ScreenScraper / IGDB, web search and AI. Tick the sources to use and drag them into order. A higher source wins, and replaces what a lower one gave when a game is looked up again.
+- AI Engine: a separate engine can be chosen for the Retro Mania AI engine, for game info and for media. Only engines that can do a job are offered for it, and each engine chosen gets a card for its login details.
+- Claude: Opus 5.6 (the default) and Sonnet 5.6 are offered.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
