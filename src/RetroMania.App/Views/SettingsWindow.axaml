@@ -197,21 +197,19 @@
                                         <TextBlock Classes="hint" Text="Runs in the background and pauses while you play. Box art, title screens and screenshots come from libretro-thumbnails, which needs no account." />
                                     </StackPanel>
                                 </CheckBox>
-                                <TextBlock Text="Where to look" FontSize="13" Margin="0,4,0,0" />
-                                <CheckBox IsChecked="{Binding UseDatabases}" IsEnabled="{Binding MetadataEnabled}" Margin="20,0,0,0"
-                                          AutomationProperties.Name="Use the games databases">
-                                    <StackPanel>
-                                        <TextBlock Text="Games databases: ScreenScraper and IGDB" FontSize="14" />
-                                        <TextBlock Classes="hint" Text="Always used first when ticked. Your ScreenScraper login below makes it faster." />
+                                <TextBlock Text="Where to look, and in what order" FontSize="13" Margin="0,4,0,0" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Tick the sources to use, and drag them by the dots (or use the arrows) so the one you trust most is at the top. Each kind of artwork, and the description, comes from the highest source that has it. When a game is looked up again, a higher source replaces what a lower one gave. Each game card shows where its info and artwork came from." />
+                                <Grid ColumnDefinitions="*,16,*" IsEnabled="{Binding MetadataEnabled}">
+                                    <StackPanel Grid.Column="0" Spacing="6">
+                                        <TextBlock Classes="label" Text="MEDIA" />
+                                        <v:SourceOrderList DataContext="{Binding MediaSources}" AutomationProperties.Name="Media sources in order" />
                                     </StackPanel>
-                                </CheckBox>
-                                <CheckBox IsChecked="{Binding UseFallbacks}" IsEnabled="{Binding MetadataEnabled}" Margin="20,0,0,0"
-                                          AutomationProperties.Name="Use found info and artwork">
-                                    <StackPanel>
-                                        <TextBlock Text="Found elsewhere: Wikipedia" FontSize="14" />
-                                        <TextBlock Classes="hint" Text="Fills in games the databases know nothing about. Each game card shows where its info and artwork came from, and the databases replace these if they later have the game." TextWrapping="Wrap" />
+                                    <StackPanel Grid.Column="2" Spacing="6">
+                                        <TextBlock Classes="label" Text="GAME INFO" />
+                                        <v:SourceOrderList DataContext="{Binding InfoSources}" AutomationProperties.Name="Game info sources in order" />
                                     </StackPanel>
-                                </CheckBox>
+                                </Grid>
                                 <DockPanel>
                                     <TextBlock Text="Preferred region for names and box art" FontSize="13" VerticalAlignment="Center" Width="300" />
                                     <ComboBox ItemsSource="{Binding Regions}" SelectedItem="{Binding Region}" MinWidth="180" />
@@ -362,8 +360,11 @@
                         <Border Classes="card">
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="label" Text="AI ENGINE" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="There are three jobs for an AI, and each can have its own engine: Retro Mania's own, one for game info and one for media. Only engines that can do a job are offered for it. A card appears further down for each engine chosen, for its login details." />
+                                <TextBlock Classes="label" Text="RETRO MANIA AI ENGINE" Margin="0,4,0,0" />
                                 <TextBlock FontSize="14" TextWrapping="Wrap"
-                                           Text="The AI engine chosen here is used in two places: Intelligent Game Lists, and the theme designer in the theme editor." />
+                                           Text="Used for everything except making media and game info: Intelligent Game Lists, the theme designer, the Virtual Assistant, the Game Companion and Journeys." />
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
                                            Text="Intelligent Game Lists turn a description such as &quot;driving games where I shoot people&quot; into rules. The AI is asked once, when you make or edit a list; after that Retro Mania checks the rules against your library itself, so lists stay up to date as you add games. The theme designer turns a description of colours and layout into a theme." />
                                 <RadioButton GroupName="listai" IsChecked="{Binding ListAiOllama}"
@@ -380,16 +381,23 @@
                         </Border>
                         <Border Classes="card">
                             <StackPanel Spacing="10">
-                                <TextBlock Classes="label" Text="AI ASSISTED IMAGE AND INFO GENERATION" />
-                                <CheckBox IsChecked="{Binding AiAssistInfo}" AutomationProperties.Name="AI assisted info">
-                                    <TextBlock Text="Use the AI for info that can't be found" FontSize="14" />
-                                </CheckBox>
-                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding AiAssistInfoHint}" />
-                                <CheckBox IsChecked="{Binding AiAssistPictures}" IsEnabled="{Binding AiAssistAvailable}"
-                                          AutomationProperties.Name="AI assisted images">
-                                    <TextBlock Text="Use the AI for covers that can't be found" FontSize="14" />
-                                </CheckBox>
-                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding AiAssistHint}" />
+                                <TextBlock Classes="label" Text="AI ENGINES FOR GAME INFO AND MEDIA" />
+                                <DockPanel>
+                                    <TextBlock Text="Game info engine" FontSize="13" VerticalAlignment="Center" Width="300" />
+                                    <ComboBox ItemsSource="{Binding InfoEngines}" SelectedItem="{Binding InfoEngine}" MinWidth="320" HorizontalAlignment="Left"
+                                              AutomationProperties.Name="AI engine for game info" />
+                                </DockPanel>
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Tidies a description a web search found into a few plain sentences, using only what it says. Every engine can do this." />
+                                <DockPanel>
+                                    <TextBlock Text="Media engine" FontSize="13" VerticalAlignment="Center" Width="300" />
+                                    <ComboBox ItemsSource="{Binding MediaEngines}" SelectedItem="{Binding MediaEngine}" MinWidth="320" HorizontalAlignment="Left"
+                                              AutomationProperties.Name="AI engine for media" />
+                                </DockPanel>
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Paints a cover for a game. Only OpenAI and Google Gemini make pictures; Claude, Ollama and the others write text only. Each cover is paid for from your account with the service." />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Whether the AI is used for info and media, and when it takes its turn among the other sources, is set on the Artwork and info tab. What the AI makes is labelled AI on the game card." />
                                 <DockPanel IsVisible="{Binding AiAssistAvailable}">
                                     <TextBlock Text="Picture model" FontSize="13" VerticalAlignment="Center" Width="300" />
                                     <TextBox Text="{Binding AiImageModel}" MinWidth="260" HorizontalAlignment="Left"
@@ -403,7 +411,7 @@
                                 </DockPanel>
                             </StackPanel>
                         </Border>
-                        <Border Classes="card" IsVisible="{Binding ListAiOllama}">
+                        <Border Classes="card" IsVisible="{Binding ShowOllamaCard}">
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="label" Text="OLLAMA" />
                                 <DockPanel>
@@ -434,8 +442,16 @@
                         <Border Classes="card" IsVisible="{Binding ListAiOther}">
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="label" Text="{Binding AiServiceHeading}" />
+                                <DockPanel IsVisible="{Binding SetupHasChoice}">
+                                    <TextBlock DockPanel.Dock="Left" Classes="hint" Text="Set up" VerticalAlignment="Center" Width="64" />
+                                    <ComboBox ItemsSource="{Binding SetupServices}" SelectedItem="{Binding SetupService}" MinWidth="260" HorizontalAlignment="Left"
+                                              AutomationProperties.Name="Service to set up"
+                                              ToolTip.Tip="More than one service is chosen above. Pick each in turn here to enter its key." />
+                                </DockPanel>
+                                <TextBlock FontSize="13" TextWrapping="Wrap" Text="{Binding SetupUsedFor}"
+                                           IsVisible="{Binding SetupUsedFor, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                 <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding AiServiceHint}" />
-                                <DockPanel IsVisible="{Binding ListAiCustom}">
+                                <DockPanel IsVisible="{Binding SetupIsCustom}">
                                     <TextBlock DockPanel.Dock="Left" Classes="hint" Text="Address" VerticalAlignment="Center" Width="64" />
                                     <TextBox Text="{Binding CustomAiUrl}" PlaceholderText="https://api.example.com/v1" AutomationProperties.Name="AI service address" />
                                 </DockPanel>
@@ -462,7 +478,7 @@
                                            Text="Use is billed by the service to your account with it. The key is stored encrypted for your Windows account and is never put in backups. Your request and the names of your machines and genres are sent to the service; your games aren't." />
                             </StackPanel>
                         </Border>
-                        <Border Classes="card" IsVisible="{Binding ListAiClaude}">
+                        <Border Classes="card" IsVisible="{Binding ShowClaudeCard}">
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="label" Text="CLAUDE" />
                                 <TextBlock Classes="hint" TextWrapping="Wrap"

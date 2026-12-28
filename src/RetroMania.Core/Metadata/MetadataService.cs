@@ -249,7 +249,11 @@ public sealed class MetadataService : IDisposable
         return batch;
     }
 
-    /// <summary>Looks one game up in every source that's set up, downloads its artwork and saves the result.</summary>
+    /// <summary>
+    /// Looks one game up in the sources the user ticked, in the order they set, downloads its artwork and saves
+    /// the result. A picture or description the game already has is kept unless a source higher in the order
+    /// has one; what came from outside the order (a store's own pictures, the user's own edits) is always kept.
+    /// </summary>
     public async Task ProcessAsync(GameRecord game, MetadataSettings settings, CancellationToken ct)
     {
         if (PlatformCatalog.Find(game.PlatformId) is not { } platform)
@@ -275,26 +279,28 @@ public sealed class MetadataService : IDisposable
         var fileName = platform.Id == "arcade" && game.Serial is { } set ? set + ".zip"
             : first is null ? null : Path.GetFileName(first.RelativePath);
         var request = new LookupRequest(game, platform, fileName, platform.Id == "arcade" ? null : first?.Size, first?.Crc32);
-        // A picture from a stand-in source doesn't count as had: the games databases may still replace it.
+        var (mediaOrder, infoOrder) = (settings.Media, settings.Info);
+
+        // How good each picture the game already has is: the place of its source in the order.
         var existing = _db.GetMedia(game.Id);
-        var have = existing.Where(m => !FallbackSources.Is(m.Source)).Select(m => m.Type).ToHashSet(StringComparer.Ordinal);
-        var standIns = existing.Where(m => FallbackSources.Is(m.Source)).Select(m => m.Type).ToHashSet(StringComparer.Ordinal);
+        var hadRank = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var m in existing)
+            hadRank[m.Type] = Math.Min(hadRank.GetValueOrDefault(m.Type, int.MaxValue), mediaOrder.RankOfMedia(m.Source));
         var candidates = new Dictionary<string, MediaCandidate>(StringComparer.Ordinal);
-        // Likewise a description from a stand-in source, unless the user has since edited the game.
-        var standInInfo = FallbackSources.Is(game.InfoSource) && !game.IsEdited;
+        // A kind of picture is wanted from a source when no better source has offered one and the game has none as good.
+        bool Wanted(string type, string kind) => settings.MediaTypes.Contains(type) && !candidates.ContainsKey(type)
+            && mediaOrder.Rank(kind) < hadRank.GetValueOrDefault(type, int.MaxValue);
 
-        // The user's own collection first: it costs nothing and needs no internet.
-        foreach (var m in _local.Find(settings.LocalFolders, request, settings.Region))
-            if (settings.MediaTypes.Contains(m.Type))
-                candidates.TryAdd(m.Type, m);
-        var stillWanted = settings.MediaTypes.Where(t => !have.Contains(t) && !candidates.ContainsKey(t)).ToList();
-        var wantsInfo = game.Description is null || game.Genre is null || game.Series is null || standInInfo;
-
-        FoundInfo? ss = null;
-        // ScreenScraper counts every lookup against a daily quota: skip it when nothing more is needed from it.
-        var needScreenScraper = stillWanted.Count > 0 || (wantsInfo && !settings.HasIgdb);
-        if (needScreenScraper && settings.Databases && settings.HasScreenScraper && ScreenScraperAllowed(settings))
+        // Each website is asked at most once for a game, whichever of the pictures and the info needs it first.
+        FoundInfo? ss = null, igdb = null, wiki = null;
+        bool ssAsked = false, igdbAsked = false, wikiAsked = false;
+        async Task<FoundInfo?> ScreenScraperAsync()
         {
+            if (ssAsked)
+                return ss;
+            ssAsked = true;
+            if (!settings.HasScreenScraper || !ScreenScraperAllowed(settings))
+                return null;
             try
             {
                 ss = await _screenScraper.LookUpAsync(request, settings, ct).ConfigureAwait(false);
@@ -305,19 +311,15 @@ public sealed class MetadataService : IDisposable
                 _screenScraperOffUntil = ex.UntilTomorrow ? DateTime.Today.AddDays(1) : DateTime.MaxValue;
                 SetStatus(ex.Message);
             }
-            foreach (var m in ss?.Media ?? [])
-                if (settings.MediaTypes.Contains(m.Type))
-                    candidates.TryAdd(m.Type, m);
+            return ss;
         }
-
-        if (settings.MediaTypes.Any(t => t is MediaType.BoxFront or MediaType.Title or MediaType.Snap && !candidates.ContainsKey(t) && !have.Contains(t)))
-            foreach (var m in await _libretro.FindAsync(request, settings.Region, ct).ConfigureAwait(false))
-                if (settings.MediaTypes.Contains(m.Type))
-                    candidates.TryAdd(m.Type, m);
-
-        FoundInfo? igdb = null;
-        if (wantsInfo && settings.Databases && settings.HasIgdb && _igdbOffFor != Key(settings))
+        async Task<FoundInfo?> IgdbAsync()
         {
+            if (igdbAsked)
+                return igdb;
+            igdbAsked = true;
+            if (!settings.HasIgdb || _igdbOffFor == Key(settings))
+                return null;
             try
             {
                 igdb = await _igdb.LookUpAsync(request, settings, ct).ConfigureAwait(false);
@@ -327,61 +329,13 @@ public sealed class MetadataService : IDisposable
                 _igdbOffFor = Key(settings);
                 SetStatus(ex.Message);
             }
+            return igdb;
         }
-
-        // GOG's own catalogue describes its games best, and needs no key.
-        if (platform.Id == Stores.GogStore.StoreId && game.Serial is { } gogId)
+        async Task<FoundInfo?> WikipediaAsync()
         {
-            try
-            {
-                if (await Stores.GogStore.DetailsAsync(_http, gogId, ct).ConfigureAwait(false) is { } gog)
-                {
-                    if (game.Description is null && gog.Description is not null)
-                        game.InfoSource = "GOG";
-                    game.Description ??= gog.Description;
-                    game.Developer ??= gog.Developer;
-                    game.Publisher ??= gog.Publisher;
-                    game.Genre ??= gog.Genre;
-                    game.Year ??= gog.Year;
-                    foreach (var (type, url) in new[] { (MediaType.BoxFront, gog.Cover), (MediaType.Fanart, gog.Background), (MediaType.Snap, gog.Screenshot) })
-                        if (url is not null && settings.MediaTypes.Contains(type))
-                            candidates.TryAdd(type, new MediaCandidate(type, url, "GOG"));
-                }
-            }
-            catch (HttpRequestException)
-            {
-                // GOG can't be reached just now: the other sources still get their turn.
-            }
-        }
-        if ((ss?.Description ?? igdb?.Description) is { } better && (standInInfo || game.Description is null))
-        {
-            // The games databases always win over a stand-in.
-            game.Description = better;
-            game.InfoSource = ss?.Description is not null ? ScreenScraperClient.SourceName : IgdbClient.SourceName;
-        }
-        Merge(game, ss, igdb);
-        // A store's own pictures of its game come first.
-        if (platform.IsStore && StoreImages?.Invoke(game) is { } own)
-            foreach (var (type, url) in own)
-                if (settings.MediaTypes.Contains(type))
-                    candidates.TryAdd(type, new MediaCandidate(type, url, platform.Name));
-        // IGDB's pictures are for store games, which the retro sources don't cover.
-        if (platform.IsStore)
-            foreach (var m in igdb?.Media ?? [])
-                if (settings.MediaTypes.Contains(m.Type))
-                    candidates.TryAdd(m.Type, m);
-
-        // A remake IGDB has no picture for: the screenshot its catalogue entry gives stands in as its cover.
-        if (platform.Id == Remakes.RemakeLibrary.PlatformId && settings.MediaTypes.Contains(MediaType.BoxFront)
-            && RemakeImage?.Invoke(game) is { } screenshot)
-            candidates.TryAdd(MediaType.BoxFront, new MediaCandidate(MediaType.BoxFront, screenshot, "Open Source Game Clones"));
-
-        // Nothing from the games databases: Wikipedia stands in, for the description, the cover, or both.
-        FoundInfo? wiki = null;
-        var needsCover = settings.MediaTypes.Contains(MediaType.BoxFront) && !have.Contains(MediaType.BoxFront)
-            && !standIns.Contains(MediaType.BoxFront) && !candidates.ContainsKey(MediaType.BoxFront);
-        if (settings.Fallbacks && (game.Description is null || needsCover))
-        {
+            if (wikiAsked)
+                return wiki;
+            wikiAsked = true;
             try
             {
                 wiki = await _wikipedia.LookUpAsync(request, ct).ConfigureAwait(false);
@@ -390,25 +344,151 @@ public sealed class MetadataService : IDisposable
             {
                 // Wikipedia can't be reached just now: the game keeps what the other sources gave.
             }
-            if (wiki is not null)
+            return wiki;
+        }
+
+        // The pictures, source by source in the user's order. The AI's turn comes later, once the game's info
+        // is known, since a cover is painted from it.
+        foreach (var kind in mediaOrder.Enabled)
+        {
+            switch (kind)
             {
-                if (game.Description is null && wiki.Description is not null)
-                {
-                    game.Description = wiki.Description;
-                    game.InfoSource = FallbackSources.Wikipedia;
-                }
-                game.Year ??= wiki.Year;
-                foreach (var m in wiki.Media)
-                    if (settings.MediaTypes.Contains(m.Type))
-                        candidates.TryAdd(m.Type, m);
+                case SourceKind.Local:
+                    // The user's own collection costs nothing and needs no internet.
+                    foreach (var m in _local.Find(settings.LocalFolders, request, settings.Region))
+                        if (Wanted(m.Type, kind))
+                            candidates[m.Type] = m;
+                    break;
+                case SourceKind.Databases:
+                    // ScreenScraper counts every lookup against a daily quota: it is asked only when a picture is still wanted.
+                    if (settings.MediaTypes.Any(t => Wanted(t, kind)))
+                        foreach (var m in (await ScreenScraperAsync().ConfigureAwait(false))?.Media ?? [])
+                            if (Wanted(m.Type, kind))
+                                candidates[m.Type] = m;
+                    if (new[] { MediaType.BoxFront, MediaType.Title, MediaType.Snap }.Any(t => Wanted(t, kind)))
+                        foreach (var m in await _libretro.FindAsync(request, settings.Region, ct).ConfigureAwait(false))
+                            if (Wanted(m.Type, kind))
+                                candidates[m.Type] = m;
+                    break;
+                case SourceKind.Web:
+                    if (Wanted(MediaType.BoxFront, kind))
+                        foreach (var m in (await WikipediaAsync().ConfigureAwait(false))?.Media ?? [])
+                            if (Wanted(m.Type, kind))
+                                candidates[m.Type] = m;
+                    break;
             }
+        }
+
+        // GOG's own catalogue describes its games best, and needs no key.
+        Stores.GogDetails? gog = null;
+        if (platform.Id == Stores.GogStore.StoreId && game.Serial is { } gogId)
+        {
+            try
+            {
+                gog = await Stores.GogStore.DetailsAsync(_http, gogId, ct).ConfigureAwait(false);
+                if (gog is not null)
+                {
+                    if (game.Description is null && gog.Description is not null)
+                        game.InfoSource = "GOG";
+                    game.Description ??= gog.Description;
+                    game.Developer ??= gog.Developer;
+                    game.Publisher ??= gog.Publisher;
+                    game.Genre ??= gog.Genre;
+                    game.Year ??= gog.Year;
+                }
+            }
+            catch (HttpRequestException)
+            {
+                // GOG can't be reached just now: the other sources still get their turn.
+            }
+        }
+
+        // The info. A description the user wrote is never replaced; one from a source lower in the order is.
+        var infoRank = game.Description is null ? int.MaxValue : game.IsEdited ? -1 : infoOrder.RankOfInfo(game.InfoSource);
+        var databasesForInfo = infoOrder.Uses(SourceKind.Databases);
+        if (databasesForInfo && (infoOrder.Rank(SourceKind.Databases) < infoRank || game.Genre is null || game.Series is null))
+        {
+            // With IGDB to hand, ScreenScraper's quota is spent on info only when it was asked for pictures anyway.
+            if (!settings.HasIgdb)
+                await ScreenScraperAsync().ConfigureAwait(false);
+            await IgdbAsync().ConfigureAwait(false);
+        }
+        foreach (var kind in infoOrder.Enabled)
+        {
+            var rank = infoOrder.Rank(kind);
+            if (rank >= infoRank)
+                break;
+            string? text = null;
+            var source = "";
+            switch (kind)
+            {
+                case SourceKind.Databases:
+                    text = ss?.Description ?? igdb?.Description;
+                    source = ss?.Description is not null ? ScreenScraperClient.SourceName : IgdbClient.SourceName;
+                    break;
+                case SourceKind.Web:
+                    text = (await WikipediaAsync().ConfigureAwait(false))?.Description;
+                    source = FallbackSources.Wikipedia;
+                    break;
+                case SourceKind.Ai:
+                    // The AI only rewrites what a search found: it is never asked to describe a game from its name.
+                    if ((await WikipediaAsync().ConfigureAwait(false))?.Description is { } article)
+                        text = await TidyAsync(game, platform, article, ct).ConfigureAwait(false);
+                    source = FallbackSources.Ai;
+                    break;
+            }
+            if (text is null)
+                continue;
+            (game.Description, game.InfoSource, infoRank) = (text, source, rank);
+            break;
+        }
+        if (databasesForInfo)
+            Merge(game, ss, igdb);
+        game.Year ??= wiki?.Year;
+
+        // Pictures from outside the order fill what is still empty, and take the place of one found on the web.
+        void Offer(string type, string? url, string source)
+        {
+            if (url is null || !settings.MediaTypes.Contains(type))
+                return;
+            if (existing.Any(m => m.Type == type && !FallbackSources.Is(m.Source)))
+                return;
+            if (!candidates.TryGetValue(type, out var had) || FallbackSources.Is(had.Source))
+                candidates[type] = new MediaCandidate(type, url, source);
+        }
+        if (gog is not null)
+            foreach (var (type, url) in new[] { (MediaType.BoxFront, gog.Cover), (MediaType.Fanart, gog.Background), (MediaType.Snap, gog.Screenshot) })
+                Offer(type, url, "GOG");
+        // A store's own pictures of its game.
+        if (platform.IsStore && StoreImages?.Invoke(game) is { } own)
+            foreach (var (type, url) in own)
+                Offer(type, url, platform.Name);
+        // IGDB's pictures are for store games, which the retro sources don't cover.
+        if (platform.IsStore)
+            foreach (var m in igdb?.Media ?? [])
+                Offer(m.Type, m.Url, m.Source);
+        // A remake IGDB has no picture for: the screenshot its catalogue entry gives stands in as its cover.
+        if (platform.Id == Remakes.RemakeLibrary.PlatformId)
+            Offer(MediaType.BoxFront, RemakeImage?.Invoke(game), "Open Source Game Clones");
+
+        // The AI's cover, when the AI is ticked and the game has no cover as good. When the AI is above the
+        // source that offered a cover, it paints first; otherwise it paints only if no cover could be had.
+        var aiRank = mediaOrder.Rank(SourceKind.Ai);
+        var aiCover = mediaOrder.Uses(SourceKind.Ai) && settings.MediaTypes.Contains(MediaType.BoxFront)
+            && aiRank < hadRank.GetValueOrDefault(MediaType.BoxFront, int.MaxValue);
+        MediaRecord? painted = null;
+        var aiTried = false;
+        if (aiCover && candidates.TryGetValue(MediaType.BoxFront, out var offered) && mediaOrder.RankOfMedia(offered.Source) > aiRank)
+        {
+            aiTried = true;
+            painted = await CoverAsync(game, platform, ct).ConfigureAwait(false);
+            if (painted is not null)
+                candidates.Remove(MediaType.BoxFront);
         }
 
         var media = new List<MediaRecord>();
         foreach (var candidate in candidates.Values)
         {
-            if (have.Contains(candidate.Type) || (FallbackSources.Is(candidate.Source) && standIns.Contains(candidate.Type)))
-                continue;
             if (candidate.Source == LocalMedia.SourceName)
             {
                 if (LocalRecord(candidate, platform.Id) is { } local)
@@ -430,12 +510,10 @@ public sealed class MetadataService : IDisposable
                 media.Add(saved);
         }
 
-        // Last, the AI: only for what a search found (the description) or what nothing has (the cover).
-        var noCover = settings.MediaTypes.Contains(MediaType.BoxFront) && existing.All(m => m.Type != MediaType.BoxFront)
-            && media.All(m => m.Type != MediaType.BoxFront);
-        if (settings.Fallbacks
-            && await AssistAsync(game, platform, game.InfoSource == FallbackSources.Wikipedia && wiki is not null, noCover, ct).ConfigureAwait(false) is { } made)
-            media.Add(made);
+        if (aiCover && !aiTried && media.All(m => m.Type != MediaType.BoxFront))
+            painted = await CoverAsync(game, platform, ct).ConfigureAwait(false);
+        if (painted is not null)
+            media.Add(painted);
 
         var found = media.Count > 0 || existing.Count > 0 || ss is not null || igdb is not null || wiki is not null;
         game.MetaState = found ? MetadataState.Done : MetadataState.NotFound;
@@ -444,36 +522,51 @@ public sealed class MetadataService : IDisposable
     }
 
     /// <summary>
-    /// AI assistance, when the user switched it on and their AI service can do it: null otherwise. Asked for each
+    /// AI assistance, when the user ticked it and their AI service can do it: null otherwise. Asked for each
     /// game, so a change in Settings takes effect at once.
     /// </summary>
     public Func<Ai.IAiAssist?>? Assistant { get; set; }
 
     private bool _assistOff;
 
-    /// <summary>The AI's turn: tidy a description that a search found, and make a cover when nothing has one.</summary>
-    private async Task<MediaRecord?> AssistAsync(GameRecord game, PlatformInfo platform, bool tidy, bool cover, CancellationToken ct)
+    /// <summary>The AI tidies a description that a search found. Null when it can't, or isn't set up.</summary>
+    private async Task<string?> TidyAsync(GameRecord game, PlatformInfo platform, string found, CancellationToken ct)
     {
-        if (_assistOff || (!tidy && !cover) || Assistant?.Invoke() is not { } assist)
+        if (_assistOff || Assistant?.Invoke() is not { } assist)
             return null;
         try
         {
-            if (tidy && game.Description is { } found
-                && await assist.TidyAsync(game.Title, platform.Name, found, ct).ConfigureAwait(false) is { } tidied)
-            {
-                game.Description = tidied;
-                game.InfoSource = FallbackSources.Ai;
-            }
-            if (cover && await assist.CoverAsync(game.Title, platform.Name, game.Year, game.Genre, game.Description, ct).ConfigureAwait(false) is { } bytes)
-                return _images.Save(bytes, platform.Id, MediaType.BoxFront, FallbackSources.Ai);
+            return await assist.TidyAsync(game.Title, platform.Name, found, ct).ConfigureAwait(false);
         }
         catch (Ai.AiChatException e)
         {
-            // A wrong key, no credit or an unknown model: say so once and leave the AI alone until the next start.
-            _assistOff = true;
-            SetStatus("AI assistance paused: " + e.Message);
+            PauseAssist(e);
+            return null;
         }
-        return null;
+    }
+
+    /// <summary>The AI paints a cover for the game. Null when it can't, or isn't set up.</summary>
+    private async Task<MediaRecord?> CoverAsync(GameRecord game, PlatformInfo platform, CancellationToken ct)
+    {
+        if (_assistOff || Assistant?.Invoke() is not { } assist)
+            return null;
+        try
+        {
+            return await assist.CoverAsync(game.Title, platform.Name, game.Year, game.Genre, game.Description, ct).ConfigureAwait(false) is { } bytes
+                ? _images.Save(bytes, platform.Id, MediaType.BoxFront, FallbackSources.Ai) : null;
+        }
+        catch (Ai.AiChatException e)
+        {
+            PauseAssist(e);
+            return null;
+        }
+    }
+
+    /// <summary>A wrong key, no credit or an unknown model: say so once and leave the AI alone until the next start.</summary>
+    private void PauseAssist(Ai.AiChatException e)
+    {
+        _assistOff = true;
+        SetStatus("AI assistance paused: " + e.Message);
     }
 
     /// <summary>A screenshot's address for a remake, from the remakes catalogue when it has one.</summary>

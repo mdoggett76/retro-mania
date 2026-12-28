@@ -21,7 +21,7 @@ public sealed record AiModelInfo(string Id, string? Name = null, double? InPrice
 public static class ModelGuide
 {
     public const string DefaultOllama = "qwen3:8b";
-    public const string DefaultClaude = "claude-opus-5-5";
+    public const string DefaultClaude = "claude-opus-5-6";
 
     /// <summary>Models that run on this PC, smallest download first after the recommended one.</summary>
     public static IReadOnlyList<ModelChoice> Ollama { get; } =
@@ -38,8 +38,10 @@ public static class ModelGuide
     /// <summary>Claude's current models, best first.</summary>
     public static IReadOnlyList<ModelChoice> Claude { get; } =
     [
-        new("claude-opus-5-5", "Recommended. The most capable of the three, best with tricky or vague requests. The dearest, though a list still costs well under a penny."),
-        new("claude-sonnet-5-5", "Quicker, and about half the cost of Opus. Very good for lists and themes; only the trickiest requests show a difference."),
+        new("claude-opus-5-6", "Recommended. The newest and most capable Opus, best with tricky or vague requests. The dearest, though a list still costs well under a penny."),
+        new("claude-sonnet-5-6", "The newest Sonnet. Quicker, and about half the cost of Opus. Very good for lists and themes; only the trickiest requests show a difference."),
+        new("claude-opus-5-5", "The Opus before 5.6, at the same price. Kept for anyone who prefers how it answers."),
+        new("claude-sonnet-5-5", "The Sonnet before 5.6. Kept for anyone who prefers how it answers."),
         new("claude-haiku-5-5", "The fastest and by far the cheapest. Fine for simple requests, weaker when a request is tricky or vague."),
     ];
 

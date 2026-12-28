@@ -33,16 +33,136 @@ public sealed record MetadataSettings
     /// <summary>The user's own collections of artwork and videos, searched before any website.</summary>
     public IReadOnlyList<string> LocalFolders { get; init; } = [];
 
-    /// <summary>Whether to use the games databases: ScreenScraper and IGDB. They always come first when on.</summary>
-    public bool Databases { get; init; } = true;
+    /// <summary>Where artwork and videos are looked for, in the user's order.</summary>
+    public SourceOrder Media { get; init; } = SourceOrder.DefaultMedia;
 
-    /// <summary>Whether to try the stand-in sources (Wikipedia) for a game the games databases have nothing on, or when they are off.</summary>
-    public bool Fallbacks { get; init; } = true;
+    /// <summary>Where game info is looked for, in the user's order.</summary>
+    public SourceOrder Info { get; init; } = SourceOrder.DefaultInfo;
 
     public bool HasScreenScraper =>
         !string.IsNullOrWhiteSpace(ScreenScraperDevId) && !string.IsNullOrWhiteSpace(ScreenScraperDevPassword);
 
     public bool HasIgdb => !string.IsNullOrWhiteSpace(IgdbClientId) && !string.IsNullOrWhiteSpace(IgdbClientSecret);
+}
+
+/// <summary>The kinds of source artwork and game info can come from. The user ticks the ones to use and puts them in order.</summary>
+public static class SourceKind
+{
+    /// <summary>The user's own folders of artwork and videos. For media only.</summary>
+    public const string Local = "local";
+
+    /// <summary>The games databases: ScreenScraper and IGDB, and for pictures libretro-thumbnails too.</summary>
+    public const string Databases = "databases";
+
+    /// <summary>A search of the web: Wikipedia.</summary>
+    public const string Web = "web";
+
+    /// <summary>The AI: a cover it paints, or a description it tidies from what a web search found.</summary>
+    public const string Ai = "ai";
+
+    public static string NameOf(string kind) => kind switch
+    {
+        Local => "Local library",
+        Databases => "ScreenScraper / IGDB",
+        Web => "Web search",
+        _ => "AI",
+    };
+}
+
+/// <summary>
+/// The sources for media or for info, in the order they are tried, and which of them are ticked. A source
+/// higher in the order wins: what it has replaces what a lower one gave.
+/// </summary>
+public sealed class SourceOrder
+{
+    /// <summary>Media: the user's own folders, then the games databases, then a web search, then the AI.</summary>
+    public static SourceOrder DefaultMedia { get; } = new([SourceKind.Local, SourceKind.Databases, SourceKind.Web, SourceKind.Ai]);
+
+    /// <summary>Info: the games databases, then the AI's tidied version of what a web search found, then that find as it is.</summary>
+    public static SourceOrder DefaultInfo { get; } = new([SourceKind.Databases, SourceKind.Ai, SourceKind.Web]);
+
+    public SourceOrder(IReadOnlyList<string> order, IEnumerable<string>? on = null)
+    {
+        Order = order;
+        On = new HashSet<string>((on ?? order).Where(order.Contains), StringComparer.Ordinal);
+    }
+
+    /// <summary>Every source, ticked or not, best first.</summary>
+    public IReadOnlyList<string> Order { get; }
+
+    /// <summary>The sources that are ticked.</summary>
+    public IReadOnlySet<string> On { get; }
+
+    /// <summary>The ticked sources, best first.</summary>
+    public IEnumerable<string> Enabled => Order.Where(On.Contains);
+
+    public bool Uses(string kind) => On.Contains(kind);
+
+    /// <summary>A source's place in the order, 0 being the best. A source not in the order comes last.</summary>
+    public int Rank(string kind)
+    {
+        for (var i = 0; i < Order.Count; i++)
+            if (Order[i] == kind)
+                return i;
+        return int.MaxValue - 1;
+    }
+
+    /// <summary>The same order with these sources unticked.</summary>
+    public SourceOrder Without(params string[] kinds) => new(Order, On.Except(kinds));
+
+    /// <summary>
+    /// The place in the order of the source a saved picture came from. A picture from outside the order (a
+    /// store's own, one the user chose) is better than any: -1.
+    /// </summary>
+    public int RankOfMedia(string? source) => source switch
+    {
+        LocalMedia.SourceName => Rank(SourceKind.Local),
+        ScreenScraperClient.SourceName or IgdbClient.SourceName or LibretroThumbnails.SourceName => Rank(SourceKind.Databases),
+        FallbackSources.Wikipedia => Rank(SourceKind.Web),
+        FallbackSources.Ai => Rank(SourceKind.Ai),
+        _ => -1,
+    };
+
+    /// <summary>The place in the order of the source a saved description came from; -1 when it is from outside the order.</summary>
+    public int RankOfInfo(string? source) => source switch
+    {
+        ScreenScraperClient.SourceName or IgdbClient.SourceName => Rank(SourceKind.Databases),
+        FallbackSources.Wikipedia => Rank(SourceKind.Web),
+        FallbackSources.Ai => Rank(SourceKind.Ai),
+        _ => -1,
+    };
+
+    /// <summary>The order as it is stored: the sources best first, separated by commas, an unticked one with a minus sign.</summary>
+    public string Text => string.Join(',', Order.Select(k => On.Contains(k) ? k : "-" + k));
+
+    /// <summary>
+    /// Reads a stored order. Sources it leaves out are added at the end, ticked or not as <paramref name="missingOn"/>
+    /// says; ones that don't belong are dropped. With nothing stored, the usual order with <paramref name="missingOn"/> deciding the ticks.
+    /// </summary>
+    public static SourceOrder Parse(string? text, SourceOrder usual, Func<string, bool> missingOn)
+    {
+        var order = new List<string>();
+        var on = new List<string>();
+        foreach (var part in (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var off = part.StartsWith('-');
+            var kind = off ? part[1..] : part;
+            if (!usual.Order.Contains(kind) || order.Contains(kind))
+                continue;
+            order.Add(kind);
+            if (!off)
+                on.Add(kind);
+        }
+        foreach (var kind in usual.Order)
+        {
+            if (order.Contains(kind))
+                continue;
+            order.Add(kind);
+            if (missingOn(kind))
+                on.Add(kind);
+        }
+        return new SourceOrder(order, on);
+    }
 }
 
 /// <summary>A picture one source offers for a game.</summary>

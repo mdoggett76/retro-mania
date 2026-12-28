@@ -39,8 +39,8 @@ public partial class SettingsViewModel : ViewModelBase
 
         var m = services.MetadataSettings;
         MetadataEnabled = m.Enabled;
-        UseDatabases = m.Databases;
-        UseFallbacks = m.Fallbacks;
+        MediaSources = new SourceListViewModel(m.Media);
+        InfoSources = new SourceListViewModel(m.Info);
         Region = Regions.FirstOrDefault(r => r.Value == m.Region) ?? Regions[0];
         ScreenScraperUser = m.ScreenScraperUser ?? "";
         ScreenScraperPassword = m.ScreenScraperPassword ?? "";
@@ -66,11 +66,12 @@ public partial class SettingsViewModel : ViewModelBase
         ListAiCustom = services.ListAi == RetroMania.Core.Ai.AiService.Custom;
         foreach (var id in RetroMania.Core.Ai.OpenAiAssist.ImageModels.Keys)
             _aiImage[id] = services.AiImageModel(id);
-        AiAssistInfo = services.AiAssistInfo;
-        AiAssistPictures = services.AiAssistPictures;
+        InfoEngine = InfoEngines.FirstOrDefault(e => e.Id == services.InfoAiChoice) ?? InfoEngines[0];
+        MediaEngine = MediaEngines.FirstOrDefault(e => e.Id == services.MediaAi) ?? MediaEngines[0];
         AiCoverLimit = services.AiCoverLimit.ToString(CultureInfo.CurrentCulture);
         AiCoversMade = $"{services.AiCoversMade:N0} made so far.";
-        ShowAssist();
+        _enginesLoaded = true;
+        RefreshEngines();
         foreach (var choice in RetroMania.Core.Ai.ModelGuide.Ollama)
             OllamaModels.Add(choice.Id);
         if (!OllamaModels.Contains(services.OllamaModel))
@@ -505,13 +506,49 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool MetadataEnabled { get; set; }
 
-    /// <summary>Look games up in ScreenScraper and IGDB.</summary>
-    [ObservableProperty]
-    public partial bool UseDatabases { get; set; }
+    /// <summary>Where artwork and videos are looked for: ticked, and dragged into order, best first.</summary>
+    public SourceListViewModel MediaSources { get; }
 
-    /// <summary>Search elsewhere (Wikipedia) for what the games databases don't have.</summary>
-    [ObservableProperty]
-    public partial bool UseFallbacks { get; set; }
+    /// <summary>Where game info is looked for: ticked, and dragged into order, best first.</summary>
+    public SourceListViewModel InfoSources { get; }
+
+    partial void OnScreenScraperUserChanged(string value) => RefreshSources();
+
+    partial void OnScreenScraperPasswordChanged(string value) => RefreshSources();
+
+    /// <summary>
+    /// Says what each source is, and unticks and greys the ones that can't be used as things are set up: the
+    /// games databases without a login, the AI without an engine that can do the job.
+    /// </summary>
+    private void RefreshSources()
+    {
+        if (!_enginesLoaded)
+            return;
+        var login = AppServices.BuildHasScreenScraper && !string.IsNullOrWhiteSpace(ScreenScraperUser) && !string.IsNullOrEmpty(ScreenScraperPassword);
+        void Set(SourceListViewModel list, string kind, bool available, string hint)
+        {
+            if (list.Row(kind) is not { } row)
+                return;
+            row.Available = available;
+            row.Hint = hint;
+        }
+        Set(MediaSources, SourceKind.Local, true, "Your own folders of artwork and videos, listed further down. Free, and needs no internet.");
+        Set(MediaSources, SourceKind.Databases, true, login
+            ? "ScreenScraper with your login, IGDB for store games, and libretro thumbnails."
+            : "ScreenScraper is not used until your login is entered below. Until then only libretro thumbnails are: box art, title screens and screenshots.");
+        Set(MediaSources, SourceKind.Web, true, "Wikipedia: the picture on the game's article, as its cover.");
+        var painter = MediaEngine?.Id is null ? null : MediaEngine.Name;
+        Set(MediaSources, SourceKind.Ai, painter is not null, painter is not null
+            ? $"{painter} paints a cover. Each cover is paid for from your account with it."
+            : "Needs an AI engine that makes pictures: choose OpenAI or Google Gemini for media on the AI Engine tab.");
+        var databases = AppServices.BuildHasIgdb || login;
+        Set(InfoSources, SourceKind.Databases, databases, databases
+            ? login ? "ScreenScraper with your login, and IGDB." : "IGDB. ScreenScraper joins in once your login is entered below."
+            : "Enter your ScreenScraper login below to use this.");
+        Set(InfoSources, SourceKind.Web, true, "Wikipedia: the opening of the game's article.");
+        Set(InfoSources, SourceKind.Ai, true,
+            $"{EngineName(InfoEngineId)} tidies what the web search found into a short description, using only what it says. It never describes a game from its name alone.");
+    }
 
     [ObservableProperty]
     public partial RegionOption Region { get; set; }
@@ -532,11 +569,12 @@ public partial class SettingsViewModel : ViewModelBase
     /// <summary>Saves the artwork and account settings. Called when the window closes.</summary>
     public void SaveMetadataSettings()
     {
+        // The engines first: the sources saved next may send games for another look, which uses them.
+        SaveListAi();
+        SaveAssist();
         _services.MetadataSettings = BuildSettings();
         SaveSteamKey();
         SaveRetroAchievements();
-        SaveListAi();
-        SaveAssist();
         SaveDuplicates();
     }
 
@@ -627,16 +665,133 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool ListAiCustom { get; set; }
 
-    partial void OnListAiOpenAiChanged(bool value)
+    partial void OnListAiOllamaChanged(bool value) => RefreshEngines();
+
+    partial void OnListAiClaudeChanged(bool value) => RefreshEngines();
+
+    partial void OnListAiOpenAiChanged(bool value) => RefreshEngines();
+
+    partial void OnListAiGeminiChanged(bool value) => RefreshEngines();
+
+    // ---------- An engine for each job: Retro Mania's own, one for game info, one for media ----------
+
+    private bool _enginesLoaded;
+
+    /// <summary>The engines that can tidy game info: all of them. The first follows the Retro Mania AI engine.</summary>
+    public IReadOnlyList<EngineChoice> InfoEngines { get; } =
+    [
+        new("", "The same as the Retro Mania AI engine"),
+        new("ollama", "Ollama on this PC"),
+        new("claude", "Claude"),
+        new("openai", "OpenAI"),
+        new("gemini", "Google Gemini"),
+        new("openrouter", "OpenRouter"),
+        new(RetroMania.Core.Ai.AiService.Custom, "Another service or program"),
+    ];
+
+    /// <summary>The engines that can make media: only the ones that make pictures.</summary>
+    public IReadOnlyList<EngineChoice> MediaEngines { get; } =
+    [
+        new(null, "None"),
+        new("openai", "OpenAI"),
+        new("gemini", "Google Gemini"),
+    ];
+
+    [ObservableProperty]
+    public partial EngineChoice? InfoEngine { get; set; }
+
+    [ObservableProperty]
+    public partial EngineChoice? MediaEngine { get; set; }
+
+    partial void OnInfoEngineChanged(EngineChoice? value) => RefreshEngines();
+
+    partial void OnMediaEngineChanged(EngineChoice? value) => RefreshEngines();
+
+    /// <summary>The Retro Mania AI engine: the one picked at the top of the tab.</summary>
+    private string MainEngineId => ListAiClaude ? "claude" : ListAiOpenAi ? "openai" : ListAiGemini ? "gemini" : ListAiOpenRouter ? "openrouter"
+        : ListAiCustom ? RetroMania.Core.Ai.AiService.Custom : "ollama";
+
+    private string InfoEngineId => InfoEngine?.Id is { Length: > 0 } id ? id : MainEngineId;
+
+    private string EngineName(string id) => InfoEngines.FirstOrDefault(e => e.Id == id)?.Name ?? id;
+
+    /// <summary>True when Ollama is the engine for one of the jobs, so its card shows.</summary>
+    [ObservableProperty]
+    public partial bool ShowOllamaCard { get; set; }
+
+    /// <summary>True when Claude is the engine for one of the jobs, so its card shows.</summary>
+    [ObservableProperty]
+    public partial bool ShowClaudeCard { get; set; }
+
+    /// <summary>The OpenAI-compatible services that are the engine for one of the jobs: each needs its key entered.</summary>
+    public ObservableCollection<EngineChoice> SetupServices { get; } = [];
+
+    /// <summary>The service whose key and model the card is showing.</summary>
+    [ObservableProperty]
+    public partial EngineChoice? SetupService { get; set; }
+
+    /// <summary>True when more than one service needs setting up, so the card offers a choice between them.</summary>
+    [ObservableProperty]
+    public partial bool SetupHasChoice { get; set; }
+
+    /// <summary>True when the card is showing the user's own choice of service, which has an address to type.</summary>
+    [ObservableProperty]
+    public partial bool SetupIsCustom { get; set; }
+
+    /// <summary>Which jobs the service on the card does, in words.</summary>
+    [ObservableProperty]
+    public partial string SetupUsedFor { get; set; } = "";
+
+    partial void OnSetupServiceChanged(EngineChoice? value)
     {
-        ShowAiService();
-        ShowAssist();
+        if (_enginesLoaded && !_refreshingEngines)
+            ShowAiService();
     }
 
-    partial void OnListAiGeminiChanged(bool value)
+    private bool _refreshingEngines;
+
+    /// <summary>
+    /// Shows a card for every engine that does one of the jobs, so its login details can be entered, and says
+    /// on the source lists whether the AI can be used.
+    /// </summary>
+    private void RefreshEngines()
     {
+        if (!_enginesLoaded)
+            return;
+        var (main, info, media) = (MainEngineId, InfoEngineId, MediaEngine?.Id);
+        ShowOllamaCard = main == "ollama" || info == "ollama";
+        ShowClaudeCard = main == "claude" || info == "claude";
+        var inUse = new[] { main, info, media }.Where(id => RetroMania.Core.Ai.AiService.Find(id) is not null).Distinct().ToList();
+        _refreshingEngines = true;
+        if (!SetupServices.Select(s => s.Id).SequenceEqual(inUse))
+        {
+            var shown = SetupService?.Id;
+            var added = inUse.FirstOrDefault(id => SetupServices.All(s => s.Id != id));
+            SetupServices.Clear();
+            foreach (var id in inUse)
+                SetupServices.Add(new EngineChoice(id, EngineName(id!)));
+            // A service just chosen for a job is the one to set up; otherwise the one that was showing stays.
+            SetupService = SetupServices.FirstOrDefault(s => s.Id == added) ?? SetupServices.FirstOrDefault(s => s.Id == shown) ?? SetupServices.FirstOrDefault();
+        }
+        _refreshingEngines = false;
+        SetupHasChoice = SetupServices.Count > 1;
         ShowAiService();
         ShowAssist();
+        RefreshSources();
+    }
+
+    private void DescribeSetup()
+    {
+        var id = SetupService?.Id;
+        var jobs = new List<string>();
+        if (id == MainEngineId)
+            jobs.Add("the Retro Mania AI engine");
+        if (id == InfoEngineId)
+            jobs.Add("game info");
+        if (id == MediaEngine?.Id)
+            jobs.Add("media");
+        SetupUsedFor = jobs.Count == 0 ? "" : "Chosen above for " + string.Join(" and ", jobs) + ".";
+        SetupIsCustom = id == RetroMania.Core.Ai.AiService.Custom;
     }
 
     // ---------- AI assisted image and info generation ----------
@@ -644,22 +799,8 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly Dictionary<string, string> _aiImage = [];
     private string? _aiImageShown;
 
-    /// <summary>Tidy descriptions found elsewhere with the AI; any AI engine can.</summary>
-    [ObservableProperty]
-    public partial bool AiAssistInfo { get; set; }
-
-    /// <summary>Make covers with the AI, for games no source has one for.</summary>
-    [ObservableProperty]
-    public partial bool AiAssistPictures { get; set; }
-
-    /// <summary>Only OpenAI and Google Gemini can make pictures.</summary>
-    public bool AiAssistAvailable => ListAiOpenAi || ListAiGemini;
-
-    public string AiAssistInfoHint => "For games the databases know nothing about: the AI tidies a description found elsewhere, using only what it says. Works with every AI engine above, Claude and Ollama included. It is labelled AI on the game card, and the games databases replace it if they later have the game.";
-
-    public string AiAssistHint => AiAssistAvailable
-        ? "The AI paints a cover when no source has one, labelled AI on the game card. Each cover is paid for from your account with the AI service."
-        : "Needs an AI engine that can make pictures: choose OpenAI or Google Gemini above. Claude and Ollama write text only.";
+    /// <summary>True when an engine that makes pictures is chosen for media.</summary>
+    public bool AiAssistAvailable => MediaEngine?.Id is not null;
 
     [ObservableProperty]
     public partial string AiImageModel { get; set; } = "";
@@ -675,10 +816,9 @@ public partial class SettingsViewModel : ViewModelBase
     {
         if (_aiImageShown is not null)
             _aiImage[_aiImageShown] = AiImageModel;
-        _aiImageShown = ListAiOpenAi ? "openai" : ListAiGemini ? "gemini" : null;
+        _aiImageShown = MediaEngine?.Id;
         AiImageModel = _aiImageShown is null ? "" : _aiImage.GetValueOrDefault(_aiImageShown, "");
         OnPropertyChanged(nameof(AiAssistAvailable));
-        OnPropertyChanged(nameof(AiAssistHint));
     }
 
     private void SaveAssist()
@@ -689,29 +829,17 @@ public partial class SettingsViewModel : ViewModelBase
             _services.SetAiImageModel(id, model);
         if (int.TryParse(AiCoverLimit, NumberStyles.Integer, CultureInfo.CurrentCulture, out var limit))
             _services.AiCoverLimit = limit;
-        // The pictures switch is kept as set when the engine can't make pictures, so it comes back with one that can.
-        var infoOn = AiAssistInfo && !_services.AiAssistInfo;
-        var picturesOn = AiAssistPictures && AiAssistAvailable && !_services.AiAssistPictures;
-        _services.AiAssistInfo = AiAssistInfo;
-        if (AiAssistAvailable)
-            _services.AiAssistPictures = AiAssistPictures;
-        // Newly on: games still without a description or a cover get another look.
-        if (infoOn || picturesOn)
-        {
-            if (infoOn)
-                _services.Db.RequeueGamesWithoutInfo();
-            if (picturesOn)
-                _services.Db.RequeueGamesMissingMedia([RetroMania.Core.Data.MediaType.BoxFront]);
-            _services.Metadata.Wake();
-        }
+        // Whether the AI is used for info and media is ticked in the source lists, and saved with them.
+        _services.InfoAiChoice = InfoEngine?.Id is { Length: > 0 } info ? info : null;
+        _services.MediaAi = MediaEngine?.Id;
     }
 
-    partial void OnListAiOpenRouterChanged(bool value) => ShowAiService();
+    partial void OnListAiOpenRouterChanged(bool value) => RefreshEngines();
 
-    partial void OnListAiCustomChanged(bool value) => ShowAiService();
+    partial void OnListAiCustomChanged(bool value) => RefreshEngines();
 
-    private string? PickedAiService => ListAiOpenAi ? "openai" : ListAiGemini ? "gemini" : ListAiOpenRouter ? "openrouter"
-        : ListAiCustom ? RetroMania.Core.Ai.AiService.Custom : null;
+    /// <summary>The OpenAI-compatible service whose card is showing.</summary>
+    private string? PickedAiService => SetupService?.Id;
 
     /// <summary>True when one of the OpenAI-compatible services is picked, so its card shows.</summary>
     [ObservableProperty]
@@ -777,6 +905,7 @@ public partial class SettingsViewModel : ViewModelBase
     private void ShowAiService()
     {
         var picked = PickedAiService;
+        DescribeSetup();
         if (picked == _aiShown)
             return;
         if (_aiShown is not null)
@@ -895,7 +1024,7 @@ public partial class SettingsViewModel : ViewModelBase
             _services.SetAiModel(id, aiModel.Trim());
         }
         _services.CustomAiUrl = CustomAiUrl.Trim();
-        _services.ListAi = ListAiClaude ? "claude" : PickedAiService ?? "ollama";
+        _services.ListAi = MainEngineId;
         _services.OllamaModel = PickedOllamaModel;
         _services.ClaudeModel = ClaudeModel ?? RetroMania.Core.Ai.ModelGuide.DefaultClaude;
         var key = string.IsNullOrWhiteSpace(ClaudeApiKey) ? null : ClaudeApiKey.Trim();
@@ -1390,8 +1519,8 @@ public partial class SettingsViewModel : ViewModelBase
     private MetadataSettings BuildSettings() => new()
     {
         Enabled = MetadataEnabled,
-        Databases = UseDatabases,
-        Fallbacks = UseFallbacks,
+        Media = MediaSources.Order,
+        Info = InfoSources.Order,
         Region = Region.Value,
         ScreenScraperUser = ScreenScraperUser,
         ScreenScraperPassword = ScreenScraperPassword,
@@ -1663,6 +1792,12 @@ public partial class SettingsViewModel : ViewModelBase
 
 /// <summary>The answer to "which copy do you want to keep?": a source, or null to keep them all.</summary>
 public sealed record SourceAnswer(string? KeepSource, bool ForTheRest);
+
+/// <summary>An AI engine offered for a job. A null id means none; an empty one means the same as the Retro Mania AI engine.</summary>
+public sealed record EngineChoice(string? Id, string Name)
+{
+    public override string ToString() => Name;
+}
 
 /// <summary>One choice in the question: a source's copy, or keeping them all.</summary>
 public sealed partial class SourceOptionViewModel(string? source, string label, string detail) : ViewModelBase

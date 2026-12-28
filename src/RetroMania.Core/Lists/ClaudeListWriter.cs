@@ -9,7 +9,7 @@ namespace RetroMania.Core.Lists;
 /// Writes lists with Claude, using the user's own API key, or with no key the Claude Console sign-in that
 /// Anthropic's ant tool saved on this PC (ant auth login).
 /// </summary>
-public sealed class ClaudeListWriter(string? apiKey, string model = "claude-opus-5-5") : IListWriter
+public sealed class ClaudeListWriter(string? apiKey, string model = Ai.ModelGuide.DefaultClaude) : IListWriter
 {
     public string Name => "Claude";
 

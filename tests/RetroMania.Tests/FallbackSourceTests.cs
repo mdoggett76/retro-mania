@@ -19,7 +19,7 @@ public class FallbackSourceTests
          "originalimage":{"source":"https://example.com/not-wikimedia.png"}}
         """;
 
-    private static FakeHandler Web(Func<HttpRequestMessage, (HttpStatusCode, string)?>? first = null) => new(req =>
+    internal static FakeHandler Web(Func<HttpRequestMessage, (HttpStatusCode, string)?>? first = null) => new(req =>
     {
         if (first?.Invoke(req) is { } answer)
             return answer;
@@ -144,7 +144,8 @@ public class FallbackSourceTests
             ScreenScraperDevPassword = "pw",
             IgdbClientId = "id",
             IgdbClientSecret = "secret",
-            Databases = false,
+            Media = SourceOrder.DefaultMedia.Without(SourceKind.Databases),
+            Info = SourceOrder.DefaultInfo.Without(SourceKind.Databases),
             MediaTypes = new HashSet<string>(),
         };
         using var service = new MetadataService(db, new AppPaths(Path.Combine(tmp.Path, "data")), () => settings, () => null, new HttpClient(web));
@@ -156,14 +157,14 @@ public class FallbackSourceTests
 
         // And with the stand-in off as well, nothing is asked at all.
         asked.Clear();
-        var none = settings with { Fallbacks = false };
+        var none = settings with { Info = settings.Info.Without(SourceKind.Web, SourceKind.Ai), Media = settings.Media.Without(SourceKind.Web, SourceKind.Ai) };
         var again = db.GetGame(id)!;
         again.Description = null;
         await service.ProcessAsync(again, none, CancellationToken.None);
         Assert.Empty(asked);
     }
 
-    private sealed class FakeAssist : RetroMania.Core.Ai.IAiAssist
+    internal sealed class FakeAssist : RetroMania.Core.Ai.IAiAssist
     {
         public List<string> Tidied { get; } = [];
         public int Covers { get; private set; }
@@ -193,7 +194,7 @@ public class FallbackSourceTests
         db.AddGames([(new GameRecord { PlatformId = "cd32", Title = "Zzyzx Homebrew Unknown", SortTitle = "zzyzx homebrew unknown" },
             [new GameFileRecord { RootId = root.Id, RelativePath = "zz.cue", Size = 1 }])]);
         var id = db.QueryGames(new GameQuery()).Single().Id;
-        var settings = new MetadataSettings { Databases = false, Fallbacks = true, MediaTypes = new HashSet<string> { MediaType.BoxFront } };
+        var settings = new MetadataSettings { Media = SourceOrder.DefaultMedia.Without(SourceKind.Databases), Info = SourceOrder.DefaultInfo.Without(SourceKind.Databases), MediaTypes = new HashSet<string> { MediaType.BoxFront } };
         var assist = new FakeAssist();
         using var service = new MetadataService(db, new AppPaths(Path.Combine(tmp.Path, "data")), () => settings, () => null,
             new HttpClient(Web(req => req.RequestUri!.Host == "api.github.com" ? (HttpStatusCode.OK, """{"tree":[]}""") : null)))
@@ -243,7 +244,7 @@ public class FallbackSourceTests
         Assert.Equal("you", db.GetGame(id)!.InfoSource);
     }
 
-    private sealed class FakeHandler(Func<HttpRequestMessage, (HttpStatusCode Status, string Body)> respond) : HttpMessageHandler
+    internal sealed class FakeHandler(Func<HttpRequestMessage, (HttpStatusCode Status, string Body)> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -283,5 +284,89 @@ public class SplitAssistTests
     {
         Assert.Null(await new RetroMania.Core.Ai.SplitAssist(null, null).TidyAsync("Zool", "Amiga", "text", CancellationToken.None));
         Assert.Null(await new RetroMania.Core.Ai.SplitAssist(new Writer("Sure! Zool is great."), null).TidyAsync("Zool", "Amiga", "text", CancellationToken.None));
+    }
+
+    private static (LibraryDatabase Db, long Id, MetadataService Service, FallbackSourceTests.FakeAssist Assist) Library(TempDir tmp)
+    {
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("ABCD1234", "ROMS", "Games", "Q:\\", false);
+        db.AddGames([(new GameRecord { PlatformId = "cd32", Title = "Ghosts and Goblins", SortTitle = "ghosts and goblins" },
+            [new GameFileRecord { RootId = root.Id, RelativePath = "data.cue", Size = 1 }])]);
+        var assist = new FallbackSourceTests.FakeAssist();
+        var service = new MetadataService(db, new AppPaths(Path.Combine(tmp.Path, "data")), () => new MetadataSettings(), () => null, new HttpClient(FallbackSourceTests.Web()))
+        {
+            Assistant = () => assist,
+        };
+        return (db, db.QueryGames(new GameQuery()).Single().Id, service, assist);
+    }
+
+    private static MetadataSettings NoDatabases(params string[] info) => new()
+    {
+        Media = new SourceOrder(SourceOrder.DefaultMedia.Order, []),
+        Info = new SourceOrder(info),
+        MediaTypes = new HashSet<string>(),
+    };
+
+    [Fact]
+    public async Task The_source_higher_in_the_info_order_gives_the_description()
+    {
+        using var tmp = new TempDir();
+        var (db, id, service, assist) = Library(tmp);
+        using var _ = service;
+
+        // The AI above the web search: what the search found is tidied by the AI.
+        await service.ProcessAsync(db.GetGame(id)!, NoDatabases(SourceKind.Ai, SourceKind.Web), CancellationToken.None);
+        Assert.Equal("AI", db.GetGame(id)!.InfoSource);
+        Assert.Single(assist.Tidied);
+
+        // The web search moved above the AI: at the next look its own words take the AI's place, and the AI isn't asked.
+        await service.ProcessAsync(db.GetGame(id)!, NoDatabases(SourceKind.Web, SourceKind.Ai), CancellationToken.None);
+        Assert.Equal("Wikipedia", db.GetGame(id)!.InfoSource);
+        Assert.StartsWith("Ghosts 'n Goblins is a 1985", db.GetGame(id)!.Description, StringComparison.Ordinal);
+        Assert.Single(assist.Tidied);
+
+        // And back again: the AI, now higher, replaces the web search's words.
+        await service.ProcessAsync(db.GetGame(id)!, NoDatabases(SourceKind.Ai, SourceKind.Web), CancellationToken.None);
+        Assert.Equal("AI", db.GetGame(id)!.InfoSource);
+        Assert.Equal(2, assist.Tidied.Count);
+    }
+
+    [Fact]
+    public async Task A_source_that_is_not_ticked_is_never_asked()
+    {
+        using var tmp = new TempDir();
+        var (db, id, service, assist) = Library(tmp);
+        using var _ = service;
+
+        // Only the web search is ticked for info, and nothing for media: the AI tidies nothing and paints nothing.
+        var settings = NoDatabases(SourceKind.Web, SourceKind.Ai) with { MediaTypes = new HashSet<string> { MediaType.BoxFront } };
+        settings = settings with { Info = settings.Info.Without(SourceKind.Ai) };
+        await service.ProcessAsync(db.GetGame(id)!, settings, CancellationToken.None);
+
+        Assert.Equal("Wikipedia", db.GetGame(id)!.InfoSource);
+        Assert.Empty(assist.Tidied);
+        Assert.Equal(0, assist.Covers);
+        Assert.Empty(db.GetMedia(id));
+
+        // Ticked for media, the AI paints the cover nothing else has.
+        await service.ProcessAsync(db.GetGame(id)!, settings with { Media = new SourceOrder(SourceOrder.DefaultMedia.Order, [SourceKind.Ai]) }, CancellationToken.None);
+        Assert.Equal(1, assist.Covers);
+        Assert.Equal("AI", Assert.Single(db.GetMedia(id)).Source);
+    }
+
+    [Fact]
+    public async Task A_description_the_user_wrote_is_never_replaced()
+    {
+        using var tmp = new TempDir();
+        var (db, id, service, assist) = Library(tmp);
+        using var _ = service;
+        var game = db.GetGame(id)!;
+        game.Description = "My own words.";
+        game.IsEdited = true;
+
+        await service.ProcessAsync(game, NoDatabases(SourceKind.Ai, SourceKind.Web), CancellationToken.None);
+
+        Assert.Equal("My own words.", game.Description);
+        Assert.Empty(assist.Tidied);
     }
 }

@@ -234,8 +234,8 @@ public sealed class AppServices
         get => _metadataSettings ??= new MetadataSettings
         {
             Enabled = Db.GetSetting(MetaPrefix + "enabled") != "0",
-            Databases = Db.GetSetting(MetaPrefix + "databases") != "0",
-            Fallbacks = Db.GetSetting(MetaPrefix + "fallbacks") != "0",
+            Media = SourceOrder.Parse(Db.GetSetting(MediaOrderSetting), SourceOrder.DefaultMedia, kind => UsedBefore(kind, media: true)),
+            Info = SourceOrder.Parse(Db.GetSetting(InfoOrderSetting), SourceOrder.DefaultInfo, kind => UsedBefore(kind, media: false)),
             Region = Db.GetSetting(MetaPrefix + "region") ?? "Europe",
             ScreenScraperUser = Db.GetSetting(MetaPrefix + "ss.user"),
             ScreenScraperPassword = SecretStore.Unprotect(Db.GetSetting(MetaPrefix + "ss.password")),
@@ -246,8 +246,8 @@ public sealed class AppServices
         {
             var old = MetadataSettings;
             Db.SetSetting(MetaPrefix + "enabled", value.Enabled ? "1" : "0");
-            Db.SetSetting(MetaPrefix + "databases", value.Databases ? "1" : "0");
-            Db.SetSetting(MetaPrefix + "fallbacks", value.Fallbacks ? "1" : "0");
+            Db.SetSetting(MediaOrderSetting, value.Media.Text);
+            Db.SetSetting(InfoOrderSetting, value.Info.Text);
             Db.SetSetting(MetaPrefix + "region", value.Region);
             Db.SetSetting(MetaPrefix + "ss.user", Blank(value.ScreenScraperUser));
             Db.SetSetting(MetaPrefix + "ss.password", SecretStore.Protect(Blank(value.ScreenScraperPassword)));
@@ -256,11 +256,35 @@ public sealed class AppServices
             // A new ScreenScraper login can find games the free sources missed: give those another go.
             if (value.HasScreenScraper && value.ScreenScraperUser != old.ScreenScraperUser)
                 Db.ResetMetadata();
-            // A source switched on can fill games the others left empty.
-            if ((value.Fallbacks && !old.Fallbacks) || (value.Databases && !old.Databases))
+            // A source newly ticked can fill games the others left empty.
+            if (value.Info.Enabled.Any(k => !old.Info.Uses(k)))
                 Db.RequeueGamesWithoutInfo();
+            var newMedia = value.Media.Enabled.Where(k => !old.Media.Uses(k)).ToList();
+            if (newMedia.Any(k => k != SourceKind.Ai))
+                Db.RequeueGamesMissingMedia([.. MediaTypes]);
+            else if (newMedia.Count > 0)
+                Db.RequeueGamesMissingMedia([RetroMania.Core.Data.MediaType.BoxFront]);
             Metadata.Wake();
         }
+    }
+
+    private const string MediaOrderSetting = MetaPrefix + "media.order";
+    private const string InfoOrderSetting = MetaPrefix + "info.order";
+
+    /// <summary>
+    /// Whether a source was in use before the sources had an order, from the switches there were then: one for
+    /// the games databases, one for the web search, and one each for the AI's covers and descriptions.
+    /// </summary>
+    private bool UsedBefore(string kind, bool media)
+    {
+        var web = Db.GetSetting(MetaPrefix + "fallbacks") != "0";
+        return kind switch
+        {
+            SourceKind.Databases => Db.GetSetting(MetaPrefix + "databases") != "0",
+            SourceKind.Web => web,
+            SourceKind.Ai => web && (media ? Db.GetSetting("ai.assist") : Db.GetSetting("ai.assist.info") ?? Db.GetSetting("ai.assist")) == "1",
+            _ => true,
+        };
     }
 
     // ---------- PC game stores ----------
@@ -298,13 +322,41 @@ public sealed class AppServices
     // ---------- Intelligent game lists ----------
 
     /// <summary>
-    /// Which AI writes intelligent lists and designs themes: "ollama" (on this PC, free), "claude", or one of the
+    /// The Retro Mania AI engine, used for everything but making media and info: intelligent lists, the theme
+    /// designer, the Virtual Assistant and the rest. "ollama" (on this PC, free), "claude", or one of the
     /// OpenAI-compatible services in <see cref="RetroMania.Core.Ai.AiService.All"/>, each with the user's own key.
     /// </summary>
     public string ListAi
     {
-        get => Db.GetSetting("lists.ai") is { } ai && (ai == "claude" || RetroMania.Core.Ai.AiService.Find(ai) is not null) ? ai : "ollama";
+        get => Db.GetSetting("lists.ai") is { } ai && IsAiEngine(ai) && ai != "ollama" ? ai : "ollama";
         set => Db.SetSetting("lists.ai", value);
+    }
+
+    public static bool IsAiEngine(string? id) => id is "ollama" or "claude" || RetroMania.Core.Ai.AiService.Find(id) is not null;
+
+    /// <summary>The AI engine that tidies game info. Any engine can; until one is chosen it is the Retro Mania AI engine.</summary>
+    public string InfoAi => InfoAiChoice ?? ListAi;
+
+    /// <summary>The engine chosen for game info, or null while it follows the Retro Mania AI engine.</summary>
+    public string? InfoAiChoice
+    {
+        get => Db.GetSetting("ai.info.engine") is { } ai && IsAiEngine(ai) ? ai : null;
+        set => Db.SetSetting("ai.info.engine", Blank(value));
+    }
+
+    /// <summary>
+    /// The AI engine that makes media (covers), or null for none. Only a service that makes pictures can; until
+    /// one is chosen it is the Retro Mania AI engine when that makes pictures.
+    /// </summary>
+    public string? MediaAi
+    {
+        get
+        {
+            var ai = Db.GetSetting("ai.media.engine");
+            return ai == "none" ? null : RetroMania.Core.Ai.OpenAiAssist.Supports(ai) ? ai
+                : RetroMania.Core.Ai.OpenAiAssist.Supports(ListAi) ? ListAi : null;
+        }
+        set => Db.SetSetting("ai.media.engine", value ?? "none");
     }
 
     /// <summary>The user's key for one of the OpenAI-compatible services, stored encrypted for this Windows user.</summary>
@@ -333,22 +385,11 @@ public sealed class AppServices
 
     // ---------- AI assisted image and info generation ----------
 
-    /// <summary>Whether the AI may make covers for games no source has a cover for. Off until switched on. Needs a service that makes pictures.</summary>
-    public bool AiAssistPictures
-    {
-        get => Db.GetSetting("ai.assist") == "1";
-        set => Db.SetSetting("ai.assist", value ? "1" : "0");
-    }
+    /// <summary>Whether the AI may make covers: it is ticked in the order of media sources. Needs a service that makes pictures.</summary>
+    public bool AiAssistPictures => MetadataSettings.Media.Uses(SourceKind.Ai);
 
-    /// <summary>
-    /// Whether the AI may tidy descriptions a search found; any AI engine can. Off until switched on. Before the
-    /// two were split, one switch covered both, so a library with no answer here follows the pictures switch.
-    /// </summary>
-    public bool AiAssistInfo
-    {
-        get => (Db.GetSetting("ai.assist.info") ?? Db.GetSetting("ai.assist")) == "1";
-        set => Db.SetSetting("ai.assist.info", value ? "1" : "0");
-    }
+    /// <summary>Whether the AI may tidy descriptions a search found: it is ticked in the order of info sources. Any AI engine can.</summary>
+    public bool AiAssistInfo => MetadataSettings.Info.Uses(SourceKind.Ai);
 
     /// <summary>The picture model asked for on a service; the service's usual one unless the user typed another.</summary>
     public string AiImageModel(string service) => Blank(Db.GetSetting($"ai.assist.model.{service}"))
@@ -372,14 +413,14 @@ public sealed class AppServices
     }
 
     /// <summary>
-    /// The AI helper for look-ups: the chosen engine tidies info when that is on, and paints covers when that is
-    /// on and the engine can make pictures. Null when neither applies.
+    /// The AI helper for look-ups: the engine chosen for info tidies descriptions when the AI is ticked for info,
+    /// and the engine chosen for media paints covers when the AI is ticked for media. Null when neither applies.
     /// </summary>
     private RetroMania.Core.Ai.IAiAssist? Assistant()
     {
-        var writer = AiAssistInfo ? AiJson() : null;
+        var writer = AiAssistInfo ? AiJson(InfoAi) : null;
         RetroMania.Core.Ai.IAiAssist? painter =
-            AiAssistPictures && RetroMania.Core.Ai.OpenAiAssist.Supports(ListAi) && RetroMania.Core.Ai.AiService.Find(ListAi) is { } service
+            AiAssistPictures && RetroMania.Core.Ai.AiService.Find(MediaAi) is { } service
                 ? new LimitedAssist(new RetroMania.Core.Ai.OpenAiAssist(AiChat(service), AiImageModel(service.Id)), this)
                 : null;
         return writer is null && painter is null ? null : new RetroMania.Core.Ai.SplitAssist(writer, painter);
@@ -472,9 +513,12 @@ public sealed class AppServices
         platformId => Bios.Groups.Count == 0 ? [] : Bios.MissingBlocking(platformId).Select(m => m.Group.Label).ToList(),
         Launcher.EmulatorProblem);
 
-    /// <summary>The AI chosen in Settings, for any question whose answer is JSON: the Virtual Assistant uses it.</summary>
-    public RetroMania.Core.Ai.IAiJson AiJson() => ListAi == "claude" ? new RetroMania.Core.Ai.ClaudeJson(ClaudeApiKey, ClaudeModel)
-        : RetroMania.Core.Ai.AiService.Find(ListAi) is { } service ? new RetroMania.Core.Ai.OpenAiJson(AiChat(service))
+    /// <summary>
+    /// An AI engine, for any question whose answer is JSON. Without a name it is the Retro Mania AI engine, which
+    /// the Virtual Assistant uses; game info names the engine chosen for it.
+    /// </summary>
+    public RetroMania.Core.Ai.IAiJson AiJson(string? engine = null) => (engine ??= ListAi) == "claude" ? new RetroMania.Core.Ai.ClaudeJson(ClaudeApiKey, ClaudeModel)
+        : RetroMania.Core.Ai.AiService.Find(engine) is { } service ? new RetroMania.Core.Ai.OpenAiJson(AiChat(service))
         : new RetroMania.Core.Ai.OllamaJson(Http, OllamaModel, ct => Ollama.EnsureRunningAsync(ct));
 
     /// <summary>The AI chosen in Settings, for designing themes from a description in the theme editor.</summary>
