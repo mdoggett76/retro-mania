@@ -106,6 +106,35 @@ public class MameTests
         Assert.Null((filters with { HideCasino = false }).Excludes(all["lions"]));
     }
 
+    [Theory]
+    [InlineData("Gambling / Cards", "casino")]
+    [InlineData("Gambling / Misc. * Mature *", "casino")]
+    [InlineData("Casino / Cards", "casino")]
+    [InlineData("Slot Machine / Reels", "casino")]
+    [InlineData("Musical Instrument / Digital Piano", "not arcade")]
+    [InlineData("Musical Instrument Accessory / MIDI Expander", "not arcade")]
+    [InlineData("Music Player / CD", "not arcade")]
+    [InlineData("Player / DVD", "not arcade")]
+    [InlineData("Tabletop / Mahjong", "mahjong")]
+    [InlineData("Tabletop / Cards", null)]
+    [InlineData("Music Game / Dance", null)]
+    [InlineData("Shooter / Misc.", null)]
+    [InlineData("Misc. / Print Club", "not arcade")]
+    [InlineData("Game Console/Computer / Home", "not arcade")]
+    [InlineData("Tablet / Android", "not arcade")]
+    [InlineData("Computer Graphic Workstation", "not arcade")]
+    [InlineData("Medal Game / Action", null)]
+    public void Filters_know_the_category_names_the_category_list_uses_now(string category, string? reason)
+    {
+        var machine = Machines().First(m => m.Name == "puckman");
+        machine.Category = category;
+        Assert.Equal(reason, new MameFilters().Excludes(machine));
+        if (reason == "casino")
+            Assert.Null((new MameFilters { HideCasino = false, HideMature = false }).Excludes(machine));
+        if (reason == "not arcade")
+            Assert.Null((new MameFilters { HideNonArcade = false }).Excludes(machine));
+    }
+
     [Fact]
     public void Merged_sets_are_checked_by_crc_and_chds_by_folder()
     {

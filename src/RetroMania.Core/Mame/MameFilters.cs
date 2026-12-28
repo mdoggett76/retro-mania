@@ -19,12 +19,29 @@ public sealed record MameFilters
     public bool HideVertical { get; init; }
     public bool HideHorizontal { get; init; }
 
+    /// <summary>catver.ini's categories for things that aren't arcade games. "Tabletop" is not here: it is mahjong, cards and board games in arcade cabinets.</summary>
     private static readonly string[] NonArcade =
     [
         "Game Console", "Handheld", "Computer", "Calculator", "System", "Utilities", "Board Game", "Electromechanical",
-        "Misc.", "Music / Instruments", "Tablet", "Telephone", "Printer", "Device", "Watch", "Medical Equipment",
-        "Home Mahjong",
+        "Misc.", "Music / Instruments", "Musical Instrument", "Music Player", "Tablet", "Telephone", "Printer", "Device", "Watch",
+        "Medical Equipment", "Home Mahjong", "Digital Camera", "Digital Simulator", "Player", "Radio", "Road Indicator", "Robot",
+        "TV Bundle", "Non Arcade",
     ];
+
+    /// <summary>catver.ini's categories for fruit machines and casino games. Most card, bingo, roulette and betting games are under "Gambling".</summary>
+    private static readonly string[] Casino = ["Slot Machine", "Casino", "Gambling"];
+
+    /// <summary>
+    /// True when a category is one of the kinds that aren't arcade games. Whole names are compared, so "Tablet"
+    /// doesn't take "Tabletop" with it; and a "Misc." under a real genre ("Shooter / Misc.") is still that genre.
+    /// </summary>
+    private static bool IsNonArcade(string category)
+    {
+        var parts = category.Replace("* Mature *", "", StringComparison.Ordinal).Split(" / ", StringSplitOptions.TrimEntries);
+        static bool Is(string part, string name) => part == name || part.StartsWith(name + " ", StringComparison.Ordinal)
+            || part.StartsWith(name + "/", StringComparison.Ordinal);
+        return NonArcade.Any(n => Is(parts[0], n) || (n != "Misc." && parts.Skip(1).Any(p => Is(p, n))));
+    }
 
     /// <summary>Why a machine is left out, or null to import it.</summary>
     public string? Excludes(MameMachine m)
@@ -32,11 +49,11 @@ public sealed record MameFilters
         if (m.IsBios || m.IsDevice || !m.Runnable || !m.HasMedia)
             return "system";
         var cat = m.Category ?? "";
-        if (HideNonArcade && NonArcade.Any(n => cat.StartsWith(n, StringComparison.Ordinal) || cat.Contains("/ " + n, StringComparison.Ordinal)))
+        if (HideNonArcade && IsNonArcade(cat))
             return "not arcade";
         if (HideMechanical && (m.IsMechanical || cat.StartsWith("Electromechanical", StringComparison.Ordinal)))
             return "mechanical";
-        if (HideCasino && (cat.StartsWith("Slot Machine", StringComparison.Ordinal) || cat.StartsWith("Casino", StringComparison.Ordinal)))
+        if (HideCasino && Casino.Any(c => cat.StartsWith(c, StringComparison.Ordinal)))
             return "casino";
         if (HideMahjong && cat.Contains("Mahjong", StringComparison.Ordinal))
             return "mahjong";
