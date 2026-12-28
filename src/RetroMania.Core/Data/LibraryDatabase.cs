@@ -961,6 +961,17 @@ public sealed class LibraryDatabase
     }
 
     /// <summary>
+    /// Puts the games set aside by a cancelled download back in the queue. Cancelling stops the downloads for
+    /// now, not for good: without this a game set aside stayed without artwork until it was asked for by hand.
+    /// Returns how many.
+    /// </summary>
+    public int ResumeSkippedMetadata()
+    {
+        using var c = Open();
+        return c.Execute("UPDATE Game SET MetaState = 0 WHERE MetaState = 3");
+    }
+
+    /// <summary>
     /// Queues one platform's games (or every game) for a look-up: those cancelled before they were looked up, those
     /// nothing was found for, and with <paramref name="everything"/> those already done too, to fill in what is missing.
     /// </summary>

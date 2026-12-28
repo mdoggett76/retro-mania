@@ -26,6 +26,21 @@ public class DatabaseTests
     }
 
     [Fact]
+    public void Games_set_aside_by_a_cancelled_download_go_back_in_the_queue()
+    {
+        using var tmp = new TempDir();
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("ABCD1234", "ROMS", "Games", "Q:\\", false);
+        foreach (var title in new[] { "One", "Two" })
+            db.AddGames([(new GameRecord { PlatformId = "snes", Title = title, SortTitle = title }, [new GameFileRecord { RootId = root.Id, RelativePath = title + ".sfc", Size = 1 }])]);
+
+        Assert.Equal(2, db.SkipPendingMetadata());
+        Assert.Equal((0, 2), (db.GetMetadataCountsWithSkipped().Pending, db.GetMetadataCountsWithSkipped().Skipped));
+        Assert.Equal(2, db.ResumeSkippedMetadata());
+        Assert.Equal((2, 0), (db.GetMetadataCountsWithSkipped().Pending, db.GetMetadataCountsWithSkipped().Skipped));
+    }
+
+    [Fact]
     public void An_empty_library_can_be_queried()
     {
         using var tmp = new TempDir();

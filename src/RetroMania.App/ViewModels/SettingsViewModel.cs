@@ -1672,7 +1672,7 @@ public partial class SettingsViewModel : ViewModelBase
         var n = _services.Metadata.CancelAll();
         RefreshMetadataProgress();
         MetadataProgress += string.Format(CultureInfo.CurrentCulture,
-            " Cancelled: {0:N0} games set aside. Nothing more is downloaded until you scan, look up a game again, or import new games.", n);
+            " Cancelled: {0:N0} games set aside. They are looked up the next time Retro Mania starts, or sooner if you scan, look up a game again or import new games.", n);
     }
 
     private void RefreshMetadataProgress()

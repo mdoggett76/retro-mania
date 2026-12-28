@@ -1434,6 +1434,9 @@ public partial class MainViewModel : ViewModelBase
         await Task.Run(_services.Db.EnsureCategoriesBuilt);
         progress?.Report("Loading filters…");
         await RefreshFiltersAsync();
+        // Downloads cancelled last time carry on now: cancelling stops them for that session only.
+        if (_services.MetadataSettings.Enabled)
+            await Task.Run(_services.Db.ResumeSkippedMetadata);
         _services.Metadata.Start();
         _ = SyncStoresAsync();
     }

@@ -91,7 +91,7 @@ public sealed partial class GameDetailViewModel : ViewModelBase
             : tile.Platform is { IsVideo: true } ? "Press Play to watch."
             : tile.Platform is { IsReading: true } ? "Press Read to open it."
             : g.MetaState == MetadataState.Pending && fetching ? "Looking up artwork and game info…"
-            : g.MetaState == MetadataState.Skipped ? "Artwork downloads were cancelled before this game was looked up. Press the \"Look up media and game info\" button below to fetch it."
+            : g.MetaState == MetadataState.Skipped ? "Artwork downloads were cancelled before this game was looked up. It is looked up the next time Retro Mania starts, or now with the \"Look up media and game info\" button."
             : g.MetaState == MetadataState.NotFound ? "Retro Mania couldn't find this game online. Add your own tags with the + button."
             : g.MetaState == MetadataState.Pending ? "Artwork and game info will be fetched when \"Fetch artwork and game info\" is on in Settings."
             : services is { MetadataSettings.HasIgdb: false, MetadataSettings.HasScreenScraper: false }
