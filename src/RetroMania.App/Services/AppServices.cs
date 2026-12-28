@@ -825,6 +825,9 @@ public sealed class AppServices
             });
     }
 
+    /// <summary>The Virtual Assistant's voice: listening and reading aloud.</summary>
+    public VoiceService Voice => field ??= new VoiceService(this);
+
     private readonly object _usageLock = new();
     private string? _screensJson;
     private IReadOnlyDictionary<string, int> _screens = new Dictionary<string, int>();

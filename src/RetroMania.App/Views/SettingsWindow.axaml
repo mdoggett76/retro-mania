@@ -422,6 +422,30 @@
                         </Border>
                         <Border Classes="card">
                             <StackPanel Spacing="10">
+                                <TextBlock Classes="label" Text="VOICE FOR THE VIRTUAL ASSISTANT" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="Ask your question aloud and hear the answer." />
+                                <ComboBox ItemsSource="{Binding VoiceChoices}" SelectedIndex="{Binding VoiceChoice}" MinWidth="380"
+                                          AutomationProperties.Name="Voice for the Virtual Assistant" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding VoiceNote}" />
+                                <CheckBox IsChecked="{Binding VoiceSpeaks}" IsVisible="{Binding VoiceIsOn}" Content="Read answers aloud" />
+                                <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding VoiceIsAi}">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="hint" Text="Listening model" />
+                                        <TextBox Text="{Binding VoiceListenModel}" Width="200" AutomationProperties.Name="Listening model" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="hint" Text="Speaking model" />
+                                        <TextBox Text="{Binding VoiceSpeakModel}" Width="200" AutomationProperties.Name="Speaking model" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Classes="hint" Text="Voice" />
+                                        <TextBox Text="{Binding VoiceName}" Width="120" AutomationProperties.Name="Voice name" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
                                 <DockPanel>
                                     <Button DockPanel.Dock="Right" Classes="link" Padding="0" FontSize="12" Content="Refresh" Command="{Binding RefreshAiUsageCommand}" />
                                     <TextBlock Classes="label" Text="{Binding AiUsageHeading}" />

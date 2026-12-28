@@ -32,7 +32,9 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="NAudio.WinMM" Version="3.4.0" />
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
+    <PackageReference Include="System.Speech" Version="10.0.16" />
     <PackageReference Include="Velopack" Version="1.2.161" />
     <!-- Video snaps: the VLC engine, drawn into Retro Mania's own image so menus can sit on top. -->
     <PackageReference Include="LibVLCSharp" Version="3.10.2" />

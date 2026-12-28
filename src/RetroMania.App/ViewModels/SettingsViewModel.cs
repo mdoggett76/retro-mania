@@ -74,6 +74,7 @@ public partial class SettingsViewModel : ViewModelBase
         AiSearchLimit = services.AiSearchLimit.ToString(CultureInfo.CurrentCulture);
         AiSearchesMade = $"{services.AiSearchesMade:N0} searched for so far.";
         RefreshAiUsage();
+        LoadVoice();
         SyncFolder = services.SyncFolder ?? "";
         SyncStatus = services.SyncStatus;
         _enginesLoaded = true;
@@ -889,6 +890,77 @@ public partial class SettingsViewModel : ViewModelBase
         SyncFolder = "";
         SyncStatus = "Syncing is off. What is in the shared folder stays there.";
     }
+
+    // ---------- The Virtual Assistant's voice ----------
+
+    public IReadOnlyList<string> VoiceChoices { get; } =
+    [
+        "Off",
+        "Windows speech: free, and nothing leaves this PC",
+        "AI voice (OpenAI): more accurate, costs a little",
+    ];
+
+    private bool _voiceLoading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VoiceIsOn), nameof(VoiceIsAi), nameof(VoiceNote))]
+    public partial int VoiceChoice { get; set; }
+
+    [ObservableProperty]
+    public partial bool VoiceSpeaks { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string VoiceListenModel { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string VoiceSpeakModel { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string VoiceName { get; set; } = "";
+
+    public bool VoiceIsOn => VoiceChoice != 0;
+
+    public bool VoiceIsAi => VoiceChoice == 2;
+
+    public string VoiceNote => VoiceChoice switch
+    {
+        1 => "Uses the speech recognition and voice that come with Windows, for the language Windows is set to. It needs a microphone.",
+        2 => string.IsNullOrWhiteSpace(_services.AiKey("openai"))
+            ? "Needs your OpenAI API key: choose OpenAI as an AI above and add the key there. Your recorded question is sent to OpenAI."
+            : "Uses your OpenAI API key, whichever AI answers the question. Your recorded question is sent to OpenAI, and each question and spoken answer costs a fraction of a cent.",
+        _ => "With a voice chosen, the Virtual Assistant has a Speak button, and Big Screen's assistant a \"Speak a question\" entry.",
+    };
+
+    private void LoadVoice()
+    {
+        _voiceLoading = true;
+        VoiceChoice = (int)_services.Voice.Mode;
+        VoiceSpeaks = _services.Voice.SpeakAnswers;
+        var models = _services.Voice.Models;
+        (VoiceListenModel, VoiceSpeakModel, VoiceName) = (models.Listen, models.Speak, models.Voice);
+        _voiceLoading = false;
+    }
+
+    private void SaveVoice()
+    {
+        if (_voiceLoading)
+            return;
+        _services.Voice.Mode = (RetroMania.Core.Ai.VoiceMode)Math.Clamp(VoiceChoice, 0, 2);
+        _services.Voice.SpeakAnswers = VoiceSpeaks;
+        var usual = RetroMania.Core.Ai.VoiceModels.Usual;
+        static string Or(string typed, string usual) => string.IsNullOrWhiteSpace(typed) ? usual : typed;
+        _services.Voice.Models = new(Or(VoiceListenModel, usual.Listen), Or(VoiceSpeakModel, usual.Speak), Or(VoiceName, usual.Voice));
+    }
+
+    partial void OnVoiceChoiceChanged(int value) => SaveVoice();
+
+    partial void OnVoiceSpeaksChanged(bool value) => SaveVoice();
+
+    partial void OnVoiceListenModelChanged(string value) => SaveVoice();
+
+    partial void OnVoiceSpeakModelChanged(string value) => SaveVoice();
+
+    partial void OnVoiceNameChanged(string value) => SaveVoice();
 
     /// <summary>What the AI has been used for this month, a line for each job and engine.</summary>
     [ObservableProperty]

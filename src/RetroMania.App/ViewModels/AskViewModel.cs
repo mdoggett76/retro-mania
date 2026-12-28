@@ -44,7 +44,78 @@ public partial class AskViewModel : ObservableObject
     }
 
     /// <summary>Names the AI engine in use; called each time the panel opens, as Settings may have changed it.</summary>
-    public void RefreshEngine() => Engine = "Answered by " + _services.AiJson().Name + ". Change it in Settings, AI Engine.";
+    public void RefreshEngine()
+    {
+        Engine = "Answered by " + _services.AiJson().Name + ". Change it in Settings, AI Engine.";
+        OnPropertyChanged(nameof(VoiceOn));
+    }
+
+    // ---------- Voice ----------
+
+    /// <summary>Whether a voice is chosen in Settings: the microphone button shows.</summary>
+    public bool VoiceOn => _services.Voice.Mode != VoiceMode.Off;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MicText))]
+    public partial bool Listening { get; set; }
+
+    public string MicText => Listening ? "Listening…" : "Speak";
+
+    /// <summary>What listening came to when it wasn't a question: nothing heard, or why the microphone couldn't be used.</summary>
+    [ObservableProperty]
+    public partial string VoiceNote { get; set; } = "";
+
+    /// <summary>Hears a question from the microphone and asks it. Pressed again while listening, it stops.</summary>
+    [RelayCommand]
+    private async Task Listen()
+    {
+        if (Listening)
+        {
+            _listening?.Cancel();
+            return;
+        }
+        if (Busy || !VoiceOn)
+            return;
+        Listening = true;
+        VoiceNote = "";
+        var cts = _listening = new CancellationTokenSource();
+        var words = "";
+        try
+        {
+            words = await Task.Run(() => _services.Voice.ListenAsync(cts.Token), cts.Token);
+            if (words.Length == 0)
+                VoiceNote = "I didn't hear anything. Press Speak and ask again.";
+        }
+        catch (VoiceException e)
+        {
+            VoiceNote = e.Message;
+        }
+        catch (AiChatException e)
+        {
+            VoiceNote = e.Message;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            Listening = false;
+        }
+        if (words.Length > 0)
+        {
+            Question = words;
+            await AskAsync();
+        }
+    }
+
+    private CancellationTokenSource? _listening;
+
+    /// <summary>Stops listening and reading aloud: the panel has closed.</summary>
+    public void Hush()
+    {
+        _listening?.Cancel();
+        _services.Voice.StopSpeaking();
+    }
 
     public ObservableCollection<AskEntry> Entries { get; } = [];
 
@@ -96,6 +167,7 @@ public partial class AskViewModel : ObservableObject
     private async Task AskAsync()
     {
         var question = Question.Trim();
+        _services.Voice.StopSpeaking();
         Busy = true;
         Status = "Thinking…";
         _asking = new CancellationTokenSource();
@@ -110,6 +182,7 @@ public partial class AskViewModel : ObservableObject
             var tiles = answer.Games.Select(g => new GameTileViewModel(g, PlatformCatalog.Find(g.PlatformId), _services.IsAvailable(g))).ToList();
             Entries.Add(new AskEntry(question, answer.Text, tiles, false));
             Question = "";
+            _ = _services.Voice.SpeakAsync(answer.Text);
         }
         catch (AiChatException e)
         {

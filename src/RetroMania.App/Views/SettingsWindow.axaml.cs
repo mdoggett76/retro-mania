@@ -1,10 +1,10 @@
 using System;
-using RetroMania.App.Services;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
 using Avalonia.Platform.Storage;
+using RetroMania.App.Services;
 using RetroMania.App.ViewModels;
 
 namespace RetroMania.App.Views;

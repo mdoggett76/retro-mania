@@ -23,7 +23,7 @@ public sealed class AiUsageLine
 public static class AiUsage
 {
     public const string Lists = "Game lists", Assistant = "Virtual Assistant", Journeys = "Journeys", Themes = "Theme design",
-        Descriptions = "Game descriptions", Covers = "Covers", WebSearch = "Web search for game info", Companion = "Game Companion", Other = "Other";
+        Descriptions = "Game descriptions", Covers = "Covers", WebSearch = "Web search for game info", Companion = "Game Companion", Voice = "Voice", Other = "Other";
 
     private static readonly AsyncLocal<string?> Job = new();
 

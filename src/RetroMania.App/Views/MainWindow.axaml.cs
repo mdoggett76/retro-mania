@@ -733,6 +733,7 @@ public partial class MainWindow : Window
             if (AssistantPop.IsVisible)
             {
                 AssistantPop.IsVisible = false;
+                (_assistant?.DataContext as AskViewModel)?.Hush();
                 return;
             }
             if (_assistant is null)

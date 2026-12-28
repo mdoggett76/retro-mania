@@ -537,6 +537,7 @@ public sealed partial class BigScreenViewModel : ViewModelBase
     private void CloseAsk()
     {
         _asking?.Cancel();
+        _services.Voice.StopSpeaking();
         IsAskOpen = false;
     }
 
@@ -544,6 +545,9 @@ public sealed partial class BigScreenViewModel : ViewModelBase
     {
         AskEntries.Clear();
         void Add(string question) => AskEntries.Add(new MenuEntry(question, () => _ = AskAsync(question)));
+        // With a voice chosen in Settings, a question can be spoken: no keyboard needed.
+        if (_services.Voice.Mode != VoiceMode.Off)
+            AskEntries.Add(new MenuEntry("Speak a question", () => _ = AskAloudAsync()));
         // After an answer, the quickest follow-ups come first.
         if (_askHistory.Count > 0)
         {
@@ -573,10 +577,41 @@ public sealed partial class BigScreenViewModel : ViewModelBase
             AskEntries[_askIndex].Run();
     }
 
+    /// <summary>Hears a question from the microphone and asks it.</summary>
+    private async Task AskAloudAsync()
+    {
+        if (AskBusy)
+            return;
+        AskBusy = true;
+        AskReply = "Listening… ask your question, then stop talking.";
+        var cts = _asking = new CancellationTokenSource();
+        var words = "";
+        try
+        {
+            words = await Task.Run(() => _services.Voice.ListenAsync(cts.Token), cts.Token);
+            AskReply = words.Length == 0 ? "I didn't hear anything. Choose Speak a question to try again." : "";
+        }
+        catch (Exception e) when (e is VoiceException or AiChatException)
+        {
+            AskReply = e.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            AskReply = "";
+        }
+        finally
+        {
+            AskBusy = false;
+        }
+        if (words.Length > 0)
+            await AskAsync(words);
+    }
+
     private async Task AskAsync(string question)
     {
         if (AskBusy)
             return;
+        _services.Voice.StopSpeaking();
         AskBusy = true;
         AskReply = "";
         var cts = _asking = new CancellationTokenSource();
@@ -589,6 +624,7 @@ public sealed partial class BigScreenViewModel : ViewModelBase
             if (answer.Turn is { } turn)
                 _askHistory.Add(turn);
             AskText = "";
+            _ = _services.Voice.SpeakAsync(answer.Text);
             var games = answer.Games.Where(g => g.Tags != RetroMania.Core.Stores.StoreLibrary.NotInstalled).ToList();
             if (games.Count == 0)
             {

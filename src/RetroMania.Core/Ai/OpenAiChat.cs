@@ -88,6 +88,70 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
     private AiChatException BadAddress() =>
         new($"The address for {serviceName} isn't one Retro Mania can use. It must start with https://, or http:// for a program on this PC.");
 
+    /// <summary>Sends a request for speech, with the usual words for what can go wrong.</summary>
+    private async Task<HttpResponseMessage> SendVoiceAsync(string path, HttpContent content, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(apiKey))
+            throw new AiChatException($"The AI voice needs your {serviceName} API key. Add it in Settings > AI Engine.");
+        var uri = Endpoint(baseUrl, path) ?? throw BadAddress();
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromMinutes(1));
+            using var request = Request(HttpMethod.Post, uri);
+            request.Content = content;
+            return await http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+        }
+        catch (HttpRequestException e)
+        {
+            throw new AiChatException($"Couldn't reach {serviceName}. Check your connection.", e);
+        }
+        catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
+        {
+            throw new AiChatException($"{serviceName} took too long to answer.", e) { Kind = AiFailure.ThisRequest };
+        }
+    }
+
+    /// <summary>Turns a recording (a WAV file) into the words spoken in it. Empty when nothing was said.</summary>
+    public async Task<string> TranscribeAsync(byte[] wav, string voiceModel, CancellationToken ct)
+    {
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(wav);
+        file.Headers.ContentType = new MediaTypeHeaderValue("audio/wav");
+        form.Add(file, "file", "question.wav");
+        form.Add(new StringContent(voiceModel.Trim()), "model");
+        using var response = await SendVoiceAsync("/audio/transcriptions", form, ct).ConfigureAwait(false);
+        var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new AiChatException($"{serviceName} doesn't know the listening model {voiceModel}. Type another in Settings > AI Engine.");
+        if (!response.IsSuccessStatusCode)
+            throw Failure(response.StatusCode, Problem(text));
+        AiUsage.RecordAnswer(serviceName, text);
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            return doc.RootElement.TryGetProperty("text", out var said) ? (said.GetString() ?? "").Trim() : "";
+        }
+        catch (JsonException)
+        {
+            throw new AiChatException($"{serviceName}'s answer wasn't understood. Try again.");
+        }
+    }
+
+    /// <summary>Speaks words: returns a WAV file of them being said.</summary>
+    public async Task<byte[]> SpeechAsync(string words, string voiceModel, string voice, CancellationToken ct)
+    {
+        var body = new JsonObject { ["model"] = voiceModel.Trim(), ["voice"] = voice.Trim(), ["input"] = words, ["response_format"] = "wav" };
+        using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
+        using var response = await SendVoiceAsync("/audio/speech", content, ct).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new AiChatException($"{serviceName} doesn't know the speaking model {voiceModel}. Type another in Settings > AI Engine.");
+        if (!response.IsSuccessStatusCode)
+            throw Failure(response.StatusCode, Problem(await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false)));
+        AiUsage.Record(serviceName, 0, 0);
+        return await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
+    }
+
     /// <summary>Asks once and returns the JSON object in the answer, as text.</summary>
     public async Task<string> AskAsync(string system, string user, string schemaName, string schema, double temperature, CancellationToken ct,
         byte[]? png = null)
