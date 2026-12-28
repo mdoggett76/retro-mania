@@ -534,15 +534,7 @@ public sealed class MetadataService : IDisposable
     {
         if (_assistOff || Assistant?.Invoke() is not { } assist)
             return null;
-        try
-        {
-            return await assist.TidyAsync(game.Title, platform.Name, found, ct).ConfigureAwait(false);
-        }
-        catch (Ai.AiChatException e)
-        {
-            PauseAssist(e);
-            return null;
-        }
+        return await AskAssistAsync(game, () => assist.TidyAsync(game.Title, platform.Name, found, ct), ct).ConfigureAwait(false);
     }
 
     /// <summary>The AI paints a cover for the game. Null when it can't, or isn't set up.</summary>
@@ -550,15 +542,42 @@ public sealed class MetadataService : IDisposable
     {
         if (_assistOff || Assistant?.Invoke() is not { } assist)
             return null;
-        try
+        var bytes = await AskAssistAsync(game, () => assist.CoverAsync(game.Title, platform.Name, game.Year, game.Genre, game.Description, ct), ct).ConfigureAwait(false);
+        return bytes is null ? null : _images.Save(bytes, platform.Id, MediaType.BoxFront, FallbackSources.Ai);
+    }
+
+    /// <summary>How long to wait when the AI service says it is busy, before asking once more.</summary>
+    public TimeSpan AssistBusyWait { get; set; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// Asks the AI for one game. A request the service refuses or is too slow for (a title it won't paint, say)
+    /// costs that game only; a busy service is waited for and asked twice more; anything else, which needs
+    /// putting right in Settings, stops the AI until the next start.
+    /// </summary>
+    private async Task<T?> AskAssistAsync<T>(GameRecord game, Func<Task<T?>> ask, CancellationToken ct)
+        where T : class
+    {
+        for (var attempt = 0; ; attempt++)
         {
-            return await assist.CoverAsync(game.Title, platform.Name, game.Year, game.Genre, game.Description, ct).ConfigureAwait(false) is { } bytes
-                ? _images.Save(bytes, platform.Id, MediaType.BoxFront, FallbackSources.Ai) : null;
-        }
-        catch (Ai.AiChatException e)
-        {
-            PauseAssist(e);
-            return null;
+            try
+            {
+                return await ask().ConfigureAwait(false);
+            }
+            catch (Ai.AiChatException e) when (e.Kind == Ai.AiFailure.ThisRequest)
+            {
+                SetStatus($"AI skipped {game.Title}: {e.Message}");
+                return null;
+            }
+            catch (Ai.AiChatException e) when (e.Kind == Ai.AiFailure.Busy && attempt < 2)
+            {
+                SetStatus($"The AI service is busy; waiting {AssistBusyWait.TotalSeconds:N0} seconds before carrying on");
+                await Task.Delay(AssistBusyWait, ct).ConfigureAwait(false);
+            }
+            catch (Ai.AiChatException e)
+            {
+                PauseAssist(e);
+                return null;
+            }
         }
     }
 

@@ -169,6 +169,9 @@ public class FallbackSourceTests
         public List<string> Tidied { get; } = [];
         public int Covers { get; private set; }
 
+        /// <summary>What goes wrong for a game of this title, in turn; then the cover is made.</summary>
+        public Dictionary<string, Queue<RetroMania.Core.Ai.AiFailure>> Fails { get; } = [];
+
         public Task<string?> TidyAsync(string title, string platform, string foundText, CancellationToken ct)
         {
             Tidied.Add(foundText);
@@ -177,6 +180,8 @@ public class FallbackSourceTests
 
         public Task<byte[]?> CoverAsync(string title, string platform, int? year, string? genre, string? description, CancellationToken ct)
         {
+            if (Fails.TryGetValue(title, out var fails) && fails.TryDequeue(out var kind))
+                throw new RetroMania.Core.Ai.AiChatException("no") { Kind = kind };
             Covers++;
             using var bitmap = new SkiaSharp.SKBitmap(16, 24);
             bitmap.Erase(SkiaSharp.SKColors.Purple);
@@ -213,6 +218,39 @@ public class FallbackSourceTests
         // A second look makes no second cover.
         await service.ProcessAsync(db.GetGame(id)!, settings, CancellationToken.None);
         Assert.Equal(1, assist.Covers);
+    }
+
+    [Fact]
+    public async Task One_refused_cover_costs_that_game_only_a_busy_service_is_waited_for_and_a_wrong_key_stops_the_AI()
+    {
+        using var tmp = new TempDir();
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("ABCD1234", "ROMS", "Games", "Q:\\", false);
+        string[] titles = ["Refused Zzyzx", "Busy Zzyzx", "Fine Zzyzx", "Key Zzyzx", "After Zzyzx"];
+        db.AddGames([.. titles.Select((t, i) => (new GameRecord { PlatformId = "cd32", Title = t, SortTitle = t.ToLowerInvariant() },
+            (IReadOnlyList<GameFileRecord>)[new GameFileRecord { RootId = root.Id, RelativePath = i + ".cue", Size = 1 }]))]);
+        var ids = db.QueryGames(new GameQuery()).ToDictionary(g => g.Title, g => g.Id);
+        var settings = new MetadataSettings { Media = SourceOrder.DefaultMedia.Without(SourceKind.Databases), Info = SourceOrder.DefaultInfo.Without(SourceKind.Databases), MediaTypes = new HashSet<string> { MediaType.BoxFront } };
+        var assist = new FakeAssist();
+        assist.Fails["Refused Zzyzx"] = new([RetroMania.Core.Ai.AiFailure.ThisRequest]);
+        assist.Fails["Busy Zzyzx"] = new([RetroMania.Core.Ai.AiFailure.Busy, RetroMania.Core.Ai.AiFailure.Busy]);
+        assist.Fails["Key Zzyzx"] = new([RetroMania.Core.Ai.AiFailure.Setup]);
+        using var service = new MetadataService(db, new AppPaths(Path.Combine(tmp.Path, "data")), () => settings, () => null,
+            new HttpClient(Web(req => req.RequestUri!.Host == "api.github.com" ? (HttpStatusCode.OK, """{"tree":[]}""") : null)))
+        {
+            Assistant = () => assist,
+            AssistBusyWait = TimeSpan.FromMilliseconds(1),
+        };
+
+        foreach (var title in titles)
+            await service.ProcessAsync(db.GetGame(ids[title])!, settings, CancellationToken.None);
+
+        Assert.Empty(db.GetMedia(ids["Refused Zzyzx"]));
+        Assert.Single(db.GetMedia(ids["Busy Zzyzx"]));
+        Assert.Single(db.GetMedia(ids["Fine Zzyzx"]));
+        Assert.Empty(db.GetMedia(ids["Key Zzyzx"]));
+        Assert.Empty(db.GetMedia(ids["After Zzyzx"]));
+        Assert.Equal(2, assist.Covers);
     }
 
     [Fact]

@@ -28,7 +28,23 @@ public sealed record AiService(string Id, string Name, string BaseUrl, string? K
 }
 
 /// <summary>Why the AI service couldn't answer, in words for the user.</summary>
-public sealed class AiChatException(string message, Exception? inner = null) : Exception(message, inner);
+public sealed class AiChatException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    /// <summary>How far the failure reaches. Work that asks many times in a row carries on, waits or stops by this.</summary>
+    public AiFailure Kind { get; init; }
+}
+
+public enum AiFailure
+{
+    /// <summary>Something to put right in Settings or with the service (key, model, credit, address): asking again won't help.</summary>
+    Setup,
+
+    /// <summary>The service wouldn't or couldn't do this one request (it refused the content, or took too long). The next may be fine.</summary>
+    ThisRequest,
+
+    /// <summary>Too many requests for now: asking again after a wait should work.</summary>
+    Busy,
+}
 
 /// <summary>
 /// Asks a question of any service with an OpenAI-compatible chat API: OpenAI, Google Gemini, OpenRouter,
@@ -122,7 +138,7 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
             }
             catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
             {
-                throw new AiChatException($"{serviceName} took too long to answer.", e);
+                throw new AiChatException($"{serviceName} took too long to answer.", e) { Kind = AiFailure.ThisRequest };
             }
             using (response)
             {
@@ -137,10 +153,10 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
                         temperature = 0;
                     continue;
                 }
-                throw new AiChatException(Explain(response.StatusCode, Problem(text)));
+                throw Failure(response.StatusCode, Problem(text));
             }
         }
-        throw new AiChatException($"{serviceName} refused the request" + (refusal is null ? "." : ": " + refusal));
+        throw new AiChatException($"{serviceName} refused the request" + (refusal is null ? "." : ": " + refusal)) { Kind = AiFailure.ThisRequest };
     }
 
     /// <summary>
@@ -176,7 +192,7 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
             }
             catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
             {
-                throw new AiChatException($"{serviceName} took too long to make a picture.", e);
+                throw new AiChatException($"{serviceName} took too long to make a picture.", e) { Kind = AiFailure.ThisRequest };
             }
             using (response)
             {
@@ -190,10 +206,10 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
                 }
                 if (response.StatusCode == HttpStatusCode.NotFound)
                     throw new AiChatException($"{serviceName} doesn't know the picture model {imageModel}. Type another in Settings > AI Engine.");
-                throw new AiChatException(Explain(response.StatusCode, Problem(text)));
+                throw Failure(response.StatusCode, Problem(text));
             }
         }
-        throw new AiChatException($"{serviceName} refused to make the picture" + (refusal is null ? "." : ": " + refusal));
+        throw new AiChatException($"{serviceName} refused to make the picture" + (refusal is null ? "." : ": " + refusal)) { Kind = AiFailure.ThisRequest };
     }
 
     /// <summary>The picture in an answer: {"data":[{"b64_json":"..."}]}. Null when there is none.</summary>
@@ -215,6 +231,22 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
         {
             return null;
         }
+    }
+
+    /// <summary>
+    /// A failed answer as an exception. "Too many requests" is a wait, unless the service says the account is out
+    /// of credit (OpenAI answers both with the same code), which waiting won't cure. A fault at the service's end is this request only.
+    /// </summary>
+    private AiChatException Failure(HttpStatusCode status, string? problem)
+    {
+        var outOfCredit = problem is not null && (problem.Contains("quota", StringComparison.OrdinalIgnoreCase)
+            || problem.Contains("billing", StringComparison.OrdinalIgnoreCase) || problem.Contains("credit", StringComparison.OrdinalIgnoreCase));
+        if (status == HttpStatusCode.TooManyRequests && outOfCredit)
+            return new AiChatException($"Your {serviceName} account has no credit left, or has reached its spending limit: {problem}");
+        return new AiChatException(Explain(status, problem))
+        {
+            Kind = status == HttpStatusCode.TooManyRequests ? AiFailure.Busy : (int)status >= 500 ? AiFailure.ThisRequest : AiFailure.Setup,
+        };
     }
 
     private string Explain(HttpStatusCode status, string? problem) => status switch
