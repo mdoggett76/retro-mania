@@ -966,12 +966,12 @@ public partial class MainViewModel : ViewModelBase
     private string? _machineId;
 
     /// <summary>
-    /// On the game lists page no machine is picked, so the machine box follows the game that is: it shows the
-    /// machine (or store) the highlighted game belongs to.
+    /// On a page with no machine picked (all installed games, favourites, a game list, a search) the machine box
+    /// follows the game that is: it shows the machine (or store) the highlighted game belongs to.
     /// </summary>
     private void ShowMachineOf(GameTileViewModel? tile)
     {
-        if (!IsListsPage || ActivePlatform is not null)
+        if (ActivePlatform is not null)
             return;
         var id = tile?.Game.PlatformId;
         var item = id is null ? null
@@ -1275,7 +1275,7 @@ public partial class MainViewModel : ViewModelBase
         SelectedPlatform = null;
         SelectedStore = null;
         _suppressReload = false;
-        // The machine box shown for a game on the lists page goes when another page opens.
+        // The machine box shown for a game on a page with no machine picked goes when another page opens.
         if (!hadPlatform && Machine is not null)
             _ = ShowMachineAsync(null);
         _ = hadPlatform ? RefreshFiltersThenReloadAsync() : ReloadAsync();
