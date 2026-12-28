@@ -8,6 +8,9 @@ namespace RetroMania.Core.Mame;
 /// </summary>
 public sealed record MissingChd(string Set, string Title, string Folder, string Disk, string? Sha1, string? RomFolder)
 {
+    /// <summary>For another version of a game the library already shows a complete version of.</summary>
+    public bool OtherVersion { get; init; }
+
     public string FileName => Disk + ".chd";
 
     /// <summary>The path under a ROM folder: <c>kinst\kinst.chd</c>.</summary>

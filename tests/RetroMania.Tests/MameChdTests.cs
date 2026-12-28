@@ -126,6 +126,16 @@ public sealed class MameChdTests : IDisposable
     }
 
     [Fact]
+    public void The_list_summary_counts_other_versions_apart()
+    {
+        Assert.Equal("1 CHD file is missing for games that would be added to your library. 45 CHD files more are for other versions of games you already have: tick the box to list them too.",
+            ArcadeSettingsViewModel.ChdListSummary(1, 45, false));
+        Assert.Equal("No CHDs are missing for games that would be added to your library. 1 CHD file more is for other versions of games you already have, and listed too.",
+            ArcadeSettingsViewModel.ChdListSummary(0, 1, true));
+        Assert.Equal("3 CHD files are missing for games that would be added to your library.", ArcadeSettingsViewModel.ChdListSummary(3, 0, false));
+    }
+
+    [Fact]
     public void The_summary_says_what_was_added_and_what_was_left_out()
     {
         var chd = new MissingChd("old", "Old", "old", "old", Good, null);

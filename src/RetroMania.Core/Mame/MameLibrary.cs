@@ -19,7 +19,10 @@ public sealed record MameScanResult(
     int MissingSets,
     IReadOnlyDictionary<string, int> Hidden)
 {
-    /// <summary>CHDs missing from sets the filters would show; with one version of each game, only for the version that would be shown.</summary>
+    /// <summary>
+    /// CHDs missing from sets the filters would show whose ROMs are complete. With one version of each game,
+    /// those for other versions of a game that is already shown are marked <see cref="MissingChd.OtherVersion"/>.
+    /// </summary>
     public IReadOnlyList<MissingChd> MissingChds { get; init; } = [];
 
     public int Complete => Games.Count(g => g.Set.State == MameSetState.Complete);
@@ -145,15 +148,18 @@ public sealed class MameLibrary(LibraryDatabase db, AppPaths paths, HttpClient h
             hidden["incomplete"] = problems.Count;
 
         // Only ROM-complete sets: a CHD is no use to a set whose ROMs are missing too.
-        var needChd = problems.Where(c => c.Set.MissingDisks > 0 && c.Set.MissingRoms == 0);
+        var needChd = problems.Where(c => c.Set.MissingDisks > 0 && c.Set.MissingRoms == 0).ToList();
+        var missingChds = MameChds.Missing(needChd.Select(c => c.Machine), checker);
         if (filters.HideClones)
         {
+            // The version of each game that would be shown if its CHD were there; the rest are other versions.
             var shown = keep.Select(c => c.Machine.CloneOf ?? c.Machine.Name).ToHashSet(StringComparer.Ordinal);
-            needChd = needChd.GroupBy(c => c.Machine.CloneOf ?? c.Machine.Name, StringComparer.Ordinal)
-                .Where(family => filters.HideIncomplete ? !shown.Contains(family.Key) : true)
-                .Select(family => family.OrderByDescending(FamilyScore).First());
+            var first = needChd.GroupBy(c => c.Machine.CloneOf ?? c.Machine.Name, StringComparer.Ordinal)
+                .Where(family => !filters.HideIncomplete || !shown.Contains(family.Key))
+                .Select(family => family.OrderByDescending(FamilyScore).First().Machine);
+            var wantedChds = MameChds.Missing(first, checker).Select(c => c.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            missingChds = [.. missingChds.Select(c => c with { OtherVersion = !wantedChds.Contains(c.RelativePath) })];
         }
-        var missingChds = MameChds.Missing(needChd.Select(c => c.Machine), checker);
 
         return new MameScanResult(mame.Version, machines.Count, [.. keep.OrderBy(c => c.Machine.Description, StringComparer.OrdinalIgnoreCase)], problems, missing, hidden)
         {

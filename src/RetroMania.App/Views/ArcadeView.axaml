@@ -63,6 +63,8 @@
                 <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding MissingChdSummary}" />
                 <TextBlock Classes="hint" TextWrapping="Wrap" FontSize="12"
                            Text="Retro Mania doesn't download CHDs. Use the list to get only the ones you need, then choose the folder they are in: the right ones are copied into place, each checked against the version this MAME needs, and your sets are checked again. Your folder isn't changed." />
+                <CheckBox IsChecked="{Binding IncludeOtherVersions}" IsVisible="{Binding HasOtherVersionChds}"
+                          Content="Include other versions of games I already have" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <Button Classes="primary" Content="Add CHDs from a folder..." Command="{Binding AddChdsCommand}" />
                     <Button Classes="outline" Content="Copy list" Command="{Binding CopyChdListCommand}" />
@@ -87,7 +89,7 @@
         <Border Classes="card" IsVisible="{Binding HasProblems}">
             <StackPanel Spacing="8">
                 <TextBlock Classes="label" Text="INCOMPLETE SETS" />
-                <TextBlock Classes="hint" TextWrapping="Wrap" Text="These are in your folders but MAME won't start them as they are." />
+                <TextBlock Classes="hint" TextWrapping="Wrap" Text="These are in your folders but MAME won't start them as they are. Many are other versions of a game you already have a working version of, so nothing is missing from your library because of them." />
                 <ItemsControl ItemsSource="{Binding Problems}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ArcadeProblem">

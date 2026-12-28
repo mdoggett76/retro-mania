@@ -57,7 +57,20 @@ public sealed partial class ArcadeSettingsViewModel : ViewModelBase
     /// <summary>Asks where to save a text file (suggested name, then the text). Set by the view.</summary>
     public Func<string, string, Task<bool>>? SaveText { get; set; }
 
+    /// <summary>Every missing CHD the last check found.</summary>
+    private IReadOnlyList<MissingChd> _allMissingChds = [];
+
+    /// <summary>The ones listed: all of them, or without those for other versions of games already shown.</summary>
     private IReadOnlyList<MissingChd> _missingChds = [];
+
+    /// <summary>Also list CHDs for other versions of games the library already has a working version of.</summary>
+    [ObservableProperty]
+    public partial bool IncludeOtherVersions { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasOtherVersionChds { get; set; }
+
+    partial void OnIncludeOtherVersionsChanged(bool value) => ShowMissingChds();
 
     public ObservableCollection<MissingChdRow> MissingChds { get; } = [];
 
@@ -361,15 +374,34 @@ public sealed partial class ArcadeSettingsViewModel : ViewModelBase
         }
         HasProblems = Problems.Count > 0;
 
-        _missingChds = scan.MissingChds;
+        _allMissingChds = scan.MissingChds;
+        ShowMissingChds();
+        ChdStatus = "";
+    }
+
+    private void ShowMissingChds()
+    {
+        var others = _allMissingChds.Count(c => c.OtherVersion);
+        HasOtherVersionChds = others > 0;
+        _missingChds = IncludeOtherVersions ? _allMissingChds : [.. _allMissingChds.Where(c => !c.OtherVersion)];
         MissingChds.Clear();
         foreach (var chd in _missingChds.Take(500))
             MissingChds.Add(new MissingChdRow(chd.RelativePath, chd.Title));
-        HasMissingChds = _missingChds.Count > 0;
-        var games = _missingChds.Select(c => c.Set).Distinct(StringComparer.Ordinal).Count();
-        MissingChdSummary = $"{_missingChds.Count:N0} CHD file{(_missingChds.Count == 1 ? " is" : "s are")} missing, for {games:N0} game{(games == 1 ? "" : "s")} "
-            + "these filters would show. Each line is the folder and file MAME expects inside your sets folder."
+        HasMissingChds = _allMissingChds.Count > 0;
+        MissingChdSummary = ChdListSummary(_allMissingChds.Count - others, others, IncludeOtherVersions)
+            + " Each line is the folder and file MAME expects inside your sets folder."
             + (_missingChds.Count > 500 ? " The first 500 are listed; copying or saving gives them all." : "");
-        ChdStatus = "";
+    }
+
+    public static string ChdListSummary(int wanted, int others, bool includeOthers)
+    {
+        static string Files(int n) => $"{n:N0} CHD file{(n == 1 ? "" : "s")}";
+        var text = wanted == 0
+            ? "No CHDs are missing for games that would be added to your library."
+            : $"{Files(wanted)} {(wanted == 1 ? "is" : "are")} missing for games that would be added to your library.";
+        if (others > 0)
+            text += $" {Files(others)} more {(others == 1 ? "is" : "are")} for other versions of games you already have"
+                + (includeOthers ? ", and listed too." : ": tick the box to list them too.");
+        return text;
     }
 }
