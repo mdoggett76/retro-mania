@@ -144,6 +144,8 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
             {
                 var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode)
+                    AiUsage.RecordAnswer(serviceName, text);
+                if (response.IsSuccessStatusCode)
                     return Answer(text) ?? throw new AiChatException($"{serviceName}'s answer wasn't understood. Try again, or try another model.");
                 // A refused request may be the answer format or the temperature: try the next, looser form.
                 if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity)
@@ -198,6 +200,8 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
             {
                 var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
                 if (response.IsSuccessStatusCode)
+                    AiUsage.RecordAnswer(serviceName, text, pictures: 1);
+                if (response.IsSuccessStatusCode)
                     return Picture(text);
                 if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity)
                 {
@@ -248,6 +252,8 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
         using (response)
         {
             var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            if (response.IsSuccessStatusCode)
+                AiUsage.RecordAnswer(serviceName, text);
             if (response.IsSuccessStatusCode)
                 return SearchAnswer(text);
             if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity or HttpStatusCode.NotFound)

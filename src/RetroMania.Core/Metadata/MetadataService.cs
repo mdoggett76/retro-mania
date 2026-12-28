@@ -535,6 +535,7 @@ public sealed class MetadataService : IDisposable
     /// <summary>The AI tidies a description that a search found. Null when it can't, or isn't set up.</summary>
     private async Task<string?> TidyAsync(GameRecord game, PlatformInfo platform, string found, CancellationToken ct)
     {
+        Ai.AiUsage.Begin(Ai.AiUsage.Descriptions);
         if (_assistOff || Assistant?.Invoke() is not { } assist)
             return null;
         return await AskAssistAsync(game, () => assist.TidyAsync(game.Title, platform.Name, found, ct), ct).ConfigureAwait(false);
@@ -545,6 +546,7 @@ public sealed class MetadataService : IDisposable
     /// <summary>The AI searches the web for the game and describes it from what it found. Null when it can't or found nothing.</summary>
     private async Task<string?> ResearchAsync(GameRecord game, PlatformInfo platform, CancellationToken ct)
     {
+        Ai.AiUsage.Begin(Ai.AiUsage.WebSearch);
         if (_assistOff || _researchOff || Assistant?.Invoke() is not { } assist)
             return null;
         // A fault here (a model that can't search, say) stops the searching only: tidying and covers carry on.
@@ -558,6 +560,7 @@ public sealed class MetadataService : IDisposable
     /// <summary>The AI paints a cover for the game. Null when it can't, or isn't set up.</summary>
     private async Task<MediaRecord?> CoverAsync(GameRecord game, PlatformInfo platform, CancellationToken ct)
     {
+        Ai.AiUsage.Begin(Ai.AiUsage.Covers);
         if (_assistOff || Assistant?.Invoke() is not { } assist)
             return null;
         var bytes = await AskAssistAsync(game, () => assist.CoverAsync(game.Title, platform.Name, game.Year, game.Genre, game.Description, ct), ct).ConfigureAwait(false);

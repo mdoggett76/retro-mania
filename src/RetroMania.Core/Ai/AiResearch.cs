@@ -99,6 +99,7 @@ public sealed class ClaudeResearch(string? apiKey, string model) : IAiResearch
             throw new AiChatException("Couldn't reach Claude: " + e.Message, e) { Kind = AiFailure.ThisRequest };
         }
         // A refusal, or a turn paused part-way through its searches, has no finished answer: nothing is written.
+        AiUsage.Record("Claude", response.Usage.InputTokens, response.Usage.OutputTokens);
         if (response.StopReason != "end_turn")
             return null;
         return AiResearch.Read(string.Concat(response.Content.Select(b => b.Value).OfType<TextBlock>().Select(t => t.Text)));

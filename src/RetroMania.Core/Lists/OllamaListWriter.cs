@@ -49,6 +49,7 @@ public sealed class OllamaListWriter(HttpClient http, string model, string baseU
                     throw new ListWriterException($"Ollama doesn't have the model {model} yet. Download it from Settings > AI Engine.");
                 throw new ListWriterException($"Ollama couldn't answer ({(int)response.StatusCode}).");
             }
+            Ai.AiUsage.RecordAnswer("Ollama", text);
             try
             {
                 using var doc = JsonDocument.Parse(text);

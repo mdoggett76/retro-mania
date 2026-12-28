@@ -103,6 +103,15 @@ public sealed class AppServices
         };
         Metadata.RemakeImage = game => game.Serial is { } id ? RemakeCatalog.ImageFor(id) : null;
         ForgetUserApiKeys();
+        // Every AI request is counted against its job, a month at a time (see Settings, AI Engine).
+        RetroMania.Core.Ai.AiUsage.Sink = used =>
+        {
+            lock (_usageLock)
+            {
+                var key = RetroMania.Core.Ai.AiUsage.Key(DateTime.Now);
+                Db.SetSetting(key, RetroMania.Core.Ai.AiUsage.Add(Db.GetSetting(key), used));
+            }
+        };
         RequeueWhenSourcesChange();
         _ = Task.Run(FillAmigaChipsets);
     }
@@ -732,6 +741,12 @@ public sealed class AppServices
         Db.SetSetting(ThemeSetting, theme.Id);
         ThemeService.Apply(theme, theme.BuiltIn ? null : Themes.FolderOf(theme.Id));
     }
+
+    private readonly object _usageLock = new();
+
+    /// <summary>What the AI has been used for this month, one line per job and engine; empty when it hasn't been.</summary>
+    public IReadOnlyList<string> AiUsageThisMonth() =>
+        RetroMania.Core.Ai.AiUsage.Describe(RetroMania.Core.Ai.AiUsage.Read(Db.GetSetting(RetroMania.Core.Ai.AiUsage.Key(DateTime.Now))));
 
     // ---------- A theme of its own for a machine ----------
 

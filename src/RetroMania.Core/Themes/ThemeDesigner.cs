@@ -449,6 +449,7 @@ public sealed class ClaudeThemeDesigner(string? apiKey, string model = Ai.ModelG
         {
             throw new ThemeDesignException("Couldn't reach Claude: " + e.Message, e);
         }
+        Ai.AiUsage.Record("Claude", response.Usage.InputTokens, response.Usage.OutputTokens);
         if (response.StopReason == "refusal")
             throw new ThemeDesignException("Claude wouldn't do that. Try wording it another way.");
         return ThemeDesignPrompt.Parse(string.Concat(response.Content.Select(b => b.Value).OfType<TextBlock>().Select(t => t.Text)));
@@ -500,6 +501,7 @@ public sealed class OllamaThemeDesigner(HttpClient http, string model, string ba
                     throw new ThemeDesignException($"Ollama doesn't have the model {model} yet. Download it from Settings > AI Engine.");
                 throw new ThemeDesignException($"Ollama couldn't answer ({(int)response.StatusCode}).");
             }
+            Ai.AiUsage.RecordAnswer("Ollama", text);
             try
             {
                 using var doc = JsonDocument.Parse(text);

@@ -341,6 +341,7 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             var writer = _services.ListWriter();
+            RetroMania.Core.Ai.AiUsage.Begin(RetroMania.Core.Ai.AiUsage.Lists);
             ListStatus = $"Asking {writer.Name} to make the list…";
             var services = _services;
             var rules = await Task.Run(() => writer.WriteAsync(prompt, services.ListContext(), cts.Token), cts.Token);

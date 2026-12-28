@@ -102,6 +102,7 @@ public partial class AskViewModel : ObservableObject
         try
         {
             var ai = _services.AiJson();
+            AiUsage.Begin(AiUsage.Assistant);
             var context = await Task.Run(_services.ListContext);
             var answer = await LibraryAsk.AskAsync(ai, _services.Db, question, context, _history, _asking.Token);
             if (answer.Turn is { } turn)

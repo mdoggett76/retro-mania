@@ -151,6 +151,7 @@ public partial class JourneysViewModel : ObservableObject
         _planning = new CancellationTokenSource();
         try
         {
+            RetroMania.Core.Ai.AiUsage.Begin(RetroMania.Core.Ai.AiUsage.Journeys);
             var context = await Task.Run(_services.ListContext);
             var progress = new Progress<string>(s => Status = s);
             var draft = await JourneyPlanner.PlanAsync(_services.AiJson(), _services.Db, prompt, context, progress, _planning.Token);

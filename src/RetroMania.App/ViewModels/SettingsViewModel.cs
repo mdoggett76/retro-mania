@@ -73,6 +73,7 @@ public partial class SettingsViewModel : ViewModelBase
         AiWebSearch = services.AiInfoWebSearch;
         AiSearchLimit = services.AiSearchLimit.ToString(CultureInfo.CurrentCulture);
         AiSearchesMade = $"{services.AiSearchesMade:N0} searched for so far.";
+        RefreshAiUsage();
         _enginesLoaded = true;
         RefreshEngines();
         foreach (var choice in RetroMania.Core.Ai.ModelGuide.Ollama)
@@ -848,6 +849,19 @@ public partial class SettingsViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string AiSearchesMade { get; set; } = "";
+
+    /// <summary>What the AI has been used for this month, a line for each job and engine.</summary>
+    [ObservableProperty]
+    public partial string AiUsageText { get; set; } = "";
+
+    public string AiUsageHeading => "AI USE IN " + DateTime.Now.ToString("MMMM yyyy", CultureInfo.CurrentCulture).ToUpper(CultureInfo.CurrentCulture);
+
+    [RelayCommand]
+    private void RefreshAiUsage()
+    {
+        var lines = _services.AiUsageThisMonth();
+        AiUsageText = lines.Count == 0 ? "The AI hasn't been used yet this month." : string.Join("\n", lines);
+    }
 
     private bool _pendingWebSearch;
 

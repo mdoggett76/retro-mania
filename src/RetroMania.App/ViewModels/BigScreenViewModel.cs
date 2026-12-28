@@ -539,6 +539,7 @@ public sealed partial class BigScreenViewModel : ViewModelBase
         try
         {
             var ai = _services.AiJson();
+            AiUsage.Begin(AiUsage.Assistant);
             var context = await Task.Run(_services.ListContext, cts.Token);
             var answer = await LibraryAsk.AskAsync(ai, _services.Db, question, context, _askHistory, cts.Token);
             if (answer.Turn is { } turn)

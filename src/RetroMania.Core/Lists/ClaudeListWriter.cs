@@ -55,6 +55,7 @@ public sealed class ClaudeListWriter(string? apiKey, string model = Ai.ModelGuid
         {
             throw new ListWriterException("Couldn't reach Claude: " + e.Message, e);
         }
+        Ai.AiUsage.Record("Claude", response.Usage.InputTokens, response.Usage.OutputTokens);
         if (response.StopReason == "refusal")
             throw new ListWriterException("Claude wouldn't make that list. Try wording it another way.");
         var text = string.Concat(response.Content.Select(b => b.Value).OfType<TextBlock>().Select(t => t.Text));

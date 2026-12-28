@@ -420,6 +420,17 @@
                                 </DockPanel>
                             </StackPanel>
                         </Border>
+                        <Border Classes="card">
+                            <StackPanel Spacing="10">
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Classes="link" Padding="0" FontSize="12" Content="Refresh" Command="{Binding RefreshAiUsageCommand}" />
+                                    <TextBlock Classes="label" Text="{Binding AiUsageHeading}" />
+                                </DockPanel>
+                                <SelectableTextBlock Text="{Binding AiUsageText}" FontSize="13" LineHeight="21" TextWrapping="Wrap" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="Counted by Retro Mania from this version on: each request, and the tokens the service says it read and wrote. Tokens are what paid services charge for; the price depends on the model, so the cost itself is on your account page with the service. Ollama runs on this PC and costs nothing. The limits on covers and web searches are in the card above." />
+                            </StackPanel>
+                        </Border>
                         <Border Classes="card" IsVisible="{Binding ShowOllamaCard}">
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="label" Text="OLLAMA" />
