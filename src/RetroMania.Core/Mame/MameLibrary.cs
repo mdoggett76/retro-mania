@@ -35,6 +35,9 @@ public sealed record MameImportResult(int Added, int Removed, int Kept);
 public sealed class MameLibrary(LibraryDatabase db, AppPaths paths, HttpClient http)
 {
     public const string PlatformId = "arcade";
+
+    /// <summary>What an arcade game that loads a CHD (a hard disk, CD or laserdisc image) carries in <see cref="GameRecord.Chipset"/>.</summary>
+    public const string NeedsChd = "CHD";
     private const string CatverUrl = "https://raw.githubusercontent.com/AntoPISA/MAME_SupportFiles/main/catver.ini/catver.ini";
 
     private string CatverFile => Path.Combine(paths.DataFolder, "cache", "catver.ini");
@@ -284,6 +287,7 @@ public sealed class MameLibrary(LibraryDatabase db, AppPaths paths, HttpClient h
             Players = m.Players is > 0 ? m.Players : null,
             Serial = m.Name,
             DbName = m.Description,
+            Chipset = m.Disks.Any(d => !d.NoDump) ? NeedsChd : null,
         };
     }
 

@@ -229,7 +229,8 @@ public sealed class LibraryDatabase
         // Amiga games by chipset: AGA alone, or OCS and ECS together (the machines before the A1200).
         if (q.Chipset is { } chipset)
         {
-            clauses.Add(chipset == Platforms.AmigaChipset.Aga ? "g.Chipset = 'AGA'" : "g.Chipset IN ('OCS', 'ECS')");
+            clauses.Add(chipset == Platforms.AmigaChipset.Aga ? "g.Chipset = 'AGA'"
+                : chipset == Mame.MameLibrary.NeedsChd ? "g.Chipset = 'CHD'" : "g.Chipset IN ('OCS', 'ECS')");
         }
         // Store games not on this PC carry the "Not installed" tag.
         if (q.Installed is { } installed)
@@ -651,7 +652,7 @@ public sealed class LibraryDatabase
         {
             c.Execute(
                 """
-                UPDATE Game SET Tags = @Tags, DbName = @DbName, Region = @Region,
+                UPDATE Game SET Tags = @Tags, DbName = @DbName, Region = @Region, Chipset = @Chipset,
                     Year = COALESCE(Year, @Year), Publisher = COALESCE(Publisher, @Publisher),
                     Genre = COALESCE(Genre, @Genre), Players = COALESCE(Players, @Players)
                 WHERE Id = @Id

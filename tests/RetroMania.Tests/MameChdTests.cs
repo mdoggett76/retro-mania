@@ -116,6 +116,16 @@ public sealed class MameChdTests : IDisposable
     }
 
     [Fact]
+    public void A_game_that_loads_a_chd_is_marked_so_the_list_can_show_only_those()
+    {
+        Assert.Equal(MameLibrary.NeedsChd, MameLibrary.ToGame(Machine("kinst", "kinst")).Chipset);
+        Assert.Null(MameLibrary.ToGame(new MameMachine { Name = "pacman", Description = "Pac-Man" }).Chipset);
+        var undumped = new MameMachine { Name = "nd", Description = "nd" };
+        undumped.Disks.Add(new MameDisk("nd", null, null, true));
+        Assert.Null(MameLibrary.ToGame(undumped).Chipset);
+    }
+
+    [Fact]
     public void The_summary_says_what_was_added_and_what_was_left_out()
     {
         var chd = new MissingChd("old", "Old", "old", "old", Good, null);

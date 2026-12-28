@@ -397,6 +397,12 @@ Version 2.4.2:
 - Import MAME: "Hide fruit machines and casino" now also hides the casino games MAME's category list files under Gambling, and medal games. "Hide consoles, computers and devices" now also hides musical instruments, music and DVD players and similar. Press "Check sets and update library" again to apply it.
 - Import MAME: arcade games that were hidden by mistake are shown again, such as Shanghai, card games, and puzzle, shooter and sports games filed as "Misc.".
 
+Version 2.4.3:
+
+- Import MAME: after a check, a list of the CHDs your games are missing, each as the folder and file MAME expects. The list can be copied or saved.
+- Import MAME: "Add CHDs from a folder" takes only the missing CHDs from a folder you have, checks each is the version your MAME needs, copies it into place and checks your sets again. Retro Mania does not download CHDs.
+- Arcade: a "Needs a CHD" filter shows only the games that load a CHD. Check your sets once more to mark the games already in your library.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

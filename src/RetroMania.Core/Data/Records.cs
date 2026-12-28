@@ -57,7 +57,10 @@ public sealed class GameRecord
     /// </summary>
     public bool IsModern { get; set; }
 
-    /// <summary>Amiga games: the chipset the game is for (OCS, ECS or AGA). Null on other machines.</summary>
+    /// <summary>
+    /// The hardware a game needs, where it matters. Amiga games: the chipset (OCS, ECS or AGA). Arcade games:
+    /// "CHD" when the game loads a CHD. Null otherwise.
+    /// </summary>
     public string? Chipset { get; set; }
 
     /// <summary>

@@ -1071,7 +1071,7 @@ public partial class MainViewModel : ViewModelBase
 
     public bool HasActiveFilter =>
         ModernOnly || MissingInfoOnly || MissingMediaOnly || SelectedGenre?.CategoryId is not null || SelectedDecade?.CategoryId is not null || SelectedPlayers?.CategoryId is not null
-        || (ShowChipsetFilter && SelectedChipset != ChipsetOptions[0]);
+        || (ShowChipsetFilter && SelectedChipset != ChipsetOptions[0]) || (ShowChdFilter && NeedsChdOnly);
 
     /// <summary>Only modern retro games: new games for old machines, and remakes for Windows.</summary>
     [ObservableProperty]
@@ -1111,6 +1111,18 @@ public partial class MainViewModel : ViewModelBase
 
     public bool ShowChipsetFilter => ActivePlatform is { Info.Id: "amiga" };
 
+    /// <summary>On the Arcade page: only games that load a CHD.</summary>
+    [ObservableProperty]
+    public partial bool NeedsChdOnly { get; set; }
+
+    public bool ShowChdFilter => ActivePlatform is { Info.Id: RetroMania.Core.Mame.MameLibrary.PlatformId };
+
+    partial void OnNeedsChdOnlyChanged(bool value)
+    {
+        if (!_suppressReload)
+            FilterChanged();
+    }
+
     partial void OnSelectedChipsetChanged(string value)
     {
         if (value is null)
@@ -1142,6 +1154,7 @@ public partial class MainViewModel : ViewModelBase
         ModernOnly = false;
         MissingInfoOnly = false;
         MissingMediaOnly = false;
+        NeedsChdOnly = false;
         _suppressReload = false;
         OnPropertyChanged(nameof(HasActiveFilter));
         _ = ReloadAsync();
@@ -1247,6 +1260,7 @@ public partial class MainViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShowListsWithGames));
         OnPropertyChanged(nameof(IsRemakesPage));
         OnPropertyChanged(nameof(ShowChipsetFilter));
+        OnPropertyChanged(nameof(ShowChdFilter));
         OnPropertyChanged(nameof(ShowGames));
         OnPropertyChanged(nameof(ShowFilters));
         if (value is null)
@@ -1271,6 +1285,7 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedPlatformChanged(PlatformNavItem? value)
     {
         OnPropertyChanged(nameof(ShowChipsetFilter));
+        OnPropertyChanged(nameof(ShowChdFilter));
         if (value is null && SelectedStore is not null)
             return;
         _ = ShowMachineAsync(value);
@@ -1289,6 +1304,7 @@ public partial class MainViewModel : ViewModelBase
     partial void OnSelectedStoreChanged(PlatformNavItem? value)
     {
         OnPropertyChanged(nameof(ShowChipsetFilter));
+        OnPropertyChanged(nameof(ShowChdFilter));
         OnPropertyChanged(nameof(HasActiveFilter));
         if (value is null && SelectedPlatform is not null)
             return;
@@ -1687,8 +1703,10 @@ public partial class MainViewModel : ViewModelBase
                 Modern: ModernOnly,
                 MissingInfo: MissingInfoOnly,
                 MissingMedia: MissingMediaOnly,
-                Chipset: !searching && ShowChipsetFilter && SelectedChipset != ChipsetOptions[0]
-                    ? (SelectedChipset == ChipsetOptions[2] ? AmigaChipset.Aga : AmigaChipset.Ocs) : null);
+                Chipset: searching ? null
+                    : ShowChdFilter && NeedsChdOnly ? RetroMania.Core.Mame.MameLibrary.NeedsChd
+                    : ShowChipsetFilter && SelectedChipset != ChipsetOptions[0]
+                        ? (SelectedChipset == ChipsetOptions[2] ? AmigaChipset.Aga : AmigaChipset.Ocs) : null);
 
             PageTitle = string.IsNullOrWhiteSpace(SearchText)
                 ? ActivePlatform?.Title ?? (IsListsPage && IsIdeas ? "Gaming Ideas" : IsListsPage && SelectedGameList is { } gl ? gl.Name : SelectedSection?.Title) ?? "Library"
