@@ -859,6 +859,60 @@ public sealed class LibraryDatabase
         tx.Commit();
     }
 
+    /// <summary>Every play session with the game's machine and first file name, for another PC to match (see SaveSync).</summary>
+    public IReadOnlyList<RetroMania.Core.Library.SyncedSession> GetSyncSessions()
+    {
+        using var c = Open();
+        var rows = c.Query<RetroMania.Core.Library.SyncedSession>(
+            """
+            SELECT g.PlatformId, (SELECT f.RelativePath FROM GameFile f WHERE f.GameId = g.Id ORDER BY f.Id LIMIT 1) AS File,
+                   s.StartedAt, s.Seconds, s.Emulator
+            FROM PlaySession s
+            JOIN Game g ON g.Id = s.GameId
+            ORDER BY s.StartedAt, s.Id
+            """).AsList();
+        rows.RemoveAll(r => string.IsNullOrEmpty(r.File));
+        foreach (var r in rows)
+            r.File = Path.GetFileName(r.File.Replace('\\', '/'));
+        return rows;
+    }
+
+    /// <summary>
+    /// Adds play sessions from another PC to the games here that match them (same machine, same file name).
+    /// A session already here (same game, same start) is left alone. Returns how many were added.
+    /// </summary>
+    public int AddSyncedSessions(IReadOnlyList<RetroMania.Core.Library.SyncedSession> sessions)
+    {
+        if (sessions.Count == 0)
+            return 0;
+        using var c = Open();
+        var games = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        foreach (var f in c.Query<(long GameId, string PlatformId, string RelativePath)>(
+                     "SELECT f.GameId, g.PlatformId, f.RelativePath FROM GameFile f JOIN Game g ON g.Id = f.GameId ORDER BY f.Id DESC"))
+            games[f.PlatformId + "|" + Path.GetFileName(f.RelativePath.Replace('\\', '/'))] = f.GameId;
+        using var tx = c.BeginTransaction();
+        var added = 0;
+        foreach (var s in sessions)
+        {
+            if (s.Seconds < 0 || !games.TryGetValue(s.PlatformId + "|" + s.File, out var gameId)
+                || !DateTime.TryParse(s.StartedAt, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out _))
+                continue;
+            if (c.ExecuteScalar<long>("SELECT COUNT(*) FROM PlaySession WHERE GameId = @gameId AND StartedAt = @StartedAt", new { gameId, s.StartedAt }, tx) > 0)
+                continue;
+            c.Execute("INSERT INTO PlaySession (GameId, StartedAt, Seconds, Emulator) VALUES (@gameId, @StartedAt, @Seconds, @Emulator)",
+                new { gameId, s.StartedAt, s.Seconds, s.Emulator }, tx);
+            c.Execute(
+                """
+                UPDATE Game SET PlayCount = PlayCount + 1, PlaySeconds = PlaySeconds + @Seconds,
+                    LastPlayed = CASE WHEN LastPlayed IS NULL OR LastPlayed < @StartedAt THEN @StartedAt ELSE LastPlayed END
+                WHERE Id = @gameId
+                """, new { gameId, s.Seconds, s.StartedAt }, tx);
+            added++;
+        }
+        tx.Commit();
+        return added;
+    }
+
     /// <summary>Every time a game was played, oldest first, for the Summary screen.</summary>
     public IReadOnlyList<RetroMania.Core.Library.PlayedSession> GetPlayedSessions()
     {

@@ -760,6 +760,71 @@ public sealed class AppServices
         return RetroMania.Core.Library.Challenges.ForWeek(Db.GetPlayedSessions(), machines, DateTime.Now);
     }
 
+    // ---------- Saves and play history shared between PCs ----------
+
+    private const string SyncFolderSetting = "sync.folder";
+    private readonly SemaphoreSlim _syncGate = new(1, 1);
+
+    /// <summary>The folder every PC shares (inside OneDrive, Dropbox and the like), or null when syncing is off.</summary>
+    public string? SyncFolder
+    {
+        get => Blank(Db.GetSetting(SyncFolderSetting));
+        set => Db.SetSetting(SyncFolderSetting, value ?? "");
+    }
+
+    /// <summary>What the last sync did, or why it couldn't; empty before the first.</summary>
+    public string SyncStatus { get; private set; } = "";
+
+    /// <summary>The folders of saves that are shared: Retro Mania's save states, and RetroArch's in-game saves.</summary>
+    private List<(string Name, string Local)> SyncedFolders()
+    {
+        var folders = new List<(string, string)> { ("states", Paths.SaveStates) };
+        if (RetroArch is { IsInstalled: true } ra)
+            folders.Add(("retroarch-saves", Path.Combine(Path.GetDirectoryName(ra.Executable)!, "saves")));
+        return folders;
+    }
+
+    /// <summary>Syncs now. Does nothing when no folder is set or a game is running; one sync at a time.</summary>
+    public async Task<string> SyncNowAsync(CancellationToken ct = default)
+    {
+        if (SyncFolder is not { } shared)
+            return "";
+        if (Launcher.Playing is not null)
+            return SyncStatus;
+        await _syncGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var folders = SyncedFolders();
+            var result = await Task.Run(() => RetroMania.Core.Library.SaveSync.Run(Db, shared, Environment.MachineName, folders, ct), ct).ConfigureAwait(false);
+            SyncStatus = $"Synced at {DateTime.Now:HH:mm}. {result.Text}";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            SyncStatus = "Couldn't sync: " + e.Message;
+        }
+        finally
+        {
+            _syncGate.Release();
+        }
+        return SyncStatus;
+    }
+
+    /// <summary>Syncs without holding anything up: at the start, and after each game.</summary>
+    public void SyncInBackground()
+    {
+        if (SyncFolder is not null)
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await SyncNowAsync().ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                }
+            });
+    }
+
     private readonly object _usageLock = new();
     private string? _screensJson;
     private IReadOnlyDictionary<string, int> _screens = new Dictionary<string, int>();

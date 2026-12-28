@@ -74,6 +74,8 @@ public partial class SettingsViewModel : ViewModelBase
         AiSearchLimit = services.AiSearchLimit.ToString(CultureInfo.CurrentCulture);
         AiSearchesMade = $"{services.AiSearchesMade:N0} searched for so far.";
         RefreshAiUsage();
+        SyncFolder = services.SyncFolder ?? "";
+        SyncStatus = services.SyncStatus;
         _enginesLoaded = true;
         RefreshEngines();
         foreach (var choice in RetroMania.Core.Ai.ModelGuide.Ollama)
@@ -849,6 +851,44 @@ public partial class SettingsViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial string AiSearchesMade { get; set; } = "";
+
+    // ---------- Saves and play history shared between PCs ----------
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSyncing))]
+    public partial string SyncFolder { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string SyncStatus { get; set; } = "";
+
+    public bool IsSyncing => SyncFolder.Length > 0;
+
+    [RelayCommand]
+    private async Task ChooseSyncFolder()
+    {
+        if (PickFolder is null || await PickFolder("Choose a folder inside OneDrive, Dropbox or another service all your PCs share") is not { } folder)
+            return;
+        _services.SyncFolder = folder;
+        SyncFolder = folder;
+        await SyncNow();
+    }
+
+    [RelayCommand]
+    private async Task SyncNow()
+    {
+        if (!IsSyncing)
+            return;
+        SyncStatus = "Syncing…";
+        SyncStatus = await _services.SyncNowAsync();
+    }
+
+    [RelayCommand]
+    private void StopSyncing()
+    {
+        _services.SyncFolder = null;
+        SyncFolder = "";
+        SyncStatus = "Syncing is off. What is in the shared folder stays there.";
+    }
 
     /// <summary>What the AI has been used for this month, a line for each job and engine.</summary>
     [ObservableProperty]

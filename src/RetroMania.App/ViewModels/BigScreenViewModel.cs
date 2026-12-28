@@ -667,6 +667,7 @@ public sealed partial class BigScreenViewModel : ViewModelBase
         }
         if (_services.Db.GetGame(tile.Game.Id) is { } updated)
             tile.Refresh(updated);
+        _services.SyncInBackground();
         Dispatcher.UIThread.Post(Focus);
     }
 }

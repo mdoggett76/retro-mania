@@ -1438,6 +1438,7 @@ public partial class MainViewModel : ViewModelBase
         progress?.Report("Loading filters…");
         await RefreshFiltersAsync();
         _ = RefreshContinueAsync();
+        _services.SyncInBackground();
         // A machine given a theme in Settings wears it at once when its page is the one open.
         _services.MachineThemesChanged += () => _services.ApplyThemeFor(ActivePlatform?.Info.Id);
         // Downloads cancelled last time carry on now: cancelling stops them for that session only.
@@ -2260,6 +2261,7 @@ public partial class MainViewModel : ViewModelBase
         // A game started with Continue may not be on the page that is open.
         if (ReferenceEquals(_tileById.GetValueOrDefault(tile.Game.Id), tile))
             Select(tile);
+        _services.SyncInBackground();
         await RefreshContinueAsync();
     }
 
