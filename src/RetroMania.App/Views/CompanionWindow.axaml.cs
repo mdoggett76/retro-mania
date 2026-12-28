@@ -65,6 +65,8 @@ public partial class CompanionWindow : Window
         Add("WHILE YOU PLAY", Bullets(guide.Shortcuts));
         if (!inGame)
             Add("YOUR NOTES", _notes);
+        if (!inGame)
+            Add("STUCK? SHOW THE AI YOUR SCREEN", ScreenHelpPanel());
         _manualSection = Add("MANUAL", new Panel());
         ShowManual();
 
@@ -206,6 +208,114 @@ public partial class CompanionWindow : Window
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
+        }
+    }
+
+    // ---------- Stuck? Show the AI your screen ----------
+
+    private string? _screen;
+    private readonly TextBlock _screenNote = Text("");
+    private readonly Image _screenPicture = new() { MaxHeight = 150, HorizontalAlignment = HorizontalAlignment.Left, IsVisible = false };
+    private readonly TextBox _screenQuestion = new() { PlaceholderText = ScreenHelp.DefaultQuestion, AcceptsReturn = false };
+    private readonly SelectableTextBlock _screenAnswer = new() { FontSize = 14, TextWrapping = TextWrapping.Wrap, LineHeight = 20 };
+    private readonly Button _screenAsk = new() { Content = "Ask the AI", Classes = { "primary" } };
+    private System.Threading.CancellationTokenSource? _screenCts;
+
+    /// <summary>The picture of the game to ask about (the newest save state's, or one the user picks), a question and the answer.</summary>
+    private StackPanel ScreenHelpPanel()
+    {
+        var newest = _services!.Launcher.GetSaveStates(_game!).Where(s => s.ScreenshotPath is not null).OrderByDescending(s => s.SavedAt).FirstOrDefault();
+        ShowScreen(newest?.ScreenshotPath, newest is null ? null : $"The picture from your {(newest.IsAuto ? "automatic save" : "save in slot " + newest.Slot)} of {newest.SavedAt:d MMM, HH:mm}.");
+        var choose = new Button { Content = "Choose a picture…", Classes = { "outline" } };
+        choose.Click += async (_, _) =>
+        {
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Choose a screenshot of the game",
+                FileTypeFilter = [FilePickerFileTypes.ImageAll],
+            });
+            if (files.Count > 0 && files[0].TryGetLocalPath() is { } path)
+                ShowScreen(path, Path.GetFileName(path));
+        };
+        _screenAsk.Click += async (_, _) => await AskAboutScreenAsync();
+        _screenQuestion.KeyDown += async (_, e) =>
+        {
+            if (e.Key == Avalonia.Input.Key.Enter)
+            {
+                e.Handled = true;
+                await AskAboutScreenAsync();
+            }
+        };
+        Avalonia.Automation.AutomationProperties.SetName(_screenQuestion, "Question about the screen");
+        Closed += (_, _) => _screenCts?.Cancel();
+        return new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                _screenPicture,
+                _screenNote,
+                _screenQuestion,
+                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _screenAsk, choose } },
+                _screenAnswer,
+            },
+        };
+    }
+
+    private void ShowScreen(string? path, string? note)
+    {
+        _screen = path;
+        _screenAsk.IsEnabled = path is not null;
+        _screenNote.Text = path is null
+            ? "Save a state while you play and its picture appears here, or choose any screenshot of the game. The picture and your question are sent to the AI chosen in Settings."
+            : note + " It and your question are sent to the AI chosen in Settings.";
+        _screenPicture.IsVisible = false;
+        if (path is null)
+            return;
+        try
+        {
+            using var file = File.OpenRead(path);
+            _screenPicture.Source = Avalonia.Media.Imaging.Bitmap.DecodeToHeight(file, 300);
+            _screenPicture.IsVisible = true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
+        {
+        }
+    }
+
+    private async System.Threading.Tasks.Task AskAboutScreenAsync()
+    {
+        if (_services is null || _game is null || _screen is not { } path || !_screenAsk.IsEnabled)
+            return;
+        _screenAsk.IsEnabled = false;
+        _screenCts?.Cancel();
+        var cts = _screenCts = new System.Threading.CancellationTokenSource();
+        try
+        {
+            var ai = _services.AiJson();
+            _screenAnswer.Text = $"{ai.Name} is looking at the picture…";
+            var png = await System.Threading.Tasks.Task.Run(() => ScreenHelp.Prepare(path), cts.Token);
+            if (png is null)
+            {
+                _screenAnswer.Text = "That file couldn't be read as a picture.";
+                return;
+            }
+            var title = _game.Title;
+            var machine = PlatformCatalog.Get(_game.PlatformId).Name;
+            var question = _screenQuestion.Text ?? "";
+            _screenAnswer.Text = await System.Threading.Tasks.Task.Run(() => ScreenHelp.AskAsync(ai, title, machine, question, png, cts.Token), cts.Token)
+                + "\n\nThis is the AI's own reading of the picture and can be wrong.";
+        }
+        catch (RetroMania.Core.Ai.AiChatException e)
+        {
+            _screenAnswer.Text = e.Message;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            _screenAsk.IsEnabled = true;
         }
     }
 

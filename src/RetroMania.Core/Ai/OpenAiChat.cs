@@ -89,7 +89,8 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
         new($"The address for {serviceName} isn't one Retro Mania can use. It must start with https://, or http:// for a program on this PC.");
 
     /// <summary>Asks once and returns the JSON object in the answer, as text.</summary>
-    public async Task<string> AskAsync(string system, string user, string schemaName, string schema, double temperature, CancellationToken ct)
+    public async Task<string> AskAsync(string system, string user, string schemaName, string schema, double temperature, CancellationToken ct,
+        byte[]? png = null)
     {
         if (string.IsNullOrWhiteSpace(model))
             throw new AiChatException($"Choose a model for {serviceName} in Settings > AI Engine.");
@@ -115,7 +116,20 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
                 ["messages"] = new JsonArray
                 {
                     new JsonObject { ["role"] = "system", ["content"] = instructions },
-                    new JsonObject { ["role"] = "user", ["content"] = user },
+                    new JsonObject
+                    {
+                        ["role"] = "user",
+                        // With a picture the content is in parts: the picture as a data address, then the words.
+                        ["content"] = png is null ? user : new JsonArray
+                        {
+                            new JsonObject
+                            {
+                                ["type"] = "image_url",
+                                ["image_url"] = new JsonObject { ["url"] = "data:image/png;base64," + Convert.ToBase64String(png) },
+                            },
+                            new JsonObject { ["type"] = "text", ["text"] = user },
+                        },
+                    },
                 },
             };
             if (format() is { } wanted)

@@ -13,6 +13,13 @@ public interface IAiJson
 
     /// <summary>Asks once and returns the JSON object in the answer, as text. Throws <see cref="AiChatException"/> in words for the user.</summary>
     Task<string> AskAsync(string system, string user, string schemaName, string schema, CancellationToken ct);
+
+    /// <summary>
+    /// The same, with a picture (a PNG) for the AI to look at beside the words. An engine that can't take
+    /// pictures says so in words for the user.
+    /// </summary>
+    Task<string> AskAsync(string system, string user, byte[] png, string schemaName, string schema, CancellationToken ct) =>
+        throw new AiChatException($"{Name} can't look at pictures. Choose another AI in Settings > AI Engine.");
 }
 
 /// <summary>An OpenAI-compatible service: OpenAI, Google Gemini, OpenRouter or the user's own.</summary>
@@ -22,6 +29,9 @@ public sealed class OpenAiJson(OpenAiChat chat) : IAiJson
 
     public Task<string> AskAsync(string system, string user, string schemaName, string schema, CancellationToken ct) =>
         chat.AskAsync(system, user, schemaName, schema, 0, ct);
+
+    public Task<string> AskAsync(string system, string user, byte[] png, string schemaName, string schema, CancellationToken ct) =>
+        chat.AskAsync(system, user, schemaName, schema, 0, ct, png);
 }
 
 /// <summary>Claude, with the user's own API key or the Console sign-in saved on this PC.</summary>
@@ -54,8 +64,29 @@ public sealed class ClaudeJson(string? apiKey, string model) : IAiJson
         return doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone());
     }
 
-    public async Task<string> AskAsync(string system, string user, string schemaName, string schema, CancellationToken ct)
+    public Task<string> AskAsync(string system, string user, string schemaName, string schema, CancellationToken ct) =>
+        AskCoreAsync(system, user, null, schemaName, schema, ct);
+
+    public Task<string> AskAsync(string system, string user, byte[] png, string schemaName, string schema, CancellationToken ct) =>
+        AskCoreAsync(system, user, png, schemaName, schema, ct);
+
+    private async Task<string> AskCoreAsync(string system, string user, byte[]? png, string schemaName, string schema, CancellationToken ct)
     {
+        // The picture comes before the words, which is how Claude reads it best.
+        var message = png is null
+            ? new UserMessageParam { Content = user }
+            : new UserMessageParam
+            {
+                Content = new List<ContentBlockParam>
+                {
+                    new ContentBlockParam(new ImageBlockParam(new ImageBlockParamSource(new Base64ImageSource
+                    {
+                        Data = Convert.ToBase64String(png),
+                        MediaType = MediaType.ImagePng,
+                    }))),
+                    new ContentBlockParam(new TextBlockParam(user)),
+                },
+            };
         var client = string.IsNullOrWhiteSpace(apiKey) ? new AnthropicClient() : new AnthropicClient { ApiKey = apiKey };
         Message response;
         try
@@ -66,7 +97,7 @@ public sealed class ClaudeJson(string? apiKey, string model) : IAiJson
                 MaxTokens = 16000,
                 System = system,
                 OutputConfig = new OutputConfig { Effort = Effort.Low, Format = new JsonOutputFormat { Schema = ClaudeSchema(schema) } },
-                Messages = [new UserMessageParam { Content = user }],
+                Messages = [message],
             }, ct).ConfigureAwait(false);
         }
         catch (AnthropicUnauthorizedException e)
@@ -107,7 +138,13 @@ public sealed class OllamaJson(HttpClient http, string model, Func<CancellationT
 {
     public string Name => $"Ollama ({model})";
 
-    public async Task<string> AskAsync(string system, string user, string schemaName, string schema, CancellationToken ct)
+    public Task<string> AskAsync(string system, string user, string schemaName, string schema, CancellationToken ct) =>
+        AskCoreAsync(system, user, null, schemaName, schema, ct);
+
+    public Task<string> AskAsync(string system, string user, byte[] png, string schemaName, string schema, CancellationToken ct) =>
+        AskCoreAsync(system, user, png, schemaName, schema, ct);
+
+    private async Task<string> AskCoreAsync(string system, string user, byte[]? png, string schemaName, string schema, CancellationToken ct)
     {
         if (start is not null)
         {
@@ -133,6 +170,8 @@ public sealed class OllamaJson(HttpClient http, string model, Func<CancellationT
                 new JsonObject { ["role"] = "user", ["content"] = user },
             },
         };
+        if (png is not null)
+            body["messages"]![1]!["images"] = new JsonArray(Convert.ToBase64String(png));
         HttpResponseMessage response;
         try
         {
@@ -156,7 +195,9 @@ public sealed class OllamaJson(HttpClient http, string model, Func<CancellationT
             {
                 throw new AiChatException(text.Contains("not found", StringComparison.OrdinalIgnoreCase)
                     ? $"Ollama doesn't have the model {model} yet. Download it from Settings > AI Engine."
-                    : $"Ollama couldn't answer ({(int)response.StatusCode}).");
+                    : png is not null
+                        ? $"The Ollama model {model} can't look at pictures. Choose one that can, such as gemma3:4b, in Settings > AI Engine."
+                        : $"Ollama couldn't answer ({(int)response.StatusCode}).");
             }
             AiUsage.RecordAnswer("Ollama", text);
             try
