@@ -416,6 +416,22 @@ Version 2.4.6:
 
 - The machine box now follows the highlighted game on SHOW ALL INSTALLED GAMES, favourites, recently played and search results, as it already did on game lists. With it come the Machine and Achievements tabs beside the game.
 
+Version 3.0.0:
+
+- Continue where I left off: one button, on the desktop and in Big Screen, for the game played last, from its newest save.
+- Weekly challenges: four a week drawn from what you play, on the Summary screen and in the Big Screen menu.
+- Play with a friend: host or join a RetroArch game over the network, from a game's right-click menu and from Big Screen.
+- Sync: save states, RetroArch saves and play history kept the same on every PC through a shared folder (Settings, Administration).
+- Game Companion: show the AI a picture of the game and ask what to do, with an AI that can see pictures.
+- Voice for the Virtual Assistant: speak a question and hear the answer, with Windows speech or the AI voice (OpenAI). Chosen in Settings, AI Engine.
+- Setup with a controller: the setup wizard, Settings and their questions can be worked with a pad alone.
+- Virtual Assistant: follow-up questions build on the ones before; Enter asks the question instead of playing a game.
+- Big Screen: installed games only, versions joined into one tile, Game Lists and Journeys tabs, the Virtual Assistant, achievements and games like this.
+- Themes: a light theme (Daylight), a theme of its own for a machine, and five more Theme Mania themes (Carnival, Eclipse, Jurassic, Lightning, Mountains). Words on accent colours are dark on light and light on dark in every theme.
+- AI Engine: a count of what each AI job has used this month.
+- Arcade: a game with two or three screens shows them all inside its bezel; Import MAME lists the sound sample sets your games need and MAME lacks, and adds them from a folder of your own.
+- Similar games take descriptions into account; downloads cancelled in one session carry on the next time Retro Mania starts; a clearer message when Ollama is too slow.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
