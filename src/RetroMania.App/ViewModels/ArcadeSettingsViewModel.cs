@@ -83,6 +83,115 @@ public sealed partial class ArcadeSettingsViewModel : ViewModelBase
     [ObservableProperty]
     public partial string ChdStatus { get; set; } = "";
 
+    // ---------- Missing sound samples ----------
+
+    private IReadOnlyList<MissingSamples> _missingSamples = [];
+
+    public ObservableCollection<MissingChdRow> MissingSamples { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasMissingSamples { get; set; }
+
+    [ObservableProperty]
+    public partial string MissingSamplesSummary { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string SamplesStatus { get; set; } = "";
+
+    private void ShowMissingSamples(IReadOnlyList<MissingSamples> missing)
+    {
+        _missingSamples = missing;
+        MissingSamples.Clear();
+        foreach (var s in missing.Take(500))
+            MissingSamples.Add(new MissingChdRow(s.FileName + (s.Partial ? "  (incomplete)" : ""), s.Title));
+        HasMissingSamples = missing.Count > 0;
+        MissingSamplesSummary = SamplesListSummary(missing.Count, missing.Sum(s => s.Games.Count), missing.Count(s => s.Partial));
+    }
+
+    public static string SamplesListSummary(int sets, int games, int partial) =>
+        $"{games:N0} game{(games == 1 ? "" : "s")} in your library use{(games == 1 ? "s" : "")} recorded sounds from "
+        + $"{sets:N0} sample set{(sets == 1 ? "" : "s")} that MAME's samples folder doesn't have"
+        + (partial == 0 ? "." : $" in full ({partial:N0} {(partial == 1 ? "is" : "are")} there with sounds missing).")
+        + " The games still play, but some of their sound is silent. Each line is the file MAME expects in its samples folder.";
+
+    [RelayCommand]
+    private async Task CopySamplesList()
+    {
+        if (CopyText is null || _missingSamples.Count == 0)
+            return;
+        await CopyText(MameSamples.ListText(_missingSamples));
+        SamplesStatus = $"Copied {_missingSamples.Count:N0} lines.";
+    }
+
+    [RelayCommand]
+    private async Task SaveSamplesList()
+    {
+        if (SaveText is null || _missingSamples.Count == 0)
+            return;
+        if (await SaveText("Missing samples.txt", MameSamples.ListText(_missingSamples) + Environment.NewLine))
+            SamplesStatus = "List saved.";
+    }
+
+    /// <summary>Takes the missing sample sets from folders the user picks, copies them into MAME's samples folder and checks again.</summary>
+    [RelayCommand]
+    private async Task AddSamples()
+    {
+        if (PickFolders is null || IsBusy || _missingSamples.Count == 0 || _services.Mame is not { } mame)
+            return;
+        var picked = await PickFolders("Choose a folder that has MAME samples in it");
+        if (picked.Count == 0)
+            return;
+        var target = RetroMania.Core.Mame.MameSamples.Folders(mame.InstallFolder).FirstOrDefault() ?? Path.Combine(mame.InstallFolder, "samples");
+        IsBusy = true;
+        _cts = new CancellationTokenSource();
+        var token = _cts.Token;
+        SamplesStatus = "Looking for samples…";
+        var added = 0;
+        try
+        {
+            var left = _missingSamples;
+            var incomplete = new List<string>();
+            foreach (var folder in picked)
+            {
+                var result = await Task.Run(() => MameSamples.AddFrom(folder, left, target, token), token);
+                added += result.Added;
+                incomplete.AddRange(result.Incomplete);
+                // What is still wanted is worked out again from the folder itself.
+                left = [.. left.Where(s => !File.Exists(Path.Combine(target, s.FileName)) || s.Partial)];
+            }
+            SamplesStatus = SamplesSummary(added, incomplete, _missingSamples.Count - added);
+        }
+        catch (OperationCanceledException)
+        {
+            SamplesStatus = "Cancelled. Samples already copied stay where they are.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            SamplesStatus = $"Couldn't copy the samples: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+        if (added > 0)
+        {
+            var summary = SamplesStatus;
+            await Check();
+            SamplesStatus = summary;
+        }
+    }
+
+    public static string SamplesSummary(int added, IReadOnlyList<string> incomplete, int stillMissing)
+    {
+        var text = added == 0 ? "None of the missing sample sets were found there." : $"Added {added:N0} sample set{(added == 1 ? "" : "s")}.";
+        if (incomplete.Count > 0)
+            text += $" {incomplete.Count:N0} found there {(incomplete.Count == 1 ? "doesn't" : "don't")} have every sound this MAME names, so "
+                + $"{(incomplete.Count == 1 ? "it was" : "they were")} left: {string.Join(", ", incomplete.Take(3))}{(incomplete.Count > 3 ? ", …" : "")}.";
+        if (added > 0 && stillMissing > 0)
+            text += $" {stillMissing:N0} still missing.";
+        return text;
+    }
+
     [RelayCommand]
     private async Task CopyChdList()
     {
@@ -377,6 +486,8 @@ public sealed partial class ArcadeSettingsViewModel : ViewModelBase
         _allMissingChds = scan.MissingChds;
         ShowMissingChds();
         ChdStatus = "";
+        ShowMissingSamples(scan.MissingSamples);
+        SamplesStatus = "";
     }
 
     private void ShowMissingChds()

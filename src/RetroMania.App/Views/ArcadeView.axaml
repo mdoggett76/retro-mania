@@ -86,6 +86,33 @@
                 </ScrollViewer>
             </StackPanel>
         </Border>
+        <Border Classes="card" IsVisible="{Binding HasMissingSamples}">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="label" Text="MISSING SOUND SAMPLES" />
+                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding MissingSamplesSummary}" />
+                <TextBlock Classes="hint" TextWrapping="Wrap" FontSize="12"
+                           Text="Some early arcade games play recordings for sounds MAME can't yet make itself. Retro Mania doesn't download samples. Use the list to get the ones you need, then choose the folder they are in: each zip named in the list that holds the right sounds is copied into MAME's samples folder. Your folder isn't changed." />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="primary" Content="Add samples from a folder..." Command="{Binding AddSamplesCommand}" />
+                    <Button Classes="outline" Content="Copy list" Command="{Binding CopySamplesListCommand}" />
+                    <Button Classes="outline" Content="Save list..." Command="{Binding SaveSamplesListCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding SamplesStatus}" TextWrapping="Wrap" FontSize="13" />
+                <ScrollViewer MaxHeight="220">
+                    <ItemsControl ItemsSource="{Binding MissingSamples}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MissingChdRow">
+                                <DockPanel Margin="0,3,12,3">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Title}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
+                                               Margin="12,0,0,0" MaxWidth="320" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Path}" FontSize="13" FontFamily="Consolas,monospace" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </StackPanel>
+        </Border>
         <Border Classes="card" IsVisible="{Binding HasProblems}">
             <StackPanel Spacing="8">
                 <TextBlock Classes="label" Text="INCOMPLETE SETS" />

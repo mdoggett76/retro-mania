@@ -45,6 +45,12 @@ public sealed class MameMachine
     public List<MameDisk> Disks { get; } = [];
     public List<string> DeviceRefs { get; } = [];
 
+    /// <summary>The set whose sound samples the machine uses when it isn't its own: "galaxian" for a clone of it.</summary>
+    public string? SampleOf { get; set; }
+
+    /// <summary>The recorded sounds the machine plays, by name without ".wav". Empty for most machines.</summary>
+    public List<string> Samples { get; } = [];
+
     public bool IsClone => CloneOf is not null;
 
     public bool IsMature => Category?.Contains("* Mature *", StringComparison.Ordinal) == true;

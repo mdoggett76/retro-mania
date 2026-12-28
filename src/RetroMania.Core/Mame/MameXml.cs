@@ -33,6 +33,7 @@ public static class MameXml
                         CloneOf = r.GetAttribute("cloneof"),
                         RomOf = r.GetAttribute("romof"),
                         SourceFile = r.GetAttribute("sourcefile"),
+                        SampleOf = r.GetAttribute("sampleof"),
                         IsBios = r.GetAttribute("isbios") == "yes",
                         IsDevice = r.GetAttribute("isdevice") == "yes",
                         IsMechanical = r.GetAttribute("ismechanical") == "yes",
@@ -66,6 +67,10 @@ public static class MameXml
                     break;
                 case "disk" when m is not null:
                     m.Disks.Add(new MameDisk(r.GetAttribute("name") ?? "", r.GetAttribute("sha1"), r.GetAttribute("merge"), r.GetAttribute("status") == "nodump"));
+                    break;
+                case "sample" when m is not null:
+                    if (r.GetAttribute("name") is { Length: > 0 } sample)
+                        m.Samples.Add(sample);
                     break;
                 case "device_ref" when m is not null:
                     if (r.GetAttribute("name") is { } dev)

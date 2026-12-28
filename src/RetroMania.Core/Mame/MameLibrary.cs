@@ -25,6 +25,9 @@ public sealed record MameScanResult(
     /// </summary>
     public IReadOnlyList<MissingChd> MissingChds { get; init; } = [];
 
+    /// <summary>Sound sample sets the games shown need and MAME's samples folder lacks, or has only part of.</summary>
+    public IReadOnlyList<MissingSamples> MissingSamples { get; init; } = [];
+
     public int Complete => Games.Count(g => g.Set.State == MameSetState.Complete);
 }
 
@@ -166,6 +169,7 @@ public sealed class MameLibrary(LibraryDatabase db, AppPaths paths, HttpClient h
         return new MameScanResult(mame.Version, machines.Count, [.. keep.OrderBy(c => c.Machine.Description, StringComparer.OrdinalIgnoreCase)], problems, missing, hidden)
         {
             MissingChds = missingChds,
+            MissingSamples = MameSamples.Missing(keep.Select(c => c.Machine), MameSamples.Folders(mame.InstallFolder)),
         };
     }
 
