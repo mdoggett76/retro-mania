@@ -1437,6 +1437,7 @@ public partial class MainViewModel : ViewModelBase
         await Task.Run(_services.Db.EnsureCategoriesBuilt);
         progress?.Report("Loading filters…");
         await RefreshFiltersAsync();
+        _ = RefreshContinueAsync();
         // A machine given a theme in Settings wears it at once when its page is the one open.
         _services.MachineThemesChanged += () => _services.ApplyThemeFor(ActivePlatform?.Info.Id);
         // Downloads cancelled last time carry on now: cancelling stops them for that session only.
@@ -2136,6 +2137,53 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private Task Play(GameTileViewModel? tile) => LaunchAsync(tile ?? Detail?.Tile, null);
 
+    // ---------- Continue where I left off ----------
+
+    private RetroMania.Core.Library.ContinueOffer? _continue;
+
+    /// <summary>"Continue Sonic the Hedgehog": the game played last. Empty when nothing has been played.</summary>
+    [ObservableProperty]
+    public partial string ContinueText { get; set; } = "";
+
+    /// <summary>Which save it carries on from.</summary>
+    [ObservableProperty]
+    public partial string ContinueDetail { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool HasContinue { get; set; }
+
+    /// <summary>Works out again which game Continue offers: at the start, and after each game.</summary>
+    private async Task RefreshContinueAsync()
+    {
+        if (_services is not { } services)
+            return;
+        try
+        {
+            _continue = await Task.Run(() => RetroMania.Core.Library.ContinuePlaying.Find(services.Db, services.Launcher.GetSaveStates));
+        }
+        catch (Exception e) when (e is System.IO.IOException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            _continue = null;
+        }
+        // A long name is cut short: the button sits in the menu row.
+        var label = _continue?.Label ?? "";
+        ContinueText = label.Length > 34 ? label[..33].TrimEnd() + "…" : label;
+        ContinueDetail = _continue?.Detail ?? "";
+        HasContinue = _continue is not null;
+    }
+
+    /// <summary>Starts the game played last, from its newest save state when it has one.</summary>
+    [RelayCommand]
+    private Task Continue()
+    {
+        if (_services is null || _continue is not { } offer)
+            return Task.CompletedTask;
+        var tile = _tileById.GetValueOrDefault(offer.Game.Id);
+        if (tile is null || tile.Game.Id != offer.Game.Id)
+            tile = new GameTileViewModel(offer.Game, PlatformCatalog.Find(offer.Game.PlatformId), _services.IsAvailable(offer.Game));
+        return LaunchAsync(tile, offer.State);
+    }
+
     [RelayCommand]
     private Task PlayState(SaveStateViewModel? state) =>
         state is null ? Task.CompletedTask : LaunchAsync(Detail?.Tile, state.State);
@@ -2188,7 +2236,10 @@ public partial class MainViewModel : ViewModelBase
 
         if (_services.Db.GetGame(tile.Game.Id) is { } updated)
             tile.Refresh(updated);
-        Select(tile);
+        // A game started with Continue may not be on the page that is open.
+        if (ReferenceEquals(_tileById.GetValueOrDefault(tile.Game.Id), tile))
+            Select(tile);
+        await RefreshContinueAsync();
     }
 
     [RelayCommand]

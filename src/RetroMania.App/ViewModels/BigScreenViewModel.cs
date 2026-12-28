@@ -73,17 +73,39 @@ public sealed partial class BigScreenViewModel : ViewModelBase
         _services = services;
         foreach (var tab in BigScreenShelves.Tabs(services.Db))
             Tabs.Add(new BigScreenTab(tab.Name, tab.Id));
-        MenuEntries =
-        [
-            new MenuEntry("Virtual Assistant: ask about your games", OpenAsk),
-            new MenuEntry("Back to the desktop view", () => CloseRequested?.Invoke(this, false)),
-            new MenuEntry("Quit Retro Mania", () => CloseRequested?.Invoke(this, true)),
-        ];
+        BuildMenu();
+    }
+
+    /// <summary>The menu, with the game played last first so one press carries on with it.</summary>
+    private void BuildMenu()
+    {
+        MenuEntries.Clear();
+        ContinueOffer? offer = null;
+        try
+        {
+            offer = ContinuePlaying.Find(_services.Db, _services.Launcher.GetSaveStates);
+        }
+        catch (Exception e) when (e is System.IO.IOException or Microsoft.Data.Sqlite.SqliteException)
+        {
+        }
+        if (offer is not null)
+        {
+            var from = offer.State is { } s ? $" · from {s.Label}, {s.SavedAt:d MMM, HH:mm}" : "";
+            MenuEntries.Add(new MenuEntry(offer.Label + from, () =>
+            {
+                IsMenuOpen = false;
+                var tile = new GameTileViewModel(offer.Game, PlatformCatalog.Find(offer.Game.PlatformId), _services.IsAvailable(offer.Game));
+                _ = PlayAsync(tile, offer.State);
+            }));
+        }
+        MenuEntries.Add(new MenuEntry("Virtual Assistant: ask about your games", OpenAsk));
+        MenuEntries.Add(new MenuEntry("Back to the desktop view", () => CloseRequested?.Invoke(this, false)));
+        MenuEntries.Add(new MenuEntry("Quit Retro Mania", () => CloseRequested?.Invoke(this, true)));
     }
 
     public ObservableCollection<BigScreenTab> Tabs { get; } = [];
     public ObservableCollection<Shelf> Shelves { get; } = [];
-    public IReadOnlyList<MenuEntry> MenuEntries { get; }
+    public ObservableCollection<MenuEntry> MenuEntries { get; } = [];
     public ObservableCollection<MenuEntry> StateEntries { get; } = [];
 
     /// <summary>Raised to leave Big Screen; true also quits the app.</summary>
@@ -382,6 +404,7 @@ public sealed partial class BigScreenViewModel : ViewModelBase
     [RelayCommand]
     private void OpenMenu()
     {
+        BuildMenu();
         _menuIndex = 0;
         Select(MenuEntries, 0);
         IsMenuOpen = true;
@@ -581,9 +604,11 @@ public sealed partial class BigScreenViewModel : ViewModelBase
         Message = fav ? $"Added {tile.Title} to Favourites" : $"Removed {tile.Title} from Favourites";
     }
 
-    private async Task PlayAsync(SaveState? state)
+    private Task PlayAsync(SaveState? state) => CurrentGame is { } tile ? PlayAsync(tile, state) : Task.CompletedTask;
+
+    private async Task PlayAsync(GameTileViewModel tile, SaveState? state)
     {
-        if (CurrentGame is not { } tile || IsPlaying)
+        if (IsPlaying)
             return;
         IsDetailsOpen = false;
         if (!tile.IsAvailable)
