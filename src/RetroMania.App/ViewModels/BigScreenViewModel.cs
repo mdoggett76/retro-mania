@@ -99,6 +99,21 @@ public sealed partial class BigScreenViewModel : ViewModelBase
             }));
         }
         MenuEntries.Add(new MenuEntry("Virtual Assistant: ask about your games", OpenAsk));
+        try
+        {
+            var challenges = _services.WeeklyChallenges();
+            if (challenges.Count > 0)
+            {
+                MenuEntries.Add(new MenuEntry(Challenges.Summary(challenges), () =>
+                {
+                    IsMenuOpen = false;
+                    Message = string.Join("   ·   ", challenges.Select(c => (c.IsMet ? "✓ " : "") + c.Name + (c.IsMet ? "" : $" ({c.Progress})")));
+                }));
+            }
+        }
+        catch (Exception e) when (e is System.IO.IOException or Microsoft.Data.Sqlite.SqliteException)
+        {
+        }
         MenuEntries.Add(new MenuEntry("Back to the desktop view", () => CloseRequested?.Invoke(this, false)));
         MenuEntries.Add(new MenuEntry("Quit Retro Mania", () => CloseRequested?.Invoke(this, true)));
     }

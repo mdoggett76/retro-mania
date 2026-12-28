@@ -45,6 +45,11 @@ public partial class SummaryViewModel : ViewModelBase
     {
         _services = services;
         _sessions = services.Db.GetPlayedSessions();
+        var challenges = services.WeeklyChallenges();
+        var n = 0;
+        foreach (var c in challenges)
+            Challenges.Add(new ShareRow(++n, (c.IsMet ? "✓ " : "") + c.Name, c.Detail, c.Share, c.Progress, c.IsMet ? "Done this week" : "Monday to Sunday"));
+        ChallengesTitle = "THIS WEEK'S CHALLENGES · " + RetroMania.Core.Library.Challenges.Summary(challenges).ToUpper(CultureInfo.CurrentCulture);
         _loading = true;
         Years.Add(new PeriodChoice("All time", null));
         foreach (var year in PlayStats.Years(_sessions))
@@ -54,6 +59,11 @@ public partial class SummaryViewModel : ViewModelBase
         _loading = false;
         Rebuild();
     }
+
+    /// <summary>This week's challenges, whatever period the rest of the screen shows.</summary>
+    public ObservableCollection<ShareRow> Challenges { get; } = [];
+
+    public string ChallengesTitle { get; } = "";
 
     public ObservableCollection<PeriodChoice> Years { get; } = [];
 

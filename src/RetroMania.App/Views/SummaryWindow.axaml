@@ -67,6 +67,15 @@
         <Button DockPanel.Dock="Bottom" Classes="primary" Content="Done" HorizontalAlignment="Right" Margin="0,16,12,0" Click="Done_Click" />
         <ScrollViewer>
             <StackPanel Margin="0,0,12,0">
+                <!-- This week's challenges: always the current week, whichever period is picked -->
+                <Border Classes="card" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Classes="label" Text="{Binding ChallengesTitle}" Margin="0,0,0,12" />
+                        <ItemsControl ItemsSource="{Binding Challenges}" ItemTemplate="{StaticResource ShareRowTemplate}" />
+                        <TextBlock Classes="hint" TextWrapping="Wrap"
+                                   Text="Four new challenges every Monday, worked out from what you play. A visit of under a minute doesn't count." />
+                    </StackPanel>
+                </Border>
                 <TextBlock Text="{Binding EmptyText}" IsVisible="{Binding !HasPlay}" FontSize="15" Margin="0,24"
                            Foreground="{DynamicResource TextSecondaryBrush}" />
                 <StackPanel IsVisible="{Binding HasPlay}">

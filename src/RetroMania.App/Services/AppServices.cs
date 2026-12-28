@@ -752,6 +752,14 @@ public sealed class AppServices
         ThemeService.Apply(theme, theme.BuiltIn ? null : Themes.FolderOf(theme.Id));
     }
 
+    /// <summary>This week's challenges, from the play history and the machines with games to play.</summary>
+    public IReadOnlyList<RetroMania.Core.Library.Challenge> WeeklyChallenges()
+    {
+        var machines = Db.GetPlatformCounts().Where(c => c.Games > 0).Select(c => PlatformCatalog.Find(c.PlatformId))
+            .Where(p => p is { IsStore: false, IsReading: false }).Select(p => (p!.Id, p.Name)).ToList();
+        return RetroMania.Core.Library.Challenges.ForWeek(Db.GetPlayedSessions(), machines, DateTime.Now);
+    }
+
     private readonly object _usageLock = new();
     private string? _screensJson;
     private IReadOnlyDictionary<string, int> _screens = new Dictionary<string, int>();
