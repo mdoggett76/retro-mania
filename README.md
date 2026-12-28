@@ -412,6 +412,10 @@ Version 2.4.5:
 - AI Engine: "Search the web for games nothing else knows". With Claude or OpenAI as the game info engine, a game no other source has a description for is looked up on the web by the AI, which writes a few sentences from the pages it finds and nothing when it finds none about the game. Off until you tick it, with a limit on how many games it searches for, since each search is paid for.
 - AI covers and descriptions: one picture the service refuses, or is too slow to make, no longer stops the AI for every game after it. A busy service is waited for and asked again.
 
+Version 2.4.6:
+
+- The machine box now follows the highlighted game on SHOW ALL INSTALLED GAMES, favourites, recently played and search results, as it already did on game lists. With it come the Machine and Achievements tabs beside the game.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
