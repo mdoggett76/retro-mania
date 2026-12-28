@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using RetroMania.App.ViewModels;
@@ -23,11 +24,31 @@ public partial class ImportWindow : Window
         {
             vm.CloseRequested += (_, _) => Close();
             if (vm.Arcade is { } arcade)
+            {
                 arcade.PickFolders = async title =>
                 {
                     var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = true });
                     return [.. picked.Select(f => f.TryGetLocalPath()).OfType<string>()];
                 };
+                arcade.CopyText = async text =>
+                {
+                    if (Clipboard is { } clipboard)
+                        await clipboard.SetTextAsync(text);
+                };
+                arcade.SaveText = async (name, text) =>
+                {
+                    var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+                    {
+                        Title = "Save the list of missing CHDs",
+                        SuggestedFileName = name,
+                        DefaultExtension = "txt",
+                    });
+                    if (file?.TryGetLocalPath() is not { } path)
+                        return false;
+                    await System.IO.File.WriteAllTextAsync(path, text);
+                    return true;
+                };
+            }
         }
     }
 

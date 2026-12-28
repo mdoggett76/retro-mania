@@ -17,6 +17,9 @@ namespace RetroMania.App.ViewModels;
 /// <summary>A set that's in the collection but won't run as it is.</summary>
 public sealed record ArcadeProblem(string Title, string Set, string Detail);
 
+/// <summary>A CHD a game needs: where MAME expects it under a ROM folder, and the game it is for.</summary>
+public sealed record MissingChdRow(string Path, string Title);
+
 /// <summary>The Import MAME screen: where the MAME sets are, which games to show, and checking the sets.</summary>
 public sealed partial class ArcadeSettingsViewModel : ViewModelBase
 {
@@ -47,6 +50,123 @@ public sealed partial class ArcadeSettingsViewModel : ViewModelBase
     public ObservableCollection<string> RomFolders { get; }
 
     public ObservableCollection<ArcadeProblem> Problems { get; } = [];
+
+    /// <summary>Puts text on the clipboard. Set by the view.</summary>
+    public Func<string, Task>? CopyText { get; set; }
+
+    /// <summary>Asks where to save a text file (suggested name, then the text). Set by the view.</summary>
+    public Func<string, string, Task<bool>>? SaveText { get; set; }
+
+    private IReadOnlyList<MissingChd> _missingChds = [];
+
+    public ObservableCollection<MissingChdRow> MissingChds { get; } = [];
+
+    [ObservableProperty]
+    public partial bool HasMissingChds { get; set; }
+
+    [ObservableProperty]
+    public partial string MissingChdSummary { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ChdStatus { get; set; } = "";
+
+    [RelayCommand]
+    private async Task CopyChdList()
+    {
+        if (CopyText is null || _missingChds.Count == 0)
+            return;
+        await CopyText(MameChds.ListText(_missingChds));
+        ChdStatus = $"Copied {_missingChds.Count:N0} lines.";
+    }
+
+    [RelayCommand]
+    private async Task SaveChdList()
+    {
+        if (SaveText is null || _missingChds.Count == 0)
+            return;
+        if (await SaveText("Missing CHDs.txt", MameChds.ListText(_missingChds) + Environment.NewLine))
+            ChdStatus = "List saved.";
+    }
+
+    /// <summary>
+    /// Takes the missing CHDs from folders the user picks (a download folder, another drive, a full
+    /// set), copies the right ones into place and checks the sets again.
+    /// </summary>
+    [RelayCommand]
+    private async Task AddChds()
+    {
+        if (PickFolders is null || IsBusy || _missingChds.Count == 0 || _services.Mame is not { } mame)
+            return;
+        var picked = await PickFolders("Choose a folder that has CHDs in it");
+        if (picked.Count == 0)
+            return;
+        var fallback = RomFolders.FirstOrDefault(Directory.Exists) ?? mame.AllRomFolders.FirstOrDefault();
+        if (fallback is null)
+        {
+            ChdStatus = "Add a folder of MAME sets first, so there is somewhere to put them.";
+            return;
+        }
+        IsBusy = true;
+        _cts = new CancellationTokenSource();
+        var token = _cts.Token;
+        var progress = new Progress<(int Done, int Total, string Name)>(p => Dispatcher.UIThread.Post(() =>
+        {
+            if (p.Name.Length > 0)
+                ChdStatus = $"Looking for {p.Name}… {p.Done + 1:N0} of {p.Total:N0}";
+            Progress = p.Total > 0 ? (double)p.Done / p.Total : 0;
+        }));
+        var added = 0;
+        try
+        {
+            var left = _missingChds;
+            var notes = new List<ChdAddResult>();
+            foreach (var folder in picked)
+            {
+                var results = await Task.Run(() => MameChds.AddFrom(folder, left, fallback, progress, token), token);
+                added += results.Count(r => r.State == ChdAddState.Added);
+                notes.RemoveAll(n => results.Any(r => r.Chd == n.Chd && r.State != ChdAddState.NotFound));
+                notes.AddRange(results.Where(r => r.State is ChdAddState.WrongVersion or ChdAddState.Failed));
+                left = [.. results.Where(r => r.State != ChdAddState.Added).Select(r => r.Chd)];
+            }
+            ChdStatus = ChdSummary(added, notes, left.Count);
+        }
+        catch (OperationCanceledException)
+        {
+            ChdStatus = "Cancelled. CHDs already copied stay where they are.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ChdStatus = $"Couldn't read that folder: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+            Progress = 0;
+        }
+        if (added > 0)
+        {
+            var summary = ChdStatus;
+            await Check();
+            ChdStatus = summary;
+        }
+    }
+
+    public static string ChdSummary(int added, IReadOnlyList<ChdAddResult> notes, int stillMissing)
+    {
+        var parts = new List<string> { added == 0 ? "None of the missing CHDs were in that folder" : $"{added:N0} CHD{(added == 1 ? "" : "s")} added" };
+        var wrong = notes.Where(n => n.State == ChdAddState.WrongVersion).ToList();
+        var failed = notes.Where(n => n.State == ChdAddState.Failed).ToList();
+        if (wrong.Count > 0)
+            parts.Add($"{wrong.Count:N0} left out because they are a different version from the one this MAME needs ({Names(wrong)})");
+        if (failed.Count > 0)
+            parts.Add($"{failed.Count:N0} couldn't be copied ({Names(failed)}: {failed[0].Detail})");
+        if (added > 0 && stillMissing > 0)
+            parts.Add($"{stillMissing:N0} still missing");
+        return string.Join("; ", parts) + ".";
+
+        static string Names(List<ChdAddResult> list) =>
+            string.Join(", ", list.Take(3).Select(n => n.Chd.RelativePath)) + (list.Count > 3 ? ", …" : "");
+    }
 
     [ObservableProperty]
     public partial bool HideNotWorking { get; set; }
@@ -240,5 +360,16 @@ public sealed partial class ArcadeSettingsViewModel : ViewModelBase
             Problems.Add(new ArcadeProblem(m.Description, m.Name, string.Join(", ", parts)));
         }
         HasProblems = Problems.Count > 0;
+
+        _missingChds = scan.MissingChds;
+        MissingChds.Clear();
+        foreach (var chd in _missingChds.Take(500))
+            MissingChds.Add(new MissingChdRow(chd.RelativePath, chd.Title));
+        HasMissingChds = _missingChds.Count > 0;
+        var games = _missingChds.Select(c => c.Set).Distinct(StringComparer.Ordinal).Count();
+        MissingChdSummary = $"{_missingChds.Count:N0} CHD file{(_missingChds.Count == 1 ? " is" : "s are")} missing, for {games:N0} game{(games == 1 ? "" : "s")} "
+            + "these filters would show. Each line is the folder and file MAME expects inside your sets folder."
+            + (_missingChds.Count > 500 ? " The first 500 are listed; copying or saving gives them all." : "");
+        ChdStatus = "";
     }
 }

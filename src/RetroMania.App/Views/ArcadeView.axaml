@@ -57,6 +57,33 @@
                            Text="Sets are checked by their checksums, so merged, split and non-merged collections all work. Retro Mania never downloads ROMs or CHDs." />
             </StackPanel>
         </Border>
+        <Border Classes="card" IsVisible="{Binding HasMissingChds}">
+            <StackPanel Spacing="8">
+                <TextBlock Classes="label" Text="MISSING CHDS" />
+                <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding MissingChdSummary}" />
+                <TextBlock Classes="hint" TextWrapping="Wrap" FontSize="12"
+                           Text="Retro Mania doesn't download CHDs. Use the list to get only the ones you need, then choose the folder they are in: the right ones are copied into place, each checked against the version this MAME needs, and your sets are checked again. Your folder isn't changed." />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="primary" Content="Add CHDs from a folder..." Command="{Binding AddChdsCommand}" />
+                    <Button Classes="outline" Content="Copy list" Command="{Binding CopyChdListCommand}" />
+                    <Button Classes="outline" Content="Save list..." Command="{Binding SaveChdListCommand}" />
+                </StackPanel>
+                <TextBlock Text="{Binding ChdStatus}" TextWrapping="Wrap" FontSize="13" />
+                <ScrollViewer MaxHeight="220">
+                    <ItemsControl ItemsSource="{Binding MissingChds}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MissingChdRow">
+                                <DockPanel Margin="0,3,12,3">
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Title}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
+                                               Margin="12,0,0,0" MaxWidth="320" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="{Binding Path}" FontSize="13" FontFamily="Consolas,monospace" TextTrimming="CharacterEllipsis" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </StackPanel>
+        </Border>
         <Border Classes="card" IsVisible="{Binding HasProblems}">
             <StackPanel Spacing="8">
                 <TextBlock Classes="label" Text="INCOMPLETE SETS" />

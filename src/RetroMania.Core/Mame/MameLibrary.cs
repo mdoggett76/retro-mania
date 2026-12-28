@@ -19,6 +19,9 @@ public sealed record MameScanResult(
     int MissingSets,
     IReadOnlyDictionary<string, int> Hidden)
 {
+    /// <summary>CHDs missing from sets the filters would show; with one version of each game, only for the version that would be shown.</summary>
+    public IReadOnlyList<MissingChd> MissingChds { get; init; } = [];
+
     public int Complete => Games.Count(g => g.Set.State == MameSetState.Complete);
 }
 
@@ -138,7 +141,21 @@ public sealed class MameLibrary(LibraryDatabase db, AppPaths paths, HttpClient h
         if (filters.HideIncomplete && problems.Count > 0)
             hidden["incomplete"] = problems.Count;
 
-        return new MameScanResult(mame.Version, machines.Count, [.. keep.OrderBy(c => c.Machine.Description, StringComparer.OrdinalIgnoreCase)], problems, missing, hidden);
+        // Only ROM-complete sets: a CHD is no use to a set whose ROMs are missing too.
+        var needChd = problems.Where(c => c.Set.MissingDisks > 0 && c.Set.MissingRoms == 0);
+        if (filters.HideClones)
+        {
+            var shown = keep.Select(c => c.Machine.CloneOf ?? c.Machine.Name).ToHashSet(StringComparer.Ordinal);
+            needChd = needChd.GroupBy(c => c.Machine.CloneOf ?? c.Machine.Name, StringComparer.Ordinal)
+                .Where(family => filters.HideIncomplete ? !shown.Contains(family.Key) : true)
+                .Select(family => family.OrderByDescending(FamilyScore).First());
+        }
+        var missingChds = MameChds.Missing(needChd.Select(c => c.Machine), checker);
+
+        return new MameScanResult(mame.Version, machines.Count, [.. keep.OrderBy(c => c.Machine.Description, StringComparer.OrdinalIgnoreCase)], problems, missing, hidden)
+        {
+            MissingChds = missingChds,
+        };
     }
 
     /// <summary>
