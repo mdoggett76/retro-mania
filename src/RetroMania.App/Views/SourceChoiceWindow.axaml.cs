@@ -9,6 +9,7 @@ public partial class SourceChoiceWindow : Window
     public SourceChoiceWindow()
     {
         InitializeComponent();
+        RetroMania.App.Services.PadNavigation.Attach(this);
     }
 
     /// <summary>True when the user answered; false when they stopped the questions.</summary>

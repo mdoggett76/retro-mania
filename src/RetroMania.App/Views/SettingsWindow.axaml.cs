@@ -1,3 +1,5 @@
+using System;
+using RetroMania.App.Services;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -12,6 +14,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow()
     {
         InitializeComponent();
+        PadNavigation.Attach(this, PadPage);
     }
 
     protected override void OnDataContextChanged(System.EventArgs e)
@@ -85,6 +88,47 @@ public partial class SettingsWindow : Window
         DoneButton.Content = "Skip the rest";
         ToolTip.SetTip(DoneButton, "Closes the wizard. What you have set so far is kept, and everything is in Settings.");
         ShowStep();
+        // With a controller plugged in the wizard says how to work it, and starts on its first choice.
+        // A controller may be plugged in, or found, a moment after the wizard opens.
+        var said = false;
+        void SayHow()
+        {
+            if (said || !PadNavigation.AnyPad)
+                return;
+            said = true;
+            WizardIntro.Text += "\n\n" + PadNavigation.Hint;
+            NextButton.Focus(Avalonia.Input.NavigationMethod.Tab);
+        }
+        void Changed(object? sender, EventArgs e) => Avalonia.Threading.Dispatcher.UIThread.Post(SayHow);
+        Opened += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(SayHow, Avalonia.Threading.DispatcherPriority.Loaded);
+        if (PadNavigation.Controllers is { } pads)
+        {
+            pads.PadsChanged += Changed;
+            Closed += (_, _) => pads.PadsChanged -= Changed;
+        }
+    }
+
+    /// <summary>The controller's page buttons: the wizard's Back and Next, or the section before and after in Settings. B goes back a step.</summary>
+    private bool PadPage(PadAction action)
+    {
+        var back = action is PadAction.PagePrevious or PadAction.Cancel;
+        if (_wizard)
+        {
+            if (back)
+                Back_Click(this, new RoutedEventArgs());
+            else
+                Next_Click(this, new RoutedEventArgs());
+            return true;
+        }
+        if (action == PadAction.Cancel)
+        {
+            Close();
+            return true;
+        }
+        var count = Tabs.Items.Count;
+        if (count > 0)
+            Tabs.SelectedIndex = Math.Clamp(Tabs.SelectedIndex + (back ? -1 : 1), 0, count - 1);
+        return true;
     }
 
     private void ShowStep()

@@ -112,6 +112,7 @@ public partial class App : Application
 
         if (Program.Instance is { } instance)
             instance.Woken += () => Avalonia.Threading.Dispatcher.UIThread.Post(window.BringToFront);
+        PadNavigation.Controllers = services.Controllers;
         services.Controllers.Start();
         desktop.ShutdownRequested += (_, _) =>
         {

@@ -10,6 +10,8 @@ public partial class MessageWindow : Window
     public MessageWindow()
     {
         InitializeComponent();
+        // A question asked during set-up can be answered with the controller too.
+        RetroMania.App.Services.PadNavigation.Attach(this);
     }
 
     public bool Confirmed { get; private set; }
