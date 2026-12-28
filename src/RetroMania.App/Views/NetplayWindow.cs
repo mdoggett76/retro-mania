@@ -14,8 +14,8 @@ namespace RetroMania.App.Views;
 /// </summary>
 public sealed class NetplayWindow : Window
 {
-    private readonly TextBox _address = new() { Watermark = "Your friend's address, such as 192.168.1.20", MinWidth = 320 };
-    private readonly TextBox _name = new() { Watermark = "Your name in the game (optional)", MaxLength = 24, MinWidth = 320 };
+    private readonly TextBox _address = new() { PlaceholderText = "Your friend's address, such as 192.168.1.20", MinWidth = 320 };
+    private readonly TextBox _name = new() { PlaceholderText = "Your name in the game (optional)", MaxLength = 24, MinWidth = 320 };
     private readonly TextBlock _problem = new() { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
 
     public NetplayWindow() : this("this game")
