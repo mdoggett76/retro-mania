@@ -5,9 +5,14 @@
         x:DataType="vm:AskViewModel"
         x:Name="Root">
     <DockPanel Margin="16,14,16,12">
-        <TextBlock DockPanel.Dock="Top" Text="Virtual Assistant" FontFamily="{DynamicResource DisplayFont}" FontSize="20" FontWeight="Bold" />
+        <DockPanel DockPanel.Dock="Top">
+            <Button DockPanel.Dock="Right" Classes="link" Padding="0" FontSize="12" Content="New conversation" VerticalAlignment="Center"
+                    Command="{Binding StartAgainCommand}" IsVisible="{Binding HasEntries}"
+                    ToolTip.Tip="Clears the questions so far. The next question starts afresh." />
+            <TextBlock Text="Virtual Assistant" FontFamily="{DynamicResource DisplayFont}" FontSize="20" FontWeight="Bold" />
+        </DockPanel>
         <TextBlock DockPanel.Dock="Top" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12"
-                   Text="Ask about your own collection in plain words. Every game in an answer is one you have: click it to go to it." />
+                   Text="Ask about your own collection in plain words, then follow up: &quot;and which of those are two player?&quot; Every game in an answer is one you have: click it to go to it." />
         <!-- The question box -->
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding Engine}" FontSize="11" Foreground="{DynamicResource TextLabelBrush}" Margin="0,8,0,0" />
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">

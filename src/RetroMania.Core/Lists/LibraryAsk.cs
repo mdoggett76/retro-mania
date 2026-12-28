@@ -13,10 +13,22 @@ namespace RetroMania.Core.Lists;
 /// sentence to introduce them. The AI never names games; Retro Mania finds them in the library itself, so every
 /// game in an answer is one the user owns.
 /// </summary>
-public sealed record AskPlan(GameListRules Rules, string Reply, string? Like, string? Chipset, string Sort, int Limit, bool CountOnly);
+public sealed record AskPlan(GameListRules Rules, string Reply, string? Like, string? Chipset, string Sort, int Limit, bool CountOnly,
+    bool FollowsOn = false);
 
 /// <summary>The answer to a question: what to say, the games found, and how many matched in all.</summary>
-public sealed record AskAnswer(string Text, IReadOnlyList<GameRecord> Games, int Total);
+public sealed record AskAnswer(string Text, IReadOnlyList<GameRecord> Games, int Total)
+{
+    /// <summary>This question as the next one is told about it, when it was asked in a conversation.</summary>
+    public AskTurn? Turn { get; init; }
+}
+
+/// <summary>
+/// A question already asked in a conversation: its words, the rules the AI wrote for it and how many games they
+/// found. <paramref name="Thread"/> is this question with the ones it followed on from, so "which of those are for
+/// the Amiga?" still counts as a question about whatever "those" were.
+/// </summary>
+public sealed record AskTurn(string Question, string Rules, int Total, string Thread);
 
 public static class LibraryAsk
 {
@@ -40,6 +52,7 @@ public static class LibraryAsk
         props["sort"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray([.. Sorts.Select(s => (JsonNode)s)]) };
         props["limit"] = new JsonObject { ["type"] = "integer" };
         props["wants"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("games", "count") };
+        props["follows_on"] = new JsonObject { ["type"] = "boolean" };
         schema["required"] = new JsonArray([.. props.Select(p => (JsonNode)p.Key)]);
         return schema.ToJsonString();
     }
@@ -64,6 +77,11 @@ public static class LibraryAsk
               "random" for "pick me something" or "what should I play"; "best_rated" when nothing else fits.
             - limit: how many games to show, 1 to 60. One game for "pick me a game"; about 12 for an open question.
             - wants: "count" for "how many" questions, otherwise "games".
+            - follows_on: true when earlier questions are given and the new one continues the last of them: it says
+              "those", "them", "of these", "only the", "and which", "what about", "how many of them", or makes no sense
+              alone. Then write complete rules: the rules you wrote for the last question with the change the new
+              question asks for, keeping its machines, genres, years and played setting unless the new question
+              changes them. false for a new subject, and whenever no earlier questions are given.
             - played: "not_played" when the user asks for games they haven't played, "played" for ones they have.
               Never put words such as "played", "unplayed", "favourite", "best" or "fun" in groups: they are not in
               a game's text. Never name a machine in platforms unless the question names one.
@@ -112,14 +130,16 @@ public static class LibraryAsk
     /// Puts right the mistakes small models make with a question: words about playing or mood written as search
     /// terms, a machine the question never named, a play-time order for a question that isn't about play.
     /// </summary>
-    private static AskPlan Tidy(AskPlan plan, string question, ListContext context)
+    private static AskPlan Tidy(AskPlan plan, string question, ListContext context, string? thread = null)
     {
+        // What the conversation has been about: a follow-on question rarely repeats the machine or "not played".
+        var about = thread ?? question;
         var rules = plan.Rules;
         var terms = rules.Groups.SelectMany(g => g.Terms).ToList();
         var played = rules.Played;
         if (played == "any" && terms.Any(t => t is "unplayed" or "not played" or "not yet played" or "never played"))
             played = "not_played";
-        if (played == "any" && Unplayed.IsMatch(question))
+        if (played == "any" && Unplayed.IsMatch(about))
             played = "not_played";
         var like = plan.Like is null ? null : TitleMatch.Key(plan.Like, numerals: true);
         var groups = rules.Groups
@@ -132,9 +152,9 @@ public static class LibraryAsk
             // The game the user wants others like is found by the app: a title rule for it would find only itself.
             .Where(g => !(like is not null && g.Field == RuleField.Title && g.Terms.Any(t => TitleMatch.Key(t, numerals: true) == like)))
             .ToList();
-        var machines = NamesAMachine(question, context);
+        var machines = NamesAMachine(about, context);
         // "Two player games" is not a question about what has been played.
-        var aboutPlay = Regex.IsMatch(question, @"\bplay(ed|ing)?\b|\bplay ?time\b|\bhours\b|\brecent", RegexOptions.IgnoreCase);
+        var aboutPlay = Regex.IsMatch(about, @"\bplay(ed|ing)?\b|\bplay ?time\b|\bhours\b|\brecent", RegexOptions.IgnoreCase);
         return plan with
         {
             Rules = rules with
@@ -152,7 +172,13 @@ public static class LibraryAsk
     }
 
     /// <summary>Reads the AI's JSON for a question, putting right what the question shows to be a slip.</summary>
-    public static AskPlan Parse(string? json, ListContext context, string? question)
+    public static AskPlan Parse(string? json, ListContext context, string? question) => Parse(json, context, question, null);
+
+    /// <summary>
+    /// Reads the AI's JSON for a question asked after others. When the AI says it follows on from the last one,
+    /// the slips are judged against the whole thread of questions, not the new one alone.
+    /// </summary>
+    public static AskPlan Parse(string? json, ListContext context, string? question, AskTurn? before)
     {
         var text = (json ?? "").Trim();
         if (text.StartsWith("```", StringComparison.Ordinal))
@@ -176,8 +202,47 @@ public static class LibraryAsk
             chipset is "aga" ? Platforms.AmigaChipset.Aga : chipset is "ocs" ? Platforms.AmigaChipset.Ocs : null,
             Sorts.Contains(sort) ? sort! : "best_rated",
             Math.Clamp(limit, 1, MostShown),
-            Str("wants") == "count");
-        return question is null ? plan : Tidy(plan, question, context);
+            Str("wants") == "count",
+            before is not null && root.TryGetProperty("follows_on", out var f) && f.ValueKind == JsonValueKind.True);
+        return question is null ? plan : Tidy(plan, question, context, plan.FollowsOn ? before!.Thread + " " + question : null);
+    }
+
+    /// <summary>How many earlier questions the AI is shown.</summary>
+    public const int Remembered = 4;
+
+    /// <summary>The new question as the AI is given it: on its own, or after the questions before it and the rules each got.</summary>
+    public static string UserText(string question, IReadOnlyList<AskTurn> history)
+    {
+        if (history.Count == 0)
+            return question;
+        var sb = new StringBuilder("Earlier questions in this conversation, oldest first, with the rules you wrote for each:").AppendLine();
+        var shown = history.Skip(Math.Max(0, history.Count - Remembered)).ToList();
+        for (var i = 0; i < shown.Count; i++)
+        {
+            var t = shown[i];
+            sb.Append(i + 1).Append(". \"").Append(t.Question).Append("\" -> ").Append(t.Rules)
+                .Append(" (found ").Append(t.Total.ToString("N0", global::System.Globalization.CultureInfo.InvariantCulture)).AppendLine(" games)");
+        }
+        return sb.AppendLine().Append("The user now asks: ").Append(question).ToString();
+    }
+
+    /// <summary>
+    /// Asks a question in a conversation: the AI sees the earlier questions, so "and which of those are two player?"
+    /// narrows the last answer. The answer's <see cref="AskAnswer.Turn"/> is added to the history for the next.
+    /// </summary>
+    public static async Task<AskAnswer> AskAsync(IAiJson ai, LibraryDatabase db, string question, ListContext context,
+        IReadOnlyList<AskTurn> history, CancellationToken ct)
+    {
+        var json = await ai.AskAsync(LibraryAsk.System(context), UserText(question, history), "library_question", Schema, ct).ConfigureAwait(false);
+        var last = history.Count > 0 ? history[^1] : null;
+        var plan = Parse(json, context, question, last);
+        var answer = await Task.Run(() => Answer(db, plan), ct).ConfigureAwait(false);
+        var rules = (json ?? "").Trim();
+        return answer with
+        {
+            Turn = new AskTurn(question, rules.Length > 2000 ? rules[..2000] : rules, answer.Total,
+                plan.FollowsOn ? last!.Thread + " " + question : question),
+        };
     }
 
     /// <summary>Asks the AI what the question means, then finds the games in the library.</summary>

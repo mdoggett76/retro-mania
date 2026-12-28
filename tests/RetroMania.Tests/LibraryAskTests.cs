@@ -77,6 +77,50 @@ public class LibraryAskTests
     }
 
     [Fact]
+    public async Task A_follow_on_question_is_asked_with_the_ones_before_it_and_keeps_what_they_were_about()
+    {
+        using var tmp = new TempDir();
+        var db = Library(tmp);
+        var first = new FakeAi("{" + Rules.Replace("\"platforms\":[]", "\"platforms\":[\"amiga\"]") + """
+            ,"groups":[{"field":"genre","terms":["platform"]}],"played":"any",
+            "reply":"Amiga platform games.","like":null,"chipset":"any","sort":"title","limit":12,"wants":"games","follows_on":false}
+            """);
+        var history = new List<AskTurn>();
+        var one = await LibraryAsk.AskAsync(first, db, "Amiga platform games", Context, history, CancellationToken.None);
+        Assert.Equal(["Turrican", "Turrican II"], one.Games.Select(g => g.Title));
+        Assert.Equal("Amiga platform games", first.Asked);
+        history.Add(one.Turn!);
+
+        // "Those" names no machine: without the thread the Amiga rule would be dropped as one the question never asked for.
+        var second = new FakeAi("{" + Rules.Replace("\"platforms\":[]", "\"platforms\":[\"amiga\"]") + """
+            ,"groups":[{"field":"genre","terms":["platform"]}],"played":"not_played",
+            "reply":"The ones you haven't played.","like":null,"chipset":"any","sort":"title","limit":12,"wants":"games","follows_on":true}
+            """);
+        var two = await LibraryAsk.AskAsync(second, db, "which of those haven't I tried?", Context, history, CancellationToken.None);
+        Assert.Equal(["Turrican II"], two.Games.Select(g => g.Title));
+        Assert.Contains("1. \"Amiga platform games\"", second.Asked);
+        Assert.Contains("(found 2 games)", second.Asked);
+        Assert.EndsWith("The user now asks: which of those haven't I tried?", second.Asked);
+        Assert.Equal("Amiga platform games which of those haven't I tried?", two.Turn!.Thread);
+    }
+
+    [Fact]
+    public async Task A_new_subject_does_not_inherit_the_last_questions_machine()
+    {
+        using var tmp = new TempDir();
+        var db = Library(tmp);
+        var history = new List<AskTurn> { new("Amiga platform games", "{}", 2, "Amiga platform games") };
+        // The model wrongly keeps the Amiga but says this is a new subject: the machine goes, as the question names none.
+        var ai = new FakeAi("{" + Rules.Replace("\"platforms\":[]", "\"platforms\":[\"amiga\"]") + """
+            ,"groups":[{"field":"genre","terms":["platform"]}],"played":"any",
+            "reply":"Platform games.","like":null,"chipset":"any","sort":"title","limit":12,"wants":"games","follows_on":false}
+            """);
+        var answer = await LibraryAsk.AskAsync(ai, db, "show me platform games", Context, history, CancellationToken.None);
+        Assert.Equal(["Super Mario World", "Turrican", "Turrican II"], answer.Games.Select(g => g.Title));
+        Assert.Equal("show me platform games", answer.Turn!.Thread);
+    }
+
+    [Fact]
     public void How_many_gives_the_number()
     {
         using var tmp = new TempDir();

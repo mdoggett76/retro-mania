@@ -33,6 +33,9 @@ public partial class AskViewModel : ObservableObject
     private readonly Action<GameTileViewModel> _open;
     private CancellationTokenSource? _asking;
 
+    /// <summary>The questions answered so far, so the next can follow on from them ("and which of those...").</summary>
+    private readonly List<AskTurn> _history = [];
+
     public AskViewModel(AppServices services, Action<GameTileViewModel> open)
     {
         _services = services;
@@ -97,7 +100,9 @@ public partial class AskViewModel : ObservableObject
         {
             var ai = _services.AiJson();
             var context = await Task.Run(_services.ListContext);
-            var answer = await LibraryAsk.AskAsync(ai, _services.Db, question, context, _asking.Token);
+            var answer = await LibraryAsk.AskAsync(ai, _services.Db, question, context, _history, _asking.Token);
+            if (answer.Turn is { } turn)
+                _history.Add(turn);
             var tiles = answer.Games.Select(g => new GameTileViewModel(g, PlatformCatalog.Find(g.PlatformId), _services.IsAvailable(g))).ToList();
             Entries.Add(new AskEntry(question, answer.Text, tiles, false));
             Question = "";
@@ -118,8 +123,23 @@ public partial class AskViewModel : ObservableObject
             Busy = false;
             Status = "";
             OnPropertyChanged(nameof(ShowSuggestions));
+            OnPropertyChanged(nameof(HasEntries));
             Answered?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    public bool HasEntries => Entries.Count > 0;
+
+    /// <summary>Forgets the conversation: the next question starts afresh.</summary>
+    [RelayCommand]
+    private void StartAgain()
+    {
+        if (Busy)
+            return;
+        _history.Clear();
+        Entries.Clear();
+        OnPropertyChanged(nameof(ShowSuggestions));
+        OnPropertyChanged(nameof(HasEntries));
     }
 
     [RelayCommand]
