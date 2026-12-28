@@ -14,6 +14,34 @@ public class BuiltInThemeTests
     }
 
     [Fact]
+    public void InEveryThemeWordsAreDarkOnLightColoursAndLightOnDarkOnes()
+    {
+        (string Text, string On)[] pairs =
+        [
+            ("TextPrimary", "Background"), ("TextPrimary", "Panel"), ("TextPrimary", "Sidebar"), ("TextNav", "Sidebar"),
+            ("OnAccent", "Magenta"), ("OnAccentSoft", "MagentaSoft"), ("OnDanger", "Danger"),
+        ];
+        var weak = new List<string>();
+        foreach (var theme in BuiltInThemes.All)
+        {
+            var p = ThemePalette.Resolve(theme.Colours);
+            weak.AddRange(pairs.Where(x => ThemePalette.Contrast(p[x.Text], p[x.On]) < 4.5)
+                .Select(x => $"{theme.Name}: {x.Text} {p[x.Text]} on {x.On} {p[x.On]} = {ThemePalette.Contrast(p[x.Text], p[x.On]):F1}"));
+        }
+        Assert.True(weak.Count == 0, string.Join("; ", weak));
+    }
+
+    [Fact]
+    public void WordsOnAFilledColourAreNearBlackOnLightAndWhiteOnDark()
+    {
+        Assert.Equal("#0B0B14", ThemePalette.On("#BFEF6A"));
+        Assert.Equal("#FFFFFF", ThemePalette.On("#7A1030"));
+        // A soft accent set by hand decides its own words, whatever the accent itself is.
+        var p = ThemePalette.Resolve(new ThemeColours { Accent = "#7A1030", Overrides = new() { ["MagentaSoft"] = "#F6D0DC" } });
+        Assert.Equal(("#FFFFFF", "#0B0B14"), (p["OnAccent"], p["OnAccentSoft"]));
+    }
+
+    [Fact]
     public void TenAreOriginalAndTenAreFromThemeMania()
     {
         Assert.Equal(10, BuiltInThemes.Original.Count);

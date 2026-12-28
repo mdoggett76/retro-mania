@@ -72,7 +72,7 @@
                                     </StackPanel>
                                     <Border Grid.Column="2" VerticalAlignment="Top" Margin="14,0,0,0" Padding="10,3" CornerRadius="10"
                                             Background="{DynamicResource MagentaSoftBrush}">
-                                        <TextBlock Text="{Binding Count}" FontSize="13" FontWeight="SemiBold" />
+                                        <TextBlock Text="{Binding Count}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource OnAccentSoftBrush}" />
                                     </Border>
                                 </Grid>
                             </Border>

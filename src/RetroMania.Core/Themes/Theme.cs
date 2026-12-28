@@ -798,7 +798,7 @@ public static class ThemePalette
     [
         "Background", "Sidebar", "SidebarBorder", "Panel", "PanelBorder", "Input", "InputBorder", "Hover", "SelectedNav",
         "ChipBorder", "Outline", "TextStrong", "TextPrimary", "TextBright", "TextNav", "TextSecondary", "TextMuted", "TextLabel",
-        "Magenta", "MagentaSoft", "Cyan", "Danger", "OnAccent", "Placeholder",
+        "Magenta", "MagentaSoft", "Cyan", "Danger", "OnAccent", "OnAccentSoft", "OnDanger", "Placeholder",
     ];
 
     /// <summary>A colour as #RRGGBB in capitals, or null when the text isn't one. #RGB is accepted too.</summary>
@@ -880,7 +880,9 @@ public static class ThemePalette
             ["Cyan"] = accent2,
             ["Danger"] = "#FF5A5A",
             // Text on an accent-coloured button: whichever of near-black and white reads better.
-            ["OnAccent"] = Contrast(accent, "#0B0B14") >= Contrast(accent, "#FFFFFF") ? "#0B0B14" : "#FFFFFF",
+            ["OnAccent"] = On(accent),
+            ["OnAccentSoft"] = "",
+            ["OnDanger"] = "",
             ["Placeholder"] = Mix(bg, accent, 0.12),
         };
         foreach (var (key, value) in c.Overrides ?? [])
@@ -888,8 +890,16 @@ public static class ThemePalette
             if (all.ContainsKey(key) && Valid(value) is { } colour)
                 all[key] = colour;
         }
+        // Words on the soft accent and on the warning colour follow those colours as they ended up, set by hand or not.
+        if (all["OnAccentSoft"].Length == 0)
+            all["OnAccentSoft"] = On(all["MagentaSoft"]);
+        if (all["OnDanger"].Length == 0)
+            all["OnDanger"] = On(all["Danger"]);
         return all;
     }
+
+    /// <summary>The colour for words on a filled colour: near-black on a light one, white on a dark one, whichever reads better.</summary>
+    public static string On(string fill) => Contrast(fill, "#0B0B14") >= Contrast(fill, "#FFFFFF") ? "#0B0B14" : "#FFFFFF";
 
     /// <summary>Pairs of text and background in a theme that are hard to read, as "text on background", worst first.</summary>
     /// <summary>The same as <see cref="HardToRead"/>, in words fit to show: "text on panels", "labels on panels".</summary>
@@ -904,6 +914,8 @@ public static class ThemePalette
         "Magenta on Background" => "the main accent on the background",
         "Cyan on Background" => "the second accent on the background",
         "OnAccent on Magenta" => "the words on buttons",
+        "OnAccentSoft on MagentaSoft" => "the words on the soft accent",
+        "OnDanger on Danger" => "the words on warnings",
         _ => pair,
     }).ToList();
 
@@ -915,6 +927,7 @@ public static class ThemePalette
             ("TextPrimary", "Background", 4.5), ("TextPrimary", "Panel", 4.5), ("TextNav", "Sidebar", 4.5),
             ("TextSecondary", "Background", 3), ("TextSecondary", "Panel", 3), ("TextLabel", "Panel", 3),
             ("Magenta", "Background", 3), ("Cyan", "Background", 3), ("OnAccent", "Magenta", 3),
+            ("OnAccentSoft", "MagentaSoft", 3), ("OnDanger", "Danger", 3),
         ];
         return pairs.Select(x => (x, Ratio: Contrast(p[x.Text], p[x.On]))).Where(x => x.Ratio < x.x.Needs)
             .OrderBy(x => x.Ratio / x.x.Needs).Select(x => $"{x.x.Text} on {x.x.On}").ToList();

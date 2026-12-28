@@ -65,7 +65,8 @@
         <!-- The Virtual Assistant: a round button at the bottom right, and the chat panel that pops up above it -->
         <Border x:Name="AssistantPop" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,108"
                 Width="430" Height="640" ZIndex="25" CornerRadius="16" ClipToBounds="True" BorderThickness="1"
-                BorderBrush="{DynamicResource CyanBrush}" Background="{DynamicResource SidebarBrush}" BoxShadow="0 10 40 0 #A0000000" />
+                BorderBrush="{DynamicResource CyanBrush}" Background="{DynamicResource SidebarBrush}" BoxShadow="0 10 40 0 #A0000000"
+                KeyboardNavigation.TabNavigation="Cycle" />
         <Button x:Name="AssistantButton" Classes="primary" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,22,46"
                 Width="52" Height="52" CornerRadius="26" Padding="0" ZIndex="25" Command="{Binding OpenAskCommand}"
                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center"

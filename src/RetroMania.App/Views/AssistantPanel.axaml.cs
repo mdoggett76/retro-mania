@@ -22,5 +22,6 @@ public partial class AssistantPanel : UserControl
         };
     }
 
-    public void FocusQuestion() => QuestionBox.Focus();
+    /// <summary>Puts the typing cursor in the question box, once the panel is on screen and can take it.</summary>
+    public void FocusQuestion() => Dispatcher.UIThread.Post(() => QuestionBox.Focus(), DispatcherPriority.Loaded);
 }

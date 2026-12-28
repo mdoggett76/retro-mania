@@ -172,7 +172,7 @@
     <Style Selector="ListBox.chips ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource MagentaBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource MagentaBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource BackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
 
@@ -191,7 +191,7 @@
     </Style>
     <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource MagentaSoftBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccentSoftBrush}" />
     </Style>
     <Style Selector="Button.danger">
         <Setter Property="Background" Value="Transparent" />
@@ -206,7 +206,7 @@
     <Style Selector="Button.danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}" />
-        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Foreground" Value="{DynamicResource OnDangerBrush}" />
     </Style>
     <Style Selector="Button.outline">
         <Setter Property="Background" Value="Transparent" />
@@ -446,13 +446,13 @@
     <Style Selector="Button.chip.on">
         <Setter Property="Background" Value="{DynamicResource MagentaBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource MagentaBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource BackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Button.chip.on:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource MagentaBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource MagentaBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource BackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}" />
     </Style>
 
     <!-- The two big choices at the top of Intelligent Game Lists -->

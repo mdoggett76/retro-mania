@@ -27,6 +27,8 @@
     <SolidColorBrush x:Key="CyanBrush" Color="#22E4F2" />
     <SolidColorBrush x:Key="DangerBrush" Color="#FF5A5A" />
     <SolidColorBrush x:Key="OnAccentBrush" Color="#0B0B14" />
+    <SolidColorBrush x:Key="OnAccentSoftBrush" Color="#0B0B14" />
+    <SolidColorBrush x:Key="OnDangerBrush" Color="#0B0B14" />
     <SolidColorBrush x:Key="PlaceholderBrush" Color="#1B0F3A" />
 
     <!-- Shades of the window's colour laid over pictures, and faint washes of the text colour -->

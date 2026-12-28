@@ -456,7 +456,7 @@
                                                 <Border IsVisible="{Binding IsSelected}" Width="30" Height="30" CornerRadius="15"
                                                         HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
                                                         Background="{DynamicResource MagentaBrush}" BorderBrush="White" BorderThickness="2">
-                                                    <Path Width="14" Height="11" Stretch="Uniform" Stroke="White" StrokeThickness="2.6"
+                                                    <Path Width="14" Height="11" Stretch="Uniform" Stroke="{DynamicResource OnAccentBrush}" StrokeThickness="2.6"
                                                           StrokeLineCap="Round" StrokeJoin="Round" Data="M1 6l4 4 8-9"
                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>

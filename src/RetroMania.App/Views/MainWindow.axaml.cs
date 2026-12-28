@@ -745,6 +745,12 @@ public partial class MainWindow : Window
             _assistant.FocusQuestion();
         };
         Layout.SizeChanged += (_, _) => FitAssistant();
+        // Enter pressed inside the Virtual Assistant stays there: it never reaches the window's Enter, which plays a game.
+        AssistantPop.KeyDown += (_, e) =>
+        {
+            if (e.Key is Key.Enter)
+                e.Handled = true;
+        };
         // A click anywhere outside the Virtual Assistant closes it: in this window, or by going to another one.
         AddHandler(PointerPressedEvent, (_, e) =>
         {

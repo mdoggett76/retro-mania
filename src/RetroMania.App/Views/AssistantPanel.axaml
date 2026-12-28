@@ -14,7 +14,12 @@
             <Button DockPanel.Dock="Right" Classes="primary" Content="Ask" Command="{Binding AskCommand}" IsDefault="True" Margin="8,0,0,0"
                     MinWidth="64" HorizontalContentAlignment="Center" />
             <TextBox x:Name="QuestionBox" Text="{Binding Question}" PlaceholderText="Ask a question about your games"
-                     AutomationProperties.Name="Your question" FontSize="14" Padding="12,10" />
+                     AutomationProperties.Name="Your question" FontSize="14" Padding="12,10">
+                <!-- Enter asks the question; without this the window's own Enter, which plays the game on the card, would take it -->
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding AskCommand}" />
+                </TextBox.KeyBindings>
+            </TextBox>
         </DockPanel>
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" FontSize="13" Foreground="{DynamicResource CyanBrush}" Margin="0,10,0,0"
                    IsVisible="{Binding Busy}" />
@@ -43,7 +48,7 @@
                             <StackPanel Spacing="10" Margin="0,0,0,22">
                                 <Border HorizontalAlignment="Right" MaxWidth="320" Padding="12,8" CornerRadius="14"
                                         Background="{DynamicResource MagentaSoftBrush}">
-                                    <TextBlock Text="{Binding Question}" FontSize="14" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Question}" FontSize="14" TextWrapping="Wrap" Foreground="{DynamicResource OnAccentSoftBrush}" />
                                 </Border>
                                 <Border Padding="12,11" CornerRadius="14" Background="{DynamicResource PanelBrush}"
                                         BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1">
