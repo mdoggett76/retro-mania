@@ -388,6 +388,10 @@ Version 2.4.0:
 - AI Engine: a separate engine can be chosen for the Retro Mania AI engine, for game info and for media. Only engines that can do a job are offered for it, and each engine chosen gets a card for its login details.
 - Claude: Opus 5.6 (the default) and Sonnet 5.6 are offered.
 
+Version 2.4.1:
+
+- Themes: the Theme Mania tab's name is no longer cut off.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

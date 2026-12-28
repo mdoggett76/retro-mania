@@ -5,7 +5,7 @@
              x:Class="RetroMania.App.Views.ThemesView"
              x:DataType="vm:ThemesViewModel">
     <!-- The Themes tab in Settings: the themes on this PC down the left, the picked one on the right -->
-    <Grid ColumnDefinitions="240,16,*" Margin="0,12,8,0">
+    <Grid ColumnDefinitions="264,16,*" Margin="0,12,8,0">
         <DockPanel Grid.Column="0">
             <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
                 <Button Classes="primary" Content="New theme…" Command="{Binding NewThemeCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
@@ -16,10 +16,10 @@
             </StackPanel>
             <!-- Two tabs: the themes Retro Mania has always had (and the user's own), and the ones that match Theme Mania -->
             <Grid DockPanel.Dock="Top" ColumnDefinitions="*,6,*" Margin="0,0,0,8">
-                <Button Grid.Column="0" Classes.primary="{Binding OriginalTab}" Classes.outline="{Binding ThemeManiaTab}" Content="Original"
+                <Button Grid.Column="0" Classes.primary="{Binding OriginalTab}" Classes.outline="{Binding ThemeManiaTab}" Content="Original" Padding="4,8"
                         Command="{Binding ShowOriginalCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                         AutomationProperties.Name="Original themes" ToolTip.Tip="The themes Retro Mania has always come with, and your own" />
-                <Button Grid.Column="2" Classes.primary="{Binding ThemeManiaTab}" Classes.outline="{Binding OriginalTab}" Content="Theme Mania"
+                <Button Grid.Column="2" Classes.primary="{Binding ThemeManiaTab}" Classes.outline="{Binding OriginalTab}" Content="Theme Mania" Padding="4,8"
                         Command="{Binding ShowThemeManiaCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                         AutomationProperties.Name="Theme Mania themes" ToolTip.Tip="Themes that match the desktop themes of Theme Mania" />
             </Grid>
