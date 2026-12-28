@@ -2188,7 +2188,28 @@ public partial class MainViewModel : ViewModelBase
     private Task PlayState(SaveStateViewModel? state) =>
         state is null ? Task.CompletedTask : LaunchAsync(Detail?.Tile, state.State);
 
-    private async Task LaunchAsync(GameTileViewModel? tile, SaveState? state)
+    /// <summary>Shows the Host or Join choice for a game and gives back what was picked, or null. Set by the view.</summary>
+    public Func<GameTileViewModel, Task<Netplay?>>? AskNetplay { get; set; }
+
+    /// <summary>True when the selected game can be played with a friend over the network.</summary>
+    public bool CanPlayWithFriend => _services is not null && Detail?.Tile is { } t && _services.Launcher.CanNetplay(t.Game);
+
+    /// <summary>Play with a friend: hosts the selected game, or joins a friend who is hosting it.</summary>
+    [RelayCommand]
+    private async Task PlayWithFriend()
+    {
+        if (_services is null || Detail?.Tile is not { } tile || AskNetplay is null || IsPlaying)
+            return;
+        if (!_services.Launcher.CanNetplay(tile.Game))
+        {
+            StatusText = "Playing with a friend works with games that run in RetroArch.";
+            return;
+        }
+        if (await AskNetplay(tile) is { } netplay)
+            await LaunchAsync(tile, null, netplay);
+    }
+
+    private async Task LaunchAsync(GameTileViewModel? tile, SaveState? state, Netplay? netplay = null)
     {
         if (_services is null || tile is null || IsPlaying)
             return;
@@ -2207,7 +2228,7 @@ public partial class MainViewModel : ViewModelBase
             StatusText = tile.Platform is { IsRead: true } ? $"Reading {tile.Title}…" : $"Playing {tile.Title}…";
             if (!reading)
                 GameStarting?.Invoke(this, EventArgs.Empty);
-            var result = await _services.Launcher.PlayAsync(tile.Game, state, default, new Progress<string>(s => StatusText = s));
+            var result = await _services.Launcher.PlayAsync(tile.Game, state, default, new Progress<string>(s => StatusText = s), netplay);
             StatusText = result.Note ?? (result.Duration.TotalSeconds > 5
                 ? $"Played {tile.Title} for {AppServices.FormatPlayTime((long)result.Duration.TotalSeconds)} in {result.Emulator}."
                 : $"{result.Emulator} closed straight away. Check the core and any BIOS files it needs.");

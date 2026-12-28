@@ -80,6 +80,8 @@ public partial class GamesPane : UserControl
             Header = many ? $"Lookup Media and Game Info for {vm.Selection.Count:N0} games" : "Lookup Media and Game Info",
             Command = vm.RefreshInfoCommand,
         });
+        if (!many && vm.CanPlayWithFriend)
+            menu.Items.Add(new MenuItem { Header = "Play with a friend…", Command = vm.PlayWithFriendCommand });
         menu.Items.Add(new MenuItem { Header = "Game Settings", Command = vm.OpenGameSettingsCommand });
         menu.Items.Add(new MenuItem { Header = "Edit", Command = vm.EditGameCommand });
         menu.Items.Add(new MenuItem { Header = many ? $"Delete {vm.Selection.Count:N0} games" : "Delete", Command = vm.DeleteSelectedCommand });

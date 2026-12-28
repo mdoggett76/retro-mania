@@ -668,6 +668,7 @@ public partial class MainWindow : Window
                 return;
             await ShowSettingsAsync();
         };
+        vm.AskNetplay = tile => NetplayWindow.AskAsync(this, tile.Title);
         vm.AskToGetMissingParts = async problem =>
         {
             var lines = problem.Parts.Select(p => p.DownloadUrl is null

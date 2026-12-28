@@ -458,6 +458,12 @@ public sealed partial class BigScreenViewModel : ViewModelBase
                     StateEntries.Add(new MenuEntry($"Switch to {labels[i]}", () => SwitchVersion(tile, version)));
             }
         }
+        if (_services.Launcher.CanNetplay(tile.Game))
+        {
+            // Hosting needs no typing, so it works from a pad; joining is done in the desktop view.
+            var at = Netplay.LocalAddresses().FirstOrDefault();
+            StateEntries.Add(new MenuEntry("Host for a friend" + (at is null ? "" : $" · your address is {at}"), () => _ = PlayAsync(tile, null, new Netplay(true))));
+        }
         StateEntries.Add(new MenuEntry("Show games like this", () => ShowSimilar(tile)));
         _stateIndex = 0;
         Select(StateEntries, 0);
@@ -621,7 +627,7 @@ public sealed partial class BigScreenViewModel : ViewModelBase
 
     private Task PlayAsync(SaveState? state) => CurrentGame is { } tile ? PlayAsync(tile, state) : Task.CompletedTask;
 
-    private async Task PlayAsync(GameTileViewModel tile, SaveState? state)
+    private async Task PlayAsync(GameTileViewModel tile, SaveState? state, Netplay? netplay = null)
     {
         if (IsPlaying)
             return;
@@ -639,7 +645,7 @@ public sealed partial class BigScreenViewModel : ViewModelBase
             GameStarting?.Invoke(this, EventArgs.Empty);
         try
         {
-            var result = await _services.Launcher.PlayAsync(tile.Game, state, default, new Progress<string>(s => Message = s));
+            var result = await _services.Launcher.PlayAsync(tile.Game, state, default, new Progress<string>(s => Message = s), netplay);
             Message = result.Note ?? (result.Duration.TotalSeconds > 5
                 ? $"Played {tile.Title} for {AppServices.FormatPlayTime((long)result.Duration.TotalSeconds)}"
                 : $"{result.Emulator} closed straight away. Check its setup in the desktop view.");

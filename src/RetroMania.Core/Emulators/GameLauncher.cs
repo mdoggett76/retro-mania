@@ -308,12 +308,30 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     /// <summary>The game being played right now, for the Game Companion. Null between games.</summary>
     public GameRecord? Playing { get; private set; }
 
-    public async Task<PlayResult> PlayAsync(GameRecord game, SaveState? state = null, CancellationToken ct = default, IProgress<string>? status = null)
+    /// <summary>Whether a game can be played with a friend over the network: it must run in RetroArch.</summary>
+    public bool CanNetplay(GameRecord game)
+    {
+        try
+        {
+            var platform = PlatformOf(game);
+            return platform.Emulator is not (EmulatorKind.Reader or EmulatorKind.Store) && ChooseEmulator(game) == EmulatorKind.RetroArch
+                && db.GetFiles(game.Id) is { Count: > 0 } files && !IsRp9(files[0].RelativePath);
+        }
+        catch (LaunchException)
+        {
+            return false;
+        }
+    }
+
+    public async Task<PlayResult> PlayAsync(GameRecord game, SaveState? state = null, CancellationToken ct = default, IProgress<string>? status = null,
+        Netplay? netplay = null)
     {
         Playing = game;
         try
         {
-            return await PlayGameAsync(game, state, ct, status);
+            if (netplay is not null && !CanNetplay(game))
+                throw new LaunchException("Playing with a friend works with games that run in RetroArch.");
+            return await PlayGameAsync(game, state, ct, status, netplay);
         }
         finally
         {
@@ -321,7 +339,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         }
     }
 
-    private async Task<PlayResult> PlayGameAsync(GameRecord game, SaveState? state, CancellationToken ct, IProgress<string>? status)
+    private async Task<PlayResult> PlayGameAsync(GameRecord game, SaveState? state, CancellationToken ct, IProgress<string>? status, Netplay? netplay = null)
     {
         if (PlatformOf(game).Emulator == EmulatorKind.Reader)
             return await ReadAsync(game);
@@ -348,7 +366,14 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
                 throw new LaunchException($"{game.Title} could not be unpacked: {e.Message}");
             }
         }
-        var plan = Plan(game, state, gameLines);
+        var plan = Plan(game, netplay is null ? state : null, netplay is null ? gameLines : [.. gameLines ?? [], .. Netplay.ConfigLines]);
+        if (netplay is not null)
+        {
+            // RetroArch's options go before the game's file, which is last.
+            var at = plan.StartInfo.ArgumentList.Count - 1;
+            foreach (var arg in netplay.Arguments())
+                plan.StartInfo.ArgumentList.Insert(at++, arg);
+        }
         var started = DateTime.UtcNow;
         var clock = Stopwatch.StartNew();
         using var process = Process.Start(plan.StartInfo) ?? throw new LaunchException($"{plan.EmulatorName} did not start.");
