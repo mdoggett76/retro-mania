@@ -38,7 +38,7 @@ public sealed class OllamaListWriter(HttpClient http, string model, string baseU
         }
         catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
         {
-            throw new ListWriterException("Ollama took too long to answer.", e);
+            throw new ListWriterException(Ai.OllamaLocal.TooSlow, e);
         }
         using (response)
         {

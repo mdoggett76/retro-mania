@@ -146,7 +146,7 @@ public sealed class OllamaJson(HttpClient http, string model, Func<CancellationT
         }
         catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
         {
-            throw new AiChatException("Ollama took too long to answer.", e);
+            throw new AiChatException(OllamaLocal.TooSlow, e);
         }
         using (response)
         {

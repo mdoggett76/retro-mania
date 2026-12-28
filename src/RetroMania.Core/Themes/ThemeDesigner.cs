@@ -489,7 +489,7 @@ public sealed class OllamaThemeDesigner(HttpClient http, string model, string ba
         }
         catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
         {
-            throw new ThemeDesignException("Ollama took too long to answer.", e);
+            throw new ThemeDesignException(Ai.OllamaLocal.TooSlow, e);
         }
         using (response)
         {

@@ -14,6 +14,12 @@ namespace RetroMania.Core.Ai;
 /// </summary>
 public sealed class OllamaLocal(HttpClient http, string folder, string downloadsFolder, string baseUrl = "http://localhost:11434") : IDisposable
 {
+    /// <summary>
+    /// Said when a model gave no answer in the time allowed. On a PC that normally answers in seconds the usual
+    /// cause is another program (a 3D render, a game) keeping the graphics card busy.
+    /// </summary>
+    public const string TooSlow = "Ollama took too long to answer. Another program may be using the graphics card: try again when it has finished, or pick a smaller model in Settings > AI Engine.";
+
     /// <summary>Ollama's portable build for 64-bit Windows, in each release.</summary>
     public const string Asset = "ollama-windows-amd64.zip";
 
