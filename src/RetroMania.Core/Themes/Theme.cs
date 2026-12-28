@@ -295,6 +295,10 @@ public sealed class Theme
     [System.Text.Json.Serialization.JsonIgnore]
     public bool BuiltIn { get; set; }
 
+    /// <summary>The tab of the themes list this theme is shown on: Original, or Theme Mania. Not stored in the file.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string Group { get; set; } = ThemeManiaThemes.OriginalGroup;
+
     public string Name { get; set; } = "";
     public string Author { get; set; } = "";
     public ThemeColours Colours { get; set; } = new();

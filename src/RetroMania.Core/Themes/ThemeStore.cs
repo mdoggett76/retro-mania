@@ -10,11 +10,15 @@ public sealed class ThemeException(string message, Exception? inner = null) : Ex
 /// <summary>The themes that ship with the app. They can't be changed; editing one starts from a copy.</summary>
 public static class BuiltInThemes
 {
-    public static IReadOnlyList<Theme> All { get; } =
+    /// <summary>The themes Retro Mania has always come with.</summary>
+    public static IReadOnlyList<Theme> Original { get; } =
     [
         NeonArcade(), DeepSea(), Ember(), SunsetStrip(), ForestCabinet(), GreenScreen(), Graphite(), GrapeSoda(),
         CrimsonGold(), Blueprint(),
     ];
+
+    /// <summary>Every theme that ships with the app: the original ones, then the Theme Mania ones.</summary>
+    public static IReadOnlyList<Theme> All { get; } = [.. Original, .. ThemeManiaThemes.All];
 
     private static PaneRect R(PaneId pane, double x, double y, double w, double h) =>
         new() { Pane = pane, X = x, Y = y, W = w, H = h };
@@ -228,6 +232,7 @@ public sealed class ThemeStore(string folder)
                 throw new ThemeException($"The theme \"{theme.Name}\" was made with a newer Retro Mania. Update Retro Mania to use it.");
             theme.Id = Path.GetFileName(dir);
             theme.BuiltIn = false;
+            theme.Group = ThemeManiaThemes.OriginalGroup;
             return theme.Normalise();
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException or NotSupportedException)
@@ -328,6 +333,7 @@ public sealed class ThemeStore(string folder)
     {
         var copy = source.Clone();
         copy.BuiltIn = false;
+        copy.Group = ThemeManiaThemes.OriginalGroup;
         copy.Id = "";
         copy.Name = name;
         copy.Author = "";

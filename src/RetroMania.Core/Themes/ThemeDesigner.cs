@@ -404,7 +404,7 @@ public static partial class ThemeDesignPrompt
 /// Designs themes with Claude, using the user's own API key, or with no key the Claude Console sign-in that
 /// Anthropic's ant tool saved on this PC (ant auth login).
 /// </summary>
-public sealed class ClaudeThemeDesigner(string? apiKey, string model = "claude-opus-5-5") : IThemeDesigner
+public sealed class ClaudeThemeDesigner(string? apiKey, string model = Ai.ModelGuide.DefaultClaude) : IThemeDesigner
 {
     public string Name => "Claude";
 

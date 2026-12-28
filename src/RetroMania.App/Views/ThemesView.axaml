@@ -14,6 +14,15 @@
                 <Button Classes="outline" Content="Back to the default theme" Command="{Binding BackToDefaultCommand}" IsVisible="{Binding !DefaultInUse}"
                         HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
             </StackPanel>
+            <!-- Two tabs: the themes Retro Mania has always had (and the user's own), and the ones that match Theme Mania -->
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="*,6,*" Margin="0,0,0,8">
+                <Button Grid.Column="0" Classes.primary="{Binding OriginalTab}" Classes.outline="{Binding ThemeManiaTab}" Content="Original"
+                        Command="{Binding ShowOriginalCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        AutomationProperties.Name="Original themes" ToolTip.Tip="The themes Retro Mania has always come with, and your own" />
+                <Button Grid.Column="2" Classes.primary="{Binding ThemeManiaTab}" Classes.outline="{Binding OriginalTab}" Content="Theme Mania"
+                        Command="{Binding ShowThemeManiaCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        AutomationProperties.Name="Theme Mania themes" ToolTip.Tip="Themes that match the desktop themes of Theme Mania" />
+            </Grid>
             <Border Classes="card" Padding="6">
                 <ListBox ItemsSource="{Binding Themes}" SelectedItem="{Binding Selected}" Background="Transparent" AutomationProperties.Name="Themes">
                     <ListBox.ItemTemplate>

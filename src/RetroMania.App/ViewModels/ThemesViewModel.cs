@@ -45,7 +45,7 @@ public partial class ThemeRowViewModel : ViewModelBase
     private void Refresh()
     {
         Name = Theme.Name;
-        Subtitle = Theme.BuiltIn ? "Built in" : string.IsNullOrWhiteSpace(Theme.Author) ? "Your theme" : $"By {Theme.Author}";
+        Subtitle = Theme.Group == ThemeManiaThemes.Group ? "Built in, from Theme Mania" : Theme.BuiltIn ? "Built in" : string.IsNullOrWhiteSpace(Theme.Author) ? "Your theme" : $"By {Theme.Author}";
         Locked = Theme.BuiltIn;
     }
 }
@@ -121,10 +121,45 @@ public partial class ThemesViewModel : ViewModelBase
         _services = services;
         var inUse = ThemeService.Current.Id;
         foreach (var theme in services.Themes.List())
-            Themes.Add(new ThemeRowViewModel(theme, theme.Id == inUse));
-        Selected = Themes.FirstOrDefault(t => t.InUse) ?? Themes[0];
+            _all.Add(new ThemeRowViewModel(theme, theme.Id == inUse));
+        Show(_all.FirstOrDefault(t => t.InUse) ?? _all[0]);
         DefaultInUse = inUse == Theme.DefaultId;
     }
+
+    /// <summary>Every theme on this PC, whichever tab it is listed on.</summary>
+    private readonly List<ThemeRowViewModel> _all = [];
+
+    /// <summary>True while the Theme Mania tab is showing; the Original tab shows otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(OriginalTab))]
+    public partial bool ThemeManiaTab { get; set; }
+
+    public bool OriginalTab => !ThemeManiaTab;
+
+    private static bool IsThemeMania(ThemeRowViewModel row) => row.Theme.Group == ThemeManiaThemes.Group;
+
+    /// <summary>Lists one tab's themes and picks one of them: the one given, else the one in use, else the first.</summary>
+    private void ShowTab(bool themeMania, ThemeRowViewModel? pick = null)
+    {
+        ThemeManiaTab = themeMania;
+        var rows = _all.Where(r => IsThemeMania(r) == themeMania).ToList();
+        if (!Themes.SequenceEqual(rows))
+        {
+            Themes.Clear();
+            foreach (var row in rows)
+                Themes.Add(row);
+        }
+        Selected = pick is not null && rows.Contains(pick) ? pick : rows.FirstOrDefault(t => t.InUse) ?? rows.FirstOrDefault();
+    }
+
+    /// <summary>Shows a theme, on whichever tab it is listed.</summary>
+    private void Show(ThemeRowViewModel row) => ShowTab(IsThemeMania(row), row);
+
+    [RelayCommand]
+    private void ShowOriginal() => ShowTab(false, OriginalTab ? Selected : null);
+
+    [RelayCommand]
+    private void ShowThemeMania() => ShowTab(true, ThemeManiaTab ? Selected : null);
 
     /// <summary>Asks a yes or no question: title, heading, body, the yes button's words. Set by the window.</summary>
     public Func<string, string, string, string, Task<bool>>? Confirm { get; set; }
@@ -144,6 +179,7 @@ public partial class ThemesViewModel : ViewModelBase
     /// <summary>Opens the theme editor on a theme; the flag says it was only just made. Set by the window.</summary>
     public Action<Theme, bool>? OpenEditor { get; set; }
 
+    /// <summary>The themes on the tab that is showing.</summary>
     public ObservableCollection<ThemeRowViewModel> Themes { get; } = [];
 
     [ObservableProperty]
@@ -193,8 +229,8 @@ public partial class ThemesViewModel : ViewModelBase
     /// <summary>Picks a theme by its id, after the editor has saved it.</summary>
     public void Select(string id)
     {
-        if (Themes.FirstOrDefault(t => t.Theme.Id == id) is { } row)
-            Selected = row;
+        if (_all.FirstOrDefault(t => t.Theme.Id == id) is { } row)
+            Show(row);
     }
 
     [RelayCommand]
@@ -220,7 +256,7 @@ public partial class ThemesViewModel : ViewModelBase
     {
         if (AskNewTheme is null || OpenEditor is null)
             return;
-        if (await AskNewTheme(Themes.Select(t => t.Theme).ToList(), Selected?.Theme) is not { } answer)
+        if (await AskNewTheme(_all.Select(t => t.Theme).ToList(), Selected?.Theme) is not { } answer)
             return;
         try
         {
@@ -264,6 +300,7 @@ public partial class ThemesViewModel : ViewModelBase
             if (row.InUse)
                 _services.UseTheme(BuiltInThemes.NeonArcade());
             _services.Themes.Delete(row.Theme.Id);
+            _all.Remove(row);
             Themes.Remove(row);
             MarkInUse();
             Selected = Themes.FirstOrDefault(t => t.InUse) ?? Themes[0];
@@ -302,8 +339,8 @@ public partial class ThemesViewModel : ViewModelBase
         {
             var theme = _services.Themes.Import(file);
             var added = new ThemeRowViewModel(theme, false);
-            Themes.Add(added);
-            Selected = added;
+            _all.Add(added);
+            Show(added);
             Status = $"Brought in \"{theme.Name}\". Press \"Use this theme\" to switch to it.";
         }
         catch (ThemeException e)
@@ -317,18 +354,18 @@ public partial class ThemesViewModel : ViewModelBase
     {
         _services.UseTheme(BuiltInThemes.NeonArcade());
         MarkInUse();
-        var row = Themes.First(t => t.Theme.Id == Theme.DefaultId);
+        var row = _all.First(t => t.Theme.Id == Theme.DefaultId);
         if (Selected == row)
             Load(row.Theme);
         else
-            Selected = row;
+            Show(row);
         Status = "Back to the default theme.";
     }
 
     private void MarkInUse()
     {
         var inUse = ThemeService.Current.Id;
-        foreach (var row in Themes)
+        foreach (var row in _all)
             row.InUse = row.Theme.Id == inUse;
         DefaultInUse = inUse == Theme.DefaultId;
     }

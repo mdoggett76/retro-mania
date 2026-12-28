@@ -5,12 +5,35 @@ namespace RetroMania.Tests;
 public class BuiltInThemeTests
 {
     [Fact]
-    public void TenThemesComeWithTheApp_EachWithItsOwnIdAndName()
+    public void TwentyThemesComeWithTheApp_EachWithItsOwnIdAndName()
     {
-        Assert.Equal(10, BuiltInThemes.All.Count);
-        Assert.Equal(10, BuiltInThemes.All.Select(t => t.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
-        Assert.Equal(10, BuiltInThemes.All.Select(t => t.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(20, BuiltInThemes.All.Count);
+        Assert.Equal(20, BuiltInThemes.All.Select(t => t.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(20, BuiltInThemes.All.Select(t => t.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(BuiltInThemes.All, t => Assert.True(t.BuiltIn));
+    }
+
+    [Fact]
+    public void TenAreOriginalAndTenAreFromThemeMania()
+    {
+        Assert.Equal(10, BuiltInThemes.Original.Count);
+        Assert.All(BuiltInThemes.Original, t => Assert.Equal(ThemeManiaThemes.OriginalGroup, t.Group));
+        Assert.Equal(["Reactor", "Aqua", "Aurora", "Flight", "Frontier", "Glacial", "Jungle", "Lava", "Nightmare", "Shipwrecked"],
+            ThemeManiaThemes.All.Select(t => t.Name));
+        Assert.All(ThemeManiaThemes.All, t => Assert.Equal(ThemeManiaThemes.Group, t.Group));
+        Assert.All(ThemeManiaThemes.All, t => Assert.StartsWith("tm-", t.Id));
+        // The group survives a copy of the theme, and a user's copy of one is their own.
+        Assert.Equal(ThemeManiaThemes.Group, ThemeManiaThemes.All[0].Clone().Group);
+        Assert.Equal(10, ThemeManiaThemes.All.Select(t => string.Join('|', t.Placed!.Select(r => $"{r.Pane}{r.X},{r.Y},{r.W},{r.H}"))).Distinct().Count());
+    }
+
+    [Fact]
+    public void AThemeManiaAccentThatIsTooDeepToReadIsLifted()
+    {
+        Assert.Equal("#E8AC28", ThemeManiaThemes.Readable("#E8AC28", "#060D15"));
+        var lifted = ThemeManiaThemes.Readable("#0A8074", "#050B0C");
+        Assert.NotEqual("#0A8074", lifted);
+        Assert.True(ThemePalette.Contrast(lifted, "#050B0C") >= 4.5);
     }
 
     [Fact]
