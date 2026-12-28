@@ -20,7 +20,9 @@ public sealed class SimilarCandidate
 /// <summary>
 /// Picks the games in the library most like a given one. A game in the same series counts for most, then
 /// shared genres, then the smaller things: the same machine, the same maker, made around the same time, the
-/// same number of players. Other copies of the same game (another region, another machine) are never offered.
+/// same number of players. Among the closest of those, the ones whose descriptions talk about the same things
+/// move up: two platform games that both mention "jetpack" and "aliens" are more alike than two that share
+/// only the genre. Other copies of the same game (another region, another machine) are never offered.
 /// </summary>
 public static class SimilarGames
 {
@@ -56,6 +58,16 @@ public static class SimilarGames
 
     /// <summary>The ids of the most alike games, best first, each game offered once however many copies the library has.</summary>
     public static IReadOnlyList<long> Pick(GameRecord game, IEnumerable<SimilarCandidate> candidates, int count = Shown) =>
+        Shortlist(game, candidates, count).Select(x => x.Id).ToList();
+
+    /// <summary>How many of the closest games have their descriptions compared.</summary>
+    public const int Shortlisted = 40;
+
+    /// <summary>The most a description can add: as much as two shared genres, and less than a shared series.</summary>
+    public const double TextBonus = 20;
+
+    /// <summary>The most alike games with how alike each is, best first, each game once.</summary>
+    public static IReadOnlyList<(long Id, double Score)> Shortlist(GameRecord game, IEnumerable<SimilarCandidate> candidates, int count) =>
         candidates
             .Where(c => c.Id != game.Id && !string.Equals(c.SortTitle, game.SortTitle, StringComparison.OrdinalIgnoreCase))
             .Select(c => (Candidate: c, Score: Score(game, c)))
@@ -63,6 +75,52 @@ public static class SimilarGames
             .OrderByDescending(x => x.Score).ThenBy(x => x.Candidate.SortTitle, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Candidate.Id)
             .DistinctBy(x => x.Candidate.SortTitle, StringComparer.OrdinalIgnoreCase)
             .Take(count)
-            .Select(x => x.Candidate.Id)
+            .Select(x => (x.Candidate.Id, x.Score))
             .ToList();
+
+    private static readonly HashSet<string> Common = new(StringComparer.Ordinal)
+    {
+        "game", "games", "player", "players", "play", "plays", "playing", "level", "levels", "with", "that", "this", "from", "their", "they",
+        "which", "must", "have", "into", "through", "your", "each", "there", "will", "also", "where", "while", "over", "more", "than", "other",
+        "been", "were", "when", "them", "then", "some", "such", "only", "many", "most", "first", "released", "version", "versions", "developed",
+        "published", "features", "feature", "based", "series", "title", "screen", "mode", "modes", "time", "after", "before", "about", "three",
+        "four", "five", "different", "various", "several", "including", "takes", "take", "make", "made", "like", "well", "back", "takes",
+    };
+
+    /// <summary>The words of a description that say what a game is about: four letters or more, the everyday ones left out.</summary>
+    public static HashSet<string> Words(string? text)
+    {
+        var words = new HashSet<string>(StringComparer.Ordinal);
+        if (string.IsNullOrWhiteSpace(text))
+            return words;
+        foreach (var raw in text.ToLowerInvariant().Split([' ', '\n', '\r', '\t', '.', ',', ';', ':', '!', '?', '(', ')', '"', '\'', '/', '-', '\u2019', '\u2014'],
+                     StringSplitOptions.RemoveEmptyEntries))
+        {
+            // A plural counts as its singular, so "aliens" meets "alien".
+            var word = raw.Length > 4 && raw.EndsWith('s') && !raw.EndsWith("ss", StringComparison.Ordinal) ? raw[..^1] : raw;
+            if (word.Length >= 4 && word.All(char.IsLetter) && !Common.Contains(word) && !Common.Contains(raw))
+                words.Add(word);
+        }
+        return words;
+    }
+
+    /// <summary>
+    /// Orders a shortlist again with the descriptions taken into account. A word both descriptions use counts for
+    /// more the fewer of the shortlisted games use it. Without a description to compare, the order stays as it was.
+    /// </summary>
+    public static IReadOnlyList<long> PickByText(GameRecord game, IReadOnlyList<(long Id, double Score)> shortlist,
+        IReadOnlyDictionary<long, string?> descriptions, int count = Shown)
+    {
+        var mine = Words(game.Description);
+        if (mine.Count == 0 || shortlist.Count == 0)
+            return shortlist.Take(count).Select(x => x.Id).ToList();
+        var shared = shortlist.ToDictionary(x => x.Id, x => Words(descriptions.GetValueOrDefault(x.Id)).Where(mine.Contains).ToList());
+        var uses = shared.Values.SelectMany(w => w).GroupBy(w => w, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+        var text = shared.ToDictionary(x => x.Key, x => x.Value.Sum(w => Math.Log(1 + (double)shortlist.Count / uses[w])));
+        var most = text.Values.Max();
+        if (most <= 0)
+            return shortlist.Take(count).Select(x => x.Id).ToList();
+        // OrderByDescending keeps the earlier order for games that tie.
+        return shortlist.OrderByDescending(x => x.Score + TextBonus * text[x.Id] / most).Take(count).Select(x => x.Id).ToList();
+    }
 }

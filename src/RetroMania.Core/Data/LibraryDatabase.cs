@@ -489,9 +489,13 @@ public sealed class LibraryDatabase
             "SELECT g.Id, g.PlatformId, g.SortTitle, g.Genre, g.Series, g.Year, g.Players, g.Rating, g.Developer, " +
             "EXISTS (SELECT 1 FROM Media m WHERE m.GameId = g.Id AND m.Type = 'boxfront') AS HasBox " +
             $"FROM Game g WHERE g.Id <> @id AND g.PlatformId NOT IN @extras AND ({string.Join(" OR ", alike)})", args);
-        var ids = SimilarGames.Pick(game, candidates, count);
-        if (ids.Count == 0)
+        var shortlist = SimilarGames.Shortlist(game, candidates, Math.Max(count, SimilarGames.Shortlisted));
+        if (shortlist.Count == 0)
             return [];
+        // The closest by series, genre and the rest are then compared by what their descriptions say.
+        var words = c.Query<(long Id, string? Description)>("SELECT Id, Description FROM Game WHERE Id IN @ids", new { ids = shortlist.Select(x => x.Id) })
+            .ToDictionary(x => x.Id, x => x.Description);
+        var ids = SimilarGames.PickByText(game, shortlist, words, count);
         var found = c.Query<GameRecord>($"SELECT {GameSelect} FROM Game g WHERE g.Id IN @ids", new { ids }).ToDictionary(g => g.Id);
         return ids.Where(found.ContainsKey).Select(id => found[id]).ToList();
     }

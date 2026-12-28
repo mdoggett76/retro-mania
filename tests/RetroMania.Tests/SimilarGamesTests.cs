@@ -28,6 +28,45 @@ public class SimilarGamesTests
     }
 
     [Fact]
+    public void Among_games_alike_in_genre_the_one_whose_description_says_the_same_things_comes_first()
+    {
+        GameRecord Described(string title, string description)
+        {
+            var g = Game("amiga", title, "Platform", 1990);
+            g.Description = description;
+            return g;
+        }
+        var game = Described("Jet Trooper", "A soldier with a jetpack fights aliens across a hostile planet.");
+        game.Id = 1;
+        // All three score the same on genre, machine and year; they would otherwise come out A to Z.
+        var shortlist = new[] { (Id: 2L, Score: 24.0), (Id: 3L, Score: 24.0), (Id: 4L, Score: 24.0) };
+        var words = new Dictionary<long, string?>
+        {
+            [2] = "A plumber jumps on mushrooms to rescue a princess.",
+            [3] = "Guide the hero through levels of the game.",
+            [4] = "Strap on your jetpack and blast the alien hordes on a distant planet.",
+        };
+
+        Assert.Equal([4L, 2L, 3L], SimilarGames.PickByText(game, shortlist, words, 3));
+        // "Aliens" meets "alien"; everyday words such as "game" and "levels" are not counted.
+        Assert.Contains("alien", SimilarGames.Words(game.Description));
+        Assert.Empty(SimilarGames.Words("The game has levels with players"));
+        // Nothing to compare: the order stays.
+        game.Description = null;
+        Assert.Equal([2L, 3L, 4L], SimilarGames.PickByText(game, shortlist, words, 3));
+    }
+
+    [Fact]
+    public void A_shared_series_still_beats_a_matching_description()
+    {
+        var game = Game("amiga", "Jet Trooper", "Platform", 1990);
+        game.Description = "A soldier with a jetpack fights aliens.";
+        var shortlist = new[] { (Id: 2L, Score: 74.0), (Id: 3L, Score: 24.0) };
+        var words = new Dictionary<long, string?> { [2] = "A sequel.", [3] = "A jetpack soldier fights aliens." };
+        Assert.Equal([2L, 3L], SimilarGames.PickByText(game, shortlist, words, 2));
+    }
+
+    [Fact]
     public void Picks_the_same_series_first_then_shared_genres_and_never_another_copy_of_the_game()
     {
         using var tmp = new TempDir();
