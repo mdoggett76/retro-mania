@@ -123,7 +123,7 @@ public class MameTests
     [InlineData("Game Console/Computer / Home", "not arcade")]
     [InlineData("Tablet / Android", "not arcade")]
     [InlineData("Computer Graphic Workstation", "not arcade")]
-    [InlineData("Medal Game / Action", null)]
+    [InlineData("Medal Game / Action", "casino")]
     public void Filters_know_the_category_names_the_category_list_uses_now(string category, string? reason)
     {
         var machine = Machines().First(m => m.Name == "puckman");

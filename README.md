@@ -392,6 +392,11 @@ Version 2.4.1:
 
 - Themes: the Theme Mania tab's name is no longer cut off.
 
+Version 2.4.2:
+
+- Import MAME: "Hide fruit machines and casino" now also hides the casino games MAME's category list files under Gambling, and medal games. "Hide consoles, computers and devices" now also hides musical instruments, music and DVD players and similar. Press "Check sets and update library" again to apply it.
+- Import MAME: arcade games that were hidden by mistake are shown again, such as Shanghai, card games, and puzzle, shooter and sports games filed as "Misc.".
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

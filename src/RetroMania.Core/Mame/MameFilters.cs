@@ -28,8 +28,11 @@ public sealed record MameFilters
         "TV Bundle", "Non Arcade",
     ];
 
-    /// <summary>catver.ini's categories for fruit machines and casino games. Most card, bingo, roulette and betting games are under "Gambling".</summary>
-    private static readonly string[] Casino = ["Slot Machine", "Casino", "Gambling"];
+    /// <summary>
+    /// catver.ini's categories for fruit machines and casino games. Most card, bingo, roulette and betting games
+    /// are under "Gambling"; "Medal Game" is the Japanese token kind: coin pushers and betting games.
+    /// </summary>
+    private static readonly string[] Casino = ["Slot Machine", "Casino", "Gambling", "Medal Game"];
 
     /// <summary>
     /// True when a category is one of the kinds that aren't arcade games. Whole names are compared, so "Tablet"
