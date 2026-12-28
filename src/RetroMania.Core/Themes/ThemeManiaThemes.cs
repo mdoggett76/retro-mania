@@ -55,6 +55,26 @@ public static class ThemeManiaThemes
         Made("Shipwrecked", ["#060D15", "#0A1521", "#0F1E2E", "#182D43"], "#3A5A7A", "#28CCDE", "#7CEAF6", "#E8AC28", "#FF8A76",
             "#F6F8F6", "#ACBAC4", "#E8F6FA", "#021A20", "#0E6482", "Bahnschrift", "Inter",
             [R(PaneId.TitleBar, 0, 0, 48, 3), R(PaneId.Featured, 34, 3, 14, 24), R(PaneId.Games, 0, 3, 34, 16), R(PaneId.Info, 0, 19, 34, 8)]),
+        // Carnival: big-top yellow to red on dusk maroon.
+        Made("Carnival", ["#100706", "#1A0C0A", "#24110E", "#381B15"], "#7C422C", "#FFCC14", "#FFE177", "#E22424", "#FF8776",
+            "#FFF8EE", "#B3A49C", "#FAE8D2", "#1F1802", "#962818", "Trebuchet MS", "Verdana",
+            [R(PaneId.TitleBar, 0, 0, 48, 3), R(PaneId.Games, 0, 3, 48, 11), R(PaneId.Featured, 0, 14, 30, 13), R(PaneId.Info, 30, 14, 18, 13)]),
+        // Eclipse: corona gold to deep orange on warm black.
+        Made("Eclipse", ["#080706", "#0E0C0A", "#15120F", "#221D17"], "#5E4E36", "#FFDE78", "#FFECB1", "#F07014", "#FF926B",
+            "#FFFAF0", "#ABA69E", "#F6EAD4", "#1F1B0E", "#8C460C", "Georgia", "Segoe UI",
+            [R(PaneId.TitleBar, 0, 0, 48, 3), R(PaneId.Info, 0, 3, 13, 24), R(PaneId.Games, 13, 3, 35, 15), R(PaneId.Featured, 13, 18, 35, 9)]),
+        // Jurassic: fern green to amber on dark olive.
+        Made("Jurassic", ["#090D07", "#0F150B", "#161E10", "#222E19"], "#4E6838", "#9CE66E", "#C6F0AB", "#F0C42C", "#F2796E",
+            "#F6FCF0", "#A5AE9E", "#E2F0D6", "#131C0D", "#306828", "Chakra Petch", "Verdana",
+            [R(PaneId.TitleBar, 0, 0, 48, 3), R(PaneId.Games, 0, 3, 34, 24), R(PaneId.Featured, 34, 3, 14, 12), R(PaneId.Info, 34, 15, 14, 12)]),
+        // Lightning: lightning yellow to storm violet on night indigo.
+        Made("Lightning", ["#070814", "#0C0E20", "#12152E", "#1D2144"], "#4A4E8C", "#FFE230", "#FFEE87", "#7046E8", "#D2A3FF",
+            "#F4F4FF", "#A2A4B8", "#E0E0FA", "#1F1B06", "#3A2C96", "Bahnschrift", "Inter",
+            [R(PaneId.Featured, 0, 0, 14, 27), R(PaneId.TitleBar, 14, 0, 34, 3), R(PaneId.Games, 14, 3, 34, 15), R(PaneId.Info, 14, 18, 34, 9)]),
+        // Mountains: snow white to alpine blue on blue slate.
+        Made("Mountains", ["#090C14", "#0F1420", "#161D2E", "#222D46"], "#4C6088", "#ECF3FC", "#F4F8FD", "#2C60D6", "#90C2FF",
+            "#F4F8FF", "#A4ABB9", "#DCE8F8", "#1C1D1E", "#1E46A0", "Consolas", "Segoe UI",
+            [R(PaneId.TitleBar, 0, 0, 48, 3), R(PaneId.Featured, 0, 3, 30, 11), R(PaneId.Info, 30, 3, 18, 11), R(PaneId.Games, 0, 14, 48, 13)]),
     ];
 
     private static PaneRect R(PaneId pane, double x, double y, double w, double h) =>
