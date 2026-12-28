@@ -74,7 +74,17 @@ public sealed class AppServices
         Machines = new Machines(Http, Path.Combine(paths.DataFolder, "machines"));
         PrepareMediaLibrary();
         Launcher.GameRetroArchConfig = BezelLinesAsync;
-        MameBezels = new RetroMania.Core.Mame.MameBezels(Http, Path.Combine(paths.DataFolder, "bezels"));
+        MameBezels = new RetroMania.Core.Mame.MameBezels(Http, Path.Combine(paths.DataFolder, "bezels"))
+        {
+            // The games with more than one screen, as the last check of the MAME sets found them.
+            Screens = set =>
+            {
+                var json = Db.GetSetting(RetroMania.Core.Mame.MameBezels.ScreensSetting);
+                if (!ReferenceEquals(json, _screensJson) && json != _screensJson)
+                    (_screensJson, _screens) = (json, RetroMania.Core.Mame.MameBezels.ReadScreens(json));
+                return _screens.GetValueOrDefault(set, 1);
+            },
+        };
         Launcher.GameMameArtwork = MameBezelAsync;
         Launcher.MissingBios = platformId => Bios.MissingBlocking(platformId).Select(m => m.Group.Label).ToList();
         Images = new ImageCache(paths.DataFolder);
@@ -743,6 +753,8 @@ public sealed class AppServices
     }
 
     private readonly object _usageLock = new();
+    private string? _screensJson;
+    private IReadOnlyDictionary<string, int> _screens = new Dictionary<string, int>();
 
     /// <summary>What the AI has been used for this month, one line per job and engine; empty when it hasn't been.</summary>
     public IReadOnlyList<string> AiUsageThisMonth() =>
@@ -1025,7 +1037,11 @@ public sealed class AppServices
             if (set is null)
                 continue;
             if (RetroMania.Core.Mame.MameBezels.HasArtwork(mame.InstallFolder, set))
+            {
                 had++;
+                // A bezel made before games with two screens were catered for is put right.
+                RetroMania.Core.Mame.MameBezels.Refit(mame.InstallFolder, set, MameBezels.Screens?.Invoke(set) ?? 1);
+            }
             else if (!names.Contains(set))
                 none++;
             else if (await MameBezels.EnsureAsync(mame.InstallFolder, set, ct).ConfigureAwait(false))

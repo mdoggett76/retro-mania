@@ -52,6 +52,62 @@ public class MameBezelsTests
     }
 
     [Fact]
+    public void A_game_with_two_screens_has_both_in_the_hole()
+    {
+        // The test bezel's hole is tall (120 by 160), so two screens sit one above the other.
+        var layout = MameBezels.Layout(Bezel(), 2)!;
+
+        Assert.Contains("<screen index=\"0\">", layout, StringComparison.Ordinal);
+        Assert.Contains("""<bounds left="100" top="10" right="220" bottom="90" />""", layout, StringComparison.Ordinal);
+        Assert.Contains("<screen index=\"1\">", layout, StringComparison.Ordinal);
+        Assert.Contains("""<bounds left="100" top="90" right="220" bottom="170" />""", layout, StringComparison.Ordinal);
+        System.Xml.Linq.XDocument.Parse(layout);
+    }
+
+    [Fact]
+    public void A_one_screen_layout_made_earlier_for_a_two_screen_game_is_written_again()
+    {
+        var mame = Path.Combine(Path.GetTempPath(), "rm-bezel-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var folder = Path.Combine(mame, "artwork", "punchout");
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(Path.Combine(folder, "bezel.png"), Bezel());
+            File.WriteAllText(Path.Combine(folder, "default.lay"), MameBezels.Layout(Bezel())!);
+
+            Assert.False(MameBezels.Refit(mame, "punchout", 1));
+            Assert.True(MameBezels.Refit(mame, "punchout", 2));
+            Assert.Contains("<screen index=\"1\">", File.ReadAllText(Path.Combine(folder, "default.lay")), StringComparison.Ordinal);
+            // Done once; and artwork that isn't Retro Mania's is never touched.
+            Assert.False(MameBezels.Refit(mame, "punchout", 2));
+            File.WriteAllText(Path.Combine(folder, "default.lay"), "<mamelayout version=\"2\"><view name=\"Someone else's\" /></mamelayout>");
+            Assert.False(MameBezels.Refit(mame, "punchout", 2));
+        }
+        finally
+        {
+            Directory.Delete(mame, true);
+        }
+    }
+
+    [Fact]
+    public void The_machine_list_counts_each_games_screens()
+    {
+        using var xml = new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
+            <mame>
+              <machine name="punchout"><description>Punch-Out!!</description>
+                <display tag="top" type="raster" rotate="0" /><display tag="bottom" type="raster" rotate="0" /></machine>
+              <machine name="pacman"><description>Pac-Man</description><display tag="screen" type="raster" rotate="90" /></machine>
+            </mame>
+            """));
+        var machines = MameXml.Read(xml).ToDictionary(m => m.Name);
+
+        Assert.Equal(2, machines["punchout"].Screens);
+        Assert.Equal(1, machines["pacman"].Screens);
+        Assert.Equal(2, MameBezels.ReadScreens("""{"punchout":2}""")["punchout"]);
+        Assert.Empty(MameBezels.ReadScreens("oops"));
+    }
+
+    [Fact]
     public async Task A_bezel_is_downloaded_once_and_artwork_already_there_is_left_alone()
     {
         using var tmp = new TempDir();

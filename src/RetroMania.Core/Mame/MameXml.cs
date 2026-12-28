@@ -74,6 +74,8 @@ public static class MameXml
                 case "display" when m is not null:
                     if (r.GetAttribute("rotate") is "90" or "270")
                         m.IsVertical = true;
+                    if (r.GetAttribute("type") is "raster" or "vector")
+                        m.Screens++;
                     break;
                 case "input" when m is not null:
                     if (int.TryParse(r.GetAttribute("players"), NumberStyles.None, CultureInfo.InvariantCulture, out var players))

@@ -27,6 +27,9 @@ public sealed class MameMachine
     /// <summary>The screen is rotated 90 or 270 degrees: a vertical (portrait) game.</summary>
     public bool IsVertical { get; set; }
 
+    /// <summary>How many picture screens the machine has: two for Punch-Out!!, three for Darius.</summary>
+    public int Screens { get; set; }
+
     public int? Players { get; set; }
 
     /// <summary>Control types, such as "joy,joy" or "dial", comma separated.</summary>

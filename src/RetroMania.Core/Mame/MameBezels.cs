@@ -21,6 +21,44 @@ public sealed class MameBezels(HttpClient http, string cacheFolder)
     private HashSet<string>? _names;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    /// <summary>The setting that lists the sets with more than one screen, written when the MAME sets are checked.</summary>
+    public const string ScreensSetting = "mame.multiscreen";
+
+    /// <summary>How many screens a set has; one when nothing says otherwise. Set by the app from <see cref="ScreensSetting"/>.</summary>
+    public Func<string, int>? Screens { get; set; }
+
+    /// <summary>Reads <see cref="ScreensSetting"/>: the screen count of each set that has more than one.</summary>
+    public static IReadOnlyDictionary<string, int> ReadScreens(string? json)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(json) ? new Dictionary<string, int>() : JsonSerializer.Deserialize<Dictionary<string, int>>(json) ?? [];
+        }
+        catch (JsonException)
+        {
+            return new Dictionary<string, int>();
+        }
+    }
+
+    /// <summary>
+    /// A bezel Retro Mania made earlier for a game with several screens showed only the first. This writes its
+    /// layout again from the same picture. Artwork from anywhere else is left alone. True when it was rewritten.
+    /// </summary>
+    public static bool Refit(string mameFolder, string set, int screens)
+    {
+        var folder = Path.Combine(mameFolder, "artwork", set);
+        string lay = Path.Combine(folder, "default.lay"), picture = Path.Combine(folder, "bezel.png");
+        if (screens < 2 || !File.Exists(lay) || !File.Exists(picture))
+            return false;
+        var old = File.ReadAllText(lay);
+        if (!old.Contains("name=\"Bezel Artwork\"", StringComparison.Ordinal) || old.Contains("<screen index=\"1\">", StringComparison.Ordinal))
+            return false;
+        if (Layout(File.ReadAllBytes(picture), screens) is not { } layout)
+            return false;
+        File.WriteAllText(lay, layout);
+        return true;
+    }
+
     /// <summary>True when the MAME folder already has artwork for a set, as a folder or a zip.</summary>
     public static bool HasArtwork(string mameFolder, string set) =>
         Directory.Exists(Path.Combine(mameFolder, "artwork", set)) || File.Exists(Path.Combine(mameFolder, "artwork", set + ".zip"));
@@ -93,8 +131,14 @@ public sealed class MameBezels(HttpClient http, string cacheFolder)
     /// </summary>
     public async Task<bool> EnsureAsync(string mameFolder, string set, CancellationToken ct)
     {
-        if (set.Length == 0 || set.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || HasArtwork(mameFolder, set))
+        if (set.Length == 0 || set.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             return false;
+        var screens = Math.Max(1, Screens?.Invoke(set) ?? 1);
+        if (HasArtwork(mameFolder, set))
+        {
+            Refit(mameFolder, set, screens);
+            return false;
+        }
         if (!(await NamesAsync(ct).ConfigureAwait(false)).Contains(set))
             return false;
         var url = $"https://raw.githubusercontent.com/thebezelproject/{Repository}/master/{Folder}/{Uri.EscapeDataString(set)}.png";
@@ -103,7 +147,7 @@ public sealed class MameBezels(HttpClient http, string cacheFolder)
             return false;
         response.EnsureSuccessStatusCode();
         var png = await response.Content.ReadAsByteArrayAsync(ct).ConfigureAwait(false);
-        if (Layout(png) is not { } layout)
+        if (Layout(png, screens) is not { } layout)
             return false;
         // Written to a folder of another name first, so a half-made one is never taken for artwork.
         var folder = Path.Combine(mameFolder, "artwork", set);
@@ -120,9 +164,10 @@ public sealed class MameBezels(HttpClient http, string cacheFolder)
     /// <summary>
     /// The MAME layout for a bezel picture: the picture over the whole view and the game's screen in its clear
     /// hole, found by walking out from the middle until the picture stops being see-through. Null when the
-    /// picture can't be read or has no hole in the middle.
+    /// picture can't be read or has no hole in the middle. A game with several screens has them share the hole:
+    /// side by side when the hole is wide for one screen, one above the other when it is tall, first screen first.
     /// </summary>
-    public static string? Layout(byte[] png)
+    public static string? Layout(byte[] png, int screens = 1)
     {
         using var data = SKData.CreateCopy(png);
         using var codec = SKCodec.Create(data);
@@ -147,6 +192,20 @@ public sealed class MameBezels(HttpClient http, string cacheFolder)
         if (right - left < w / 8 || bottom - top < h / 8)
             return null;
         string N(int n) => n.ToString(CultureInfo.InvariantCulture);
+        screens = Math.Clamp(screens, 1, 4);
+        int holeW = right + 1 - left, holeH = bottom + 1 - top;
+        // In a row the screens together are n times as wide as one 4:3 screen; in a column, n times as tall.
+        var shape = (double)holeW / holeH;
+        var inRow = Math.Abs(Math.Log(shape / (screens * 4.0 / 3))) <= Math.Abs(Math.Log(shape / (4.0 / (3 * screens))));
+        var parts = new System.Text.StringBuilder();
+        for (var i = 0; i < screens; i++)
+        {
+            int l = inRow ? left + holeW * i / screens : left, r = inRow ? left + holeW * (i + 1) / screens : right + 1;
+            int t = inRow ? top : top + holeH * i / screens, b = inRow ? bottom + 1 : top + holeH * (i + 1) / screens;
+            if (i > 0)
+                parts.Append("\n    ");
+            parts.Append($"<screen index=\"{N(i)}\">\n      <bounds left=\"{N(l)}\" top=\"{N(t)}\" right=\"{N(r)}\" bottom=\"{N(b)}\" />\n    </screen>");
+        }
         return $"""
             <mamelayout version="2">
               <element name="bezel">
@@ -156,9 +215,7 @@ public sealed class MameBezels(HttpClient http, string cacheFolder)
                 <element ref="bezel">
                   <bounds left="0" top="0" right="{N(w)}" bottom="{N(h)}" />
                 </element>
-                <screen index="0">
-                  <bounds left="{N(left)}" top="{N(top)}" right="{N(right + 1)}" bottom="{N(bottom + 1)}" />
-                </screen>
+                {parts}
               </view>
             </mamelayout>
             """;

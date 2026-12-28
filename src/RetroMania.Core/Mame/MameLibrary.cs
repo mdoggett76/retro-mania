@@ -98,6 +98,8 @@ public sealed class MameLibrary(LibraryDatabase db, AppPaths paths, HttpClient h
         var catver = await LoadCatverAsync(mame.Version, ct).ConfigureAwait(false);
         progress?.Report(new MameScanProgress($"Reading MAME {mame.Version}'s machine list", 0, 0));
         var machines = await mame.ListMachinesAsync(catver, ct).ConfigureAwait(false);
+        // Which games have more than one screen, so a bezel made for one can show them all.
+        db.SetSetting(MameBezels.ScreensSetting, JsonSerializer.Serialize(machines.Where(m => m.Screens > 1).ToDictionary(m => m.Name, m => m.Screens)));
         var byName = machines.ToDictionary(m => m.Name, StringComparer.Ordinal);
         var checker = new MameSetChecker(mame.AllRomFolders, byName);
 
