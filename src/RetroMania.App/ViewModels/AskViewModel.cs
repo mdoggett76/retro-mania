@@ -48,7 +48,10 @@ public partial class AskViewModel : ObservableObject
 
     public ObservableCollection<AskEntry> Entries { get; } = [];
 
-    public IReadOnlyList<string> Suggestions { get; } =
+    public IReadOnlyList<string> Suggestions => Ideas;
+
+    /// <summary>Questions to start from, here and in Big Screen where there may be no keyboard to type one.</summary>
+    public static IReadOnlyList<string> Ideas { get; } =
     [
         "What should I play tonight?",
         "What are my most played games?",

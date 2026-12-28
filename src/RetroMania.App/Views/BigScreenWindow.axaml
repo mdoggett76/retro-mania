@@ -194,8 +194,12 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:Shelf">
                             <StackPanel Spacing="4" Margin="0,0,0,26" Height="300">
-                                <TextBlock Text="{Binding Title}" FontSize="21" FontWeight="SemiBold" Margin="64,0,0,0"
-                                           Foreground="{DynamicResource TextPrimaryBrush}" Opacity="0.65" Classes.current="{Binding IsCurrent}" />
+                                <StackPanel Orientation="Horizontal" Spacing="16" Margin="64,0,64,0">
+                                    <TextBlock Text="{Binding Title}" FontSize="21" FontWeight="SemiBold" MaxWidth="1100" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" Opacity="0.65" Classes.current="{Binding IsCurrent}" />
+                                    <TextBlock Text="{Binding Note}" FontSize="15" VerticalAlignment="Bottom" Margin="0,0,0,3" IsVisible="{Binding HasNote}"
+                                               Foreground="{DynamicResource CyanBrush}" MaxWidth="360" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
                                 <ListBox Classes="shelf" ItemsSource="{Binding Games}" Padding="56,0,64,0" Height="270">
                                     <ListBox.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -253,24 +257,61 @@
                             <TextBlock Text="{Binding Title}" FontFamily="{DynamicResource DisplayFont}" FontSize="40" FontWeight="Bold" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding Details}" Foreground="{DynamicResource TextNavBrush}" FontSize="17" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding EmulatorSummary, StringFormat='Plays in {0}'}" Foreground="{DynamicResource CyanBrush}" FontSize="15" />
-                            <ScrollViewer MaxHeight="300" Margin="0,8,0,0">
+                            <ScrollViewer MaxHeight="190" Margin="0,8,0,0">
                                 <TextBlock Text="{Binding Description}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="17" LineHeight="27" TextWrapping="Wrap" />
                             </ScrollViewer>
+                            <!-- RetroAchievements for the game, when the account is linked and the game has a set -->
+                            <StackPanel Spacing="4" Margin="0,6,0,0" IsVisible="{Binding Achievements, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                <TextBlock Text="ACHIEVEMENTS" Foreground="{DynamicResource TextLabelBrush}" FontSize="14" FontWeight="SemiBold" LetterSpacing="2" />
+                                <TextBlock Text="{Binding Achievements.SetLine}" FontSize="16" Foreground="{DynamicResource TextNavBrush}" />
+                                <TextBlock Text="{Binding Achievements.ProgressText}" FontSize="15" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                            </StackPanel>
                         </StackPanel>
-                        <StackPanel Margin="0,28,0,0" Spacing="10">
-                            <TextBlock Text="SAVE STATES" Foreground="{DynamicResource TextLabelBrush}" FontSize="14" FontWeight="SemiBold" LetterSpacing="2" />
+                        <StackPanel Margin="0,22,0,0" Spacing="6">
+                            <TextBlock Text="PLAY, SAVES AND VERSIONS" Foreground="{DynamicResource TextLabelBrush}" FontSize="14" FontWeight="SemiBold" LetterSpacing="2" />
                             <TextBlock Text="{Binding SaveStateHint}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="15" TextWrapping="Wrap"
-                                       IsVisible="{Binding !$parent[Window].((vm:BigScreenViewModel)DataContext).StateEntries.Count}" />
+                                       IsVisible="{Binding !$parent[Window].((vm:BigScreenViewModel)DataContext).HasSaveStates}" />
                             <ItemsControl ItemsSource="{Binding $parent[Window].((vm:BigScreenViewModel)DataContext).StateEntries}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:MenuEntry">
-                                        <Border Classes="entry" Classes.selected="{Binding IsSelected}" Tapped="Entry_Tapped">
-                                            <TextBlock Text="{Binding Label}" FontSize="18" />
+                                        <Border Classes="entry" Classes.selected="{Binding IsSelected}" Tapped="Entry_Tapped" Padding="22,10">
+                                            <TextBlock Text="{Binding Label}" FontSize="18" TextTrimming="CharacterEllipsis" />
                                         </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
+                    </DockPanel>
+                </Border>
+            </Border>
+
+            <!-- The Virtual Assistant: questions to pick with the pad, or one typed on a keyboard. The games it finds
+                 go on a shelf at the top of the tab. -->
+            <Border IsVisible="{Binding IsAskOpen}" Background="#CC05050A">
+                <Border Width="820" HorizontalAlignment="Right" Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
+                        BorderThickness="1,0,0,0" Padding="48,56">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Spacing="10">
+                            <TextBlock Text="Virtual Assistant" FontFamily="{DynamicResource DisplayFont}" FontSize="40" FontWeight="Bold" />
+                            <TextBlock Foreground="{DynamicResource TextSecondaryBrush}" FontSize="17" LineHeight="26" TextWrapping="Wrap"
+                                       Text="Pick a question and press A, or type your own on a keyboard and press Enter. The games it finds appear on a shelf, and the next question can follow on from the last." />
+                            <TextBox x:Name="AskBox" Text="{Binding AskText}" PlaceholderText="Type a question about your games" FontSize="18"
+                                     Padding="16,12" Margin="0,8,0,0" AutomationProperties.Name="Your question" />
+                            <TextBlock Text="Thinking…" FontSize="17" Foreground="{DynamicResource CyanBrush}" IsVisible="{Binding AskBusy}" />
+                            <TextBlock Text="{Binding AskReply}" FontSize="17" LineHeight="26" TextWrapping="Wrap" Foreground="{DynamicResource CyanBrush}"
+                                       IsVisible="{Binding HasAskReply}" />
+                        </StackPanel>
+                        <ScrollViewer Margin="0,18,0,0" VerticalScrollBarVisibility="Hidden">
+                            <ItemsControl x:Name="AskList" ItemsSource="{Binding AskEntries}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MenuEntry">
+                                        <Border Classes="entry" Classes.selected="{Binding IsSelected}" Tapped="Entry_Tapped" Padding="22,11">
+                                            <TextBlock Text="{Binding Label}" FontSize="18" TextTrimming="CharacterEllipsis" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
                     </DockPanel>
                 </Border>
             </Border>

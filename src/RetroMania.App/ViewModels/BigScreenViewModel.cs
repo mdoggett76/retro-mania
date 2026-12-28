@@ -8,13 +8,16 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using RetroMania.App.Services;
+using RetroMania.Core.Ai;
 using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
+using RetroMania.Core.Library;
+using RetroMania.Core.Lists;
 using RetroMania.Core.Platforms;
 
 namespace RetroMania.App.ViewModels;
 
-/// <summary>A tab along the top of Big Screen: Home, Favourites or a platform.</summary>
+/// <summary>A tab along the top of Big Screen: Home, Favourites, Game Lists, Journeys, or a machine or store.</summary>
 public sealed partial class BigScreenTab(string name, string? platformId) : ViewModelBase
 {
     public string Name { get; } = name;
@@ -25,9 +28,13 @@ public sealed partial class BigScreenTab(string name, string? platformId) : View
 }
 
 /// <summary>A horizontal row of games.</summary>
-public sealed partial class Shelf(string title, IReadOnlyList<GameTileViewModel> games) : ViewModelBase
+public sealed partial class Shelf(string title, IReadOnlyList<GameTileViewModel> games, string? note = null) : ViewModelBase
 {
     public string Title { get; } = title;
+
+    /// <summary>A line about the row: how far through a journey the user is, or what Gaming Ideas goes by.</summary>
+    public string? Note { get; } = note;
+    public bool HasNote => !string.IsNullOrEmpty(Note);
     public ObservableCollection<GameTileViewModel> Games { get; } = new(games);
 
     /// <summary>The game this shelf remembers as selected, so moving up and down returns to it.</summary>
@@ -51,11 +58,12 @@ public sealed partial class MenuEntry(string label, Action run) : ViewModelBase
 /// Big Screen: the full-screen, controller-first view for playing on a TV. One game fills the top
 /// of the screen; shelves of games sit below. Left and right move along a shelf, up and down between
 /// shelves, the shoulder buttons change tab, A plays, X shows details and save states, Y toggles
-/// favourite, Start opens the menu.
+/// favourite, Start opens the menu. It follows the desktop view: store games not on this PC are left out, a
+/// game on several machines is one tile whose versions are switched in its details, and game lists, journeys
+/// and the Virtual Assistant are here too.
 /// </summary>
 public sealed partial class BigScreenViewModel : ViewModelBase
 {
-    private const int ShelfSize = 40;
     private readonly AppServices _services;
     private CancellationTokenSource? _loadCts;
     private CancellationTokenSource? _detailCts;
@@ -63,13 +71,11 @@ public sealed partial class BigScreenViewModel : ViewModelBase
     public BigScreenViewModel(AppServices services)
     {
         _services = services;
-        Tabs.Add(new BigScreenTab("Home", null));
-        Tabs.Add(new BigScreenTab("Favourites", "*favourites"));
-        var counts = services.Db.GetPlatformCounts().ToDictionary(c => c.PlatformId, c => c.Games);
-        foreach (var p in PlatformCatalog.All.Where(p => counts.GetValueOrDefault(p.Id) > 0))
-            Tabs.Add(new BigScreenTab(p.Name, p.Id));
+        foreach (var tab in BigScreenShelves.Tabs(services.Db))
+            Tabs.Add(new BigScreenTab(tab.Name, tab.Id));
         MenuEntries =
         [
+            new MenuEntry("Virtual Assistant: ask about your games", OpenAsk),
             new MenuEntry("Back to the desktop view", () => CloseRequested?.Invoke(this, false)),
             new MenuEntry("Quit Retro Mania", () => CloseRequested?.Invoke(this, true)),
         ];
@@ -144,64 +150,40 @@ public sealed partial class BigScreenViewModel : ViewModelBase
         _loadCts?.Cancel();
         var cts = _loadCts = new CancellationTokenSource();
         var db = _services.Db;
-        var specs = await Task.Run(() => BuildShelves(db, tab), cts.Token);
+        var specs = await Task.Run(() => BigScreenShelves.Build(db, tab.PlatformId), cts.Token);
         if (cts.IsCancellationRequested)
             return;
 
         Shelves.Clear();
-        foreach (var (title, games) in specs)
-        {
-            var tiles = games.Select(g => new GameTileViewModel(g, PlatformCatalog.Find(g.PlatformId), _services.IsAvailable(g))
-            {
-                IsFavourite = g.IsFavourite,
-            }).ToList();
-            Shelves.Add(new Shelf(title, tiles));
-        }
+        _extraShelf = null;
+        foreach (var spec in specs)
+            Shelves.Add(new Shelf(spec.Title, spec.Games.Select(Tile).ToList(), spec.Note));
         IsEmpty = Shelves.Count == 0;
         ShelfIndex = 0;
         Focus();
     }
 
-    /// <summary>Which shelves a tab shows. Runs off the UI thread.</summary>
-    private static List<(string Title, IReadOnlyList<GameRecord> Games)> BuildShelves(LibraryDatabase db, BigScreenTab tab)
+    /// <summary>A tile for a game and its other versions; the first is the one on show.</summary>
+    private GameTileViewModel Tile(IReadOnlyList<GameRecord> versions)
     {
-        var shelves = new List<(string, IReadOnlyList<GameRecord>)>();
-        void Add(string title, GameQuery q)
-        {
-            // A library often holds the same game from several regions: show each title once.
-            IReadOnlyList<GameRecord> games = db.QueryGames(q.Limit < 1000 ? q with { Limit = q.Limit * 3 } : q)
-                .DistinctBy(g => (g.PlatformId, g.Title))
-                .Take(q.Limit)
-                .ToList();
-            if (games.Count > 0)
-                shelves.Add((title, games));
-        }
+        var g = versions[0];
+        var tile = new GameTileViewModel(g, PlatformCatalog.Find(g.PlatformId), _services.IsAvailable(g)) { IsFavourite = g.IsFavourite };
+        tile.SetVersions(versions);
+        return tile;
+    }
 
-        if (tab.PlatformId == "*favourites")
-        {
-            Add("Favourites", new GameQuery(Section: LibrarySection.Favourites, Limit: 2000));
-            return shelves;
-        }
-        var platform = tab.PlatformId;
-        Add("Continue playing", new GameQuery(PlatformId: platform, Section: LibrarySection.RecentlyPlayed, Limit: 20));
-        Add("Favourites", new GameQuery(PlatformId: platform, Section: LibrarySection.Favourites, Limit: ShelfSize));
-        Add("Best rated", new GameQuery(PlatformId: platform, Sort: GameSort.Rating, Limit: ShelfSize));
-        if (platform is null)
-        {
-            Add("Recently added", new GameQuery(Sort: GameSort.RecentlyAdded, Limit: ShelfSize));
-            // One shelf per platform, best rated first.
-            var counts = db.GetPlatformCounts().ToDictionary(c => c.PlatformId, c => c.Games);
-            foreach (var p in PlatformCatalog.All.Where(p => counts.GetValueOrDefault(p.Id) > 0))
-                Add(p.Name, new GameQuery(PlatformId: p.Id, Sort: GameSort.Rating, Limit: ShelfSize));
-        }
-        else
-        {
-            // The platform's biggest genres, then everything A to Z.
-            foreach (var genre in db.GetCategories("genre", platform).OrderByDescending(c => c.Games).Take(8))
-                Add(genre.Name, new GameQuery(PlatformId: platform, Sort: GameSort.Rating, Limit: ShelfSize, CategoryIds: [genre.Id]));
-            Add("All games A to Z", new GameQuery(PlatformId: platform, Limit: 200_000));
-        }
-        return shelves;
+    /// <summary>The shelf put at the top by the Virtual Assistant or by "games like this"; a new one replaces it.</summary>
+    private Shelf? _extraShelf;
+
+    private void ShowExtraShelf(string title, IReadOnlyList<GameRecord> games)
+    {
+        if (_extraShelf is not null)
+            Shelves.Remove(_extraShelf);
+        _extraShelf = new Shelf(title, GameVersions.Group(games).Select(Tile).ToList());
+        Shelves.Insert(0, _extraShelf);
+        IsEmpty = false;
+        ShelfIndex = 0;
+        Focus();
     }
 
     private void Focus()
@@ -267,14 +249,18 @@ public sealed partial class BigScreenViewModel : ViewModelBase
             NavigateList(button, MenuEntries, ref _menuIndex, () => IsMenuOpen = false);
             return;
         }
+        if (IsAskOpen)
+        {
+            // While the AI is answering only Back does anything: it gives up waiting.
+            if (!AskBusy)
+                NavigateList(button, AskEntries, ref _askIndex, CloseAsk);
+            else if (button is PadButton.B)
+                CloseAsk();
+            return;
+        }
         if (IsDetailsOpen)
         {
-            if (StateEntries.Count > 0)
-                NavigateList(button, StateEntries, ref _stateIndex, () => IsDetailsOpen = false);
-            else if (button is PadButton.B or PadButton.X)
-                IsDetailsOpen = false;
-            else if (button is PadButton.A)
-                _ = PlayAsync(null);
+            NavigateList(button, StateEntries, ref _stateIndex, () => IsDetailsOpen = false);
             return;
         }
 
@@ -414,16 +400,172 @@ public sealed partial class BigScreenViewModel : ViewModelBase
             return;
         StateEntries.Clear();
         var states = _services.Launcher.GetSaveStates(tile.Game);
-        foreach (var s in states.Take(8))
+        HasSaveStates = states.Count > 0;
+        StateEntries.Add(new MenuEntry(states.Count > 0 ? "Play from the start" : "Play", () => _ = PlayAsync(null)));
+        // Few enough choices to fit the panel: a game with other versions shows fewer of its saves.
+        foreach (var s in states.Take(tile.HasVersions ? 4 : 7))
         {
             var state = s;
-            StateEntries.Add(new MenuEntry($"{state.Label} · {state.SavedAt:d MMM, HH:mm}", () => _ = PlayAsync(state)));
+            StateEntries.Add(new MenuEntry($"Continue from {state.Label} · {state.SavedAt:d MMM, HH:mm}", () => _ = PlayAsync(state)));
         }
-        if (StateEntries.Count > 0)
-            StateEntries.Insert(0, new MenuEntry("Play from the start", () => _ = PlayAsync(null)));
+        // The game's other versions: the same game on another machine, or another copy on this one.
+        if (tile.HasVersions)
+        {
+            var versions = tile.Versions;
+            var labels = GameVersions.Labels(versions.Select(v => (v, _services.Db.GetFiles(v.Id).FirstOrDefault()?.RelativePath)).ToList());
+            for (var i = 0; i < versions.Count; i++)
+            {
+                var version = versions[i];
+                if (version.Id != tile.Game.Id && StateEntries.Count < 9)
+                    StateEntries.Add(new MenuEntry($"Switch to {labels[i]}", () => SwitchVersion(tile, version)));
+            }
+        }
+        StateEntries.Add(new MenuEntry("Show games like this", () => ShowSimilar(tile)));
         _stateIndex = 0;
         Select(StateEntries, 0);
         IsDetailsOpen = true;
+    }
+
+    [ObservableProperty]
+    public partial bool HasSaveStates { get; set; }
+
+    /// <summary>Puts another version of the game on show, so Play starts that one, and shows its details.</summary>
+    private void SwitchVersion(GameTileViewModel tile, GameRecord version)
+    {
+        if (_services.Db.GetGame(version.Id) is not { } fresh)
+            return;
+        tile.Switch(fresh, PlatformCatalog.Find(fresh.PlatformId), _services.IsAvailable(fresh));
+        Message = $"Now showing {tile.Title} for {tile.PlatformName}";
+        // The new version's art and details replace the old one's at once, then its own choices are listed.
+        Hero = new GameDetailViewModel(tile, [], null, null, _services);
+        Focus();
+        OpenDetails();
+    }
+
+    /// <summary>A shelf of games like this one, at the top of the tab.</summary>
+    private void ShowSimilar(GameTileViewModel tile)
+    {
+        IsDetailsOpen = false;
+        var alike = _services.Db.GetSimilarGames(tile.Game, 20).Where(g => g.Tags != RetroMania.Core.Stores.StoreLibrary.NotInstalled).ToList();
+        if (alike.Count == 0)
+        {
+            Message = $"Nothing else in your library is much like {tile.Title}.";
+            return;
+        }
+        ShowExtraShelf($"Games like {tile.Title}", alike);
+    }
+
+    // ---------- The Virtual Assistant ----------
+
+    private readonly List<AskTurn> _askHistory = [];
+    private CancellationTokenSource? _asking;
+    private int _askIndex;
+
+    /// <summary>Questions to pick with the pad; with a keyboard any question can be typed.</summary>
+    public ObservableCollection<MenuEntry> AskEntries { get; } = [];
+
+    [ObservableProperty]
+    public partial bool IsAskOpen { get; set; }
+
+    [ObservableProperty]
+    public partial bool AskBusy { get; set; }
+
+    /// <summary>A question typed on a keyboard.</summary>
+    [ObservableProperty]
+    public partial string AskText { get; set; } = "";
+
+    /// <summary>What the assistant said last when it had no games to show, or why it couldn't answer.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAskReply))]
+    public partial string AskReply { get; set; } = "";
+
+    public bool HasAskReply => AskReply.Length > 0;
+
+    private void OpenAsk()
+    {
+        IsMenuOpen = false;
+        AskReply = "";
+        AskText = "";
+        BuildAskEntries();
+        IsAskOpen = true;
+    }
+
+    private void CloseAsk()
+    {
+        _asking?.Cancel();
+        IsAskOpen = false;
+    }
+
+    private void BuildAskEntries()
+    {
+        AskEntries.Clear();
+        void Add(string question) => AskEntries.Add(new MenuEntry(question, () => _ = AskAsync(question)));
+        // After an answer, the quickest follow-ups come first.
+        if (_askHistory.Count > 0)
+        {
+            Add("Which of those haven't I played?");
+            Add("Which of those are for two players?");
+            AskEntries.Add(new MenuEntry("Start a new conversation", () =>
+            {
+                _askHistory.Clear();
+                AskReply = "";
+                BuildAskEntries();
+            }));
+        }
+        foreach (var question in AskViewModel.Ideas)
+            Add(question);
+        _askIndex = 0;
+        Select(AskEntries, 0);
+    }
+
+    /// <summary>Enter on a keyboard: asks what was typed, or the question picked when nothing was.</summary>
+    public void AskTyped()
+    {
+        if (AskBusy)
+            return;
+        if (!string.IsNullOrWhiteSpace(AskText))
+            _ = AskAsync(AskText.Trim());
+        else if (_askIndex < AskEntries.Count)
+            AskEntries[_askIndex].Run();
+    }
+
+    private async Task AskAsync(string question)
+    {
+        if (AskBusy)
+            return;
+        AskBusy = true;
+        AskReply = "";
+        var cts = _asking = new CancellationTokenSource();
+        try
+        {
+            var ai = _services.AiJson();
+            var context = await Task.Run(_services.ListContext, cts.Token);
+            var answer = await LibraryAsk.AskAsync(ai, _services.Db, question, context, _askHistory, cts.Token);
+            if (answer.Turn is { } turn)
+                _askHistory.Add(turn);
+            AskText = "";
+            var games = answer.Games.Where(g => g.Tags != RetroMania.Core.Stores.StoreLibrary.NotInstalled).ToList();
+            if (games.Count == 0)
+            {
+                // Nothing to show on a shelf: the answer stays in the panel, with the follow-ups to pick from.
+                AskReply = answer.Text;
+                BuildAskEntries();
+                return;
+            }
+            IsAskOpen = false;
+            ShowExtraShelf(answer.Text, games);
+        }
+        catch (Exception e) when (e is AiChatException or ListWriterException)
+        {
+            AskReply = e.Message;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            AskBusy = false;
+        }
     }
 
     [RelayCommand]

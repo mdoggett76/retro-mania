@@ -121,6 +121,18 @@ public partial class BigScreenWindow : Window
         if (Vm is not { } vm)
             return;
         vm.FocusMoved += (_, _) => Dispatcher.UIThread.Post(ScrollToFocus, DispatcherPriority.Background);
+        vm.PropertyChanged += (_, e) =>
+        {
+            // The question box takes the keyboard while the Virtual Assistant is open, and gives it back after.
+            if (e.PropertyName == nameof(BigScreenViewModel.IsAskOpen))
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (vm.IsAskOpen)
+                        AskBox.Focus();
+                    else
+                        Focus();
+                }, DispatcherPriority.Loaded);
+        };
         vm.CloseRequested += (_, quit) =>
         {
             QuitRequested = quit;
@@ -163,6 +175,31 @@ public partial class BigScreenWindow : Window
     {
         if (IsPreview)
             return;
+        // In the Virtual Assistant the keyboard types a question: only the keys that move, ask and leave are taken.
+        if (Vm is { IsAskOpen: true } asking)
+        {
+            switch (e.Key)
+            {
+                case Key.Up:
+                    asking.Navigate(PadButton.Up);
+                    break;
+                case Key.Down:
+                    asking.Navigate(PadButton.Down);
+                    break;
+                case Key.Escape:
+                    asking.Navigate(PadButton.B);
+                    break;
+                case Key.Enter:
+                    asking.AskTyped();
+                    break;
+                case Key.Tab:
+                    break;
+                default:
+                    return;
+            }
+            e.Handled = true;
+            return;
+        }
         PadButton? button = e.Key switch
         {
             Key.Left => PadButton.Left,
