@@ -124,6 +124,60 @@ public partial class ThemesViewModel : ViewModelBase
             _all.Add(new ThemeRowViewModel(theme, theme.Id == inUse));
         Show(_all.FirstOrDefault(t => t.InUse) ?? _all[0]);
         DefaultInUse = inUse == Theme.DefaultId;
+        var counts = services.Db.GetPlatformCounts().ToDictionary(c => c.PlatformId, c => c.Games);
+        Machines = RetroMania.Core.Platforms.PlatformCatalog.All.Where(p => counts.GetValueOrDefault(p.Id) > 0)
+            .Select(p => new MachineChoice(p.Id, p.Name)).ToList();
+        SelectedMachine = Machines.FirstOrDefault();
+        RefreshMachineThemes();
+    }
+
+    // ---------- A theme of its own for one machine ----------
+
+    /// <summary>A machine or store with games, to give a theme of its own.</summary>
+    public sealed record MachineChoice(string Id, string Name)
+    {
+        public override string ToString() => Name;
+    }
+
+    public IReadOnlyList<MachineChoice> Machines { get; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MachineHasTheme))]
+    public partial MachineChoice? SelectedMachine { get; set; }
+
+    /// <summary>Which machines have a theme of their own, in words; empty when none has.</summary>
+    [ObservableProperty]
+    public partial string MachineThemes { get; set; } = "";
+
+    public bool MachineHasTheme => SelectedMachine is { } m && _services.MachineThemeId(m.Id) is not null;
+
+    private void RefreshMachineThemes()
+    {
+        var own = Machines.Select(m => (m.Name, Id: _services.MachineThemeId(m.Id))).Where(x => x.Id is not null)
+            .Select(x => $"{x.Name}: {_all.FirstOrDefault(t => t.Theme.Id == x.Id)?.Name ?? "a theme that is no longer here"}").ToList();
+        MachineThemes = own.Count == 0 ? "" : "Machines with a theme of their own: " + string.Join("; ", own) + ".";
+        OnPropertyChanged(nameof(MachineHasTheme));
+    }
+
+    /// <summary>The picked machine wears the selected theme whenever its page is open; everything else keeps the main theme.</summary>
+    [RelayCommand]
+    private void UseForMachine()
+    {
+        if (Selected is not { } row || SelectedMachine is not { } machine)
+            return;
+        _services.SetMachineTheme(machine.Id, row.Theme.Id);
+        RefreshMachineThemes();
+        Status = $"\"{row.Name}\" is now the theme for {machine.Name}. It shows whenever {machine.Name} is open.";
+    }
+
+    [RelayCommand]
+    private void ClearMachineTheme()
+    {
+        if (SelectedMachine is not { } machine)
+            return;
+        _services.SetMachineTheme(machine.Id, null);
+        RefreshMachineThemes();
+        Status = $"{machine.Name} uses the main theme again.";
     }
 
     /// <summary>Every theme on this PC, whichever tab it is listed on.</summary>

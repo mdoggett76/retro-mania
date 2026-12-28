@@ -733,6 +733,38 @@ public sealed class AppServices
         ThemeService.Apply(theme, theme.BuiltIn ? null : Themes.FolderOf(theme.Id));
     }
 
+    // ---------- A theme of its own for a machine ----------
+
+    private const string MachineThemePrefix = "theme.platform.";
+
+    /// <summary>Raised when a machine is given a theme of its own, or loses it.</summary>
+    public event Action? MachineThemesChanged;
+
+    /// <summary>The theme a machine or store has of its own, or null when it uses the main one.</summary>
+    public string? MachineThemeId(string platformId) => Blank(Db.GetSetting(MachineThemePrefix + platformId));
+
+    /// <summary>Gives a machine or store a theme of its own; null goes back to the main theme.</summary>
+    public void SetMachineTheme(string platformId, string? themeId)
+    {
+        Db.SetSetting(MachineThemePrefix + platformId, themeId ?? "");
+        MachineThemesChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Puts on screen the theme for the page that is showing: the machine's own when it has one, the main theme
+    /// otherwise. Does nothing while a theme is being edited, or when that theme is already showing.
+    /// Call on the UI thread.
+    /// </summary>
+    public void ApplyThemeFor(string? platformId)
+    {
+        if (ThemeService.IsDraft)
+            return;
+        var id = (platformId is null ? null : MachineThemeId(platformId)) ?? Db.GetSetting(ThemeSetting);
+        var (theme, _) = Themes.LoadOrDefault(id);
+        if (theme.Id != ThemeService.Current.Id)
+            ThemeService.Apply(theme, theme.BuiltIn ? null : Themes.FolderOf(theme.Id));
+    }
+
     /// <summary>Other folders that hold the user's artwork and videos, left where they are.</summary>
     public IReadOnlyList<string> ExtraMediaFolders
     {

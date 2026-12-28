@@ -62,6 +62,17 @@
                             <Button Classes="outline" Content="Export…" Command="{Binding ExportCommand}" />
                             <Button Classes="outline" Content="Delete…" Command="{Binding DeleteCommand}" IsVisible="{Binding CanEdit}" />
                         </StackPanel>
+                        <!-- A theme for one machine: it shows whenever that machine's page is open -->
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Classes="hint" Text="Or for one machine only:" VerticalAlignment="Center" />
+                            <ComboBox ItemsSource="{Binding Machines}" SelectedItem="{Binding SelectedMachine}" MinWidth="190" VerticalAlignment="Center"
+                                      AutomationProperties.Name="Machine to give this theme" />
+                            <Button Classes="outline" Content="Use for this machine" Command="{Binding UseForMachineCommand}"
+                                    ToolTip.Tip="The machine picked wears this theme whenever its page is open. Everything else keeps the main theme." />
+                            <Button Classes="outline" Content="Back to the main theme" Command="{Binding ClearMachineThemeCommand}" IsVisible="{Binding MachineHasTheme}" />
+                        </StackPanel>
+                        <TextBlock Classes="hint" Text="{Binding MachineThemes}" TextWrapping="Wrap"
+                                   IsVisible="{Binding MachineThemes, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <TextBlock Classes="hint" Text="{Binding Status}" TextWrapping="Wrap" IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                         <TextBlock Classes="hint" IsVisible="{Binding !CanEdit}" TextWrapping="Wrap"
                                    Text="Built-in themes can't be changed. Press &quot;New theme…&quot; to make your own, starting from this one or from a blank canvas." />

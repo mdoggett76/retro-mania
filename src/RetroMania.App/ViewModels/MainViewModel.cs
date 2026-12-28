@@ -746,6 +746,8 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Highlights the row for what is picked, when that row is showing.</summary>
     private void SyncNavSelection()
     {
+        // A machine with a theme of its own wears it while its page is open.
+        _services?.ApplyThemeFor(ActivePlatform?.Info.Id);
         NavRow? active = (NavRow?)SelectedSection ?? SelectedPlatform ?? SelectedStore;
         var row = active is not null && Nav.Contains(active) ? active : null;
         if (ReferenceEquals(SelectedNav, row))
@@ -1434,6 +1436,8 @@ public partial class MainViewModel : ViewModelBase
         await Task.Run(_services.Db.EnsureCategoriesBuilt);
         progress?.Report("Loading filters…");
         await RefreshFiltersAsync();
+        // A machine given a theme in Settings wears it at once when its page is the one open.
+        _services.MachineThemesChanged += () => _services.ApplyThemeFor(ActivePlatform?.Info.Id);
         // Downloads cancelled last time carry on now: cancelling stops them for that session only.
         if (_services.MetadataSettings.Enabled)
             await Task.Run(_services.Db.ResumeSkippedMetadata);

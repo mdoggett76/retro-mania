@@ -5,11 +5,11 @@ namespace RetroMania.Tests;
 public class BuiltInThemeTests
 {
     [Fact]
-    public void TwentyThemesComeWithTheApp_EachWithItsOwnIdAndName()
+    public void TwentyOneThemesComeWithTheApp_EachWithItsOwnIdAndName()
     {
-        Assert.Equal(20, BuiltInThemes.All.Count);
-        Assert.Equal(20, BuiltInThemes.All.Select(t => t.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
-        Assert.Equal(20, BuiltInThemes.All.Select(t => t.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(21, BuiltInThemes.All.Count);
+        Assert.Equal(21, BuiltInThemes.All.Select(t => t.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(21, BuiltInThemes.All.Select(t => t.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
         Assert.All(BuiltInThemes.All, t => Assert.True(t.BuiltIn));
     }
 
@@ -42,9 +42,9 @@ public class BuiltInThemeTests
     }
 
     [Fact]
-    public void TenAreOriginalAndTenAreFromThemeMania()
+    public void ElevenAreOriginalAndTenAreFromThemeMania()
     {
-        Assert.Equal(10, BuiltInThemes.Original.Count);
+        Assert.Equal(11, BuiltInThemes.Original.Count);
         Assert.All(BuiltInThemes.Original, t => Assert.Equal(ThemeManiaThemes.OriginalGroup, t.Group));
         Assert.Equal(["Reactor", "Aqua", "Aurora", "Flight", "Frontier", "Glacial", "Jungle", "Lava", "Nightmare", "Shipwrecked"],
             ThemeManiaThemes.All.Select(t => t.Name));

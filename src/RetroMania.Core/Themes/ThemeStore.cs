@@ -14,7 +14,7 @@ public static class BuiltInThemes
     public static IReadOnlyList<Theme> Original { get; } =
     [
         NeonArcade(), DeepSea(), Ember(), SunsetStrip(), ForestCabinet(), GreenScreen(), Graphite(), GrapeSoda(),
-        CrimsonGold(), Blueprint(),
+        CrimsonGold(), Blueprint(), Daylight(),
     ];
 
     /// <summary>Every theme that ships with the app: the original ones, then the Theme Mania ones.</summary>
@@ -95,6 +95,26 @@ public static class BuiltInThemes
         [
             R(PaneId.TitleBar, 0, 0, 34, 3), R(PaneId.Games, 0, 3, 34, 15), R(PaneId.Info, 0, 18, 34, 9),
             R(PaneId.Featured, 34, 0, 14, 27),
+        ]);
+
+    /// <summary>
+    /// A light theme: warm paper and white panels with dark text. The soft accent and the warning colour are set
+    /// by hand, since the ones worked out for dark themes are too pale to read on white.
+    /// </summary>
+    public static Theme Daylight() => Made("daylight", "Daylight",
+        new ThemeColours
+        {
+            Background = "#F2EFE8",
+            Panel = "#FFFFFF",
+            Text = "#1E2430",
+            Accent = "#C2410C",
+            Accent2 = "#0F6CBD",
+            Overrides = new() { ["MagentaSoft"] = "#9A3412", ["Danger"] = "#C81E1E" },
+        },
+        new ThemeFonts { Display = "Bahnschrift", Body = "Segoe UI" },
+        [
+            R(PaneId.TitleBar, 0, 0, 48, 3), R(PaneId.Featured, 0, 3, 34, 11),
+            R(PaneId.Info, 34, 3, 14, 24), R(PaneId.Games, 0, 14, 34, 13),
         ]);
 
     /// <summary>The look Retro Mania has always had, shade for shade.</summary>
