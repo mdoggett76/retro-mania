@@ -1112,13 +1112,14 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial string SelectedChipset { get; set; } = "Any chipset";
 
-    public bool ShowChipsetFilter => ActivePlatform is { Info.Id: "amiga" };
+    // A search looks across every machine, so the filters that belong to one machine are put away while it shows.
+    public bool ShowChipsetFilter => string.IsNullOrWhiteSpace(SearchText) && ActivePlatform is { Info.Id: "amiga" };
 
     /// <summary>On the Arcade page: only games that load a CHD.</summary>
     [ObservableProperty]
     public partial bool NeedsChdOnly { get; set; }
 
-    public bool ShowChdFilter => ActivePlatform is { Info.Id: RetroMania.Core.Mame.MameLibrary.PlatformId };
+    public bool ShowChdFilter => string.IsNullOrWhiteSpace(SearchText) && ActivePlatform is { Info.Id: RetroMania.Core.Mame.MameLibrary.PlatformId };
 
     partial void OnNeedsChdOnlyChanged(bool value)
     {
@@ -1422,6 +1423,8 @@ public partial class MainViewModel : ViewModelBase
             _keepSearch = false;
             return;
         }
+        OnPropertyChanged(nameof(ShowChipsetFilter));
+        OnPropertyChanged(nameof(ShowChdFilter));
         _ = ReloadAsync(debounce: true);
     }
 
