@@ -169,7 +169,7 @@ public static class LibraryAsk
                 Terms = g.Terms.Where(t => !PlayWords.Contains(t) && !(g.Field == RuleField.Text && MoodWords.Contains(t))
                     && !(plan.Chipset is not null && (t.StartsWith("aga", StringComparison.Ordinal) || t is "ocs" or "ecs" or "chipset"))).ToList(),
             })
-            .Where(g => g.Terms.Count > 0)
+            .Where(g => g.Terms.Count + g.WeakTerms.Count > 0)
             // The game the user wants others like is found by the app: a title rule for it would find only itself.
             .Where(g => !(like is not null && g.Field == RuleField.Title && g.Terms.Any(t => TitleMatch.Key(t, numerals: true) == like)))
             .ToList();

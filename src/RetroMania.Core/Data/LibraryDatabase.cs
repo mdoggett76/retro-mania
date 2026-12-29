@@ -290,6 +290,7 @@ public sealed class LibraryDatabase
     }
 
     private static readonly string GenreWords = Words("g.Genre");
+    private static readonly string SeriesWords = Words("g.Series");
     private static readonly string TitleWords = Words("g.Title || ' ' || COALESCE(g.Series, '')");
     private static readonly string AllWords = Words("g.Title || ' ' || COALESCE(g.Series, '') || ' ' || COALESCE(g.Genre, '') || ' ' || COALESCE(g.Description, '')");
 
@@ -328,13 +329,21 @@ public sealed class LibraryDatabase
                 RetroMania.Core.Lists.RuleField.Title => Column("tw"),
                 _ => Column("aw"),
             };
-            text.Add("(" + string.Join(" OR ", group.Terms.Select(t => Like(words, t))) + ")");
+            var any = group.Terms.Select(t => Like(words, t)).ToList();
+            if (group.WeakTerms.Count > 0)
+            {
+                // A weak word is enough in the series or genres, which say what a game is; anywhere else it takes two different ones.
+                any.AddRange(group.WeakTerms.Select(t => Like(Column("sw"), t)));
+                any.AddRange(group.WeakTerms.Select(t => Like(Column("gw"), t)));
+                any.Add("(" + string.Join(" + ", group.WeakTerms.Select(t => Like(words, t))) + ") >= 2");
+            }
+            text.Add("(" + string.Join(" OR ", any) + ")");
         }
         foreach (var term in rules.ExcludeTerms)
             text.Add($"NOT ({Like(Column("aw"), term)})");
         if (text.Count > 0)
         {
-            var columns = new[] { ("gw", GenreWords), ("tw", TitleWords), ("aw", AllWords) }
+            var columns = new[] { ("gw", GenreWords), ("tw", TitleWords), ("sw", SeriesWords), ("aw", AllWords) }
                 .Where(c => needs.Contains(c.Item1)).Select(c => $"{c.Item2} AS {c.Item1}");
             clauses.Add($"g.Id IN (SELECT Id FROM (SELECT g.Id, {string.Join(", ", columns)} FROM Game g LIMIT -1) WHERE {string.Join(" AND ", text)})");
         }

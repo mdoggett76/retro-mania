@@ -29,6 +29,39 @@ public class GameListTests
         db.QueryGames(new GameQuery(Section: LibrarySection.GameLists, Rules: rules.Cleaned())).Select(g => g.Title).ToList();
 
     [Fact]
+    public void An_ambiguous_word_alone_in_a_description_does_not_put_a_game_in_a_list()
+    {
+        using var tmp = new TempDir();
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("ABCD1234", "ROMS", "Games", "Q:\\", false);
+        GameRecord G(string title, string genre, string text, string? series = null) =>
+            new() { PlatformId = "dos", Title = title, SortTitle = title.ToLowerInvariant(), Genre = genre, Description = text, Series = series };
+        var games = new[]
+        {
+            G("Sunset Riders", "Run and gun", "Bounty-hunting cowboys chase outlaws across the frontier."),
+            G("Airliner", "Flight Simulator", "The flying area includes most of Western Europe."),
+            G("Robin of Sherwood", "Adventure", "Gather your merry men and defeat the Sheriff."),
+            G("Dust Trail", "Adventure", "A sheriff hunts an outlaw gang.", null),
+            G("Tumbleweed", "Western, Adventure", "Find the lost mine."),
+            G("Frontier Trader", "Strategy", "Trade between the stars."),
+        };
+        var i = 0;
+        db.AddGames(games.Select(g => (g, (IReadOnlyList<GameFileRecord>)[new GameFileRecord { RootId = root.Id, RelativePath = $"w{i++}.zip", Size = 1 }])));
+        var rules = new GameListRules
+        {
+            Groups = [new RuleGroup(RuleField.Text, ["wild west", "cowboy", "gunslinger"]) { WeakTerms = ["western", "sheriff", "outlaw", "frontier"] }],
+        };
+
+        // A sure word, two ambiguous ones together, or an ambiguous one in the genre: in. One in passing: out.
+        Assert.Equal(["Dust Trail", "Sunset Riders", "Tumbleweed"], Titles(db, rules).Order());
+        Assert.Contains("two of western, sheriff, outlaw, frontier", rules.Cleaned().Describe(p => p).Single());
+        // Rules saved before weak terms existed read as they always did.
+        var old = GameListRules.FromJson("""{"groups":[{"field":"text","terms":["western"]}]}""")!;
+        Assert.Empty(old.Groups.Single().WeakTerms);
+        Assert.Equal(["Airliner", "Tumbleweed"], Titles(db, old).Order());
+    }
+
+    [Fact]
     public void Rules_find_driving_games_with_shooting_but_not_on_the_mega_drive()
     {
         using var tmp = new TempDir();

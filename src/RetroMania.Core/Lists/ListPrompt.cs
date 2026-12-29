@@ -41,9 +41,10 @@ public static class ListPrompt
                 "additionalProperties": false,
                 "properties": {
                   "field": { "type": "string", "enum": ["genre", "title", "text"] },
-                  "terms": { "type": "array", "maxItems": 14, "items": { "type": "string" } }
+                  "terms": { "type": "array", "maxItems": 14, "items": { "type": "string" } },
+                  "weak_terms": { "type": "array", "maxItems": 8, "items": { "type": "string" } }
                 },
-                "required": ["field", "terms"]
+                "required": ["field", "terms", "weak_terms"]
               }
             },
             "exclude_terms": { "type": "array", "items": { "type": "string" } },
@@ -108,8 +109,16 @@ public static class ListPrompt
               field "genre" looks only at genres; "title" at title and series; "text" at title, series, genres and description.
               Give each idea its own group, with plenty of synonyms and the words a description would use.
               Example: "racing games where you shoot people" ->
-              [{"field":"text","terms":["racing","racer","driving","car","kart","road","rally","vehicle"]},
-               {"field":"text","terms":["shoot","gun","weapon","combat","missile","guns","machine gun","armed","battle"]}]
+              [{"field":"text","terms":["racing","racer","driving","car","kart","road","rally","vehicle"],"weak_terms":[]},
+               {"field":"text","terms":["shoot","gun","weapon","combat","missile","guns","machine gun","armed","battle"],"weak_terms":[]}]
+            - weak_terms: in a "text" group about a theme or setting, put here every word that fits the subject but is
+              also common in descriptions of unrelated games, and keep "terms" for words that could hardly mean anything
+              else. A weak term counts on its own only in a game's series or genres; in a title or description two
+              different weak terms are needed. Example: "wild west games" ->
+              [{"field":"text","terms":["wild west","old west","cowboy","gunslinger","gunfighter","saloon","stagecoach","bounty hunter"],
+                "weak_terms":["western","frontier","outlaw","sheriff","bandit","ranch","revolver","desperado"]}]
+              ("western" alone would bring in every game set in Western Europe, and "sheriff" every Robin Hood game.)
+              Leave weak_terms empty for genre and title groups, and when no term is ambiguous.
             - exclude_terms: words that rule a game out anywhere in its text. Use sparingly.
             - year_from / year_to: release years, or null. min_players: at least this many players, or null.
             - min_rating: the lowest review score to keep, out of 100, or null. Requests for quality ("high rated", "best",

@@ -19,7 +19,16 @@ public static class RuleField
 /// <summary>A set of words, any one of which is enough. Every group in a list must be met.</summary>
 public sealed record RuleGroup(
     [property: JsonPropertyName("field")] string Field,
-    [property: JsonPropertyName("terms")] IReadOnlyList<string> Terms);
+    [property: JsonPropertyName("terms")] IReadOnlyList<string> Terms)
+{
+    /// <summary>
+    /// Words that fit the subject but are common in other senses too ("western" for the Wild West is also
+    /// "Western Europe"). One of them is enough in a game's series or genres, which say what the game is; in its
+    /// title and description it takes two different ones. This keeps a stray word from putting a game in the list.
+    /// </summary>
+    [JsonPropertyName("weak_terms")]
+    public IReadOnlyList<string> WeakTerms { get; init; } = [];
+}
 
 /// <summary>
 /// What an intelligent list keeps: rules the AI wrote from the user's prompt once. Retro Mania checks them against
@@ -112,8 +121,17 @@ public sealed record GameListRules
 
         var groups = (Groups ?? [])
             .Where(g => g is not null)
-            .Select(g => new RuleGroup(g.Field is RuleField.Genre or RuleField.Title ? g.Field : RuleField.Text, Words(g.Terms)))
-            .Where(g => g.Terms.Count > 0)
+            .Select(g =>
+            {
+                var field = g.Field is RuleField.Genre or RuleField.Title ? g.Field : RuleField.Text;
+                var strong = Words(g.Terms);
+                var weak = Words(g.WeakTerms).Except(strong).ToList();
+                // Outside a description there is no second word to wait for, and one weak word alone could never be met twice.
+                if (field != RuleField.Text || (strong.Count == 0 && weak.Count == 1))
+                    return new RuleGroup(field, [.. strong, .. weak]);
+                return new RuleGroup(field, strong) { WeakTerms = weak };
+            })
+            .Where(g => g.Terms.Count + g.WeakTerms.Count > 0)
             .ToList();
         int? Year(int? y) => y is >= 1950 and <= 2100 ? y : null;
         return this with
@@ -143,7 +161,9 @@ public sealed record GameListRules
         foreach (var g in Groups)
         {
             var where = g.Field switch { RuleField.Genre => "Genre", RuleField.Title => "Title", _ => "Mentions" };
-            lines.Add($"{where}: {string.Join(" or ", g.Terms)}");
+            var strong = string.Join(" or ", g.Terms);
+            var weak = g.WeakTerms.Count == 0 ? "" : $"two of {string.Join(", ", g.WeakTerms)} (one is enough in the genre or series)";
+            lines.Add($"{where}: {strong}{(strong.Length > 0 && weak.Length > 0 ? ", or " : "")}{weak}");
         }
         if (ExcludeTerms.Count > 0)
             lines.Add("Without: " + string.Join(", ", ExcludeTerms));
