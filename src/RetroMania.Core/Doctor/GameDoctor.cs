@@ -26,11 +26,15 @@ public sealed record DoctorTarget(
 }
 
 /// <summary>What the PC is like, where it bears on a game's speed and sound.</summary>
-public sealed record PcFacts(int? ScreenHz, int? SoundChannels);
+public sealed record PcFacts(int? ScreenHz, int? SoundChannels)
+{
+    /// <summary>The XInput slots (1 to 4) with a controller connected; null when not known.</summary>
+    public IReadOnlyList<int>? Pads { get; init; }
+}
 
 /// <summary>
-/// One change a fix makes. <paramref name="Kind"/> is "display", "retroarch", "option" (a core option) or "core"
-/// (use another core). <paramref name="Text"/> says it in words for the user.
+/// One change a fix makes. <paramref name="Kind"/> is "display", "retroarch", "mame" (a MAME option), "option"
+/// (a core option) or "core" (use another core). <paramref name="Text"/> says it in words for the user.
 /// </summary>
 public sealed record DoctorChange(string Kind, string Key, string Value, string Text);
 
@@ -96,11 +100,20 @@ public static partial class GameDoctor
                 "required": ["key", "value"]
               }
             },
+            "mame": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "key": { "type": "string" }, "value": { "type": "string" } },
+                "required": ["key", "value"]
+              }
+            },
             "use_core": { "type": ["string", "null"] },
             "manual_steps": { "type": "array", "items": { "type": "string" } },
             "helps_all_games": { "type": "boolean" }
           },
-          "required": ["reply", "shader", "aspect", "integer_scale", "bezel", "run_ahead", "rotation", "retroarch", "core_options", "use_core", "manual_steps", "helps_all_games"]
+          "required": ["reply", "shader", "aspect", "integer_scale", "bezel", "run_ahead", "rotation", "retroarch", "core_options", "mame", "use_core", "manual_steps", "helps_all_games"]
         }
         """;
 
@@ -131,9 +144,13 @@ public static partial class GameDoctor
             - retroarch: RetroArch settings to change, only from the allowed list below, with a value it allows.
             - core_options: options of the game's core, only keys from the "Core options now" list, with a value
               that option really has. Never invent a key.
+            - mame: MAME options to change, only from the allowed MAME list below, with a value it allows. Only
+              when the emulator is MAME.
             - use_core: another core to run this game with, only one from "Other cores installed"; otherwise null.
             - manual_steps: things the user must do themselves, each one short sentence, in order. Use these for
-              anything you cannot change with the fields above, and for every emulator other than RetroArch.
+              anything you cannot change with the fields above, and for every emulator other than RetroArch and
+              MAME. When a controller does nothing, first say in one step what should work (which button is the
+              coin, which starts) before sending the user to Windows or to menus.
             - helps_all_games: true when the cause is the PC, the emulator or the core, so the same fix would help
               the machine's other games; false when it is particular to this one game.
 
@@ -145,6 +162,10 @@ public static partial class GameDoctor
             """);
         foreach (var s in RetroArchSettings.All)
             sb.Append("- ").Append(s.Key).Append(": ").Append(s.Meaning).Append("; ").AppendLine(s.Values);
+        sb.AppendLine().AppendLine("MAME options you may change (key: meaning; allowed values):");
+        foreach (var s in MameSettings.All)
+            sb.Append("- ").Append(s.Key).Append(": ").Append(s.Meaning).Append("; ").AppendLine(s.Values);
+        sb.AppendLine().AppendLine(MameSettings.Knowledge);
         return sb.ToString();
     }
 
@@ -221,6 +242,28 @@ public static partial class GameDoctor
             sb.Append("- Sound device channels: ").AppendLine(channels.ToString(inv));
             if (channels > 2)
                 sb.AppendLine("  (A surround device. RetroArch's wasapi and xaudio drivers fail to start on it; Retro Mania already uses dsound for such a device.)");
+        }
+
+        if (pc.Pads is { } pads)
+        {
+            sb.Append("- Xbox-style (XInput) controllers connected right now: ")
+                .AppendLine(pads.Count == 0 ? "none" : string.Join(", ", pads.Select(p => "slot " + p.ToString(inv))));
+            sb.AppendLine(pads.Count == 0
+                ? "  (Either no controller is switched on, or it is a PlayStation, Switch or generic pad, which does not show here.)"
+                : pads.Count > 1 || pads[0] != 1
+                    ? "  (More than one, or not in slot 1: the pad in the user's hands may not be the one a game treats as player 1.)"
+                    : "  (This says what is connected now, not what was when the game was played.)");
+        }
+
+        if (target.IsMame)
+        {
+            var mine = tweaks.MameValues(g);
+            sb.AppendLine();
+            sb.AppendLine("MAME options now (MAME's own menu has not been used to change button assignments unless the user says so):");
+            foreach (var s in MameSettings.All)
+            {
+                sb.Append("- ").Append(s.Key).Append(" = ").AppendLine(mine.TryGetValue(s.Key, out var set) ? set + " (set by an earlier fix)" : s.Default);
+            }
         }
 
         if (target.TakesDisplay)
@@ -416,6 +459,27 @@ public static partial class GameDoctor
                 }
             }
 
+            if (target.IsMame)
+            {
+                var inForce = tweaks.MameValues(target.Game);
+                foreach (var (rawKey, raw) in Pairs("mame").Take(8))
+                {
+                    var key = rawKey.TrimStart('-').ToLowerInvariant();
+                    var value = raw.ToLowerInvariant() switch { "true" or "on" or "yes" => "1", "false" or "off" or "no" => "0", var v => v };
+                    if (MameSettings.Find(key) is not { } setting || !setting.Accepts(value))
+                    {
+                        if (OptionKey().IsMatch(key) && OptionValue().IsMatch(raw))
+                            steps.Add($"In MAME's own settings, set {key} to {raw}.");
+                        continue;
+                    }
+                    var now = inForce.GetValueOrDefault(key, setting.Default);
+                    if (now == value || changes.Any(c => c.Kind == "mame" && c.Key == key))
+                        continue;
+                    var semi = setting.Meaning.IndexOfAny([';', ':']);
+                    changes.Add(new("mame", key, value, $"MAME {key}: {value} ({(semi > 0 ? setting.Meaning[..semi] : setting.Meaning)})"));
+                }
+            }
+
             var reply = Str("reply") is { Length: > 0 } r ? r : "Here is what I would try.";
             if (changes.Count == 0 && steps.Count == 0 && !reply.Contains('?', StringComparison.Ordinal))
                 reply += " I couldn't find a setting to change for this, so nothing has been altered.";
@@ -511,6 +575,18 @@ public static partial class GameDoctor
             tweaks.Write(key, values);
         }
 
+        // MAME runs one machine's games, so "all of the machine's games" and "all of MAME's" are the same thing.
+        var mame = changes.Where(c => c.Kind == "mame" && MameSettings.IsAllowed(c.Key, c.Value)).ToList();
+        if (mame.Count > 0)
+        {
+            var key = scope == FixScope.Game ? GameTweaks.MameGameKey(game.Id) : GameTweaks.MameKey;
+            undo.Settings.Add((key, db.GetSetting(key)));
+            var values = new Dictionary<string, string>(tweaks.Read(key), StringComparer.Ordinal);
+            foreach (var c in mame)
+                values[c.Key] = c.Value;
+            tweaks.Write(key, values);
+        }
+
         var options = changes.Where(c => c.Kind == "option").ToList();
         if (options.Count > 0 && scope != FixScope.Emulator && ra is not null && target.CoreName is not null)
         {
@@ -568,7 +644,11 @@ public static partial class GameDoctor
     public static DoctorUndo RemoveEarlier(LibraryDatabase db, GameRecord game)
     {
         var undo = new DoctorUndo();
-        foreach (var key in new[] { GameTweaks.GameKey(game.Id), GameTweaks.MachineKey(game.PlatformId), GameTweaks.EmulatorKey, GameTweaks.DisplayKey(game.PlatformId) })
+        foreach (var key in new[]
+                 {
+                     GameTweaks.GameKey(game.Id), GameTweaks.MachineKey(game.PlatformId), GameTweaks.EmulatorKey, GameTweaks.DisplayKey(game.PlatformId),
+                     GameTweaks.MameGameKey(game.Id), GameTweaks.MameKey,
+                 })
         {
             if (db.GetSetting(key) is { Length: > 0 } value)
             {

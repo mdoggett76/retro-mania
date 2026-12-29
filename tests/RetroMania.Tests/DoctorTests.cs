@@ -135,6 +135,51 @@ public class DoctorTests
     }
 
     [Fact]
+    public void A_mame_game_can_have_listed_mame_options_changed_and_undone()
+    {
+        using var tmp = new TempDir();
+        var s = Make(tmp);
+        var mame = s.Target with { Platform = PlatformCatalog.Find("arcade")!, EmulatorName = "MAME", IsRetroArch = false, IsMame = true, Core = null, CoreName = null };
+        const string answer = """
+            {"reply":"MAME may be reading the pad the wrong way.","shader":"keep","aspect":"keep","integer_scale":"keep","bezel":"keep","run_ahead":-1,"rotation":-1,
+             "retroarch":[{"key":"audio_driver","value":"dsound"}],"core_options":[],
+             "mame":[{"key":"-joystickprovider","value":"dinput"},{"key":"joystick","value":"1"},{"key":"background_input","value":"true"},
+                     {"key":"rompath","value":"C:\\x"},{"key":"cheat","value":"1"},{"key":"joystick_deadzone","value":"7"}],
+             "use_core":null,"manual_steps":["Press Back to insert a coin."],"helps_all_games":true}
+            """;
+
+        // The AI is told what MAME does with a pad, which pads are connected and how MAME is set now.
+        var facts = GameDoctor.Facts(mame, null, s.Tweaks, new PcFacts(60, 2) { Pads = [2] }, []);
+        Assert.Contains("controllers connected right now: slot 2", facts);
+        Assert.Contains("may not be the one a game treats as player 1", facts);
+        Assert.Contains("- joystickprovider = auto", facts);
+        Assert.Contains("Back/Select (the small left button)", GameDoctor.System());
+
+        // Only listed options with a value they take, and not ones already so; RetroArch settings mean nothing here.
+        var plan = GameDoctor.Parse(answer, mame, null, s.Tweaks);
+        Assert.Equal(["mame:joystickprovider=dinput", "mame:background_input=1"], plan.Changes.Select(c => $"{c.Kind}:{c.Key}={c.Value}"));
+        Assert.DoesNotContain(plan.Steps, step => step.Contains("C:\\x", StringComparison.Ordinal));
+        Assert.True(plan.CanWiden);
+        Assert.False(plan.OnlyRetroArch);
+
+        // For the one game, then for every MAME game; the game's own wins.
+        var undo = GameDoctor.Apply(s.Db, s.Tweaks, null, mame, plan.Changes, FixScope.Game);
+        Assert.Equal(["-joystickprovider", "dinput", "-background_input"], s.Tweaks.MameArgs(mame.Game));
+        GameDoctor.Apply(s.Db, s.Tweaks, null, mame, [new DoctorChange("mame", "joystickprovider", "xinput", ""), new DoctorChange("mame", "volume", "-6", "")], FixScope.Machine);
+        Assert.Equal(["-joystickprovider", "dinput", "-volume", "-6", "-background_input"], s.Tweaks.MameArgs(mame.Game));
+        Assert.Contains("- joystickprovider = dinput (set by an earlier fix)", GameDoctor.Facts(mame, null, s.Tweaks, new PcFacts(60, 2), []));
+        Assert.True(s.Tweaks.HasAny(mame.Game));
+
+        GameDoctor.Undo(s.Db, mame.Game, undo);
+        Assert.Equal(["-joystickprovider", "xinput", "-volume", "-6"], s.Tweaks.MameArgs(mame.Game));
+        GameDoctor.RemoveEarlier(s.Db, mame.Game);
+        Assert.Empty(s.Tweaks.MameArgs(mame.Game));
+        // A value written by hand into the library is still never passed on unless it is on the list.
+        s.Tweaks.Write(GameTweaks.MameKey, new Dictionary<string, string> { ["rompath"] = "C:\\x", ["throttle"] = "0" });
+        Assert.Equal(["-nothrottle"], s.Tweaks.MameArgs(mame.Game));
+    }
+
+    [Fact]
     public void An_emulator_retro_mania_cannot_change_gets_steps_and_no_changes()
     {
         using var tmp = new TempDir();

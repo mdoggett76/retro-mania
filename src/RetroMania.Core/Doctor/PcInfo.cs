@@ -65,5 +65,42 @@ public static class PcInfo
         }
     }
 
-    public static PcFacts Now() => new(ScreenHz(), AudioOutput.DefaultChannels());
+    [StructLayout(LayoutKind.Sequential)]
+    private struct XInputState
+    {
+        public uint Packet;
+        public ushort Buttons;
+        public byte LeftTrigger;
+        public byte RightTrigger;
+        public short LeftX;
+        public short LeftY;
+        public short RightX;
+        public short RightY;
+    }
+
+    [DllImport("xinput1_4.dll", EntryPoint = "XInputGetState")]
+    private static extern uint XInputGetState(uint index, out XInputState state);
+
+    /// <summary>The XInput slots (1 to 4) that have a controller connected now, or null when Windows won't say.</summary>
+    public static IReadOnlyList<int>? Pads()
+    {
+        if (!OperatingSystem.IsWindows())
+            return null;
+        try
+        {
+            var slots = new List<int>();
+            for (uint i = 0; i < 4; i++)
+            {
+                if (XInputGetState(i, out _) == 0)
+                    slots.Add((int)i + 1);
+            }
+            return slots;
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException)
+        {
+            return null;
+        }
+    }
+
+    public static PcFacts Now() => new(ScreenHz(), AudioOutput.DefaultChannels()) { Pads = Pads() };
 }

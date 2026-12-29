@@ -43,6 +43,9 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     /// <summary>RetroArch settings the assistant changed to fix a problem, for this game: they are written last, so they win.</summary>
     public Func<GameRecord, IReadOnlyList<string>>? FixRetroArchConfig { get; set; }
 
+    /// <summary>MAME command-line arguments from fixes the Virtual Assistant made for a game, added last.</summary>
+    public Func<GameRecord, IReadOnlyList<string>>? FixMameArgs { get; set; }
+
     /// <summary>
     /// Extra RetroArch lines for one game, worked out just before it starts (bezels, which may need a
     /// download). Given the game, its platform and its first file's name without extension.
@@ -188,7 +191,11 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
             case EmulatorKind.Mame:
                 var mame = emulators.Mame ?? throw new LaunchException("MAME is not set up. Install it or choose its folder in Settings → Emulators.");
                 var set = game.Serial ?? Path.GetFileNameWithoutExtension(paths[0]);
-                return mame.Plan(set, Path.GetDirectoryName(paths[0]), DisplaySettings.For(platform.Id, game.Display), state is { IsAuto: false } ms ? ms.Slot : null, CurrentScreen?.Invoke());
+                var plan = mame.Plan(set, Path.GetDirectoryName(paths[0]), DisplaySettings.For(platform.Id, game.Display), state is { IsAuto: false } ms ? ms.Slot : null, CurrentScreen?.Invoke());
+                // After everything else: MAME takes the last value given for an option.
+                foreach (var arg in FixMameArgs?.Invoke(game) ?? [])
+                    plan.StartInfo.ArgumentList.Add(arg);
+                return plan;
             case var k when StandaloneEmulators.For(k) is { } spec:
                 var own = emulators.Standalone(k) ?? throw new LaunchException($"{spec.Name} is not set up. Install it or choose its folder in Settings → Emulators.");
                 return own.Plan(paths[0]);

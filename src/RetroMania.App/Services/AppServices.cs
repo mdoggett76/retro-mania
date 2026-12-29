@@ -71,6 +71,7 @@ public sealed class AppServices
         Launcher.ExtraRetroArchConfig = () => [.. RetroArchControllerLines(), .. RetroAchievementsLines()];
         Tweaks = new RetroMania.Core.Doctor.GameTweaks(Db);
         Launcher.FixRetroArchConfig = Tweaks.RetroArchLines;
+        Launcher.FixMameArgs = Tweaks.MameArgs;
         DisplaySettings.MachineChoice = Tweaks.MachineDisplay;
         Bezels = new BezelProject(Http, Path.Combine(paths.DataFolder, "bezels"));
         Ollama = new RetroMania.Core.Ai.OllamaLocal(Http, Path.Combine(paths.DataFolder, "ollama"), paths.Downloads);

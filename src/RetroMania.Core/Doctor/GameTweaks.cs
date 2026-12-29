@@ -27,6 +27,33 @@ public sealed class GameTweaks(LibraryDatabase db)
 
     public static string DisplayKey(string platformId) => "display.platform." + platformId;
 
+    /// <summary>MAME options for one game.</summary>
+    public static string MameGameKey(long gameId) => "tweaks.mame.game." + gameId.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>MAME options for every game MAME runs.</summary>
+    public const string MameKey = "tweaks.mame";
+
+    /// <summary>
+    /// The MAME command-line arguments for a game: those for every MAME game, then its own, a later one replacing
+    /// an earlier one for the same option. Only options on the allowed list are ever passed.
+    /// </summary>
+    public IReadOnlyList<string> MameArgs(GameRecord game) => [.. MameValues(game).SelectMany(p => MameSettings.Find(p.Key)!.Args(p.Value))];
+
+    /// <summary>The MAME options in force for a game, by name.</summary>
+    public IReadOnlyDictionary<string, string> MameValues(GameRecord game)
+    {
+        var merged = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var key in new[] { MameKey, MameGameKey(game.Id) })
+        {
+            foreach (var (name, value) in Read(key))
+            {
+                if (MameSettings.IsAllowed(name, value))
+                    merged[name] = value;
+            }
+        }
+        return merged;
+    }
+
     public static string KeyFor(FixScope scope, GameRecord game) => scope switch
     {
         FixScope.Game => GameKey(game.Id),
@@ -76,7 +103,8 @@ public sealed class GameTweaks(LibraryDatabase db)
     /// <summary>Whether any fix is in force for this game beyond its own Game Settings.</summary>
     public bool HasAny(GameRecord game) =>
         Read(GameKey(game.Id)).Count > 0 || Read(MachineKey(game.PlatformId)).Count > 0 || Read(EmulatorKey).Count > 0
-        || db.GetSetting(DisplayKey(game.PlatformId)) is { Length: > 0 };
+        || db.GetSetting(DisplayKey(game.PlatformId)) is { Length: > 0 }
+        || Read(MameGameKey(game.Id)).Count > 0 || Read(MameKey).Count > 0;
 }
 
 /// <summary>
