@@ -464,6 +464,13 @@ Version 3.1.2:
 
 - Intelligent Game Lists: in any theme with the game info along the top, the Gaming Ideas and Build a List panel now sits above the game info, with the games below.
 
+Version 3.2.0:
+
+- Virtual Assistant: say what is wrong with a game, or how you'd like it to look ("Crazy Taxi 2 runs too fast with no sound", "this looks blurry, I'd like scanlines"). It checks how the game is set up and offers a fix, with anything it can't change itself listed as steps for you. Name no game and it offers the one on the card and the ones you played last. A fix can be applied to the one game, to all of its machine's games, or to every RetroArch game, and each has an Undo.
+- RetroArch games have sound, and run at the right speed, when the Windows sound device is set to surround (as virtual-surround headset software sets it). Before, they were silent and ran as fast as the screen refreshes.
+- Intelligent lists: a word with other everyday meanings no longer puts a game in a list on its own, so a Wild West list isn't filled with games set in "Western Europe". Lists made before keep their old rules until they are made again.
+- Intelligent lists: while another list is being worked out, the games fade and can't be clicked.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
