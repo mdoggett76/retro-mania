@@ -6,56 +6,57 @@
     <!-- The Intelligent Game Lists panel: Gaming Ideas, then describe a list and switch between the ones made.
          It sits above the game info where the layout allows, and with the games otherwise. -->
     <Border Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
-            BorderThickness="1" CornerRadius="18" Padding="20">
-    <StackPanel Spacing="12">
-        <!-- Two choices: ideas picked for the user, or lists they describe themselves -->
-        <Grid ColumnDefinitions="*,12,*">
-            <Button Grid.Column="0" Classes="modetab" Classes.on="{Binding !IsBuildTab}" Command="{Binding ShowIdeasCommand}"
-                    AutomationProperties.Name="Gaming Ideas">
-                <StackPanel Spacing="3">
-                    <TextBlock Text="Gaming Ideas" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextStrongBrush}" />
-                    <TextBlock Text="Picked for you: games you haven't played yet that fit how you play" FontSize="12" TextWrapping="Wrap"
-                               Foreground="{DynamicResource TextSecondaryBrush}" />
-                </StackPanel>
-            </Button>
-            <Button Grid.Column="2" Classes="modetab" Classes.on="{Binding IsBuildTab}" Command="{Binding ShowBuildCommand}"
-                    AutomationProperties.Name="Build a List">
-                <StackPanel Spacing="3">
-                    <TextBlock Text="Build a List" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextStrongBrush}" />
-                    <TextBlock Text="Describe the games you want and an AI makes a list you can keep" FontSize="12" TextWrapping="Wrap"
-                               Foreground="{DynamicResource TextSecondaryBrush}" />
-                </StackPanel>
-            </Button>
-        </Grid>
-
-        <!-- Gaming Ideas -->
-        <StackPanel Spacing="10" IsVisible="{Binding !IsBuildTab}">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Number of ideas" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"
-                           Foreground="{DynamicResource TextSecondaryBrush}" />
-                <ComboBox Classes="filter" ItemsSource="{Binding IdeaCountChoices}" SelectedItem="{Binding IdeaCountChoice}" MinWidth="84"
-                          VerticalAlignment="Center" AutomationProperties.Name="Number of ideas"
-                          ToolTip.Tip="How many games Gaming Ideas suggests. The same number is used for how many games each of your lists shows." />
-            </StackPanel>
-            <TextBlock Text="{Binding IdeasBasis}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextNavBrush}" />
-        </StackPanel>
-
-        <!-- Build a List -->
-        <StackPanel Spacing="12" IsVisible="{Binding IsBuildTab}">
+            BorderThickness="1" CornerRadius="18" Padding="16,12">
+    <StackPanel Spacing="8">
+        <!-- One row: the two choices, then what the open one needs. Kept short so the games get the room. -->
         <DockPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
-                <Button Classes="primary" Content="{Binding MakeListText}" Command="{Binding MakeGameListCommand}" />
-                <Button Classes="outline" Content="Cancel" Command="{Binding CancelEditGameListCommand}"
-                        IsVisible="{Binding IsEditingList}" />
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="8" Margin="0,0,12,0">
+                <Button Classes="modetab" Classes.on="{Binding !IsBuildTab}" Command="{Binding ShowIdeasCommand}" Padding="14,0" MinHeight="40"
+                        AutomationProperties.Name="Gaming Ideas"
+                        ToolTip.Tip="Picked for you: games you haven't played yet that fit how you play">
+                    <TextBlock Text="Gaming Ideas" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextStrongBrush}" />
+                </Button>
+                <Button Classes="modetab" Classes.on="{Binding IsBuildTab}" Command="{Binding ShowBuildCommand}" Padding="14,0" MinHeight="40"
+                        AutomationProperties.Name="Build a List"
+                        ToolTip.Tip="Describe the games you want and an AI makes a list you can keep">
+                    <TextBlock Text="Build a List" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
+                               Foreground="{DynamicResource TextStrongBrush}" />
+                </Button>
             </StackPanel>
-            <TextBox Text="{Binding ListPrompt}" VerticalContentAlignment="Center" MinHeight="46"
-                     PlaceholderText="For example: driving games where I get to shoot people, but not on the Sega Genesis"
-                     AutomationProperties.Name="Describe a game list">
-                <TextBox.KeyBindings>
-                    <KeyBinding Gesture="Enter" Command="{Binding MakeGameListCommand}" />
-                </TextBox.KeyBindings>
-            </TextBox>
+
+            <!-- Gaming Ideas -->
+            <DockPanel IsVisible="{Binding !IsBuildTab}">
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Margin="0,0,14,0">
+                    <TextBlock Text="Number of ideas" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <ComboBox Classes="filter" ItemsSource="{Binding IdeaCountChoices}" SelectedItem="{Binding IdeaCountChoice}" MinWidth="84"
+                              VerticalAlignment="Center" AutomationProperties.Name="Number of ideas"
+                              ToolTip.Tip="How many games Gaming Ideas suggests. The same number is used for how many games each of your lists shows." />
+                </StackPanel>
+                <TextBlock Text="{Binding IdeasBasis}" FontSize="12" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" Foreground="{DynamicResource TextNavBrush}" ToolTip.Tip="{Binding IdeasBasis}" />
+            </DockPanel>
+
+            <!-- Build a List: describe one -->
+            <DockPanel IsVisible="{Binding IsBuildTab}">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
+                    <Button Classes="primary" Content="{Binding MakeListText}" Command="{Binding MakeGameListCommand}" />
+                    <Button Classes="outline" Content="Cancel" Command="{Binding CancelEditGameListCommand}"
+                            IsVisible="{Binding IsEditingList}" />
+                </StackPanel>
+                <TextBox Text="{Binding ListPrompt}" VerticalContentAlignment="Center" MinHeight="40"
+                         PlaceholderText="For example: driving games where I get to shoot people, but not on the Sega Genesis"
+                         AutomationProperties.Name="Describe a game list">
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding MakeGameListCommand}" />
+                    </TextBox.KeyBindings>
+                </TextBox>
+            </DockPanel>
         </DockPanel>
+
+        <!-- Build a List: progress, the lists made so far, and what the picked one looks for -->
+        <StackPanel Spacing="6" IsVisible="{Binding IsBuildTab}">
         <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ListBusy}">
             <ProgressBar IsIndeterminate="True" Width="80" Height="4" MinHeight="4" VerticalAlignment="Center"
                          Foreground="{DynamicResource MagentaBrush}" />
@@ -66,36 +67,49 @@
         <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding !HasGameLists}"
                    Text="You have no lists yet. Describe the games you'd like above and press Make list. Lists stay up to date: games you add later appear in them when they match." />
 
-        <!-- The lists made so far -->
-        <TextBlock Text="YOUR LISTS" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6" Margin="0,4,0,0"
-                   Foreground="{DynamicResource TextLabelBrush}" IsVisible="{Binding HasGameLists}" />
-        <ListBox Classes="chips" ItemsSource="{Binding GameLists}" SelectedItem="{Binding SelectedGameList}"
-                 IsVisible="{Binding HasGameLists}" AutomationProperties.Name="Your game lists">
-            <ListBox.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <WrapPanel Orientation="Horizontal" />
-                </ItemsPanelTemplate>
-            </ListBox.ItemsPanel>
-            <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="vm:GameListViewModel">
-                    <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Prompt}" />
-                </DataTemplate>
-            </ListBox.ItemTemplate>
-        </ListBox>
-
-        <!-- What the picked list looks for -->
-        <DockPanel IsVisible="{Binding HasSelectedGameList}">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Top" Margin="12,0,0,0">
-                <Button Classes="link" Padding="0" FontSize="12" Content="Edit" Foreground="{DynamicResource CyanBrush}"
+        <DockPanel IsVisible="{Binding HasGameLists}">
+            <!-- What can be done with the picked list -->
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="14" VerticalAlignment="Top" Margin="12,0,0,0"
+                        IsVisible="{Binding HasSelectedGameList}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Show" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <ComboBox Classes="filter" ItemsSource="{Binding IdeaCountChoices}" SelectedItem="{Binding IdeaCountChoice}" MinWidth="84"
+                              VerticalAlignment="Center" AutomationProperties.Name="Number of games shown"
+                              ToolTip.Tip="How many games each of your lists shows, in the order chosen. All shows every game in a list." />
+                </StackPanel>
+                <CheckBox x:Name="ShowRules" Content="Rules" FontSize="12" VerticalAlignment="Center" MinWidth="0"
+                          AutomationProperties.Name="Show this list's rules"
+                          ToolTip.Tip="Shows what you asked for and the rules the AI wrote for this list" />
+                <Button Classes="link" Padding="0" FontSize="12" Content="Edit" Foreground="{DynamicResource CyanBrush}" VerticalAlignment="Center"
                         Command="{Binding EditGameListCommand}" AutomationProperties.Name="Edit this list" />
-                <Button Classes="link" Padding="0" FontSize="12" Content="Delete" Foreground="{DynamicResource MagentaSoftBrush}"
+                <Button Classes="link" Padding="0" FontSize="12" Content="Delete" Foreground="{DynamicResource MagentaSoftBrush}" VerticalAlignment="Center"
                         Command="{Binding DeleteGameListCommand}" AutomationProperties.Name="Delete this list" />
             </StackPanel>
-            <StackPanel Spacing="4" DataContext="{Binding SelectedGameList}" x:DataType="vm:GameListViewModel">
+            <ListBox Classes="chips" ItemsSource="{Binding GameLists}" SelectedItem="{Binding SelectedGameList}"
+                     AutomationProperties.Name="Your game lists">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:GameListViewModel">
+                        <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Prompt}" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <!-- What the picked list looks for: one line, with the rest behind the Rules tick box -->
+        <Panel IsVisible="{Binding HasSelectedGameList}">
+        <StackPanel Spacing="4" DataContext="{Binding SelectedGameList}" x:DataType="vm:GameListViewModel">
+            <TextBlock Text="{Binding Summary}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextNavBrush}"
+                       ToolTip.Tip="{Binding Summary}" />
+            <StackPanel Spacing="4" IsVisible="{Binding #ShowRules.IsChecked}">
                 <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}">
                     <Run Text="“" /><Run Text="{Binding Prompt}" /><Run Text="”" />
                 </TextBlock>
-                <TextBlock Text="{Binding Summary}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextNavBrush}" />
                 <ItemsControl ItemsSource="{Binding RuleLines}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -111,14 +125,8 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </StackPanel>
-        </DockPanel>
-        <StackPanel Orientation="Horizontal" IsVisible="{Binding HasSelectedGameList}">
-            <TextBlock Text="Number of games shown" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"
-                       Foreground="{DynamicResource TextSecondaryBrush}" />
-            <ComboBox Classes="filter" ItemsSource="{Binding IdeaCountChoices}" SelectedItem="{Binding IdeaCountChoice}" MinWidth="84"
-                      VerticalAlignment="Center" AutomationProperties.Name="Number of games shown"
-                      ToolTip.Tip="How many games each of your lists shows, in the order chosen. All shows every game in a list." />
         </StackPanel>
+        </Panel>
         </StackPanel>
     </StackPanel>
     </Border>
