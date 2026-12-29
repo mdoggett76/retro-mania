@@ -33,7 +33,7 @@ public partial class CompareWindow : Window
     {
         var versions = new[] { game }.Concat(others).ToList();
         Heading.Text = game.Title;
-        Intro.Text = $"You have this game on {versions.Count} machines. Where the versions differ, the row is marked in colour.";
+        Intro.Text = $"You have this game on {versions.Count} machines. Rows where the versions differ are shaded, and what differs from the version showing now is in colour.";
 
         Table.ColumnDefinitions.Add(new ColumnDefinition(150, GridUnitType.Pixel));
         foreach (var _ in versions)
@@ -104,10 +104,13 @@ public partial class CompareWindow : Window
         if (list.All(v => v is null))
             return;
         var differs = list.Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1;
+        // The first version is the one showing now: the others are marked where they say something else.
+        var shown = list[0];
         AddRow(row++, label, list.Select(v =>
         {
-            var text = new TextBlock { Text = v ?? "Not known", FontSize = 14, TextWrapping = TextWrapping.Wrap };
-            text[!TextBlock.ForegroundProperty] = this.GetResourceObservable(v is null ? "TextMutedBrush" : differs ? "TextStrongBrush" : "TextSecondaryBrush").ToBinding();
+            var other = differs && v is not null && !string.Equals(v, shown, StringComparison.OrdinalIgnoreCase);
+            var text = new TextBlock { Text = v ?? "Not known", FontSize = 14, TextWrapping = TextWrapping.Wrap, FontWeight = other ? FontWeight.SemiBold : FontWeight.Normal };
+            text[!TextBlock.ForegroundProperty] = this.GetResourceObservable(v is null ? "TextMutedBrush" : other ? "MagentaSoftBrush" : "TextPrimaryBrush").ToBinding();
             return (Control)text;
         }).ToList(), differs);
     }
@@ -115,6 +118,15 @@ public partial class CompareWindow : Window
     private void AddRow(int row, string? label, IReadOnlyList<Control> cells, bool differs = false)
     {
         Table.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        if (differs)
+        {
+            // A band of the accent colour behind a row whose versions differ.
+            var band = new Border { Opacity = 0.13, CornerRadius = new CornerRadius(4) };
+            band[!Border.BackgroundProperty] = this.GetResourceObservable("MagentaBrush").ToBinding();
+            Grid.SetRow(band, row);
+            Grid.SetColumnSpan(band, cells.Count + 1);
+            Table.Children.Add(band);
+        }
         if (row > 0)
         {
             // A faint line above every row but the first.
@@ -126,7 +138,7 @@ public partial class CompareWindow : Window
         }
         if (label is not null)
         {
-            var name = new TextBlock { Text = label.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeight.SemiBold, LetterSpacing = 1.4, Margin = new Thickness(0, 12, 12, 10) };
+            var name = new TextBlock { Text = label.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeight.SemiBold, LetterSpacing = 1.4, Margin = new Thickness(8, 12, 12, 10) };
             name[!TextBlock.ForegroundProperty] = this.GetResourceObservable(differs ? "MagentaSoftBrush" : "TextLabelBrush").ToBinding();
             Grid.SetRow(name, row);
             Table.Children.Add(name);

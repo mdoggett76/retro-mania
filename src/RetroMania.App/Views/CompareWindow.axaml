@@ -14,8 +14,9 @@
                    Margin="0,4,0,16" />
         <Button DockPanel.Dock="Bottom" Classes="outline" Content="Close" Click="Close_Click" IsCancel="True" HorizontalAlignment="Right"
                 Margin="0,16,0,0" />
-        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-            <Grid x:Name="Table" Margin="0,0,12,12" />
+        <!-- The padding keeps the table clear of the scroll bars, which are drawn over the edge of the view -->
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" AllowAutoHide="False" Padding="0,0,20,20">
+            <Grid x:Name="Table" />
         </ScrollViewer>
     </DockPanel>
 </Window>
