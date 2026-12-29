@@ -14,13 +14,26 @@ namespace RetroMania.Core.Lists;
 /// game in an answer is one the user owns.
 /// </summary>
 public sealed record AskPlan(GameListRules Rules, string Reply, string? Like, string? Chipset, string Sort, int Limit, bool CountOnly,
-    bool FollowsOn = false);
+    bool FollowsOn = false)
+{
+    /// <summary>The question is about trouble with a game, or how one looks or runs: not a question about the library.</summary>
+    public bool IsProblem { get; init; }
+
+    /// <summary>The game a problem is about, as the user named it, or null when they named none.</summary>
+    public string? ProblemGame { get; init; }
+}
+
+/// <summary>A question that turned out to be about a problem with a game, with the game's name when one was given.</summary>
+public sealed record AskProblem(string? Game);
 
 /// <summary>The answer to a question: what to say, the games found, and how many matched in all.</summary>
 public sealed record AskAnswer(string Text, IReadOnlyList<GameRecord> Games, int Total)
 {
     /// <summary>This question as the next one is told about it, when it was asked in a conversation.</summary>
     public AskTurn? Turn { get; init; }
+
+    /// <summary>Set when the question was about a problem with a game: no games were looked for.</summary>
+    public AskProblem? Problem { get; init; }
 }
 
 /// <summary>
@@ -53,6 +66,8 @@ public static class LibraryAsk
         props["limit"] = new JsonObject { ["type"] = "integer" };
         props["wants"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("games", "count") };
         props["follows_on"] = new JsonObject { ["type"] = "boolean" };
+        props["about"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("library", "game_problem") };
+        props["problem_game"] = new JsonObject { ["type"] = new JsonArray("string", "null") };
         schema["required"] = new JsonArray([.. props.Select(p => (JsonNode)p.Key)]);
         return schema.ToJsonString();
     }
@@ -85,6 +100,12 @@ public static class LibraryAsk
             - played: "not_played" when the user asks for games they haven't played, "played" for ones they have.
               Never put words such as "played", "unplayed", "favourite", "best" or "fun" in groups: they are not in
               a game's text. Never name a machine in platforms unless the question names one.
+            - about: "game_problem" when the user describes trouble running or playing a game, or wants how a game
+              looks, sounds or feels changed: no sound, too fast, slow, stutter, crashes, a black screen, blurry,
+              stretched, "change the filter", "make it sharper", "the controls lag". Then leave the rules empty and
+              set problem_game. For every other question "library".
+            - problem_game: with "game_problem", the game's title when the user names one, otherwise null (as in
+              "a game I played recently"). null for "library".
             A question about time, mood or quality ("something quick", "a relaxing game") has no rule for it: choose
             genres that fit, for example arcade, puzzle and sports games for something quick.
             If the question is not about games in the library, set reply to a sentence saying you can only answer
@@ -204,6 +225,10 @@ public static class LibraryAsk
             Math.Clamp(limit, 1, MostShown),
             Str("wants") == "count",
             before is not null && root.TryGetProperty("follows_on", out var f) && f.ValueKind == JsonValueKind.True);
+        // Small models often leave "about" alone: a question that reads as trouble and found no rules is one.
+        var noRules = plan.Rules.Groups.Count == 0 && plan.Rules.Platforms.Count == 0 && plan.Like is null;
+        if (Str("about") == "game_problem" || (question is not null && noRules && Doctor.GameDoctor.LooksLikeProblem(question)))
+            return plan with { IsProblem = true, ProblemGame = Str("problem_game") is { Length: > 1 } named ? named : null };
         return question is null ? plan : Tidy(plan, question, context, plan.FollowsOn ? before!.Thread + " " + question : null);
     }
 
@@ -236,6 +261,8 @@ public static class LibraryAsk
         var json = await ai.AskAsync(LibraryAsk.System(context), UserText(question, history), "library_question", Schema, ct).ConfigureAwait(false);
         var last = history.Count > 0 ? history[^1] : null;
         var plan = Parse(json, context, question, last);
+        if (plan.IsProblem)
+            return new AskAnswer("", [], 0) { Problem = new AskProblem(plan.ProblemGame) };
         var answer = await Task.Run(() => Answer(db, plan), ct).ConfigureAwait(false);
         var rules = (json ?? "").Trim();
         return answer with
@@ -312,6 +339,21 @@ public static class LibraryAsk
         var copy = games.ToArray();
         random.Shuffle(copy);
         return copy;
+    }
+
+    /// <summary>
+    /// The user's copies of a game named in a question, most recently played first: one for each machine it is
+    /// on. The exact title when there is one, otherwise titles that hold the words.
+    /// </summary>
+    public static IReadOnlyList<GameRecord> FindNamed(LibraryDatabase db, string title)
+    {
+        var key = TitleMatch.Key(title, numerals: true);
+        var found = db.QueryGames(new GameQuery(Search: title, SearchFields: ["Title"], Limit: 200))
+            .Where(g => Platforms.PlatformCatalog.Find(g.PlatformId) is { IsReading: false }).ToList();
+        var exact = found.Where(g => TitleMatch.Key(g.Title, numerals: true) == key).ToList();
+        return [.. (exact.Count > 0 ? exact : found)
+            .OrderByDescending(g => g.LastPlayed ?? "", StringComparer.Ordinal).ThenByDescending(g => g.PlaySeconds)
+            .DistinctBy(g => (g.PlatformId, TitleMatch.Key(g.Title, numerals: true))).Take(8)];
     }
 
     /// <summary>The user's copy of a game named in a question, the most played one when there are several.</summary>

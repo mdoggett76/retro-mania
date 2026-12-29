@@ -425,6 +425,14 @@ public sealed class LibraryDatabase
         return fields is null ? sb.ToString() : $"{{{string.Join(' ', fields)}}} : ({sb})";
     }
 
+    /// <summary>The games played most recently, newest first.</summary>
+    public IReadOnlyList<GameRecord> GetRecentlyPlayed(int count)
+    {
+        using var c = Open();
+        return c.Query<GameRecord>(
+            $"SELECT {GameSelect} FROM Game g WHERE g.LastPlayed IS NOT NULL ORDER BY g.LastPlayed DESC LIMIT @count", new { count }).AsList();
+    }
+
     /// <summary>The most recently played game, for the featured panel on Home.</summary>
     public GameRecord? GetLastPlayed()
     {

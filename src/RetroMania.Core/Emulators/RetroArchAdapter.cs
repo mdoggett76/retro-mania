@@ -75,6 +75,20 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
         }
     }
 
+    /// <summary>The folder RetroArch keeps each core's options in, as its config sets it.</summary>
+    public string ConfigFolder
+    {
+        get
+        {
+            var value = ReadConfig("rgui_config_directory");
+            if (string.IsNullOrEmpty(value) || value == "default")
+                return Path.Combine(options.InstallFolder, "config");
+            return value.StartsWith(":\\", StringComparison.Ordinal) || value.StartsWith(":/", StringComparison.Ordinal)
+                ? Path.Combine(options.InstallFolder, value[2..])
+                : value;
+        }
+    }
+
     /// <summary>OpenGL drivers take GLSL shaders; Vulkan and Direct3D take slang.</summary>
     public bool UsesGlsl => ReadConfig("video_driver") == "gl";
 
@@ -110,6 +124,23 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
         channels is > 2 && configuredDriver is null or "" or "wasapi" or "xaudio"
             ? ["audio_driver = \"dsound\""]
             : [];
+
+    /// <summary>
+    /// One line for each setting, the last one given winning, so it never rests on which of two lines RetroArch
+    /// happens to take: a game's own fix beats its machine's, and a bezel's needs beat the display preset.
+    /// </summary>
+    public static IReadOnlyList<string> LastWins(IReadOnlyList<string> lines)
+    {
+        static string KeyOf(string line)
+        {
+            var eq = line.IndexOf('=', StringComparison.Ordinal);
+            return eq > 0 ? line[..eq].Trim() : line;
+        }
+        var last = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var i = 0; i < lines.Count; i++)
+            last[KeyOf(lines[i])] = i;
+        return [.. lines.Where((line, i) => last[KeyOf(line)] == i)];
+    }
 
     public bool HasCore(string core) => File.Exists(CorePath(core));
 
@@ -186,7 +217,7 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
             lines.AddRange(display.RetroArchLines());
         if (extraConfig is not null)
             lines.AddRange(extraConfig);
-        File.WriteAllText(cfg, string.Join('\n', lines) + "\n", new UTF8Encoding(false));
+        File.WriteAllText(cfg, string.Join('\n', LastWins(lines)) + "\n", new UTF8Encoding(false));
 
         var psi = new ProcessStartInfo(Executable)
         {

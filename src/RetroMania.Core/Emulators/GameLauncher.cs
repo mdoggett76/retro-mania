@@ -40,6 +40,9 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
     /// <summary>Extra RetroArch config lines for every launch, such as controller assignments.</summary>
     public Func<IReadOnlyList<string>>? ExtraRetroArchConfig { get; set; }
 
+    /// <summary>RetroArch settings the assistant changed to fix a problem, for this game: they are written last, so they win.</summary>
+    public Func<GameRecord, IReadOnlyList<string>>? FixRetroArchConfig { get; set; }
+
     /// <summary>
     /// Extra RetroArch lines for one game, worked out just before it starts (bezels, which may need a
     /// download). Given the game, its platform and its first file's name without extension.
@@ -170,7 +173,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
                     machineLines = ["input_libretro_device_p1 = \"517\"", "input_libretro_device_p2 = \"517\""];
                 }
                 return ra.Plan(platform, paths, PlaylistStem(game), game.Core, state is { IsAuto: false } s ? s.Slot : null,
-                    DisplaySettings.For(platform.Id, game.Display), [.. machineLines, .. ExtraRetroArchConfig?.Invoke() ?? [], .. gameLines ?? []]);
+                    DisplaySettings.For(platform.Id, game.Display), [.. machineLines, .. ExtraRetroArchConfig?.Invoke() ?? [], .. gameLines ?? [], .. FixRetroArchConfig?.Invoke(game) ?? []]);
             case EmulatorKind.Dolphin:
                 var dolphin = emulators.Dolphin ?? throw new LaunchException("Dolphin is not set up. Install it or choose its folder in Settings → Emulators.");
                 return dolphin.Plan(paths, PlaylistStem(game), state?.Path);
@@ -217,6 +220,34 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         if (!pcsx2.Managed || !pcsx2.AutoSaveAndResume)
             return null;
         return Pcsx2Adapter.ListStates(pcsx2.StatesFolder, DiscId(path, Pcsx2Adapter.Serial)).FirstOrDefault(s => s.IsAuto)?.Path;
+    }
+
+    /// <summary>
+    /// How a game is run, for the assistant's troubleshooting: its emulator and, with RetroArch, its core, the
+    /// other cores installed for its machine and the name RetroArch knows its content by. Writes nothing.
+    /// </summary>
+    public Doctor.DoctorTarget Target(GameRecord game)
+    {
+        var platform = PlatformOf(game);
+        string name;
+        try
+        {
+            name = Describe(game);
+        }
+        catch (LaunchException)
+        {
+            name = DisplayName(platform.Emulator);
+        }
+        var files = db.GetFiles(game.Id);
+        var packaged = files.Count > 0 && IsRp9(files[0].RelativePath);
+        var kind = platform.Emulator is EmulatorKind.Reader or EmulatorKind.Store || packaged ? platform.Emulator : ChooseEmulator(game);
+        if (kind == EmulatorKind.RetroArch && !packaged && emulators.RetroArch is { } ra && ra.ChooseCore(platform, game.Core) is { } core)
+        {
+            var stem = files.Count > 1 ? PlaylistStem(game) : files.Count == 1 ? Path.GetFileNameWithoutExtension(files[0].RelativePath) : null;
+            return new Doctor.DoctorTarget(game, platform, name, true, false, core, ra.CoreDisplayName(core), stem,
+                [.. platform.Cores.Where(c => c != core && ra.HasCore(c))]);
+        }
+        return new Doctor.DoctorTarget(game, platform, name, false, kind == EmulatorKind.Mame && !packaged, null, null, null, []);
     }
 
     /// <summary>Which emulator would run the game, without writing anything. Throws <see cref="LaunchException"/> when none can.</summary>

@@ -173,7 +173,7 @@ public sealed partial class GameSettingsViewModel : ViewModelBase
     private void Save()
     {
         var display = Current();
-        var json = display == DisplaySettings.Recommended(_platform.Id) ? null : display.ToJson();
+        var json = display == DisplaySettings.Default(_platform.Id) ? null : display.ToJson();
         _services.Db.SaveGameSetup(_game.Id, Emulator.Value?.ToString(), Core.Value, json);
         _game.Emulator = Emulator.Value?.ToString();
         _game.Core = Core.Value;

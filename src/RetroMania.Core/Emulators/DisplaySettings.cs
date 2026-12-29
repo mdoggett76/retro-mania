@@ -92,8 +92,17 @@ public sealed record DisplaySettings
         RunAhead = RunAheadFriendly.Contains(platformId) ? 1 : 0,
     };
 
-    /// <summary>The settings a game launches with: its own, or the platform's recommended preset.</summary>
-    public static DisplaySettings For(string platformId, string? gameJson) => FromJson(gameJson) ?? Recommended(platformId);
+    /// <summary>
+    /// A look chosen for every game on a machine in place of the recommended one (the assistant sets one when a
+    /// fix is given to all of a machine's games), or null. Set once by the app.
+    /// </summary>
+    public static Func<string, DisplaySettings?>? MachineChoice { get; set; }
+
+    /// <summary>What a machine's games start with when they have no settings of their own.</summary>
+    public static DisplaySettings Default(string platformId) => MachineChoice?.Invoke(platformId) ?? Recommended(platformId);
+
+    /// <summary>The settings a game launches with: its own, or its machine's.</summary>
+    public static DisplaySettings For(string platformId, string? gameJson) => FromJson(gameJson) ?? Default(platformId);
 
     /// <summary>
     /// MAME command-line options for this look, for this launch only. Shaders use MAME's own BGFX

@@ -753,7 +753,17 @@ public partial class MainWindow : Window
             }
             if (_assistant is null)
             {
-                _assistant = new AssistantPanel { DataContext = new AskViewModel(Services, game => vm.OpenGameCommand.Execute(game)) };
+                var ask = new AskViewModel(Services, game => vm.OpenGameCommand.Execute(game)) { Current = () => vm.Detail?.Tile.Game };
+                // A fix may have changed the settings of the game on the card: its copy is brought up to date.
+                ask.FixChanged += (_, fixedGame) =>
+                {
+                    if (vm.Detail?.Tile.Game is { } shown && shown.Id == fixedGame.Id && !ReferenceEquals(shown, fixedGame))
+                    {
+                        shown.Core = fixedGame.Core;
+                        shown.Display = fixedGame.Display;
+                    }
+                };
+                _assistant = new AssistantPanel { DataContext = ask };
                 AssistantPop.Child = _assistant;
             }
             (_assistant.DataContext as AskViewModel)?.RefreshEngine();

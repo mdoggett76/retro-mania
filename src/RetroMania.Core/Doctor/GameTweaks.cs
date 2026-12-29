@@ -1,0 +1,183 @@
+using System.Globalization;
+using System.Text.Json;
+using RetroMania.Core.Data;
+using RetroMania.Core.Emulators;
+
+namespace RetroMania.Core.Doctor;
+
+/// <summary>How far a fix reaches: the one game, every game on its machine, or every game RetroArch runs.</summary>
+public enum FixScope
+{
+    Game,
+    Machine,
+    Emulator,
+}
+
+/// <summary>
+/// Settings the Virtual Assistant changed to fix a problem, kept in Retro Mania's own library and added to each
+/// launch. RetroArch's own retroarch.cfg is never written: these go in the per-launch config with everything else.
+/// </summary>
+public sealed class GameTweaks(LibraryDatabase db)
+{
+    public static string GameKey(long gameId) => "tweaks.game." + gameId.ToString(CultureInfo.InvariantCulture);
+
+    public static string MachineKey(string platformId) => "tweaks.platform." + platformId;
+
+    public const string EmulatorKey = "tweaks.retroarch";
+
+    public static string DisplayKey(string platformId) => "display.platform." + platformId;
+
+    public static string KeyFor(FixScope scope, GameRecord game) => scope switch
+    {
+        FixScope.Game => GameKey(game.Id),
+        FixScope.Machine => MachineKey(game.PlatformId),
+        _ => EmulatorKey,
+    };
+
+    /// <summary>The RetroArch settings saved under a key, in the order they were made.</summary>
+    public IReadOnlyDictionary<string, string> Read(string key)
+    {
+        try
+        {
+            return db.GetSetting(key) is { Length: > 0 } json
+                ? JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? []
+                : [];
+        }
+        catch (JsonException)
+        {
+            return new Dictionary<string, string>();
+        }
+    }
+
+    public void Write(string key, IReadOnlyDictionary<string, string> values) =>
+        db.SetSetting(key, values.Count == 0 ? null : JsonSerializer.Serialize(values));
+
+    /// <summary>
+    /// The RetroArch lines for a game: those for every RetroArch game, then its machine's, then its own, a later
+    /// one replacing an earlier one for the same setting. Only settings on the allowed list are ever written.
+    /// </summary>
+    public IReadOnlyList<string> RetroArchLines(GameRecord game)
+    {
+        var merged = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var key in new[] { EmulatorKey, MachineKey(game.PlatformId), GameKey(game.Id) })
+        {
+            foreach (var (name, value) in Read(key))
+            {
+                if (RetroArchSettings.IsAllowed(name, value))
+                    merged[name] = value;
+            }
+        }
+        return [.. merged.Select(p => $"{p.Key} = \"{p.Value}\"")];
+    }
+
+    /// <summary>The look chosen for every game on a machine, in place of the recommended one, or null.</summary>
+    public DisplaySettings? MachineDisplay(string platformId) => DisplaySettings.FromJson(db.GetSetting(DisplayKey(platformId)));
+
+    /// <summary>Whether any fix is in force for this game beyond its own Game Settings.</summary>
+    public bool HasAny(GameRecord game) =>
+        Read(GameKey(game.Id)).Count > 0 || Read(MachineKey(game.PlatformId)).Count > 0 || Read(EmulatorKey).Count > 0
+        || db.GetSetting(DisplayKey(game.PlatformId)) is { Length: > 0 };
+}
+
+/// <summary>
+/// The RetroArch settings the assistant may change, each with the values it may take. Anything else an AI asks
+/// for is shown to the user as a step to do by hand: no paths, accounts, network or input settings are ever written.
+/// </summary>
+public static class RetroArchSettings
+{
+    private static bool Bool(string v) => v is "true" or "false";
+
+    private static Func<string, bool> Int(int min, int max) =>
+        v => int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= min && n <= max;
+
+    private static Func<string, bool> Number(double min, double max) =>
+        v => double.TryParse(v, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) && n >= min && n <= max;
+
+    private static Func<string, bool> OneOf(params string[] values) => v => values.Contains(v, StringComparer.Ordinal);
+
+    public sealed record Setting(string Key, string Meaning, Func<string, bool> Accepts, string Values);
+
+    public static IReadOnlyList<Setting> All { get; } =
+    [
+        new("audio_driver", "how sound reaches Windows", OneOf("wasapi", "xaudio", "dsound", "sdl2"), "wasapi, xaudio, dsound, sdl2"),
+        new("audio_enable", "sound on or off", Bool, "true, false"),
+        new("audio_sync", "keep the game in time with the sound", Bool, "true, false"),
+        new("audio_latency", "sound buffer in milliseconds; higher cures crackling, lower cuts delay", Int(16, 512), "16 to 512"),
+        new("audio_out_rate", "sound output rate in Hz", OneOf("44100", "48000", "96000"), "44100, 48000, 96000"),
+        new("audio_volume", "volume change in decibels", Number(-40, 12), "-40 to 12"),
+        new("audio_rate_control", "small speed changes to keep sound smooth", Bool, "true, false"),
+        new("audio_wasapi_exclusive_mode", "WASAPI takes the sound device for itself", Bool, "true, false"),
+        new("video_driver", "how the picture is drawn; some cores need gl or vulkan", OneOf("d3d11", "d3d12", "vulkan", "gl", "glcore"), "d3d11, d3d12, vulkan, gl, glcore"),
+        new("video_vsync", "wait for the screen's refresh; cures tearing", Bool, "true, false"),
+        new("video_swap_interval", "screen refreshes per game frame; 0 works it out, 2 or 3 suit a 120 or 180 Hz screen", Int(0, 4), "0 to 4"),
+        new("video_threaded", "draw on a second thread; faster on weak PCs, less smooth", Bool, "true, false"),
+        new("video_hard_sync", "tighter timing with the gl driver; cuts input delay", Bool, "true, false"),
+        new("video_frame_delay", "milliseconds to wait before each frame; cuts input delay", Int(0, 19), "0 to 19"),
+        new("video_frame_delay_auto", "choose the frame delay automatically", Bool, "true, false"),
+        new("video_smooth", "bilinear smoothing: true is softer, false is sharp pixels", Bool, "true, false"),
+        new("video_refresh_rate", "the screen's refresh rate as RetroArch believes it", Number(20, 400), "20 to 400"),
+        new("video_black_frame_insertion", "black frames between game frames on a fast screen; cuts motion blur", Int(0, 5), "0 to 5"),
+        new("video_max_swapchain_images", "frames queued for the screen; fewer cuts input delay", Int(1, 4), "1 to 4"),
+        new("video_crop_overscan", "trim the rough edges of the picture", Bool, "true, false"),
+        new("vrr_runloop_enable", "run at the game's exact rate on a G-Sync or FreeSync screen", Bool, "true, false"),
+        new("fastforward_ratio", "top speed when fast-forwarding; 0 is no limit", Number(0, 20), "0 to 20"),
+        new("rewind_enable", "rewind; costs speed", Bool, "true, false"),
+        new("input_poll_type_behavior", "when the controller is read: 0 early, 1 normal, 2 late (least delay)", Int(0, 2), "0 to 2"),
+        new("menu_pause_libretro", "pause the game while RetroArch's menu is open", Bool, "true, false"),
+    ];
+
+    private static readonly Dictionary<string, Setting> ByKey = All.ToDictionary(s => s.Key, StringComparer.Ordinal);
+
+    public static bool IsAllowed(string key, string value) => ByKey.TryGetValue(key, out var s) && s.Accepts(value);
+
+    public static bool IsKnown(string key) => ByKey.ContainsKey(key);
+}
+
+/// <summary>A core's options file (config\Core\Core.opt): lines of key = "value", kept in order.</summary>
+public sealed class CoreOptionsFile
+{
+    private readonly List<(string Key, string Value)> _lines = [];
+
+    public static CoreOptionsFile Parse(string? text)
+    {
+        var file = new CoreOptionsFile();
+        foreach (var raw in (text ?? "").Split('\n'))
+        {
+            var line = raw.Trim();
+            var eq = line.IndexOf('=', StringComparison.Ordinal);
+            if (eq <= 0 || line.StartsWith('#'))
+                continue;
+            file._lines.Add((line[..eq].Trim(), line[(eq + 1)..].Trim().Trim('"')));
+        }
+        return file;
+    }
+
+    public static CoreOptionsFile Load(string path)
+    {
+        try
+        {
+            return Parse(File.Exists(path) ? File.ReadAllText(path) : null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new CoreOptionsFile();
+        }
+    }
+
+    public IReadOnlyList<(string Key, string Value)> Lines => _lines;
+
+    public string? Get(string key) => _lines.Where(l => l.Key == key).Select(l => l.Value).FirstOrDefault();
+
+    public bool Has(string key) => _lines.Any(l => l.Key == key);
+
+    public void Set(string key, string value)
+    {
+        var at = _lines.FindIndex(l => l.Key == key);
+        if (at >= 0)
+            _lines[at] = (key, value);
+        else
+            _lines.Add((key, value));
+    }
+
+    public override string ToString() => string.Concat(_lines.Select(l => $"{l.Key} = \"{l.Value}\"\n"));
+}

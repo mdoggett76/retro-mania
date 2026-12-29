@@ -621,6 +621,15 @@ public sealed partial class BigScreenViewModel : ViewModelBase
             AiUsage.Begin(AiUsage.Assistant);
             var context = await Task.Run(_services.ListContext, cts.Token);
             var answer = await LibraryAsk.AskAsync(ai, _services.Db, question, context, _askHistory, cts.Token);
+            if (answer.Problem is not null)
+            {
+                // Looking into a problem means reading and choosing changes: that is done at the desk.
+                AskText = "";
+                AskReply = "I can look into a problem with a game from the Virtual Assistant in the desktop view: leave Big Screen and ask me there.";
+                _ = _services.Voice.SpeakAsync(AskReply);
+                BuildAskEntries();
+                return;
+            }
             if (answer.Turn is { } turn)
                 _askHistory.Add(turn);
             AskText = "";

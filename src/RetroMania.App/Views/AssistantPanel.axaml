@@ -12,7 +12,7 @@
             <TextBlock Text="Virtual Assistant" FontFamily="{DynamicResource DisplayFont}" FontSize="20" FontWeight="Bold" />
         </DockPanel>
         <TextBlock DockPanel.Dock="Top" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,12"
-                   Text="Ask about your own collection in plain words, then follow up: &quot;and which of those are two player?&quot; Every game in an answer is one you have: click it to go to it." />
+                   Text="Ask about your own collection in plain words, then follow up: &quot;and which of those are two player?&quot; Or say what is wrong with a game, or how you'd like it to look, and I'll check its settings and offer a fix." />
         <!-- The question box -->
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding Engine}" FontSize="11" Foreground="{DynamicResource TextLabelBrush}" Margin="0,8,0,0" />
         <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
@@ -23,7 +23,7 @@
                     Margin="8,0,0,0" MinWidth="64" HorizontalContentAlignment="Center"
                     ToolTip.Tip="Ask your question aloud. Stop talking and it is asked; press again to stop listening."
                     AutomationProperties.Name="Speak your question" />
-            <TextBox x:Name="QuestionBox" Text="{Binding Question}" PlaceholderText="Ask a question about your games"
+            <TextBox x:Name="QuestionBox" Text="{Binding Question}" PlaceholderText="{Binding QuestionHint}"
                      AutomationProperties.Name="Your question" FontSize="14" Padding="12,10">
                 <!-- Enter asks the question; without this the window's own Enter, which plays the game on the card, would take it -->
                 <TextBox.KeyBindings>
@@ -31,6 +31,17 @@
                 </TextBox.KeyBindings>
             </TextBox>
         </DockPanel>
+        <!-- The game whose problem is being worked on: what is typed goes to the troubleshooter until this is closed -->
+        <Border DockPanel.Dock="Bottom" Margin="0,10,0,0" Padding="10,6" CornerRadius="10" IsVisible="{Binding IsFixing}"
+                Background="{DynamicResource TintBrush}" BorderBrush="{DynamicResource MagentaBrush}" BorderThickness="1">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Classes="link" Padding="0" FontSize="12" Content="Finished" VerticalAlignment="Center" Margin="10,0,0,0"
+                        Command="{Binding StopFixingCommand}" AutomationProperties.Name="Finish fixing this game"
+                        ToolTip.Tip="Stops working on this game's problem. Your next question is about your library again." />
+                <TextBlock Text="{Binding FixingText}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                           Foreground="{DynamicResource TextStrongBrush}" />
+            </DockPanel>
+        </Border>
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" FontSize="13" Foreground="{DynamicResource CyanBrush}" Margin="0,10,0,0"
                    IsVisible="{Binding Busy}" />
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding VoiceNote}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,10,0,0"
@@ -66,6 +77,57 @@
                                         BorderBrush="{DynamicResource PanelBorderBrush}" BorderThickness="1">
                                     <StackPanel Spacing="12">
                                         <SelectableTextBlock Text="{Binding Answer}" FontSize="14" LineHeight="21" TextWrapping="Wrap" />
+                                        <!-- A fix for a problem with a game: what would change, what to do by hand, and how far to apply it -->
+                                        <StackPanel Spacing="6" IsVisible="{Binding HasChanges}">
+                                            <TextBlock Text="WHAT I WOULD CHANGE" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                                                       Foreground="{DynamicResource TextLabelBrush}" />
+                                            <ItemsControl ItemsSource="{Binding Changes}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="x:String">
+                                                        <DockPanel Margin="0,0,0,4">
+                                                            <TextBlock DockPanel.Dock="Left" Text="•" Margin="0,0,8,0" Foreground="{DynamicResource MagentaBrush}" />
+                                                            <SelectableTextBlock Text="{Binding}" FontSize="13" TextWrapping="Wrap" />
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                        <StackPanel Spacing="6" IsVisible="{Binding HasSteps}">
+                                            <TextBlock Text="FOR YOU TO DO" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6"
+                                                       Foreground="{DynamicResource TextLabelBrush}" />
+                                            <ItemsControl ItemsSource="{Binding Steps}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="x:String">
+                                                        <DockPanel Margin="0,0,0,4">
+                                                            <TextBlock DockPanel.Dock="Left" Text="•" Margin="0,0,8,0" Foreground="{DynamicResource CyanBrush}" />
+                                                            <SelectableTextBlock Text="{Binding}" FontSize="13" TextWrapping="Wrap" />
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                        <StackPanel Spacing="8" IsVisible="{Binding CanApply}">
+                                            <TextBlock Text="{Binding WideNote}" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding HasWideNote}"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            <TextBlock Text="Make these changes for:" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                            <WrapPanel>
+                                                <Button Classes="primary" Content="{Binding GameButton}" Margin="0,0,8,6"
+                                                        Command="{Binding #Root.((vm:AskViewModel)DataContext).ApplyToGameCommand}" CommandParameter="{Binding}" />
+                                                <Button Classes="outline" Content="{Binding MachineButton}" Margin="0,0,8,6" IsVisible="{Binding CanWiden}"
+                                                        Command="{Binding #Root.((vm:AskViewModel)DataContext).ApplyToMachineCommand}" CommandParameter="{Binding}" />
+                                                <Button Classes="outline" Content="{Binding EmulatorButton}" Margin="0,0,8,6" IsVisible="{Binding CanAllRetroArch}"
+                                                        Command="{Binding #Root.((vm:AskViewModel)DataContext).ApplyToEmulatorCommand}" CommandParameter="{Binding}" />
+                                            </WrapPanel>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Outcome}" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding HasOutcome}"
+                                                   Foreground="{DynamicResource CyanBrush}" />
+                                        <WrapPanel>
+                                            <Button Classes="link" Padding="0" FontSize="12" Content="Undo this" Margin="0,0,16,0" IsVisible="{Binding CanUndo}"
+                                                    Command="{Binding #Root.((vm:AskViewModel)DataContext).UndoFixCommand}" CommandParameter="{Binding}" />
+                                            <Button Classes="link" Padding="0" FontSize="12" Content="Remove earlier fixes" IsVisible="{Binding CanRemoveEarlier}"
+                                                    Command="{Binding #Root.((vm:AskViewModel)DataContext).RemoveEarlierCommand}" CommandParameter="{Binding}"
+                                                    ToolTip.Tip="Takes away the fixes made before for this game, for its machine's games and for RetroArch, so the game starts as it would without them." />
+                                        </WrapPanel>
                                         <ItemsControl ItemsSource="{Binding Games}" IsVisible="{Binding HasGames}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
