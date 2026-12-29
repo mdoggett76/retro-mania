@@ -453,6 +453,13 @@ Version 3.1.0:
 - The filters that belong to one machine (Needs a CHD on Arcade, the chipset list on Amiga) are put away while a search is showing.
 - The window no longer freezes for several seconds just after it opens: the video player now starts in the background, behind the splash screen.
 
+Version 3.1.1:
+
+- While search results show, no row in the bar on the left is highlighted, and clicking the row you were on (Arcade, say) leaves the search and shows that row's games again.
+- Intelligent lists are much faster to work out on a large library, and the count reads "Finding games…" while one is being worked out.
+- A list can ask for well-rated games: "high rated", "best" or "acclaimed" now become a minimum review rating. Games with no rating yet are left out of such a list.
+- The Intelligent Game Lists panel is much shorter, so more games fit on the screen. A list's rules show when the new Rules box is ticked.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
