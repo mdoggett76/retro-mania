@@ -98,7 +98,12 @@
                 </ListBox>
                 <TextBox DockPanel.Dock="Top" Text="{Binding SearchText}" VerticalContentAlignment="Center" MinHeight="46" Margin="0,0,0,12"
                          PlaceholderText="{Binding SearchHint}"
-                         AutomationProperties.Name="Filter modern retro games" />
+                         AutomationProperties.Name="Filter modern retro games">
+                    <!-- Enter stays in the box: it must not reach the window's Enter, which plays a game -->
+                    <TextBox.KeyBindings>
+                        <KeyBinding Gesture="Enter" Command="{Binding KeepEnterCommand}" />
+                    </TextBox.KeyBindings>
+                </TextBox>
                 <!-- itch.io: which machines, which years, and the order itch.io lists them in -->
                 <WrapPanel DockPanel.Dock="Top" IsVisible="{Binding IsItch}" Margin="0,0,0,4">
                     <Button Classes="outline" Padding="12,6" MinWidth="230" HorizontalContentAlignment="Stretch" VerticalAlignment="Center"

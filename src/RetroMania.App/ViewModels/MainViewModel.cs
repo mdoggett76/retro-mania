@@ -1382,6 +1382,10 @@ public partial class MainViewModel : ViewModelBase
             SearchText = string.Empty;
     }
 
+    /// <summary>Enter in the search box: searches for what was typed at once, without waiting for the typing to pause.</summary>
+    [RelayCommand]
+    private Task SearchNow() => ReloadAsync();
+
     partial void OnSearchTextChanged(string value)
     {
         // The page for finding remakes shows no games, so a library search from there opens the whole library.

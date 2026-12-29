@@ -54,6 +54,12 @@ public sealed partial class RemakesViewModel(AppServices services, Func<Task> li
     public bool IsItch => SelectedSource == "itch.io";
     public bool IsCatalogue => !IsItch;
 
+    /// <summary>Enter in the filter box: the list already follows the typing, so there is nothing to do but keep the key from playing a game.</summary>
+    [RelayCommand]
+    private static void KeepEnter()
+    {
+    }
+
     public string SearchHint => IsItch
         ? "Filter the games listed by name or description"
         : "Filter by the game or the original it remakes, for example Transport Tycoon";

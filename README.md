@@ -442,6 +442,10 @@ Version 3.0.2:
 
 - Version Compare: rows where the versions differ are shaded, and what differs from the version showing now is in colour. The scroll bars no longer run over the table.
 
+Version 3.0.3:
+
+- Enter in the search box searches for what was typed instead of playing the game on the card. The filter box on Find modern retro games no longer starts a game either.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
