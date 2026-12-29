@@ -97,6 +97,20 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
         return null;
     }
 
+    /// <summary>Reads how many channels the default sound device has; replaced in tests.</summary>
+    public static Func<int?> OutputChannels { get; set; } = AudioOutput.DefaultChannels;
+
+    /// <summary>
+    /// RetroArch's usual Windows sound drivers (WASAPI and XAudio2) fail to start on a device set to surround,
+    /// as virtual-surround headset software sets it. The game then has no sound, and with no sound to keep time
+    /// by it runs as fast as the screen refreshes: three times too fast on a 180 Hz screen. DirectSound plays on
+    /// such a device, so it is used for that launch. A stereo device, or a driver the user chose, is left alone.
+    /// </summary>
+    public static IReadOnlyList<string> AudioLines(string? configuredDriver, int? channels) =>
+        channels is > 2 && configuredDriver is null or "" or "wasapi" or "xaudio"
+            ? ["audio_driver = \"dsound\""]
+            : [];
+
     public bool HasCore(string core) => File.Exists(CorePath(core));
 
     public string CorePath(string core) => Path.Combine(CoresFolder, core + "_libretro.dll");
@@ -167,6 +181,7 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
             $"savestate_auto_load = \"{auto}\"",
             "video_fullscreen = \"true\"",
         };
+        lines.AddRange(AudioLines(ReadConfig("audio_driver"), OutputChannels()));
         if (display is not null)
             lines.AddRange(display.RetroArchLines());
         if (extraConfig is not null)

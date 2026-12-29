@@ -36,6 +36,18 @@ public class EmulatorTests
     }
 
     [Fact]
+    public void A_surround_sound_device_gets_a_sound_driver_that_plays_on_it()
+    {
+        Assert.Equal(["audio_driver = \"dsound\""], RetroArchAdapter.AudioLines("wasapi", 8));
+        Assert.Equal(["audio_driver = \"dsound\""], RetroArchAdapter.AudioLines("xaudio", 6));
+        Assert.Equal(["audio_driver = \"dsound\""], RetroArchAdapter.AudioLines(null, 8));
+        // Stereo, a device that can't be read, and a driver the user picked are all left as they are.
+        Assert.Empty(RetroArchAdapter.AudioLines("wasapi", 2));
+        Assert.Empty(RetroArchAdapter.AudioLines("wasapi", null));
+        Assert.Empty(RetroArchAdapter.AudioLines("sdl2", 8));
+    }
+
+    [Fact]
     public void Ini_edits_keep_everything_else()
     {
         var ini = IniFile.Parse("; PCSX2\n[UI]\nTheme = Dark\n\n[EmuCore]\nSpeedHacks = true\n");
