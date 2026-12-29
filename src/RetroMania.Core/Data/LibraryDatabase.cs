@@ -186,6 +186,32 @@ public sealed class LibraryDatabase
         c.Execute("UPDATE LibraryRoot SET LastDriveRoot = @driveRoot WHERE Id = @rootId", new { rootId, driveRoot });
     }
 
+    /// <summary>How many game files the library has from each folder, and the machines they are for. Folders with none are left out.</summary>
+    public Dictionary<long, (int Files, IReadOnlyList<string> Platforms)> GetRootUse()
+    {
+        using var c = Open();
+        return c.Query<(long RootId, string PlatformId, int Files)>(
+                "SELECT f.RootId, g.PlatformId, COUNT(*) FROM GameFile f JOIN Game g ON g.Id = f.GameId GROUP BY f.RootId, g.PlatformId")
+            .GroupBy(r => r.RootId)
+            .ToDictionary(g => g.Key, g => (g.Sum(r => r.Files), (IReadOnlyList<string>)g.Select(r => r.PlatformId).ToList()));
+    }
+
+    /// <summary>The game files the library has from a folder, as paths inside it.</summary>
+    public IReadOnlyList<string> GetRootFiles(long rootId)
+    {
+        using var c = Open();
+        return c.Query<string>("SELECT RelativePath FROM GameFile WHERE RootId = @rootId", new { rootId }).AsList();
+    }
+
+    /// <summary>Records that a folder of games is now somewhere else. Its games and their files are untouched.</summary>
+    public void MoveRoot(long rootId, string volumeSerial, string? volumeLabel, string pathOnVolume, string driveRoot)
+    {
+        using var c = Open();
+        c.Execute(
+            "UPDATE LibraryRoot SET VolumeSerial = @volumeSerial, VolumeLabel = @volumeLabel, PathOnVolume = @pathOnVolume, LastDriveRoot = @driveRoot WHERE Id = @rootId",
+            new { rootId, volumeSerial, volumeLabel, pathOnVolume, driveRoot });
+    }
+
     // ---------- Games ----------
 
     public int CountGames(GameQuery q)

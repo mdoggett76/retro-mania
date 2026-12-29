@@ -23,6 +23,7 @@ public partial class SettingsViewModel : ViewModelBase
     public SettingsViewModel(AppServices services)
     {
         _services = services;
+        LoadGameFolders();
         AutoResume = services.AutoResume;
         StartInBigScreen = services.StartInBigScreen;
         Emulators = [
@@ -2052,6 +2053,63 @@ public partial class SettingsViewModel : ViewModelBase
     {
         RetroMania.Core.Library.LibraryBackup.RequestRestore(_services.Paths, zipPath);
         Program.Restart();
+    }
+
+    /// <summary>The user's own folders of games, each of which can be pointed at a new place after it is moved.</summary>
+    public ObservableCollection<RetroMania.Core.Library.GameFolder> GameFolders { get; } = [];
+
+    public bool HasGameFolders => GameFolders.Count > 0;
+
+    [ObservableProperty]
+    public partial string GameFoldersNote { get; set; } = "";
+
+    /// <summary>A games folder was pointed somewhere else: the main window re-reads where the games are.</summary>
+    public bool GameFolderMoved { get; private set; }
+
+    private void LoadGameFolders()
+    {
+        GameFolders.Clear();
+        foreach (var f in RetroMania.Core.Library.GameFolders.List(_services.Db))
+            GameFolders.Add(f);
+        OnPropertyChanged(nameof(HasGameFolders));
+    }
+
+    /// <summary>The user has moved a folder of games: asks where it is now, checks the games are there and repoints it.</summary>
+    [RelayCommand]
+    private async Task GameFolderMovedTo(RetroMania.Core.Library.GameFolder? folder)
+    {
+        if (folder is null || PickFolder is null || Confirm is null
+            || await PickFolder($"Choose where the games from {folder.Path} are now") is not { } picked)
+            return;
+        try
+        {
+            var db = _services.Db;
+            var check = await Task.Run(() => RetroMania.Core.Library.GameFolders.Check(db, folder.RootId, picked));
+            if (check.Problem is { } problem)
+            {
+                GameFoldersNote = problem;
+                return;
+            }
+            var missing = check.Total - check.Found;
+            var found = missing == 0
+                ? $"All {check.Total:N0} game files from the old folder are there."
+                : $"{check.Found:N0} of the {check.Total:N0} game files from the old folder are there. The other {missing:N0} will show as missing until they are copied across too.";
+            if (!await Confirm("Games folder moved", "Use this folder for these games?",
+                    $"{check.Folder}\n\n{found}\n\nRetro Mania will look here for these games from now on. Their play history, favourites, settings, artwork and info stay as they are. Nothing is copied or deleted: the old folder ({folder.Path}) is left for you to remove when you are happy.",
+                    "Yes, use this folder"))
+                return;
+            var old = RetroMania.Core.Library.GameFolders.Move(db, folder.RootId, check.Folder);
+            _services.Roots.Refresh();
+            // MAME is given its folders afresh.
+            _services.MameRomFolders = _services.MameRomFolders;
+            GameFolderMoved = true;
+            LoadGameFolders();
+            GameFoldersNote = $"Done. The games that were in {old} are now looked for in {check.Folder}.";
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            GameFoldersNote = $"That folder couldn't be used: {e.Message}";
+        }
     }
 
     [RelayCommand]

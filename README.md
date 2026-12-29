@@ -479,6 +479,10 @@ Version 3.2.1:
 - Search: when nothing is found and the search is kept to some details (say, publishers only), the message says which.
 - Intelligent lists: words with punctuation, such as "sci-fi" and "shoot 'em up", now match games, as do words at the end of a line in a description.
 
+Version 3.2.2:
+
+- Moving a folder of games to another drive: Settings > Library lists the folders your games were imported from. Copy a folder to its new place, press Moved… and choose it; Retro Mania checks the games are there and looks for them there from then on. Every game keeps its play history, favourites, settings, artwork and info, and MAME is pointed at the new folder too. Nothing is copied or deleted.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
