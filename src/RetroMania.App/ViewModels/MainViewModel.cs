@@ -872,7 +872,11 @@ public partial class MainViewModel : ViewModelBase
     public partial SortItem? SelectedSort { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSearching))]
     public partial string SearchText { get; set; } = string.Empty;
+
+    /// <summary>True while search results are on screen, so the sidebar shows no row as the page being viewed.</summary>
+    public bool IsSearching => !string.IsNullOrWhiteSpace(SearchText);
 
     [ObservableProperty]
     public partial string PageTitle { get; set; } = "Home";

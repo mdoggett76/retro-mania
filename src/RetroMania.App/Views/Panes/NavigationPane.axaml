@@ -76,7 +76,7 @@
                 </TextBox>
 
                 <!-- One list: favourites, then Platforms (All and each maker's machines), then Stores. Headings fold their group away. -->
-                <ListBox x:Name="SideNav" Classes="nav" ItemsSource="{Binding Nav}" SelectedItem="{Binding SelectedNav}"
+                <ListBox x:Name="SideNav" Classes="nav" Classes.searching="{Binding IsSearching}" ItemsSource="{Binding Nav}" SelectedItem="{Binding SelectedNav}"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.DataTemplates>
                         <DataTemplate DataType="vm:SectionItem">

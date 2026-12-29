@@ -32,6 +32,15 @@
     <Style Selector="ListBox.nav ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource SelectedNavBrush}" />
     </Style>
+    <!-- While search results show, no row is the page on screen: the picked row loses its highlight until the search is left -->
+    <Style Selector="ListBox.nav.searching ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextNavBrush}" />
+    </Style>
+    <Style Selector="ListBox.nav.searching ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}" />
+    </Style>
 
     <!-- The row for every installed game: a row to pick, in the capitals and colour of the Platforms and Stores headings -->
     <Style Selector="ListBox.nav TextBlock.caption">
