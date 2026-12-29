@@ -336,6 +336,29 @@ public class ReadingTests
     }
 
     [Fact]
+    public void A_search_reads_only_the_details_that_are_turned_on()
+    {
+        Assert.Null(SearchFields.Columns(SearchFields.Parse(null)));
+        Assert.Equal(["Title", "Series"], SearchFields.Columns(SearchFields.Parse("Series|Title|nonsense")));
+        Assert.Empty(SearchFields.Columns(SearchFields.Parse(""))!);
+        Assert.Equal("Title|Genre", SearchFields.Format(new HashSet<string> { "Genre", "Title" }));
+        Assert.Equal("{Title Series} : (\"shinobi\"*)", LibraryDatabase.ToFtsQuery("shinobi", ["Title", "Series"]));
+
+        using var tmp = new TempDir();
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("S", "L", "p", @"C:\", true);
+        db.AddGames([
+            (new GameRecord { PlatformId = "megadrive", Title = "Golden Axe", SortTitle = "golden axe", Developer = "Team Shinobi" },
+                [new GameFileRecord { RootId = root.Id, RelativePath = "a", Size = 1 }]),
+            (new GameRecord { PlatformId = "megadrive", Title = "The Revenge of Shinobi", SortTitle = "revenge of shinobi", Developer = "Sega" },
+                [new GameFileRecord { RootId = root.Id, RelativePath = "b", Size = 1 }])]);
+        Assert.Equal(2, db.QueryGames(new GameQuery(Search: "shinobi")).Count);
+        Assert.Equal("The Revenge of Shinobi", Assert.Single(db.QueryGames(new GameQuery(Search: "shinobi", SearchFields: ["Title", "Series"]))).Title);
+        Assert.Equal("Golden Axe", Assert.Single(db.QueryGames(new GameQuery(Search: "team shinobi", SearchFields: ["Developer"]))).Title);
+        Assert.Empty(db.QueryGames(new GameQuery(Search: "shinobi", SearchFields: [])));
+    }
+
+    [Fact]
     public void Catalogs_filed_under_books_by_an_older_version_move_to_their_own_shelf()
     {
         using var tmp = new TempDir();

@@ -1363,8 +1363,30 @@ public partial class MainViewModel : ViewModelBase
             };
             SearchKinds.Add(item);
         }
+        var fields = RetroMania.Core.Library.SearchFields.Parse(_services?.Db.GetSetting(RetroMania.Core.Library.SearchFields.SettingKey));
+        foreach (var field in RetroMania.Core.Library.SearchFields.All)
+        {
+            var item = new SearchKindItem(field.Key, field.Name, fields.Contains(field.Key));
+            item.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName != nameof(SearchKindItem.IsOn))
+                    return;
+                _services?.Db.SetSetting(RetroMania.Core.Library.SearchFields.SettingKey,
+                    RetroMania.Core.Library.SearchFields.Format(SearchFields.Where(k => k.IsOn).Select(k => k.Key).ToHashSet()));
+                DescribeSearchKinds();
+                if (!string.IsNullOrWhiteSpace(SearchText))
+                    _ = ReloadAsync();
+            };
+            SearchFields.Add(item);
+        }
         DescribeSearchKinds();
     }
+
+    /// <summary>The details of a game a search reads: its title, series, developer, publisher and genre.</summary>
+    public ObservableCollection<SearchKindItem> SearchFields { get; } = [];
+
+    private IReadOnlyList<string>? SearchColumns() =>
+        RetroMania.Core.Library.SearchFields.Columns(SearchFields.Where(k => k.IsOn).Select(k => k.Key).ToHashSet());
 
     private void DescribeSearchKinds()
     {
@@ -1372,7 +1394,11 @@ public partial class MainViewModel : ViewModelBase
         SearchKindsTip = on.Count == 0 ? "A search looks for nothing: tick what to look for"
             : on.Count == SearchKinds.Count ? "A search looks for everything"
             : "A search looks for: " + string.Join(", ", on);
-        SearchKindsChanged = RetroMania.Core.Library.SearchKinds.All.Any(k => k.OnByDefault != SearchKinds.First(i => i.Key == k.Key).IsOn);
+        var read = SearchFields.Where(k => k.IsOn).Select(k => k.Name).ToList();
+        if (SearchFields.Count > 0 && read.Count < SearchFields.Count)
+            SearchKindsTip += read.Count == 0 ? "\nIt reads nothing: tick what to search in" : "\nIt reads only: " + string.Join(", ", read);
+        SearchKindsChanged = RetroMania.Core.Library.SearchKinds.All.Any(k => k.OnByDefault != SearchKinds.First(i => i.Key == k.Key).IsOn)
+            || SearchFields.Any(k => !k.IsOn);
     }
 
     /// <summary>Picking a machine, a store or a section by hand leaves a search: the box is cleared so the pick shows.</summary>
@@ -1548,7 +1574,7 @@ public partial class MainViewModel : ViewModelBase
         // While searching, the lists and their numbers are for the games the search finds.
         var searching = !string.IsNullOrWhiteSpace(SearchText);
         var among = searching
-            ? new GameQuery(Search: SearchText, PlatformIds: SearchPlatforms())
+            ? new GameQuery(Search: SearchText, PlatformIds: SearchPlatforms(), SearchFields: SearchColumns())
             : new GameQuery(PlatformId: ActivePlatform?.Info.Id, Installed: InstalledWanted());
         _filtersFor = FiltersKey();
         var db = _services.Db;
@@ -1571,7 +1597,8 @@ public partial class MainViewModel : ViewModelBase
 
     private string? FiltersKey() => string.IsNullOrWhiteSpace(SearchText)
         ? null
-        : SearchText.Trim() + "|" + string.Join(",", SearchKinds.Where(k => k.IsOn).Select(k => k.Key));
+        : SearchText.Trim() + "|" + string.Join(",", SearchKinds.Where(k => k.IsOn).Select(k => k.Key))
+            + "|" + string.Join(",", SearchFields.Where(k => k.IsOn).Select(k => k.Key));
 
     private IReadOnlyList<string>? SearchPlatforms() =>
         RetroMania.Core.Library.SearchKinds.Platforms(SearchKinds.Where(k => k.IsOn).Select(k => k.Key).ToHashSet());
@@ -1713,6 +1740,7 @@ public partial class MainViewModel : ViewModelBase
                     .Select(f => f?.CategoryId).OfType<long>().ToList(),
                 Rules: !searching && SelectedSection?.Section == LibrarySection.GameLists ? SelectedGameList?.Rules : null,
                 PlatformIds: searching ? SearchPlatforms() : null,
+                SearchFields: searching ? SearchColumns() : null,
                 Installed: searching ? null : InstalledWanted(),
                 Modern: ModernOnly,
                 MissingInfo: MissingInfoOnly,
@@ -1770,8 +1798,8 @@ public partial class MainViewModel : ViewModelBase
                     _tileById[v.Id] = tile;
             }
             BuildRows();
-            CountText = searching && _tiles.Count == 0 && SearchKinds.Any(k => !k.IsOn)
-                ? "Nothing found. The button in the search box chooses what a search looks for."
+            CountText = searching && _tiles.Count == 0 && (SearchKinds.Any(k => !k.IsOn) || SearchFields.Any(k => !k.IsOn))
+                ? "Nothing found. The button in the search box chooses what a search looks for and in."
                 : searching ? (_tiles.Count == 1 ? "1 found in your library" : $"{_tiles.Count:N0} found in your library")
                 : IsRemakesPage ? ""
                 // A store page with nothing left to install says why, rather than only "0 games".

@@ -45,7 +45,8 @@ public sealed record GameQuery(
     bool Modern = false,
     bool MissingInfo = false,
     bool MissingMedia = false,
-    string? Chipset = null);
+    string? Chipset = null,
+    IReadOnlyList<string>? SearchFields = null);
 
 /// <summary>A game and the first of its files.</summary>
 public sealed class FirstFile
@@ -265,11 +266,13 @@ public sealed class LibraryDatabase
                 args.Add($"cat{i}", cats[i]);
             }
         }
-        if (ToFtsQuery(q.Search) is { } fts)
+        if (ToFtsQuery(q.Search, q.SearchFields) is { } fts)
         {
             clauses.Add("g.Id IN (SELECT rowid FROM GameSearch WHERE GameSearch MATCH @fts)");
             args.Add("fts", fts);
         }
+        else if (q.SearchFields is { Count: 0 } && !string.IsNullOrWhiteSpace(q.Search))
+            clauses.Add("0");
         if (q.Rules is { } rules)
             AddRuleClauses(rules, clauses, args);
         else if (q.Section == LibrarySection.GameLists)
@@ -376,10 +379,13 @@ public sealed class LibraryDatabase
             """, new { limit }).AsList();
     }
 
-    /// <summary>Turns "sonic hedge" into a prefix query: "sonic"* "hedge"*.</summary>
-    public static string? ToFtsQuery(string? text)
+    /// <summary>
+    /// Turns "sonic hedge" into a prefix query: "sonic"* "hedge"*. With <paramref name="fields"/>, only those
+    /// columns of the index are read; with none of them, there is nothing to read and so no query.
+    /// </summary>
+    public static string? ToFtsQuery(string? text, IReadOnlyList<string>? fields = null)
     {
-        if (string.IsNullOrWhiteSpace(text))
+        if (string.IsNullOrWhiteSpace(text) || fields is { Count: 0 })
             return null;
         var sb = new StringBuilder();
         foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -396,7 +402,9 @@ public sealed class LibraryDatabase
             else
                 sb.Append('"').Append(clean).Append("\"*");
         }
-        return sb.Length == 0 ? null : sb.ToString();
+        if (sb.Length == 0)
+            return null;
+        return fields is null ? sb.ToString() : $"{{{string.Join(' ', fields)}}} : ({sb})";
     }
 
     /// <summary>The most recently played game, for the featured panel on Home.</summary>

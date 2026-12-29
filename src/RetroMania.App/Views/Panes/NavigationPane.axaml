@@ -59,6 +59,15 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
+                                        <!-- Which details of a game the words are looked for in -->
+                                        <TextBlock Classes="label" Text="SEARCH IN" Margin="4,10,0,6" />
+                                        <ItemsControl ItemsSource="{Binding SearchFields}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="vm:SearchKindItem">
+                                                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsOn}" Margin="4,0" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
                                     </StackPanel>
                                 </Flyout>
                             </Button.Flyout>
