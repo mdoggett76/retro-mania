@@ -829,11 +829,20 @@ public partial class SettingsViewModel : ViewModelBase
 
     private void ShowAssist()
     {
-        if (_aiImageShown is not null)
+        // A drop-down with nothing picked for a moment must not wipe the choice.
+        if (_aiImageShown is not null && !string.IsNullOrWhiteSpace(AiImageModel))
             _aiImage[_aiImageShown] = AiImageModel;
+        var before = _aiImageShown;
         _aiImageShown = MediaEngine?.Id;
-        AiImageModel = _aiImageShown is null ? "" : _aiImage.GetValueOrDefault(_aiImageShown, "");
+        var model = _aiImageShown is null ? "" : _aiImage.GetValueOrDefault(_aiImageShown, "") ?? "";
+        // Another engine has other models: its list is filled before its choice is shown, so the choice is in it.
+        if (before != _aiImageShown)
+            AiImageModels.Clear();
+        OfferImageModels(model);
+        AiImageModel = model;
         OnPropertyChanged(nameof(AiAssistAvailable));
+        if (_aiImageShown is { } shown)
+            _ = FindOtherModels(shown);
     }
 
     /// <summary>Let the engine for game info search the web itself for a game nothing else knows.</summary>
@@ -931,14 +940,81 @@ public partial class SettingsViewModel : ViewModelBase
         _ => "With a voice chosen, the Virtual Assistant has a Speak button, and Big Screen's assistant a \"Speak a question\" entry.",
     };
 
+    public ObservableCollection<string> VoiceListenModels { get; } = [];
+
+    public ObservableCollection<string> VoiceSpeakModels { get; } = [];
+
+    public ObservableCollection<string> VoiceNames { get; } = [];
+
+    public ObservableCollection<string> AiImageModels { get; } = [];
+
+    /// <summary>What each service said it offers, kept while Settings is open so it is asked once.</summary>
+    private readonly Dictionary<string, RetroMania.Core.Ai.OtherModels> _otherModels = [];
+
+    /// <summary>Makes a drop-down offer <paramref name="items"/> without ever taking away what is chosen in it.</summary>
+    private static void Offer(ObservableCollection<string> list, IReadOnlyList<string> items)
+    {
+        for (var i = list.Count - 1; i >= 0; i--)
+        {
+            if (!items.Contains(list[i]))
+                list.RemoveAt(i);
+        }
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (!list.Contains(items[i]))
+                list.Insert(Math.Min(i, list.Count), items[i]);
+        }
+    }
+
+    private void OfferVoiceModels()
+    {
+        var found = _otherModels.GetValueOrDefault("openai");
+        Offer(VoiceListenModels, RetroMania.Core.Ai.OtherModels.Choices(found?.Listen, VoiceListenModel, "gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"));
+        Offer(VoiceSpeakModels, RetroMania.Core.Ai.OtherModels.Choices(found?.Speak, VoiceSpeakModel, "gpt-4o-mini-tts", "tts-1", "tts-1-hd"));
+        Offer(VoiceNames, RetroMania.Core.Ai.OtherModels.Choices(RetroMania.Core.Ai.OtherModels.Voices, VoiceName));
+    }
+
+    private void OfferImageModels(string? chosen = null)
+    {
+        if (_aiImageShown is not { } id)
+            return;
+        chosen ??= AiImageModel;
+        var usual = RetroMania.Core.Ai.OpenAiAssist.ImageModels.GetValueOrDefault(id, "");
+        Offer(AiImageModels, RetroMania.Core.Ai.OtherModels.Choices(_otherModels.GetValueOrDefault(id)?.Picture, chosen, usual));
+    }
+
+    /// <summary>Asks a service, once, which listening, speaking and picture models the saved key can use, and fills the drop-downs.</summary>
+    private async Task FindOtherModels(string serviceId)
+    {
+        if (_otherModels.ContainsKey(serviceId) || string.IsNullOrWhiteSpace(_services.AiKey(serviceId))
+            || RetroMania.Core.Ai.AiService.Find(serviceId) is not { } service)
+            return;
+        try
+        {
+            _otherModels[serviceId] = await _services.AiChat(service).OtherModelsAsync(CancellationToken.None);
+        }
+        catch (RetroMania.Core.Ai.AiChatException)
+        {
+            // The usual names stay on offer.
+            return;
+        }
+        if (serviceId == "openai")
+            OfferVoiceModels();
+        if (serviceId == _aiImageShown)
+            OfferImageModels();
+    }
+
     private void LoadVoice()
     {
         _voiceLoading = true;
-        VoiceChoice = (int)_services.Voice.Mode;
-        VoiceSpeaks = _services.Voice.SpeakAnswers;
         var models = _services.Voice.Models;
         (VoiceListenModel, VoiceSpeakModel, VoiceName) = (models.Listen, models.Speak, models.Voice);
+        OfferVoiceModels();
+        VoiceChoice = (int)_services.Voice.Mode;
+        VoiceSpeaks = _services.Voice.SpeakAnswers;
         _voiceLoading = false;
+        if (VoiceIsAi)
+            _ = FindOtherModels("openai");
     }
 
     private void SaveVoice()
@@ -947,12 +1023,18 @@ public partial class SettingsViewModel : ViewModelBase
             return;
         _services.Voice.Mode = (RetroMania.Core.Ai.VoiceMode)Math.Clamp(VoiceChoice, 0, 2);
         _services.Voice.SpeakAnswers = VoiceSpeaks;
-        var usual = RetroMania.Core.Ai.VoiceModels.Usual;
-        static string Or(string typed, string usual) => string.IsNullOrWhiteSpace(typed) ? usual : typed;
-        _services.Voice.Models = new(Or(VoiceListenModel, usual.Listen), Or(VoiceSpeakModel, usual.Speak), Or(VoiceName, usual.Voice));
+        // A drop-down with nothing picked for a moment keeps what was saved.
+        var saved = _services.Voice.Models;
+        static string Or(string? picked, string saved) => string.IsNullOrWhiteSpace(picked) ? saved : picked;
+        _services.Voice.Models = new(Or(VoiceListenModel, saved.Listen), Or(VoiceSpeakModel, saved.Speak), Or(VoiceName, saved.Voice));
     }
 
-    partial void OnVoiceChoiceChanged(int value) => SaveVoice();
+    partial void OnVoiceChoiceChanged(int value)
+    {
+        SaveVoice();
+        if (value == 2 && !_voiceLoading)
+            _ = FindOtherModels("openai");
+    }
 
     partial void OnVoiceSpeaksChanged(bool value) => SaveVoice();
 
@@ -981,7 +1063,8 @@ public partial class SettingsViewModel : ViewModelBase
     {
         if (int.TryParse(AiSearchLimit, NumberStyles.Integer, CultureInfo.CurrentCulture, out var searches))
             _services.AiSearchLimit = searches;
-        if (_aiImageShown is not null)
+        // A drop-down with nothing picked for a moment must not wipe the choice.
+        if (_aiImageShown is not null && !string.IsNullOrWhiteSpace(AiImageModel))
             _aiImage[_aiImageShown] = AiImageModel;
         foreach (var (id, model) in _aiImage)
             _services.SetAiImageModel(id, model);

@@ -409,8 +409,8 @@
                                            Text="Whether the AI is used for info and media, and when it takes its turn among the other sources, is set on the Artwork and info tab. What the AI makes is labelled AI on the game card." />
                                 <DockPanel IsVisible="{Binding AiAssistAvailable}">
                                     <TextBlock Text="Picture model" FontSize="13" VerticalAlignment="Center" Width="300" />
-                                    <TextBox Text="{Binding AiImageModel}" MinWidth="260" HorizontalAlignment="Left"
-                                             AutomationProperties.Name="Picture model" />
+                                    <ComboBox ItemsSource="{Binding AiImageModels}" SelectedItem="{Binding AiImageModel}" MinWidth="260" HorizontalAlignment="Left"
+                                              AutomationProperties.Name="Picture model" />
                                 </DockPanel>
                                 <DockPanel IsVisible="{Binding AiAssistAvailable}">
                                     <TextBlock Text="Make no more than this many covers" FontSize="13" VerticalAlignment="Center" Width="300" />
@@ -431,15 +431,15 @@
                                 <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding VoiceIsAi}">
                                     <StackPanel Spacing="4">
                                         <TextBlock Classes="hint" Text="Listening model" />
-                                        <TextBox Text="{Binding VoiceListenModel}" Width="200" AutomationProperties.Name="Listening model" />
+                                        <ComboBox ItemsSource="{Binding VoiceListenModels}" SelectedItem="{Binding VoiceListenModel}" Width="230" AutomationProperties.Name="Listening model" />
                                     </StackPanel>
                                     <StackPanel Spacing="4">
                                         <TextBlock Classes="hint" Text="Speaking model" />
-                                        <TextBox Text="{Binding VoiceSpeakModel}" Width="200" AutomationProperties.Name="Speaking model" />
+                                        <ComboBox ItemsSource="{Binding VoiceSpeakModels}" SelectedItem="{Binding VoiceSpeakModel}" Width="230" AutomationProperties.Name="Speaking model" />
                                     </StackPanel>
                                     <StackPanel Spacing="4">
                                         <TextBlock Classes="hint" Text="Voice" />
-                                        <TextBox Text="{Binding VoiceName}" Width="120" AutomationProperties.Name="Voice name" />
+                                        <ComboBox ItemsSource="{Binding VoiceNames}" SelectedItem="{Binding VoiceName}" Width="140" AutomationProperties.Name="Voice name" />
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>

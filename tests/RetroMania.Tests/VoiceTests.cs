@@ -103,3 +103,46 @@ public class VoiceTests
         Assert.Contains("API key", e.Message, StringComparison.Ordinal);
     }
 }
+
+public class OtherModelsTests
+{
+    [Fact]
+    public void A_services_models_are_sorted_by_what_they_do()
+    {
+        var found = OtherModels.From(["gpt-6.2", "gpt-4o-transcribe", "whisper-1", "gpt-4o-mini-tts", "tts-1", "gpt-image-2", "dall-e-3", "text-embedding-3-small"]);
+
+        Assert.Equal(["gpt-4o-transcribe", "whisper-1"], found.Listen);
+        Assert.Equal(["gpt-4o-mini-tts", "tts-1"], found.Speak);
+        Assert.Equal(["gpt-image-2", "dall-e-3"], found.Picture);
+    }
+
+    [Fact]
+    public void A_drop_down_always_offers_what_is_chosen_and_falls_back_to_the_usual_names()
+    {
+        Assert.Equal(["my-model", "a", "b"], OtherModels.Choices(["a", "b"], "my-model", "usual"));
+        Assert.Equal(["a", "b"], OtherModels.Choices(["a", "b"], "b", "usual"));
+        Assert.Equal(["usual"], OtherModels.Choices([], "usual", "usual"));
+        Assert.Equal(["usual"], OtherModels.Choices(null, "", "usual"));
+        Assert.Contains("alloy", OtherModels.Voices);
+    }
+
+    [Fact]
+    public async Task The_service_is_asked_for_every_model_not_only_the_chat_ones()
+    {
+        var web = new FakeWeb("""{"data":[{"id":"gpt-6.2"},{"id":"tts-1"},{"id":"whisper-1"},{"id":"gpt-image-2"}]}""");
+        var chat = new OpenAiChat(new HttpClient(web), "OpenAI", "https://api.openai.com/v1", "k", "gpt");
+
+        var found = await chat.OtherModelsAsync(CancellationToken.None);
+
+        Assert.Equal(["whisper-1"], found.Listen);
+        Assert.Equal(["tts-1"], found.Speak);
+        Assert.Equal(["gpt-image-2"], found.Picture);
+        Assert.Equal(["gpt-6.2"], await chat.ModelsAsync(CancellationToken.None));
+    }
+
+    private sealed class FakeWeb(string body) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) });
+    }
+}

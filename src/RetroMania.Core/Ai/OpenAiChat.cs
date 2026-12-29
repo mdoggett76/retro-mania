@@ -501,7 +501,32 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
         }
     }
 
-    internal static IReadOnlyList<string> ParseModels(string body)
+    internal static IReadOnlyList<string> ParseModels(string body) =>
+        ParseAllModels(body).Where(id => !NotChat.Any(word => id.Contains(word, StringComparison.OrdinalIgnoreCase))).ToList();
+
+    /// <summary>The models the service offers this key that listen, speak or make pictures, for the user to choose from.</summary>
+    public async Task<OtherModels> OtherModelsAsync(CancellationToken ct)
+    {
+        var uri = Endpoint(baseUrl, "/models") ?? throw BadAddress();
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(20));
+            using var request = Request(HttpMethod.Get, uri);
+            using var response = await http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+            var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                throw new AiChatException($"{serviceName} couldn't list its models ({(int)response.StatusCode}).");
+            return OtherModels.From(ParseAllModels(text));
+        }
+        catch (Exception e) when (e is HttpRequestException || (e is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            throw new AiChatException($"Couldn't reach {serviceName}. Check the address and your connection.", e);
+        }
+    }
+
+    /// <summary>Every model in a service's answer to /models, whatever it is for.</summary>
+    internal static IReadOnlyList<string> ParseAllModels(string body)
     {
         try
         {
@@ -519,7 +544,7 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
                 .OfType<string>()
                 // Gemini lists its models as "models/name"; the chat call takes the bare name.
                 .Select(id => id.StartsWith("models/", StringComparison.Ordinal) ? id["models/".Length..] : id)
-                .Where(id => id.Length > 0 && !NotChat.Any(word => id.Contains(word, StringComparison.OrdinalIgnoreCase)))
+                .Where(id => id.Length > 0)
                 .Distinct(StringComparer.Ordinal).OrderBy(id => id, StringComparer.OrdinalIgnoreCase).ToList();
         }
         catch (JsonException)
@@ -530,6 +555,33 @@ public sealed class OpenAiChat(HttpClient http, string serviceName, string baseU
 
     // Models that make pictures, sound or search indexes can't write a list.
     private static readonly string[] NotChat = ["embedding", "embed-", "whisper", "tts", "dall-e", "image", "imagen", "moderation", "audio", "realtime", "transcribe", "veo", "sora", "rerank", "aqa"];
+}
+
+/// <summary>A service's models that aren't for chat, sorted by what they do from their names.</summary>
+public sealed record OtherModels(IReadOnlyList<string> Listen, IReadOnlyList<string> Speak, IReadOnlyList<string> Picture)
+{
+    /// <summary>OpenAI's voices. The service has no call that lists them.</summary>
+    public static IReadOnlyList<string> Voices { get; } =
+        ["alloy", "ash", "ballad", "cedar", "coral", "echo", "fable", "marin", "nova", "onyx", "sage", "shimmer", "verse"];
+
+    public static OtherModels From(IEnumerable<string> ids)
+    {
+        var all = ids.ToList();
+        bool Has(string id, params string[] words) => words.Any(w => id.Contains(w, StringComparison.OrdinalIgnoreCase));
+        return new OtherModels(
+            all.Where(id => Has(id, "transcribe", "whisper")).ToList(),
+            all.Where(id => Has(id, "tts")).ToList(),
+            all.Where(id => Has(id, "image", "dall-e", "imagen") && !Has(id, "embed")).ToList());
+    }
+
+    /// <summary>What a drop-down offers: the service's list, or the usual names when it gave none, always with what is chosen now.</summary>
+    public static IReadOnlyList<string> Choices(IReadOnlyList<string>? found, string? chosen, params string[] usual)
+    {
+        var list = (found is { Count: > 0 } ? found : usual).ToList();
+        if (!string.IsNullOrWhiteSpace(chosen) && !list.Contains(chosen.Trim(), StringComparer.Ordinal))
+            list.Insert(0, chosen.Trim());
+        return list;
+    }
 }
 
 /// <summary>Writes intelligent lists with an OpenAI-compatible service.</summary>
