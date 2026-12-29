@@ -56,6 +56,10 @@ public sealed record GameListRules
     [JsonPropertyName("min_players")]
     public int? MinPlayers { get; init; }
 
+    /// <summary>Only games rated at least this much, out of 100; games with no rating are left out.</summary>
+    [JsonPropertyName("min_rating")]
+    public int? MinRating { get; init; }
+
     [JsonPropertyName("favourites_only")]
     public bool FavouritesOnly { get; init; }
 
@@ -123,6 +127,7 @@ public sealed record GameListRules
             YearFrom = Year(YearFrom),
             YearTo = Year(YearTo),
             MinPlayers = MinPlayers is >= 2 and <= 16 ? MinPlayers : null,
+            MinRating = MinRating is >= 1 and <= 100 ? MinRating : null,
             Played = Played is "played" or "not_played" ? Played : "any",
         };
     }
@@ -150,6 +155,8 @@ public sealed record GameListRules
             lines.Add($"Up to {t}");
         if (MinPlayers is { } p)
             lines.Add($"{p} or more players");
+        if (MinRating is { } rating)
+            lines.Add($"Rated {rating}% or more");
         if (FavouritesOnly)
             lines.Add("Favourites only");
         if (Played == "played")

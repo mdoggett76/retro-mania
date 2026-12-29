@@ -50,11 +50,12 @@ public static class ListPrompt
             "year_from": { "type": ["integer", "null"] },
             "year_to": { "type": ["integer", "null"] },
             "min_players": { "type": ["integer", "null"] },
+            "min_rating": { "type": ["integer", "null"] },
             "favourites_only": { "type": "boolean" },
             "played": { "type": "string", "enum": ["any", "played", "not_played"] }
           },
           "required": ["name", "summary", "platforms", "exclude_platforms", "groups", "exclude_terms",
-                       "year_from", "year_to", "min_players", "favourites_only", "played"]
+                       "year_from", "year_to", "min_players", "min_rating", "favourites_only", "played"]
         }
         """;
 
@@ -111,6 +112,11 @@ public static class ListPrompt
                {"field":"text","terms":["shoot","gun","weapon","combat","missile","guns","machine gun","armed","battle"]}]
             - exclude_terms: words that rule a game out anywhere in its text. Use sparingly.
             - year_from / year_to: release years, or null. min_players: at least this many players, or null.
+            - min_rating: the lowest review score to keep, out of 100, or null. Requests for quality ("high rated", "best",
+              "top", "acclaimed", "classics", "great") mean min_rating 80; "well rated" or "good" means 70. NEVER write a group
+              for quality or acclaim: descriptions don't say how well a game was reviewed, so such a group finds nothing.
+            - Write no group for a quality a description rarely states in so many words, such as "fast-paced", "fun",
+              "addictive" or "hard". Leave it out and let the genre, the machines and the rating do the work.
             - favourites_only and played: leave false and "any" unless the request plainly mentions favourites or what
               the user has or hasn't played.
             - "90s" means year_from 1990 and year_to 1999. "two player" means min_players 2.

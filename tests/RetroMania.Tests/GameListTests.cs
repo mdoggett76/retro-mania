@@ -50,6 +50,26 @@ public class GameListTests
     }
 
     [Fact]
+    public void A_list_can_ask_for_well_rated_games()
+    {
+        using var tmp = new TempDir();
+        var db = Library(tmp);
+        var games = db.QueryGames(new GameQuery());
+        foreach (var (title, rating) in new[] { ("Spy Hunter", 85), ("Road Rash", 60) })
+        {
+            var game = games.Single(g => g.Title == title);
+            game.Rating = rating;
+            db.SaveMetadata(game, []);
+        }
+        // Games with no rating are left out, as are those rated lower.
+        Assert.Equal(["Spy Hunter"], Titles(db, new GameListRules { Groups = [new RuleGroup(RuleField.Genre, ["racing"])], MinRating = 80 }));
+        Assert.Equal(["Road Rash", "Spy Hunter"], Titles(db, new GameListRules { MinRating = 50 }));
+        Assert.Null(new GameListRules { MinRating = 0 }.Cleaned().MinRating);
+        Assert.Contains("Rated 80% or more", new GameListRules { MinRating = 80 }.Describe(id => id));
+        Assert.Contains("\"min_rating\"", ListPrompt.Schema);
+    }
+
+    [Fact]
     public void Words_match_from_the_start_of_a_word_and_other_rules_apply()
     {
         using var tmp = new TempDir();

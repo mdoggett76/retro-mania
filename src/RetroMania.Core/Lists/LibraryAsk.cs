@@ -261,7 +261,7 @@ public static class LibraryAsk
         if (rules.Platforms.Count == 0)
             rules = rules with { ExcludePlatforms = [.. rules.ExcludePlatforms.Union(Platforms.PlatformCatalog.All.Where(p => p.IsReading).Select(p => p.Id))] };
         var empty = rules.Groups.Count == 0 && rules.Platforms.Count == 0 && plan.Rules.ExcludePlatforms.Count == 0 && rules.YearFrom is null
-            && rules.YearTo is null && rules.MinPlayers is null && !rules.FavouritesOnly && rules.Played == "any" && plan.Chipset is null;
+            && rules.YearTo is null && rules.MinPlayers is null && rules.MinRating is null && !rules.FavouritesOnly && rules.Played == "any" && plan.Chipset is null;
         // No rules and nothing to order by: the question wasn't one about the library.
         if (empty && plan.Like is null && plan.Sort is "best_rated" or "title" && !plan.CountOnly)
             return new AskAnswer(plan.Reply, [], 0);

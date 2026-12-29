@@ -1774,6 +1774,9 @@ public partial class MainViewModel : ViewModelBase
             var most = !searching && IsListsPage && !IsIdeas && SelectedGameList is not null ? IdeaCount : 0;
             var inList = 0;
             string? basis = null;
+            // A list can take a moment to work out on a large library: the count says so, rather than keep the last page's.
+            if (!searching && IsListsPage && (ideas > 0 || SelectedGameList is not null))
+                CountText = "Finding games…";
             var (games, featured) = await Task.Run(() =>
             {
                 IReadOnlyList<GameRecord> list;

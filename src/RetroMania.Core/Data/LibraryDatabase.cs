@@ -305,6 +305,16 @@ public sealed class LibraryDatabase
         }
         string Like(string words, string term) =>
             "(" + string.Join(" OR ", RetroMania.Core.Lists.GameListRules.WordForms(term).Select(f => $"{words} LIKE {Param("% " + f + " %")}")) + ")";
+        // The words of each game are worked out once, in an inner query, and every term is then looked for in them.
+        // Written straight into the WHERE, the tidying of the text ran again for every term of every game, which took
+        // many seconds on a large library. "LIMIT -1" stops SQLite folding the inner query back into the outer one.
+        var text = new List<string>();
+        var needs = new HashSet<string>();
+        string Column(string name)
+        {
+            needs.Add(name);
+            return name;
+        }
 
         if (rules.Platforms.Count > 0)
             clauses.Add($"g.PlatformId IN {Param(rules.Platforms)}");
@@ -314,14 +324,22 @@ public sealed class LibraryDatabase
         {
             var words = group.Field switch
             {
-                RetroMania.Core.Lists.RuleField.Genre => GenreWords,
-                RetroMania.Core.Lists.RuleField.Title => TitleWords,
-                _ => AllWords,
+                RetroMania.Core.Lists.RuleField.Genre => Column("gw"),
+                RetroMania.Core.Lists.RuleField.Title => Column("tw"),
+                _ => Column("aw"),
             };
-            clauses.Add("(" + string.Join(" OR ", group.Terms.Select(t => Like(words, t))) + ")");
+            text.Add("(" + string.Join(" OR ", group.Terms.Select(t => Like(words, t))) + ")");
         }
         foreach (var term in rules.ExcludeTerms)
-            clauses.Add($"NOT ({Like(AllWords, term)})");
+            text.Add($"NOT ({Like(Column("aw"), term)})");
+        if (text.Count > 0)
+        {
+            var columns = new[] { ("gw", GenreWords), ("tw", TitleWords), ("aw", AllWords) }
+                .Where(c => needs.Contains(c.Item1)).Select(c => $"{c.Item2} AS {c.Item1}");
+            clauses.Add($"g.Id IN (SELECT Id FROM (SELECT g.Id, {string.Join(", ", columns)} FROM Game g LIMIT -1) WHERE {string.Join(" AND ", text)})");
+        }
+        if (rules.MinRating is { } rating)
+            clauses.Add($"g.Rating >= {Param(rating)}");
         if (rules.YearFrom is { } from)
             clauses.Add($"g.Year >= {Param(from)}");
         if (rules.YearTo is { } to)
