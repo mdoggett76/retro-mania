@@ -77,6 +77,16 @@ public sealed record GameListRules
     public string Played { get; init; } = "any";
 
     /// <summary>
+    /// Games the AI's check took out of the list, by title: found by the words above, but not what was asked for.
+    /// </summary>
+    [JsonPropertyName("dropped")]
+    public IReadOnlyList<string> Dropped { get; init; } = [];
+
+    /// <summary>Every game the AI's check has looked at, by title, so a later check reads only the new ones.</summary>
+    [JsonPropertyName("checked")]
+    public IReadOnlyList<string> Checked { get; init; } = [];
+
+    /// <summary>
     /// The forms of a word a rule matches as whole words: "shoot" also finds shoots, shooter, shooters and shooting;
     /// "race" finds races, racer and racing. "car" doesn't find "carrier".
     /// </summary>
@@ -142,6 +152,8 @@ public sealed record GameListRules
             ExcludePlatforms = (ExcludePlatforms ?? []).Select(p => p.Trim()).Where(p => p.Length > 0).Distinct().ToList(),
             Groups = groups,
             ExcludeTerms = Words(ExcludeTerms),
+            Dropped = (Dropped ?? []).Where(t => !string.IsNullOrEmpty(t)).Distinct().ToList(),
+            Checked = (Checked ?? []).Where(t => !string.IsNullOrEmpty(t)).Distinct().ToList(),
             YearFrom = Year(YearFrom),
             YearTo = Year(YearTo),
             MinPlayers = MinPlayers is >= 2 and <= 16 ? MinPlayers : null,
@@ -179,6 +191,8 @@ public sealed record GameListRules
             lines.Add($"Rated {rating}% or more");
         if (FavouritesOnly)
             lines.Add("Favourites only");
+        if (Dropped.Count > 0)
+            lines.Add($"Taken out by the AI check: {string.Join(", ", Dropped.Order().Take(8))}{(Dropped.Count > 8 ? $" and {Dropped.Count - 8:N0} more" : "")}");
         if (Played == "played")
             lines.Add("Games you've played");
         else if (Played == "not_played")

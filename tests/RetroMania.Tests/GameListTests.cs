@@ -28,6 +28,125 @@ public class GameListTests
     private static List<string> Titles(LibraryDatabase db, GameListRules rules) =>
         db.QueryGames(new GameQuery(Section: LibrarySection.GameLists, Rules: rules.Cleaned())).Select(g => g.Title).ToList();
 
+    private sealed class CheckingAi(Func<string, string> answer) : RetroMania.Core.Ai.IAiJson
+    {
+        public List<string> Asked { get; } = [];
+
+        public string Name => "Test AI";
+
+        public Task<string> AskAsync(string system, string user, string schemaName, string schema, CancellationToken ct)
+        {
+            Asked.Add(user);
+            return Task.FromResult(answer(user));
+        }
+    }
+
+    [Fact]
+    public async Task The_ai_check_takes_games_out_of_a_list_and_reads_each_game_once()
+    {
+        using var tmp = new TempDir();
+        var db = Library(tmp);
+        var rules = new GameListRules { Groups = [new RuleGroup(RuleField.Genre, ["racing"])] }.Cleaned();
+        Assert.Equal(4, Titles(db, rules).Count);
+
+        // The AI is shown every game with its machine, genre and description, and names the one that doesn't belong.
+        var ai = new CheckingAi(user =>
+        {
+            var line = user.Split('\n').Single(l => l.Contains("Excitebike", StringComparison.Ordinal));
+            return "{\"remove\":[" + line[..line.IndexOf('.')] + "]}";
+        });
+        var result = await ListReview.RunAsync(ai, db, "racing with fighting", rules, null, CancellationToken.None);
+        Assert.Equal((4, 1, 0), (result.Looked, result.TakenOut, result.Left));
+        Assert.Contains("Spy Hunter (", ai.Asked.Single());
+        Assert.Contains("[Racing, Shooter]: Drive a car armed with machine guns", ai.Asked.Single());
+        Assert.Equal(["Excitebike"], result.Rules.Dropped);
+
+        // What it found is kept with the rules, so the list stays free of the game with no AI.
+        var saved = GameListRules.FromJson(result.Rules.ToJson())!;
+        Assert.DoesNotContain("Excitebike", Titles(db, saved));
+        Assert.Equal(3, Titles(db, saved).Count);
+        Assert.Contains(saved.Describe(p => p), l => l == "Taken out by the AI check: Excitebike");
+
+        // A second check has nothing new to read and asks nothing.
+        var again = await ListReview.RunAsync(ai, db, "racing with fighting", saved, null, CancellationToken.None);
+        Assert.Equal(0, again.Looked);
+        Assert.Single(ai.Asked);
+
+        // An answer that makes no sense, or that would empty the list, takes nothing out.
+        Assert.Empty(ListReview.Parse("not json", 5));
+        Assert.Empty(ListReview.Parse("{\"remove\":[0,6,\"x\"]}", 5));
+        Assert.Empty(ListReview.Parse("{\"remove\":[1,2,3,4,5,6,7,8,9,10]}", 10));
+        Assert.Equal([1, 3], ListReview.Parse("{\"remove\":[2,4,2]}", 5));
+    }
+
+    [Fact]
+    public async Task A_failed_ai_check_leaves_the_list_as_it_was()
+    {
+        using var tmp = new TempDir();
+        var db = Library(tmp);
+        var rules = new GameListRules { Groups = [new RuleGroup(RuleField.Genre, ["racing"])] }.Cleaned();
+        var ai = new CheckingAi(_ => throw new RetroMania.Core.Ai.AiChatException("The AI is not answering."));
+        var e = await Assert.ThrowsAsync<RetroMania.Core.Ai.AiChatException>(() => ListReview.RunAsync(ai, db, "racing", rules, null, CancellationToken.None));
+        Assert.Equal("The AI is not answering.", e.Message);
+    }
+
+    [Fact]
+    public void Punctuation_in_a_lists_words_and_in_a_games_text_is_read_the_same_way()
+    {
+        using var tmp = new TempDir();
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("ABCD1234", "ROMS", "Games", "Q:\\", false);
+        GameRecord G(string title, string genre, string text) =>
+            new() { PlatformId = "dos", Title = title, SortTitle = title.ToLowerInvariant(), Genre = genre, Description = text };
+        var games = new[]
+        {
+            G("R-Type", "Shoot-'Em-Up", "A side-scrolling shooter.\nPilot the R-9."),
+            G("Star Quest", "Adventure", "A sci-fi adventure\nwith robots."),
+            G("Final Fight", "Beat 'em up", "Clean up the streets."),
+            G("Prototype", "Puzzle", "Type the words."),
+        };
+        var i = 0;
+        db.AddGames(games.Select(g => (g, (IReadOnlyList<GameFileRecord>)[new GameFileRecord { RootId = root.Id, RelativePath = $"p{i++}.zip", Size = 1 }])));
+        List<string> With(string field, string term) => Titles(db, new GameListRules { Groups = [new RuleGroup(field, [term])] });
+
+        Assert.Equal(["R-Type"], With(RuleField.Text, "shoot 'em up"));
+        Assert.Equal(["R-Type"], With(RuleField.Text, "shoot-em-up"));
+        Assert.Equal(["R-Type"], With(RuleField.Title, "r-type"));
+        Assert.Equal(["Star Quest"], With(RuleField.Text, "sci-fi"));
+        Assert.Equal(["Final Fight"], With(RuleField.Genre, "beat em up"));
+        // A word at the end of a line is still a whole word.
+        Assert.Equal(["Star Quest"], With(RuleField.Text, "adventure").Where(t => t == "Star Quest"));
+        Assert.Equal(["R-Type"], With(RuleField.Text, "shooter"));
+    }
+
+    [Fact]
+    public void A_search_finds_a_name_however_its_punctuation_is_typed()
+    {
+        using var tmp = new TempDir();
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "library.db"));
+        var root = db.GetOrCreateRoot("ABCD1234", "ROMS", "Games", "Q:\\", false);
+        var titles = new[] { "R-Type", "R-Type Leo", "Pac-Man 2", "Pacman Plus", "Super Type", "Ghosts'n Goblins" };
+        var i = 0;
+        db.AddGames(titles.Select(t => (new GameRecord { PlatformId = "dos", Title = t, SortTitle = t.ToLowerInvariant() },
+            (IReadOnlyList<GameFileRecord>)[new GameFileRecord { RootId = root.Id, RelativePath = $"s{i++}.zip", Size = 1 }])));
+        List<string> Find(string text, IReadOnlyList<string>? fields = null) =>
+            db.QueryGames(new GameQuery(Search: text, SearchFields: fields)).Select(g => g.Title).Order().ToList();
+
+        Assert.Equal(["R-Type", "R-Type Leo"], Find("R-Type"));
+        Assert.Equal(["R-Type", "R-Type Leo"], Find("rtype"));
+        Assert.Equal(["R-Type", "R-Type Leo"], Find("r type"));
+        Assert.Equal(["R-Type", "R-Type Leo"], Find("r.type"));
+        // A word with punctuation in it, followed by another word: this found nothing before.
+        Assert.Equal(["R-Type Leo"], Find("r-type leo"));
+        Assert.Equal(["Pac-Man 2"], Find("pac-man 2"));
+        Assert.Equal(["Pac-Man 2", "Pacman Plus"], Find("pacman"));
+        Assert.Equal(["Pac-Man 2", "Pacman Plus"], Find("pac man"));
+        Assert.Equal(["Ghosts'n Goblins"], Find("ghosts n goblins"));
+        Assert.Equal(["Ghosts'n Goblins"], Find("ghostsn goblins"));
+        // A search kept to another detail doesn't read titles, run together or not.
+        Assert.Empty(Find("rtype", ["Publisher"]));
+    }
+
     [Fact]
     public void An_ambiguous_word_alone_in_a_description_does_not_put_a_game_in_a_list()
     {

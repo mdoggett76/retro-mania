@@ -41,6 +41,9 @@
             <!-- Build a List: describe one -->
             <DockPanel IsVisible="{Binding IsBuildTab}">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="10,0,0,0">
+                    <CheckBox Content="AI check" IsChecked="{Binding CheckNewLists}" FontSize="12" VerticalAlignment="Center" MinWidth="0"
+                              AutomationProperties.Name="Have the AI check a new list's games"
+                              ToolTip.Tip="After a list is made, the AI reads each game's name and description and takes out the ones that don't belong. It asks the AI once for every 40 games, which costs a little with a paid AI." />
                     <Button Classes="primary" Content="{Binding MakeListText}" Command="{Binding MakeGameListCommand}" />
                     <Button Classes="outline" Content="Cancel" Command="{Binding CancelEditGameListCommand}"
                             IsVisible="{Binding IsEditingList}" />
@@ -81,6 +84,9 @@
                 <CheckBox x:Name="ShowRules" Content="Rules" FontSize="12" VerticalAlignment="Center" MinWidth="0"
                           AutomationProperties.Name="Show this list's rules"
                           ToolTip.Tip="Shows what you asked for and the rules the AI wrote for this list" />
+                <Button Classes="link" Padding="0" FontSize="12" Content="Check games" Foreground="{DynamicResource CyanBrush}" VerticalAlignment="Center"
+                        Command="{Binding CheckGameListCommand}" AutomationProperties.Name="Have the AI check this list's games"
+                        ToolTip.Tip="The AI reads the games in this list that it hasn't looked at yet, such as ones added since, and takes out those that don't belong" />
                 <Button Classes="link" Padding="0" FontSize="12" Content="Edit" Foreground="{DynamicResource CyanBrush}" VerticalAlignment="Center"
                         Command="{Binding EditGameListCommand}" AutomationProperties.Name="Edit this list" />
                 <Button Classes="link" Padding="0" FontSize="12" Content="Delete" Foreground="{DynamicResource MagentaSoftBrush}" VerticalAlignment="Center"
@@ -106,6 +112,15 @@
         <StackPanel Spacing="4" DataContext="{Binding SelectedGameList}" x:DataType="vm:GameListViewModel">
             <TextBlock Text="{Binding Summary}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextNavBrush}"
                        ToolTip.Tip="{Binding Summary}" />
+            <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding HasCheckLine}">
+                <TextBlock Text="{Binding CheckLine}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"
+                           ToolTip.Tip="{Binding TakenOutTip}" />
+                <Button Classes="link" Padding="0" FontSize="12" Content="Put them back" Foreground="{DynamicResource CyanBrush}" VerticalAlignment="Center"
+                        IsVisible="{Binding HasTakenOut}"
+                        Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).UndoListCheckCommand}"
+                        AutomationProperties.Name="Put back the games the AI check took out"
+                        ToolTip.Tip="Puts back every game the AI check took out of this list" />
+            </StackPanel>
             <StackPanel Spacing="4" IsVisible="{Binding #ShowRules.IsChecked}">
                 <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}">
                     <Run Text="“" /><Run Text="{Binding Prompt}" /><Run Text="”" />

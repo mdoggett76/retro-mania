@@ -173,6 +173,7 @@ public partial class MainViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(MakeGameListCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CheckGameListCommand))]
     public partial bool ListBusy { get; set; }
 
     [ObservableProperty]
@@ -326,6 +327,85 @@ public partial class MainViewModel : ViewModelBase
 
     private bool CanMakeGameList() => !ListBusy && !string.IsNullOrWhiteSpace(ListPrompt);
 
+    /// <summary>
+    /// After a list is made, the AI looks over its games and takes out the ones that don't belong. On unless turned
+    /// off: it asks the AI once for every 40 games, which costs a little with a paid AI.
+    /// </summary>
+    public bool CheckNewLists
+    {
+        get => _services?.Db.GetSetting("lists.check") != "0";
+        set
+        {
+            _services?.Db.SetSetting("lists.check", value ? "1" : "0");
+            OnPropertyChanged();
+        }
+    }
+
+    private bool CanCheckGameList() => !ListBusy && SelectedGameList is not null;
+
+    /// <summary>Has the AI look over the picked list's games that it hasn't looked at yet.</summary>
+    [RelayCommand(CanExecute = nameof(CanCheckGameList))]
+    private async Task CheckGameList()
+    {
+        if (_services is null || SelectedGameList is not { } list)
+            return;
+        ListBusy = true;
+        ListStatusIsError = false;
+        _listCts?.Cancel();
+        var cts = _listCts = new CancellationTokenSource();
+        try
+        {
+            RetroMania.Core.Ai.AiUsage.Begin(RetroMania.Core.Ai.AiUsage.Lists);
+            await CheckListAsync(list.Id, list.Name, list.Prompt, list.Rules, cts.Token);
+            LoadGameLists(list.Id);
+            await ReloadAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            ListStatus = "";
+        }
+        finally
+        {
+            ListBusy = false;
+        }
+    }
+
+    /// <summary>Puts back the games the AI's check took out of the picked list, and forgets what it looked at.</summary>
+    [RelayCommand]
+    private async Task UndoListCheck()
+    {
+        if (_services is null || SelectedGameList is not { } list || ListBusy)
+            return;
+        _services.Db.UpdateGameList(list.Id, list.Name, list.Prompt, (list.Rules with { Dropped = [], Checked = [] }).ToJson());
+        ListStatus = "";
+        LoadGameLists(list.Id);
+        await ReloadAsync();
+    }
+
+    /// <summary>Runs the AI's check and saves what it found. A failure leaves the list as it was and says why.</summary>
+    private async Task CheckListAsync(long id, string name, string prompt, RetroMania.Core.Lists.GameListRules rules, CancellationToken ct)
+    {
+        var services = _services!;
+        var ai = services.AiJson();
+        ListStatus = $"{ai.Name} is checking the games…";
+        var progress = new Progress<(int Done, int Total)>(p => ListStatus = $"{ai.Name} is checking the games: {p.Done:N0} of {p.Total:N0}…");
+        try
+        {
+            var result = await Task.Run(() => RetroMania.Core.Lists.ListReview.RunAsync(ai, services.Db, prompt, rules, progress, ct), ct);
+            if (result.Looked > 0)
+                services.Db.UpdateGameList(id, name, prompt, result.Rules.ToJson());
+            ListStatus = result.Problem is { } problem ? $"The check didn't finish: {problem}"
+                : result.Looked == 0 ? "Every game in this list has already been checked."
+                : "";
+            ListStatusIsError = ListStatus.Length > 0;
+        }
+        catch (RetroMania.Core.Ai.AiChatException e)
+        {
+            ListStatus = $"The list is made, but its games couldn't be checked: {e.Message}";
+            ListStatusIsError = true;
+        }
+    }
+
     /// <summary>Asks the AI to turn the prompt into rules, saves the list and shows its games.</summary>
     [RelayCommand(CanExecute = nameof(CanMakeGameList))]
     private async Task MakeGameList()
@@ -359,8 +439,15 @@ public partial class MainViewModel : ViewModelBase
             ListPrompt = "";
             EditingList = null;
             ListStatus = "";
+            // The list is shown as the rules found it, and again once the AI has looked over its games.
             LoadGameLists(id);
             await ReloadAsync();
+            if (CheckNewLists)
+            {
+                await CheckListAsync(id, name, prompt, rules, cts.Token);
+                LoadGameLists(id);
+                await ReloadAsync();
+            }
         }
         catch (OperationCanceledException)
         {
@@ -1830,7 +1917,10 @@ public partial class MainViewModel : ViewModelBase
             }
             BuildRows();
             CountText = searching && _tiles.Count == 0 && (SearchKinds.Any(k => !k.IsOn) || SearchFields.Any(k => !k.IsOn))
-                ? "Nothing found. The button in the search box chooses what a search looks for and in."
+                ? SearchFields.Any(k => !k.IsOn)
+                    // Said in full: a search kept to, say, publishers finds no game by its name, which looks like a fault.
+                    ? $"Nothing found. This search only looks in: {string.Join(", ", SearchFields.Where(k => k.IsOn).Select(k => k.Name).DefaultIfEmpty("nothing"))}. The button in the search box changes that."
+                    : "Nothing found. The button in the search box chooses what a search looks for."
                 : searching ? (_tiles.Count == 1 ? "1 found in your library" : $"{_tiles.Count:N0} found in your library")
                 : IsRemakesPage ? ""
                 // A store page with nothing left to install says why, rather than only "0 games".

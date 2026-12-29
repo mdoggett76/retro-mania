@@ -66,7 +66,8 @@ public class DatabaseTests
     }
 
     [Theory]
-    [InlineData("sonic hedge", "\"sonic\"* \"hedge\"*")]
+    [InlineData("sonic", "\"sonic\"*")]
+    [InlineData("sonic hedge", "(\"sonic\"* AND \"hedge\"*) OR (\"sonichedge\"*)")]
     [InlineData("  ", null)]
     [InlineData("r-type", "(\"rtype\"* OR (\"r\"* AND \"type\"*))")]
     public void Search_text_becomes_a_prefix_query(string input, string? expected)

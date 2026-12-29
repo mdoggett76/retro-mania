@@ -268,8 +268,38 @@ public sealed class LibraryDatabase
         }
         if (ToFtsQuery(q.Search, q.SearchFields) is { } fts)
         {
-            clauses.Add("g.Id IN (SELECT rowid FROM GameSearch WHERE GameSearch MATCH @fts)");
+            var found = "g.Id IN (SELECT rowid FROM GameSearch WHERE GameSearch MATCH @fts)";
             args.Add("fts", fts);
+            // "rtype" finds "R-Type" and "pacman" finds "Pac-Man": a word typed with no break is also looked for
+            // in titles as two words, broken at each place in turn.
+            var words = SearchWords(q.Search);
+            if (q.SearchFields is null || q.SearchFields.Contains("Title"))
+            {
+                var each = new List<string>();
+                var any = false;
+                for (var i = 0; i < words.Count; i++)
+                {
+                    var w = words[i];
+                    args.Add($"ftsw{i}", ToFtsQuery(w, q.SearchFields));
+                    var one = $"g.Id IN (SELECT rowid FROM GameSearch WHERE GameSearch MATCH @ftsw{i})";
+                    if (w.Length is >= 4 and <= 14 && w.All(char.IsLetterOrDigit))
+                    {
+                        any = true;
+                        var breaks = new List<string>();
+                        for (var at = 1; at < w.Length; at++)
+                        {
+                            // "_" is any one character: the space of "Pac Man" or the dash of "Pac-Man".
+                            args.Add($"brk{i}_{at}", $"% {w[..at]}_{w[at..]}%");
+                            breaks.Add($"(' ' || g.Title) LIKE @brk{i}_{at}");
+                        }
+                        one = $"({one} OR {string.Join(" OR ", breaks)})";
+                    }
+                    each.Add(one);
+                }
+                if (any)
+                    found = $"({found} OR ({string.Join(" AND ", each)}))";
+            }
+            clauses.Add(found);
         }
         else if (q.SearchFields is { Count: 0 } && !string.IsNullOrWhiteSpace(q.Search))
             clauses.Add("0");
@@ -280,13 +310,34 @@ public sealed class LibraryDatabase
         return (clauses.Count == 0 ? "" : "WHERE " + string.Join(" AND ", clauses), args);
     }
 
-    /// <summary>A column lower-cased, with punctuation turned to spaces and a space at each end, so "% word" finds the start of a word.</summary>
+    /// <summary>The punctuation that separates words in a game's text. A list's words are tidied with the same set.</summary>
+    internal static readonly string[] WordBreaks =
+        [",", ".", ";", ":", "!", "?", "(", ")", "[", "]", "-", "/", "'", "\"", "&", "+", "*", "_", "\u2019", "\u2018", "\u201C", "\u201D", "\u2013", "\u2014", "\u2026"];
+
+    /// <summary>
+    /// A column lower-cased, with punctuation and line breaks turned to spaces, runs of spaces closed up and a space
+    /// at each end, so "% word %" finds a whole word and "% shoot em up %" finds "Shoot-'Em-Up".
+    /// </summary>
     private static string Words(string column)
     {
         var e = $"lower(COALESCE({column}, ''))";
-        foreach (var ch in new[] { ",", ".", ";", ":", "!", "?", "(", ")", "-", "/", "'", "\"", "&" })
+        foreach (var ch in WordBreaks)
             e = $"replace({e}, '{(ch == "'" ? "''" : ch)}', ' ')";
+        foreach (var code in new[] { 10, 13, 9 })
+            e = $"replace({e}, char({code}), ' ')";
+        // Three passes close up a run of up to eight spaces.
+        for (var i = 0; i < 3; i++)
+            e = $"replace({e}, '  ', ' ')";
         return $"(' ' || {e} || ' ')";
+    }
+
+    /// <summary>A word or phrase of a list tidied the way <see cref="Words"/> tidies a game's text, so the two can meet.</summary>
+    internal static string TidyTerm(string term)
+    {
+        var t = term.ToLowerInvariant();
+        foreach (var ch in WordBreaks)
+            t = t.Replace(ch, " ", StringComparison.Ordinal);
+        return string.Join(' ', t.Split([' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries));
     }
 
     private static readonly string GenreWords = Words("g.Genre");
@@ -304,8 +355,11 @@ public sealed class LibraryDatabase
             args.Add(name, value);
             return "@" + name;
         }
+        // A word with nothing left once its punctuation is gone can't be looked for: it matches nothing.
         string Like(string words, string term) =>
-            "(" + string.Join(" OR ", RetroMania.Core.Lists.GameListRules.WordForms(term).Select(f => $"{words} LIKE {Param("% " + f + " %")}")) + ")";
+            TidyTerm(term) is { Length: > 0 } tidy
+                ? "(" + string.Join(" OR ", RetroMania.Core.Lists.GameListRules.WordForms(tidy).Select(f => $"{words} LIKE {Param("% " + f + " %")}")) + ")"
+                : "0";
         // The words of each game are worked out once, in an inner query, and every term is then looked for in them.
         // Written straight into the WHERE, the tidying of the text ran again for every term of every game, which took
         // many seconds on a large library. "LIMIT -1" stops SQLite folding the inner query back into the outer one.
@@ -339,6 +393,9 @@ public sealed class LibraryDatabase
             }
             text.Add("(" + string.Join(" OR ", any) + ")");
         }
+        // The games the AI's check took out. In blocks, to stay well inside the number of values one query may carry.
+        foreach (var block in rules.Dropped.Chunk(500))
+            clauses.Add($"g.Title NOT IN {Param(block)}");
         foreach (var term in rules.ExcludeTerms)
             text.Add($"NOT ({Like(Column("aw"), term)})");
         if (text.Count > 0)
@@ -414,25 +471,38 @@ public sealed class LibraryDatabase
     {
         if (string.IsNullOrWhiteSpace(text) || fields is { Count: 0 })
             return null;
-        var sb = new StringBuilder();
-        foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        var words = SearchWords(text);
+        if (words.Count == 0)
+            return null;
+        static string Clean(string word) => new(word.Where(char.IsLetterOrDigit).ToArray());
+        static string One(string word)
         {
-            var clean = new string(word.Where(ch => char.IsLetterOrDigit(ch)).ToArray());
-            if (clean.Length == 0)
-                continue;
-            if (sb.Length > 0)
-                sb.Append(' ');
             // "Pac-Man" is indexed as "pac" and "man": match those as well as "pacman".
             var parts = word.Split([.. word.Where(c => !char.IsLetterOrDigit(c)).Distinct()], StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length > 1)
-                sb.Append("(\"").Append(clean).Append("\"* OR (").Append(string.Join(" AND ", parts.Select(p => $"\"{p}\"*"))).Append("))");
-            else
-                sb.Append('"').Append(clean).Append("\"*");
+            return parts.Length > 1
+                ? $"(\"{Clean(word)}\"* OR ({string.Join(" AND ", parts.Select(p => $"\"{p}\"*"))}))"
+                : $"\"{Clean(word)}\"*";
         }
-        if (sb.Length == 0)
-            return null;
-        return fields is null ? sb.ToString() : $"{{{string.Join(' ', fields)}}} : ({sb})";
+        // "AND" is written out: left to be understood, it is a fault after a bracket, so "pac-man 2" found nothing.
+        var all = string.Join(" AND ", words.Select(One));
+        // "pac man" finds "Pacman": each pair of neighbouring words is also looked for run together.
+        if (words.Count is >= 2 and <= 5)
+        {
+            var ways = new List<string> { $"({all})" };
+            for (var i = 0; i + 1 < words.Count; i++)
+            {
+                var joined = words.Take(i).Select(One).Append($"\"{Clean(words[i])}{Clean(words[i + 1])}\"*").Concat(words.Skip(i + 2).Select(One));
+                ways.Add($"({string.Join(" AND ", joined)})");
+            }
+            all = string.Join(" OR ", ways);
+        }
+        return fields is null ? all : $"{{{string.Join(' ', fields)}}} : ({all})";
     }
+
+    /// <summary>The words of a search that have a letter or digit in them.</summary>
+    private static List<string> SearchWords(string? text) =>
+        (text ?? "").Split([' ', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(w => w.Any(char.IsLetterOrDigit)).ToList();
 
     /// <summary>The games played most recently, newest first.</summary>
     public IReadOnlyList<GameRecord> GetRecentlyPlayed(int count)
