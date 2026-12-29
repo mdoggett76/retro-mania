@@ -432,6 +432,12 @@ Version 3.0.0:
 - Arcade: a game with two or three screens shows them all inside its bezel; Import MAME lists the sound sample sets your games need and MAME lacks, and adds them from a folder of your own.
 - Similar games take descriptions into account; downloads cancelled in one session carry on the next time Retro Mania starts; a clearer message when Ollama is too slow.
 
+Version 3.0.1:
+
+- Settings has Save and Cancel instead of Done and the cross: only Save keeps what was typed and ticked. The window is moved by dragging its heading.
+- AI Engine: the listening model, speaking model, voice and picture model are drop-downs, filled from what the service offers your key.
+- Themes: the buttons for a machine's theme wrap to the next line instead of running off the card.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
