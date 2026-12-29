@@ -36,6 +36,16 @@ public partial class MainWindow : Window
     private readonly TitleBarPane _titleBar = new();
     private readonly StatusBarPane _status = new();
 
+    /// <summary>The Intelligent Game Lists panel, docked above the game info when that runs along the top.</summary>
+    private readonly Border _lists = new()
+    {
+        Child = new ListsPanel
+        {
+            Margin = new Thickness(0, 0, 0, 20),
+            [!IsVisibleProperty] = new Avalonia.Data.Binding(nameof(MainViewModel.ShowListsAboveInfo)),
+        },
+    };
+
     /// <summary>The height of the strip along the top of the window that moves it and holds its own buttons.</summary>
     private const double CaptionHeight = 36;
 
@@ -486,16 +496,21 @@ public partial class MainWindow : Window
                     // Along the top or bottom a pane keeps its natural height unless the theme gives one; at a side it needs a width.
                     pane.Width = dock.IsHorizontal ? double.NaN : UprightWidth(dock);
                     pane.Height = dock.IsHorizontal && dock.Size > 0 ? dock.Size : double.NaN;
+                    if (dock is { Pane: PaneId.Featured, Edge: PaneEdge.Top })
+                    {
+                        // The lists panel goes straight above the game info. Its holder keeps the space under the
+                        // window's own buttons, so the game info sits the same with the panel shown or not.
+                        _lists.Margin = new Thickness(SideMargin, reachesTop ? CaptionHeight + 4 : 0, SideMargin, 0);
+                        Add(_lists, PaneEdge.Top, Beside.Content);
+                        reachesTop = false;
+                    }
                     pane.Margin = ContentMargin(dock.Edge, reachesTop);
                     Add(pane, dock.Edge, Beside.Content);
                     break;
             }
         }
-        // The lists panel goes in the menu bar pane when the game info comes straight under it along the top,
-        // so the panel sits above the game info; in any other layout it stays with the games.
-        var bar = docks.FindIndex(d => d.Pane == PaneId.TitleBar);
-        ShowListsAboveInfo(bar >= 0 && bar + 1 < docks.Count && docks[bar].Edge == PaneEdge.Top
-            && docks[bar + 1] is { Pane: PaneId.Featured, Edge: PaneEdge.Top });
+        // With the game info along the top the lists panel sits above it; in any other layout it stays with the games.
+        ShowListsAboveInfo(docks.Any(d => d is { Pane: PaneId.Featured, Edge: PaneEdge.Top }));
         ResetPane(_games);
         _games.Margin = new Thickness(SideMargin, beside[PaneEdge.Top] == Beside.WindowEdge ? CaptionHeight + 4 : 0, SideMargin, 0);
         Host.Children.Add(_games);

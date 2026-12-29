@@ -312,8 +312,8 @@ public partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// The describe-a-list panel sits above the game info: set by the window when the layout has the menu bar
-    /// over a game info pane along the top. Otherwise the panel stays with the games.
+    /// The describe-a-list panel sits above the game info: set by the window when the layout has the game info
+    /// pane along the top. Otherwise the panel stays with the games.
     /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowListsAboveInfo))]
