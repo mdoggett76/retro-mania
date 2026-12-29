@@ -1039,6 +1039,13 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
+    /// <summary>
+    /// An intelligent list or Gaming Ideas is being worked out: the games on show belong to the page before, so
+    /// they are faded and can't be clicked until the new ones arrive.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsFindingGames { get; set; }
+
     [ObservableProperty]
     public partial bool IsPlaying { get; set; }
 
@@ -1776,7 +1783,14 @@ public partial class MainViewModel : ViewModelBase
             string? basis = null;
             // A list can take a moment to work out on a large library: the count says so, rather than keep the last page's.
             if (!searching && IsListsPage && (ideas > 0 || SelectedGameList is not null))
+            {
                 CountText = "Finding games…";
+                IsFindingGames = true;
+            }
+            else
+            {
+                IsFindingGames = false;
+            }
             var (games, featured) = await Task.Run(() =>
             {
                 IReadOnlyList<GameRecord> list;
@@ -1852,7 +1866,10 @@ public partial class MainViewModel : ViewModelBase
         finally
         {
             if (_reloadCts == cts)
+            {
                 IsLoading = false;
+                IsFindingGames = false;
+            }
         }
     }
 

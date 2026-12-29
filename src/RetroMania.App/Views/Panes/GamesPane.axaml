@@ -369,7 +369,20 @@
             </DockPanel>
         </Border>
 
-        <Panel IsVisible="{Binding ShowGames}">
+        <!-- Faded and out of reach while a list's games are being found: what is on show belongs to the page before -->
+        <Panel IsVisible="{Binding ShowGames}" Classes="games" Classes.finding="{Binding IsFindingGames}" IsEnabled="{Binding !IsFindingGames}">
+        <Panel.Styles>
+            <Style Selector="Panel.games">
+                <Setter Property="Transitions">
+                    <Transitions>
+                        <DoubleTransition Property="Opacity" Duration="0:0:0.15" />
+                    </Transitions>
+                </Setter>
+            </Style>
+            <Style Selector="Panel.games.finding">
+                <Setter Property="Opacity" Value="0.3" />
+            </Style>
+        </Panel.Styles>
         <!-- List view: a sortable table, virtualised so 40,000 MAME sets scroll smoothly -->
         <DockPanel IsVisible="{Binding IsListView}">
             <Grid DockPanel.Dock="Top" ColumnDefinitions="36,3*,1.4*,50,1.6*,1.4*,0.7*,0.8*,1.1*" Margin="12,0,24,6">
