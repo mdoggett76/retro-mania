@@ -446,6 +446,13 @@ Version 3.0.3:
 
 - Enter in the search box searches for what was typed instead of playing the game on the card. The filter box on Find modern retro games no longer starts a game either.
 
+Version 3.1.0:
+
+- Search: the button in the search box has a new "Search in" group, to choose which details a search reads: title, series, developer, publisher and genre. All are on to start with.
+- While a search is showing, the game card has a "Found in" line that says which details the words were found in, such as "Developer: Team Shinobi".
+- The filters that belong to one machine (Needs a CHD on Arcade, the chipset list on Amiga) are put away while a search is showing.
+- The window no longer freezes for several seconds just after it opens: the video player now starts in the background, behind the splash screen.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
