@@ -574,6 +574,33 @@ public partial class SettingsViewModel : ViewModelBase
     public partial string MetadataProgress { get; set; } = "";
 
     /// <summary>Saves the artwork and account settings. Called when the window closes.</summary>
+    /// <summary>The choices that take effect as they are ticked, as they stood when Settings opened.</summary>
+    private (bool Bezels, BezelStyle Style, bool Fallback, bool Resume, bool BigScreen, bool DupesOnImport,
+        RetroMania.Core.Ai.VoiceMode Voice, bool Speaks, RetroMania.Core.Ai.VoiceModels Models)? _atOpen;
+
+    /// <summary>Notes how things stand, so that Cancel can put them back.</summary>
+    public void Remember() => _atOpen = (_services.BezelsEnabled, _services.BezelStyle, _services.BezelSystemFallback, _services.AutoResume,
+        _services.StartInBigScreen, _services.RemoveDuplicatesOnImport, _services.Voice.Mode, _services.Voice.SpeakAnswers, _services.Voice.Models);
+
+    /// <summary>
+    /// Cancel: nothing typed or ticked is saved, and the few choices that take effect at once are put back.
+    /// What a button has already done (a theme applied, an emulator installed, a folder chosen) stays done.
+    /// </summary>
+    public void CancelChanges()
+    {
+        if (_atOpen is not { } was)
+            return;
+        _services.BezelsEnabled = was.Bezels;
+        _services.BezelStyle = was.Style;
+        _services.BezelSystemFallback = was.Fallback;
+        _services.AutoResume = was.Resume;
+        _services.StartInBigScreen = was.BigScreen;
+        _services.RemoveDuplicatesOnImport = was.DupesOnImport;
+        _services.Voice.Mode = was.Voice;
+        _services.Voice.SpeakAnswers = was.Speaks;
+        _services.Voice.Models = was.Models;
+    }
+
     public void SaveMetadataSettings()
     {
         // The engines first: the sources saved next may send games for another look, which uses them.

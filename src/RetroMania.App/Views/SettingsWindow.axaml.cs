@@ -86,6 +86,7 @@ public partial class SettingsWindow : Window
         DoneButton.Classes.Remove("primary");
         DoneButton.Classes.Add("outline");
         DoneButton.Content = "Skip the rest";
+        CancelButton.IsVisible = false;
         ToolTip.SetTip(DoneButton, "Closes the wizard. What you have set so far is kept, and everything is in Settings.");
         ShowStep();
         // With a controller plugged in the wizard says how to work it, and starts on its first choice.
@@ -186,7 +187,29 @@ public partial class SettingsWindow : Window
         return picked.Select(f => f.TryGetLocalPath()).OfType<string>().FirstOrDefault();
     }
 
-    private void Done_Click(object? sender, RoutedEventArgs e) => Close();
+    /// <summary>True when what was typed and ticked is to be kept: Save, the wizard, or a step on to the theme editor.</summary>
+    private bool _save;
+
+    private void Done_Click(object? sender, RoutedEventArgs e)
+    {
+        _save = true;
+        Close();
+    }
+
+    private void Cancel_Click(object? sender, RoutedEventArgs e) => Close();
+
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+        (DataContext as SettingsViewModel)?.Remember();
+    }
+
+    /// <summary>The window has no title bar, so it is moved by its heading.</summary>
+    private void Heading_PointerPressed(object? sender, Avalonia.Input.PointerPressedEventArgs e)
+    {
+        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            BeginMoveDrag(e);
+    }
 
     private async void ChooseSources_Click(object? sender, RoutedEventArgs e)
     {
@@ -291,7 +314,11 @@ public partial class SettingsWindow : Window
     {
         if (DataContext is SettingsViewModel vm)
         {
-            vm.SaveMetadataSettings();
+            // Only Save keeps the changes; the wizard keeps each step as it goes, as does opening the theme editor.
+            if (_save || _wizard || EditRequest is not null || WizardRequest)
+                vm.SaveMetadataSettings();
+            else
+                vm.CancelChanges();
             vm.Detach();
         }
         base.OnClosed(e);

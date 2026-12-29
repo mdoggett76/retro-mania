@@ -7,9 +7,11 @@
         Icon="/Assets/retro-mania.ico"
         Title="Settings"
         Width="1060" Height="760" MinWidth="860" MinHeight="560"
+        WindowDecorations="BorderOnly"
         WindowStartupLocation="CenterOwner">
     <DockPanel Margin="28,24">
-        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="6">
+        <!-- No title bar and so no cross: Save and Cancel are the only ways out. The heading moves the window. -->
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12" Spacing="6" Background="Transparent" PointerPressed="Heading_PointerPressed">
             <TextBlock x:Name="Heading" Text="Settings" FontFamily="{DynamicResource DisplayFont}" FontSize="28" FontWeight="Bold" />
             <!-- Shown when this window is the first-run setup wizard -->
             <TextBlock x:Name="WizardIntro" IsVisible="False" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"
@@ -18,7 +20,10 @@
         <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
             <Button x:Name="NextButton" DockPanel.Dock="Right" Classes="primary" Content="Next" IsVisible="False" Margin="8,0,0,0" Click="Next_Click" />
             <Button x:Name="BackButton" DockPanel.Dock="Right" Classes="outline" Content="Back" IsVisible="False" Margin="8,0,0,0" Click="Back_Click" />
-            <Button x:Name="DoneButton" DockPanel.Dock="Right" Classes="primary" Content="Done" Click="Done_Click" />
+            <Button x:Name="DoneButton" DockPanel.Dock="Right" Classes="primary" Content="Save" Click="Done_Click" Margin="8,0,0,0"
+                    ToolTip.Tip="Keeps your changes and closes Settings." />
+            <Button x:Name="CancelButton" DockPanel.Dock="Right" Classes="outline" Content="Cancel" Click="Cancel_Click" IsCancel="True"
+                    ToolTip.Tip="Closes Settings without keeping what was typed or ticked. What a button has already done, such as a theme applied or an emulator installed, stays done." />
             <TextBlock x:Name="StepText" VerticalAlignment="Center" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" />
         </DockPanel>
         <!-- The sections run down the left, so there is room for more of them -->
