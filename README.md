@@ -470,6 +470,7 @@ Version 3.2.0:
 - RetroArch games have sound, and run at the right speed, when the Windows sound device is set to surround (as virtual-surround headset software sets it). Before, they were silent and ran as fast as the screen refreshes.
 - Intelligent lists: a word with other everyday meanings no longer puts a game in a list on its own, so a Wild West list isn't filled with games set in "Western Europe". Lists made before keep their old rules until they are made again.
 - Intelligent lists: while another list is being worked out, the games fade and can't be clicked.
+- Search: in a free-floating theme, the search box keeps the keyboard when what you type stops finding games.
 
 ## Build and run
 
