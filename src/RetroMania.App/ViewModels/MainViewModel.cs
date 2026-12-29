@@ -2066,7 +2066,11 @@ public partial class MainViewModel : ViewModelBase
         var fetching = _services.MetadataSettings.Enabled && tile.Game.MetaState == MetadataState.Pending;
         if (fetching)
             _services.Metadata.Prioritise(tile.Game.Id);
-        var detail = new GameDetailViewModel(tile, states, emulator, location, _services, fetching);
+        var detail = new GameDetailViewModel(tile, states, emulator, location, _services, fetching)
+        {
+            SearchMatched = string.Join("  ·  ", RetroMania.Core.Library.SearchMatch.Find(tile.Game, SearchText, SearchColumns())
+                .Select(m => $"{m.Name}: {m.Value}")),
+        };
         detail.CategoriesEdited += (_, _) => _ = RefreshFiltersAsync();
         // The store finished installing or removing the game: read the stores again, which reloads the page.
         detail.StoreChanged += (_, _) => _ = SyncStoresAsync();

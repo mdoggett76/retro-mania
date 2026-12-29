@@ -101,6 +101,19 @@
                                FontWeight="Bold" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding Details}" FontSize="14" Foreground="{DynamicResource TextNavBrush}"
                                TextTrimming="CharacterEllipsis" />
+                    <!-- While searching: the details the search's words were found in -->
+                    <Border IsVisible="{Binding HasSearchMatched}" HorizontalAlignment="Left" CornerRadius="6" Padding="8,4"
+                            BorderThickness="1" BorderBrush="{DynamicResource MagentaSoftBrush}" ToolTip.Tip="{Binding SearchMatched}">
+                        <Panel>
+                            <Border Background="{DynamicResource MagentaBrush}" Opacity="0.13" Margin="-8,-4" CornerRadius="6" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="FOUND IN" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.4" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource MagentaSoftBrush}" />
+                                <TextBlock Text="{Binding SearchMatched}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Panel>
+                    </Border>
                     <!-- Categories: genres, series and the user's own tags -->
                     <StackPanel Orientation="Horizontal" Spacing="6" Height="24" ClipToBounds="True">
                         <ItemsControl ItemsSource="{Binding Categories}">

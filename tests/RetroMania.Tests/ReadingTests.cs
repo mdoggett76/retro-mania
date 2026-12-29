@@ -359,6 +359,18 @@ public class ReadingTests
     }
 
     [Fact]
+    public void A_found_game_says_which_details_the_search_words_were_in()
+    {
+        var axe = new GameRecord { Title = "Golden Axe", Developer = "Team Shinobi", Publisher = "Sega", Genre = "Beat'em Up", Series = "Golden Axe" };
+        Assert.Equal([("Developer", "Team Shinobi")], SearchMatch.Find(axe, "shinobi"));
+        Assert.Equal([("Title", "Golden Axe"), ("Series", "Golden Axe")], SearchMatch.Find(axe, "gold"));
+        Assert.Equal([("Title", "Golden Axe")], SearchMatch.Find(axe, "AXE", ["Title", "Genre"]));
+        Assert.Empty(SearchMatch.Find(axe, "shinobi", ["Title"]));
+        Assert.Empty(SearchMatch.Find(axe, "  "));
+        Assert.Equal([("Title", "Pac-Man")], SearchMatch.Find(new GameRecord { Title = "Pac-Man" }, "pacman"));
+    }
+
+    [Fact]
     public void Catalogs_filed_under_books_by_an_older_version_move_to_their_own_shelf()
     {
         using var tmp = new TempDir();

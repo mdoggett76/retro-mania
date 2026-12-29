@@ -61,6 +61,11 @@ public sealed partial class GameDetailViewModel : ViewModelBase
 {
     private readonly AppServices? _services;
 
+    /// <summary>While searching: which details of the game the search's words were found in, such as "Developer: Team Shinobi".</summary>
+    public string SearchMatched { get; init; } = "";
+
+    public bool HasSearchMatched => SearchMatched.Length > 0;
+
     public GameDetailViewModel(GameTileViewModel tile, IReadOnlyList<SaveState> states, string? emulator, string? location,
                                AppServices? services = null, bool fetching = false)
     {
