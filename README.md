@@ -483,6 +483,11 @@ Version 3.2.2:
 
 - Moving a folder of games to another drive: Settings > Library lists the folders your games were imported from. Copy a folder to its new place, press Move… and choose it; Retro Mania checks the games are there and looks for them there from then on. Every game keeps its play history, favourites, settings, artwork and info, and MAME is pointed at the new folder too. Nothing is copied or deleted.
 
+Version 3.2.3:
+
+- Virtual Assistant: it can now fix MAME games as well as RetroArch ones. It knows how MAME works with a controller (which button is the coin, that a pad must be on when the game starts, which pad is player 1), is told which controllers are connected, and can change 21 MAME options for one game or all arcade games, each with an Undo: how controllers are read, stick dead zone, tearing, speed, input delay, sound and volume. MAME's own files are never changed.
+- Settings > Library: the button for a moved games folder is labelled Move….
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
