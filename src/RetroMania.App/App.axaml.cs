@@ -62,6 +62,8 @@ public partial class App : Application
         if ((desktop.Args ?? []).Contains("--default-theme", StringComparer.OrdinalIgnoreCase))
             services.Db.SetSetting(AppServices.ThemeSetting, RetroMania.Core.Themes.Theme.DefaultId);
         var themeProblem = services.ApplySavedTheme();
+        // The video player takes several seconds to start the first time: it starts now, behind the splash screen.
+        Views.VideoSnap.Warm();
         var viewModel = new MainViewModel(services);
         var window = new MainWindow { Services = services, DataContext = viewModel };
         await viewModel.InitialiseAsync(new Progress<string>(s => splash.Status = s));

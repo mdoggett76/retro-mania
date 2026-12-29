@@ -31,8 +31,8 @@ public sealed class VideoSnap : Control
     public static readonly DirectProperty<VideoSnap, bool> IsPlayingProperty =
         AvaloniaProperty.RegisterDirect<VideoSnap, bool>(nameof(IsPlaying), v => v.IsPlaying);
 
-    private static LibVLC? _vlc;
-    private static bool _vlcFailed;
+    private static readonly object VlcLock = new();
+    private static System.Threading.Tasks.Task<LibVLC?>? _vlcTask;
     private static readonly List<VideoSnap> Live = [];
     private static bool _suspended;
 
@@ -93,24 +93,31 @@ public sealed class VideoSnap : Control
     }
 
     /// <summary>The app's one media engine, for other players (the soundtrack player). Null when it can't start.</summary>
-    internal static LibVLC? SharedVlc => Vlc;
+    internal static LibVLC? SharedVlc => VlcAsync().GetAwaiter().GetResult();
 
-    private static LibVLC? Vlc
+    /// <summary>
+    /// Starts the media engine in the background. Its first start reads every one of its plug-ins from disk,
+    /// which takes several seconds: done on the window's own thread, that froze the window just after it opened.
+    /// </summary>
+    public static void Warm() => _ = VlcAsync();
+
+    /// <summary>The media engine, started once on a background thread. Null when it can't start.</summary>
+    private static System.Threading.Tasks.Task<LibVLC?> VlcAsync()
     {
-        get
+        lock (VlcLock)
         {
-            if (_vlc is not null || _vlcFailed)
-                return _vlc;
-            try
+            return _vlcTask ??= System.Threading.Tasks.Task.Run(() =>
             {
-                LibVLCSharp.Shared.Core.Initialize(Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64"));
-                _vlc = new LibVLC("--no-video-title-show", "--quiet", "--no-osd", "--no-snapshot-preview");
-            }
-            catch (Exception e) when (e is VLCException or DllNotFoundException or BadImageFormatException or InvalidOperationException)
-            {
-                _vlcFailed = true;
-            }
-            return _vlc;
+                try
+                {
+                    LibVLCSharp.Shared.Core.Initialize(Path.Combine(AppContext.BaseDirectory, "libvlc", "win-x64"));
+                    return new LibVLC("--no-video-title-show", "--quiet", "--no-osd", "--no-snapshot-preview");
+                }
+                catch (Exception e) when (e is VLCException or DllNotFoundException or BadImageFormatException or InvalidOperationException)
+                {
+                    return null;
+                }
+            });
         }
     }
 
@@ -148,9 +155,13 @@ public sealed class VideoSnap : Control
             _delay.Start(); // half a second, so scrolling through games doesn't start a video for each
     }
 
-    private void Start()
+    private async void Start()
     {
-        if (Source is not { } path || Vlc is not { } vlc)
+        if (Source is not { } path)
+            return;
+        // The engine may still be starting: the window carries on, and the video begins once it is ready.
+        var vlc = await VlcAsync();
+        if (vlc is null || _session is not null || _suspended || !IsVisible || VisualRoot is null || Source != path)
             return;
         _session = new Session(this, vlc, path, IsMuted);
     }
