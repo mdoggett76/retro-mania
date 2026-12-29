@@ -472,6 +472,13 @@ Version 3.2.0:
 - Intelligent lists: while another list is being worked out, the games fade and can't be clicked.
 - Search: in a free-floating theme, the search box keeps the keyboard when what you type stops finding games.
 
+Version 3.2.1:
+
+- Intelligent lists: after a list is made, the AI reads each game's name and description and takes out the ones that don't belong. What it took out is kept with the list, "Check games" looks at games added since, and "Put them back" undoes it. The "AI check" tick box turns it off.
+- Search: a name is found however its punctuation is typed: "rtype", "r type" and "r-type leo" find R-Type games, and "pacman" and "pac man" find Pac-Man. A word with punctuation followed by another word found nothing before.
+- Search: when nothing is found and the search is kept to some details (say, publishers only), the message says which.
+- Intelligent lists: words with punctuation, such as "sci-fi" and "shoot 'em up", now match games, as do words at the end of a line in a description.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
