@@ -365,6 +365,24 @@ public partial class MainWindow : Window
             return;
         _layoutSignature = signature;
 
+        // Laying the panes out again takes them off the window for a moment, which drops the keyboard focus. A box
+        // being typed in gets it back, with the cursor where it was: a search that stops finding games (the game
+        // card goes, so the layout closes up) must not stop the typing.
+        var typing = FocusManager?.GetFocusedElement() as TextBox;
+        var caret = typing?.CaretIndex ?? 0;
+        var atEnd = caret >= (typing?.Text?.Length ?? 0);
+        if (typing is not null)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+            {
+                if (typing.IsFocused || !typing.IsEffectivelyVisible || FocusManager?.GetFocusedElement() is TextBox)
+                    return;
+                typing.Focus();
+                var length = typing.Text?.Length ?? 0;
+                typing.SelectionStart = typing.SelectionEnd = typing.CaretIndex = atEnd ? length : Math.Min(caret, length);
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
+        }
+
         _hideDrawers.Stop();
         ClearHost();
         _featured.ApplyOptions(theme);
