@@ -1409,6 +1409,13 @@ public partial class MainViewModel : ViewModelBase
             SearchText = string.Empty;
     }
 
+    /// <summary>The row already picked was clicked while a search shows: the search is left, and the row's games come back.</summary>
+    public void LeaveSearchFor(NavRow row)
+    {
+        if (ReferenceEquals(row, SelectedNav) && SearchText.Length > 0)
+            SearchText = string.Empty;
+    }
+
     /// <summary>Enter in the search box: searches for what was typed at once, without waiting for the typing to pause.</summary>
     [RelayCommand]
     private Task SearchNow() => ReloadAsync();

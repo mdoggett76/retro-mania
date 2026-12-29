@@ -28,6 +28,16 @@ public partial class NavigationPane : UserControl
         Resizer.DragCompleted += (_, _) => ResizeCompleted?.Invoke(this, EventArgs.Empty);
 
         SideNav.AddHandler(ContextRequestedEvent, OnNavContextRequested);
+        // A click on the row that is already picked changes nothing in the list, so a search would stay on
+        // screen: the click leaves the search and shows that row's own games again.
+        SideNav.AddHandler(TappedEvent, (_, e) =>
+        {
+            var source = e.Source as StyledElement;
+            while (source is not null && source.DataContext is not NavRow)
+                source = source.Parent;
+            if (_vm is { } vm && source?.DataContext is NavRow row && ReferenceEquals(row, vm.SelectedNav))
+                vm.LeaveSearchFor(row);
+        }, Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
         _browse = new Flyout { Content = _browseHost, Placement = PlacementMode.BottomEdgeAlignedRight };
         _browse.FlyoutPresenterClasses.Add("nav");
         BrowseButton.Flyout = _browse;
