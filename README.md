@@ -460,6 +460,10 @@ Version 3.1.1:
 - A list can ask for well-rated games: "high rated", "best" or "acclaimed" now become a minimum review rating. Games with no rating yet are left out of such a list.
 - The Intelligent Game Lists panel is much shorter, so more games fit on the screen. A list's rules show when the new Rules box is ticked.
 
+Version 3.1.2:
+
+- Intelligent Game Lists: in any theme with the game info along the top, the Gaming Ideas and Build a List panel now sits above the game info, with the games below.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
