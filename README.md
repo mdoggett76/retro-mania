@@ -481,7 +481,7 @@ Version 3.2.1:
 
 Version 3.2.2:
 
-- Moving a folder of games to another drive: Settings > Library lists the folders your games were imported from. Copy a folder to its new place, press Moved… and choose it; Retro Mania checks the games are there and looks for them there from then on. Every game keeps its play history, favourites, settings, artwork and info, and MAME is pointed at the new folder too. Nothing is copied or deleted.
+- Moving a folder of games to another drive: Settings > Library lists the folders your games were imported from. Copy a folder to its new place, press Move… and choose it; Retro Mania checks the games are there and looks for them there from then on. Every game keeps its play history, favourites, settings, artwork and info, and MAME is pointed at the new folder too. Nothing is copied or deleted.
 
 ## Build and run
 

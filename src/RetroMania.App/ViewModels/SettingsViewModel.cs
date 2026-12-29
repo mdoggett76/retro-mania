@@ -2094,7 +2094,7 @@ public partial class SettingsViewModel : ViewModelBase
             var found = missing == 0
                 ? $"All {check.Total:N0} game files from the old folder are there."
                 : $"{check.Found:N0} of the {check.Total:N0} game files from the old folder are there. The other {missing:N0} will show as missing until they are copied across too.";
-            if (!await Confirm("Games folder moved", "Use this folder for these games?",
+            if (!await Confirm("Games folder moved", "Move these games to this folder?",
                     $"{check.Folder}\n\n{found}\n\nRetro Mania will look here for these games from now on. Their play history, favourites, settings, artwork and info stay as they are. Nothing is copied or deleted: the old folder ({folder.Path}) is left for you to remove when you are happy.",
                     "Yes, use this folder"))
                 return;

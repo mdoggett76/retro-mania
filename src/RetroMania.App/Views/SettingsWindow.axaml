@@ -695,12 +695,12 @@
                     <Border Classes="card" IsVisible="{Binding HasGameFolders}">
                         <StackPanel Spacing="8">
                             <TextBlock Classes="label" Text="YOUR GAME FOLDERS" />
-                            <TextBlock Classes="hint" TextWrapping="Wrap" Text="The folders your games were imported from. To move one to another drive or folder: copy it there yourself, keeping what is inside it as it is, then press Moved… and choose the new folder. Every game keeps its play history, favourites, settings, artwork and info. A drive that only changes its letter needs nothing done." />
+                            <TextBlock Classes="hint" TextWrapping="Wrap" Text="The folders your games were imported from. To move one to another drive or folder: copy it there yourself, keeping what is inside it as it is, then press Move… and choose the new folder. Every game keeps its play history, favourites, settings, artwork and info. A drive that only changes its letter needs nothing done." />
                             <ItemsControl ItemsSource="{Binding GameFolders}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="lib:GameFolder">
                                         <DockPanel Margin="0,4">
-                                            <Button DockPanel.Dock="Right" Classes="outline" Content="Moved…" Margin="10,0,0,0" VerticalAlignment="Center"
+                                            <Button DockPanel.Dock="Right" Classes="outline" Content="Move…" Margin="10,0,0,0" VerticalAlignment="Center"
                                                     Command="{Binding $parent[ItemsControl].((vm:SettingsViewModel)DataContext).GameFolderMovedToCommand}"
                                                     CommandParameter="{Binding}"
                                                     ToolTip.Tip="This folder has been moved: choose where it is now" />
