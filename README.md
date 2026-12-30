@@ -517,6 +517,12 @@ Version 3.4.3:
 
 - Virtual Assistant: a controller type it sets (such as a Kempston joystick on the ZX Spectrum) now takes effect. RetroArch reads it only from its remap files, so that is where it is written when the game starts; before, it was written where RetroArch ignored it. The same applies to the CD32 pad Retro Mania asks for on CD32 games.
 
+Version 3.5.0:
+
+- Publisher Spotlight: a new Publishers button in the title bar opens a look at 42 famous retro publishers and studios (The Bitmap Brothers, Codemasters, Sensible Software, Ocean, Psygnosis and more). Each has its logo, where and when it was founded, a short history, its best-known games and the scores magazines gave them at the time. Games in your library can be played or opened from there; the others say they are not in your library. Other games of theirs in your library are listed underneath. Years and review scores are as recorded in each game's Wikipedia article; logos are fetched from Wikimedia the first time and kept in the library.
+- Big Screen: a Publishers tab with a shelf for each publisher, holding the best-known games you can play.
+- Big Screen: a save state can be deleted by pressing Y on it twice.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
