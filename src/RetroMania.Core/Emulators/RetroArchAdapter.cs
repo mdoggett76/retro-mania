@@ -247,6 +247,30 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
         return [.. lines.Where((line, i) => last[KeyOf(line)] == i)];
     }
 
+    /// <summary>
+    /// One-press disk swapping for a game on several disks: End takes the disk out and puts it back, Page Down and
+    /// Page Up choose the next and the previous one. On a floppy machine the stick clicks do the same from the pad
+    /// (left: out and in; right: next disk); disc consoles are left alone, as their games use those buttons.
+    /// The button numbers are those of the XInput driver, so other drivers get the keys only.
+    /// </summary>
+    public static IReadOnlyList<string> DiskSwapLines(PlatformInfo platform, int disks, string? joypadDriver)
+    {
+        if (disks < 2)
+            return [];
+        var lines = new List<string>
+        {
+            "input_disk_eject_toggle = \"end\"",
+            "input_disk_next = \"pagedown\"",
+            "input_disk_prev = \"pageup\"",
+        };
+        if (!platform.IsDiscBased && string.Equals(joypadDriver, "xinput", StringComparison.OrdinalIgnoreCase))
+        {
+            lines.Add("input_disk_eject_toggle_btn = \"8\"");
+            lines.Add("input_disk_next_btn = \"9\"");
+        }
+        return lines;
+    }
+
     public bool HasCore(string core) => File.Exists(CorePath(core));
 
     public string CorePath(string core) => Path.Combine(CoresFolder, core + "_libretro.dll");
@@ -319,6 +343,7 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
             "video_fullscreen = \"true\"",
         };
         lines.AddRange(AudioLines(ReadConfig("audio_driver"), OutputChannels()));
+        lines.AddRange(DiskSwapLines(platform, contentPaths.Count, ReadConfig("input_joypad_driver")));
         if (display is not null)
             lines.AddRange(display.RetroArchLines());
         if (extraConfig is not null)

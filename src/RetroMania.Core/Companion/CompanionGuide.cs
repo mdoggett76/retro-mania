@@ -96,7 +96,7 @@ public sealed record CompanionGuide(
                          C("LT, RT", "Left and right mouse buttons"), C("View", "On-screen keyboard")], remapped,
                     ["Most games start with fire. Some wait for the left mouse button: that is LT.",
                      "A game that asks for a key, such as F1 or Space, takes it from the on-screen keyboard: press View.",
-                     "A game on several disks asks for the next one by name: RetroArch's menu (F1), Disc Control, changes the disk.",
+                     "A game on several disks asks for the next one by name. Click the left stick (or press End) to take the disk out, click the right stick (or Page Down) for the next disk, Page Up for the one before, then the left stick or End again to put it in.",
                      "Cracked copies often show an intro or a trainer menu first: fire or the left mouse button moves on."]);
             case "cd32":
                 return ([.. Move, C("A", "Red"), C("B", "Blue"), C("X", "Green"), C("Y", "Yellow"), C("LB, RB", "Rewind and Fast forward shoulders"),

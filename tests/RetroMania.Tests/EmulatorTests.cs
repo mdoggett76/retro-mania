@@ -143,6 +143,19 @@ public class EmulatorTests
         Assert.Contains("savestate_auto_load = \"false\"", Config());
         Assert.Contains("-e", slot.StartInfo.ArgumentList);
 
+        // A game on several disks gets one-press disk swapping; a one-disk game does not.
+        Assert.DoesNotContain("input_disk_next", Config());
+        ra.Plan(spectrum, [@"Q:\Elite (Side A).tzx", @"Q:\Elite (Side B).tzx"], "Elite", null, null);
+        Assert.Contains("input_disk_eject_toggle = \"end\"", Config());
+        Assert.Contains("input_disk_next = \"pagedown\"", Config());
+        Assert.Equal(["Q:\\Elite (Side A).tzx", "Q:\\Elite (Side B).tzx"], File.ReadAllLines(Path.Combine(tmp.Path, "Elite.m3u")));
+        // The stick clicks swap disks on a floppy machine with an XInput pad, and never on a disc console.
+        var amiga = PlatformCatalog.Find("amiga")!;
+        Assert.Contains("input_disk_next_btn = \"9\"", RetroArchAdapter.DiskSwapLines(amiga, 2, "xinput"));
+        Assert.DoesNotContain(RetroArchAdapter.DiskSwapLines(amiga, 2, "sdl2"), l => l.Contains("_btn"));
+        Assert.DoesNotContain(RetroArchAdapter.DiskSwapLines(PlatformCatalog.Find("psx")!, 3, "xinput"), l => l.Contains("_btn"));
+        Assert.Empty(RetroArchAdapter.DiskSwapLines(amiga, 1, "xinput"));
+
         // The kind of controller in a port goes into the core's remap file, the only place RetroArch reads it from,
         // and never into the launch config.
         var remap = Path.Combine(tmp.Path, "ra", "config", "remaps", "Fuse", "Fuse.rmp");
