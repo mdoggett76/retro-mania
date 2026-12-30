@@ -523,6 +523,11 @@ Version 3.5.0:
 - Big Screen: a Publishers tab with a shelf for each publisher, holding the best-known games you can play.
 - Big Screen: a save state can be deleted by pressing Y on it twice.
 
+Version 3.5.1:
+
+- Disk swapping: a game on several disks now has one-press shortcuts. End takes the disk out and puts it back, Page Down chooses the next disk and Page Up the previous one. On floppy machines such as the Amiga, clicking the left stick takes the disk out or puts it in and clicking the right stick chooses the next disk (with RetroArch's XInput pad driver).
+- Virtual Assistant: it can now make a stick act as the D-pad itself (RetroArch's Analog to Digital Type), for one game or a whole machine, where before it could only list the steps.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
