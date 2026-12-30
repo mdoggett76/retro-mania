@@ -90,7 +90,7 @@ public sealed class GameTweaks(LibraryDatabase db)
         {
             foreach (var (name, value) in Read(key))
             {
-                if (RetroArchSettings.IsAllowed(name, value))
+                if (RetroArchSettings.IsAllowed(name, value) || CoreControllers.IsStored(name, value))
                     merged[name] = value;
             }
         }
@@ -160,6 +160,40 @@ public static class RetroArchSettings
     public static bool IsAllowed(string key, string value) => ByKey.TryGetValue(key, out var s) && s.Accepts(value);
 
     public static bool IsKnown(string key) => ByKey.ContainsKey(key);
+}
+
+/// <summary>
+/// The kinds of controller a core can have in its two ports, for cores where the kind matters (a ZX Spectrum game
+/// reads a Kempston, Sinclair or Cursor joystick). The numbers are the core's own, from its source.
+/// </summary>
+public static class CoreControllers
+{
+    public sealed record Kind(string Name, int Value);
+
+    private static readonly Dictionary<string, (IReadOnlyList<Kind> Kinds, string Note)> ByCore = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["fuse"] = ([new("Cursor Joystick", 257), new("Kempston Joystick", 513), new("Sinclair 1 Joystick", 769), new("Sinclair 2 Joystick", 1025),
+            new("Timex 1 Joystick", 1281), new("Timex 2 Joystick", 1537), new("Fuller Joystick", 1793), new("Sinclair Keyboard", 259)],
+            "Unless changed, port 1 is a Cursor Joystick and port 2 a Kempston Joystick. The user's pad is port 1. Most games offer Kempston in their own menu; the user still has to pick it there."),
+        ["cap32"] = ([new("Amstrad Joystick", 513), new("Amstrad Keyboard", 259)], "Unless changed, port 1 is an Amstrad Joystick."),
+    };
+
+    /// <summary>The RetroArch setting for a port's controller.</summary>
+    public static string Key(int port) => $"input_libretro_device_p{port}";
+
+    public static bool IsKey(string key) => key is "input_libretro_device_p1" or "input_libretro_device_p2";
+
+    public static IReadOnlyList<Kind> For(string? core) => core is not null && ByCore.TryGetValue(core, out var c) ? c.Kinds : [];
+
+    public static string Note(string? core) => core is not null && ByCore.TryGetValue(core, out var c) ? c.Note : "";
+
+    /// <summary>The kind a core has by that name or number; null when it has none.</summary>
+    public static Kind? Find(string? core, string value) =>
+        For(core).FirstOrDefault(k => k.Name.Equals(value.Trim(), StringComparison.OrdinalIgnoreCase) || k.Value.ToString(CultureInfo.InvariantCulture) == value.Trim());
+
+    /// <summary>A stored value is only passed on when it is a port's key with a plain number.</summary>
+    public static bool IsStored(string key, string value) =>
+        IsKey(key) && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n <= 9999;
 }
 
 /// <summary>A core's options file (config\Core\Core.opt): lines of key = "value", kept in order.</summary>

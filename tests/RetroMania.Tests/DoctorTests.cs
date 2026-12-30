@@ -180,6 +180,45 @@ public class DoctorTests
     }
 
     [Fact]
+    public void A_spectrum_pad_can_be_made_a_kempston_joystick()
+    {
+        using var tmp = new TempDir();
+        var s = Make(tmp);
+        var spectrum = s.Target with { Platform = PlatformCatalog.Find("zxspectrum")!, EmulatorName = "RetroArch · Fuse", Core = "fuse", CoreName = "Fuse", AllGames = true };
+        const string answer = """
+            {"reply":"I can make your pad a Kempston joystick.","shader":"keep","aspect":"keep","integer_scale":"keep","bezel":"keep","run_ahead":-1,"rotation":-1,
+             "retroarch":[{"key":"input_libretro_device_p1","value":"Kempston Joystick"},{"key":"input_libretro_device_p2","value":"Light Gun"}],
+             "core_options":[],"mame":[],"emulator":[],"use_core":null,"manual_steps":["In the game's menu choose Kempston."],"helps_all_games":true}
+            """;
+
+        // The AI is told the kinds of controller the core has, and to change them itself.
+        var facts = GameDoctor.Facts(spectrum, s.Ra, s.Tweaks, new PcFacts(60, 2), []);
+        Assert.Contains("- Kempston Joystick", facts);
+        Assert.Contains("input_libretro_device_p1", facts);
+        Assert.DoesNotContain("Kinds of controller", GameDoctor.Facts(s.Target, s.Ra, s.Tweaks, new PcFacts(60, 2), []));
+
+        // A kind the core has becomes its number; one it does not have is not a change.
+        var plan = GameDoctor.Parse(answer, spectrum, s.Ra, s.Tweaks);
+        Assert.Equal(["retroarch:input_libretro_device_p1=513"], plan.Changes.Select(c => $"{c.Kind}:{c.Key}={c.Value}"));
+        Assert.Equal("Controller in port 1: Kempston Joystick", plan.Changes[0].Text);
+        // It belongs to the machine's core, so it is never offered for every RetroArch game.
+        Assert.False(plan.OnlyRetroArch);
+        Assert.True(plan.CanWiden);
+
+        var undo = GameDoctor.Apply(s.Db, s.Tweaks, s.Ra, spectrum, plan.Changes, FixScope.Machine);
+        Assert.Contains("input_libretro_device_p1 = \"513\"", s.Tweaks.RetroArchLines(spectrum.Game));
+        Assert.Contains("Port 1 is now: Kempston Joystick", GameDoctor.Facts(spectrum, s.Ra, s.Tweaks, new PcFacts(60, 2), []));
+        Assert.Empty(GameDoctor.Parse(answer, spectrum, s.Ra, s.Tweaks).Changes);
+        GameDoctor.Undo(s.Db, spectrum.Game, undo);
+        Assert.DoesNotContain(s.Tweaks.RetroArchLines(spectrum.Game), l => l.Contains("libretro_device", StringComparison.Ordinal));
+
+        // The same key on a core with no list, or a made-up number, changes nothing.
+        Assert.Empty(GameDoctor.Parse(answer, s.Target, s.Ra, s.Tweaks).Changes);
+        s.Tweaks.Write(GameTweaks.MachineKey("zxspectrum"), new Dictionary<string, string> { ["input_libretro_device_p1"] = "C:\\x" });
+        Assert.DoesNotContain(s.Tweaks.RetroArchLines(spectrum.Game), l => l.Contains("libretro_device", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void An_emulator_retro_mania_cannot_change_gets_steps_and_no_changes()
     {
         using var tmp = new TempDir();

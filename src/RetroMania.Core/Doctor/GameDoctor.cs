@@ -54,7 +54,7 @@ public sealed record DoctorChange(string Kind, string Key, string Value, string 
 public sealed record DoctorPlan(string Reply, IReadOnlyList<DoctorChange> Changes, IReadOnlyList<string> Steps, bool Wide)
 {
     /// <summary>Every change is a RetroArch setting, so the fix can be given to every game RetroArch runs.</summary>
-    public bool OnlyRetroArch => Changes.Count > 0 && Changes.All(c => c.Kind == "retroarch");
+    public bool OnlyRetroArch => Changes.Count > 0 && Changes.All(c => c.Kind == "retroarch" && !CoreControllers.IsKey(c.Key));
 
     /// <summary>Whether any change can reach beyond the one game (another core is always the game's own).</summary>
     public bool CanWiden => Changes.Any(c => c.Kind != "core");
@@ -341,6 +341,19 @@ public static partial class GameDoctor
                 var eq = line.IndexOf(" = ", StringComparison.Ordinal);
                 mine[line[..eq]] = line[(eq + 3)..].Trim('"');
             }
+            if (CoreControllers.For(target.Core) is { Count: > 0 } kinds)
+            {
+                sb.AppendLine();
+                sb.AppendLine("Kinds of controller this core can have in a port. Change one with the retroarch field, key input_libretro_device_p1 (port 1) or input_libretro_device_p2 (port 2), value the kind's name. Retro Mania makes this change itself, so never give it as manual_steps:");
+                foreach (var k in kinds)
+                    sb.Append("- ").AppendLine(k.Name);
+                foreach (var port in new[] { 1, 2 })
+                {
+                    if (mine.TryGetValue(CoreControllers.Key(port), out var set) && CoreControllers.Find(target.Core, set) is { } now)
+                        sb.Append("Port ").Append(port).Append(" is now: ").Append(now.Name).AppendLine(" (set by an earlier fix)");
+                }
+                sb.AppendLine(CoreControllers.Note(target.Core));
+            }
             sb.AppendLine();
             sb.AppendLine("RetroArch settings now:");
             foreach (var s in RetroArchSettings.All)
@@ -474,6 +487,14 @@ public static partial class GameDoctor
                 foreach (var (key, raw) in Pairs("retroarch").Take(10))
                 {
                     var value = raw.ToLowerInvariant();
+                    // The kind of controller in a port: only one the game's core has, by its name or number.
+                    if (CoreControllers.IsKey(key) && CoreControllers.Find(target.Core, raw) is { } kind)
+                    {
+                        var number = kind.Value.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
+                        if (!inForce.Contains($"{key} = \"{number}\"") && !changes.Any(c => c.Kind == "retroarch" && c.Key == key))
+                            changes.Add(new("retroarch", key, number, $"Controller in port {key[^1]}: {kind.Name}"));
+                        continue;
+                    }
                     if (!RetroArchSettings.IsAllowed(key, value))
                     {
                         if (OptionKey().IsMatch(key) && OptionValue().IsMatch(raw))
@@ -633,7 +654,8 @@ public static partial class GameDoctor
             }
         }
 
-        var settings = changes.Where(c => c.Kind == "retroarch" && RetroArchSettings.IsAllowed(c.Key, c.Value)).ToList();
+        var settings = changes.Where(c => c.Kind == "retroarch"
+            && (RetroArchSettings.IsAllowed(c.Key, c.Value) || (CoreControllers.IsKey(c.Key) && CoreControllers.Find(target.Core, c.Value) is not null))).ToList();
         if (settings.Count > 0)
         {
             var key = GameTweaks.KeyFor(scope, game);
@@ -742,7 +764,7 @@ public static partial class GameDoctor
         return undo;
     }
 
-    [GeneratedRegex(@"no sound|no audio|silent|\bsound\b.*\b(crackl|stutter|wrong|delay|lag|out of sync)|crackl|too fast|too slow|runs? (very |really |way )?(fast|slow)|slow ?down|stutter|\blag(s|gy|ging)?\b|judder|tearing|\btears?\b|flicker|black screen|blank screen|won'?t (start|load|run|launch|boot|work)|doesn'?t (start|load|run|launch|boot|work)|not working|crash|freez|\bhangs?\b|glitch|blurry|blurred|too sharp|pixelated|clearer|sharper|crisper|look(s)? (better|nicer|soft|fuzzy)|resolution|upscal|scanline|\bfilter\b|\bshader\b|stretched|squashed|aspect|wrong (shape|size|way up)|upside down|sideways|\bbezel\b|input (lag|delay)|controls? (don'?t|not|aren'?t)|\b(problem|issue|trouble|wrong|fix|broken)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"no sound|no audio|silent|\bsound\b.*\b(crackl|stutter|wrong|delay|lag|out of sync)|crackl|too fast|too slow|runs? (very |really |way )?(fast|slow)|slow ?down|stutter|\blag(s|gy|ging)?\b|judder|tearing|\btears?\b|flicker|black screen|blank screen|won'?t (start|load|run|launch|boot|work)|doesn'?t (start|load|run|launch|boot|work)|not working|crash|freez|\bhangs?\b|glitch|blurry|blurred|too sharp|pixelated|kempston|joystick|gamepad|clearer|sharper|crisper|look(s)? (better|nicer|soft|fuzzy)|resolution|upscal|scanline|\bfilter\b|\bshader\b|stretched|squashed|aspect|wrong (shape|size|way up)|upside down|sideways|\bbezel\b|input (lag|delay)|controls? (don'?t|not|aren'?t)|\b(problem|issue|trouble|wrong|fix|broken)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ProblemWords();
 
     /// <summary>
