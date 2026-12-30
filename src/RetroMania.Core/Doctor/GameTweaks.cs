@@ -170,12 +170,39 @@ public static class CoreControllers
 {
     public sealed record Kind(string Name, int Value);
 
+    private static readonly IReadOnlyList<Kind> Amiga =
+    [
+        new("Automatic", 1), new("RetroPad", 257), new("CD32 Pad", 517), new("Analog Joystick", 773), new("Arcadia", 513),
+        new("Trojan Phazer Lightgun", 260), new("Lightpen", 516), new("Joystick", 261), new("Keyboard", 259), new("None", 0),
+    ];
+
+    private const string AmigaNote = "Automatic suits most games. CD32 Pad gives the extra CD32 buttons (Retro Mania already uses it for CD32 games); Joystick is a plain one-button stick; Keyboard makes the pad press keys.";
+
+    private static readonly IReadOnlyList<Kind> Commodore = [new("RetroPad", 1), new("Joystick", 257), new("Keyboard", 259), new("None", 0)];
+
+    private const string CommodoreNote = "RetroPad gives the pad the core's extra shortcuts on its spare buttons; Joystick is a plain stick with fire only; Keyboard makes the pad press keys. Which of the computer's two joystick sockets a game reads is the core option for the joystick port, not this.";
+
     private static readonly Dictionary<string, (IReadOnlyList<Kind> Kinds, string Note)> ByCore = new(StringComparer.OrdinalIgnoreCase)
     {
         ["fuse"] = ([new("Cursor Joystick", 257), new("Kempston Joystick", 513), new("Sinclair 1 Joystick", 769), new("Sinclair 2 Joystick", 1025),
             new("Timex 1 Joystick", 1281), new("Timex 2 Joystick", 1537), new("Fuller Joystick", 1793), new("Sinclair Keyboard", 259)],
             "Unless changed, port 1 is a Cursor Joystick and port 2 a Kempston Joystick. The user's pad is port 1. Most games offer Kempston in their own menu; the user still has to pick it there."),
-        ["cap32"] = ([new("Amstrad Joystick", 513), new("Amstrad Keyboard", 259)], "Unless changed, port 1 is an Amstrad Joystick."),
+        ["cap32"] = ([new("Amstrad Joystick", 513), new("Amstrad Keyboard", 259), new("Amstrad Lightgun", 260), new("None", 0)], "Amstrad Keyboard makes the pad press keys, for games with no joystick support."),
+        ["crocods"] = ([new("RetroPad", 1), new("RetroKeyboard", 3)], ""),
+        ["puae"] = (Amiga, AmigaNote),
+        ["puae2021"] = (Amiga, AmigaNote),
+        ["vice_x64sc"] = (Commodore, CommodoreNote),
+        ["vice_x64"] = (Commodore, CommodoreNote),
+        ["vice_xvic"] = (Commodore, CommodoreNote),
+        ["atari800"] = ([new("ATARI Joystick", 513), new("ATARI 5200 Joystick", 769), new("ATARI Keyboard", 259), new("ATARI Light Gun (XG-1)", 260)],
+            "ATARI Joystick is for the 400, 800, XL and XE computers; ATARI 5200 Joystick is for 5200 console games."),
+        ["bluemsx"] = ([new("RetroPad", 1), new("RetroKeyboard", 3), new("RetroPad Keyboard Map", 513)],
+            "RetroPad is an MSX joystick; RetroPad Keyboard Map makes the pad press keys (cursor keys and space), for games that only read the keyboard."),
+        ["fmsx"] = ([new("Joystick + Emulated Keyboard", 257), new("Emulated Keyboard", 513), new("Custom Keyboard", 769), new("Keyboard", 3), new("Joystick", 1)],
+            "These are for port 1 only; port 2 is always a Joystick, so never change port 2. Emulated Keyboard makes the pad press keys, for games that only read the keyboard."),
+        ["px68k"] = ([new("2-button joystick", 1), new("CPSF-MD (8 Buttons)", 513), new("CPSF-SFC (8 Buttons)", 769), new("Cyberstick (Digital)", 1025),
+            new("Cyberstick (Analog)", 1281), new("Joy2Key Remap", 1537), new("RetroKeyboard", 3), new("None", 0)],
+            "Cyberstick (Analog) is for port 1 only. Joy2Key Remap makes the pad press keys."),
     };
 
     /// <summary>The RetroArch setting for a port's controller.</summary>

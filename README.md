@@ -503,6 +503,11 @@ Version 3.4.0:
 - A fix is kept in the library and written into the emulator's settings file just before a game starts. What the file said before is remembered and put back when no fix asks for it.
 - A question about a whole machine ("make Vita games look clearer") is answered without picking a game, and the fix is offered for all of that machine's games.
 
+Version 3.4.1:
+
+- Virtual Assistant: it can now set the kind of controller a home computer sees, for example a Kempston, Sinclair or Cursor joystick on the ZX Spectrum, instead of giving steps to do by hand. It offers the change for one game or the whole machine, with Undo.
+- This covers the ZX Spectrum, Amstrad CPC, Amiga and CD32, Commodore 64, VIC-20, Atari 8-bit computers, MSX and X68000. The Atari ST is not covered, and remapping single buttons is still done by hand.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

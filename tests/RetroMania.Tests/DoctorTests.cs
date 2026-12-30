@@ -219,6 +219,27 @@ public class DoctorTests
     }
 
     [Fact]
+    public void Every_home_computer_core_has_its_kinds_of_controller()
+    {
+        foreach (var id in new[] { "zxspectrum", "amstradcpc", "amiga", "cd32", "c64", "vic20", "atari800", "msx", "x68000" })
+        {
+            foreach (var core in PlatformCatalog.Find(id)!.Cores)
+            {
+                var kinds = CoreControllers.For(core);
+                Assert.True(kinds.Count > 1, $"{core} has no kinds of controller");
+                Assert.Equal(kinds.Count, kinds.Select(k => k.Value).Distinct().Count());
+                Assert.Equal(kinds.Count, kinds.Select(k => k.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+                // Each number is a libretro device: a base kind (0 to 5) with the core's own variant above it.
+                Assert.All(kinds, k => Assert.True((k.Value & 0xFF) <= 5 && k.Value >> 8 <= 8 && CoreControllers.IsStored(CoreControllers.Key(1), k.Value.ToString())));
+            }
+        }
+        Assert.Equal(517, CoreControllers.Find("puae", "cd32 pad")!.Value);
+        Assert.Equal(257, CoreControllers.Find("vice_x64sc", "Joystick")!.Value);
+        Assert.Equal(513, CoreControllers.Find("bluemsx", "513")!.Name == "RetroPad Keyboard Map" ? 513 : 0);
+        Assert.Empty(CoreControllers.For("flycast"));
+    }
+
+    [Fact]
     public void An_emulator_retro_mania_cannot_change_gets_steps_and_no_changes()
     {
         using var tmp = new TempDir();
