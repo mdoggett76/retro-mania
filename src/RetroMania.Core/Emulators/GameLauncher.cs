@@ -196,13 +196,14 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
                     machineLines = ["input_libretro_device_p1 = \"517\"", "input_libretro_device_p2 = \"517\""];
                 }
                 return ra.Plan(platform, paths, PlaylistStem(game), game.Core, state is { IsAuto: false } s ? s.Slot : null,
-                    DisplaySettings.For(platform.Id, game.Display), [.. machineLines, .. ExtraRetroArchConfig?.Invoke() ?? [], .. gameLines ?? [], .. FixRetroArchConfig?.Invoke(game) ?? []]);
+                    DisplaySettings.For(platform.Id, game.Display), [.. machineLines, .. ExtraRetroArchConfig?.Invoke() ?? [], .. gameLines ?? [], .. FixRetroArchConfig?.Invoke(game) ?? []],
+                    state is { IsAuto: true });
             case EmulatorKind.Dolphin:
                 var dolphin = emulators.Dolphin ?? throw new LaunchException("Dolphin is not set up. Install it or choose its folder in Settings → Emulators.");
                 return dolphin.Plan(paths, PlaylistStem(game), state?.Path);
             case EmulatorKind.Pcsx2:
                 var pcsx2 = emulators.Pcsx2 ?? throw new LaunchException("PCSX2 is not set up. Install it or choose its folder in Settings → Emulators.");
-                return pcsx2.Plan(paths[0], state?.Path ?? ResumeState(pcsx2, game, paths[0]));
+                return pcsx2.Plan(paths[0], state?.Path);
             case EmulatorKind.C64Dreams:
                 return CollectionPlan(paths[0], Collections.C64Dreams.EmulatorName, Collections.C64Dreams.CollectionFolderOf(paths[0]), hidden: true);
             case EmulatorKind.ExoDos:
@@ -245,13 +246,6 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         return new LaunchPlan(emulatorName, start, null, null, helpers);
     }
 
-    /// <summary>With auto-resume on, PCSX2 starts from the state it saved on exit.</summary>
-    private static string? ResumeState(Pcsx2Adapter pcsx2, GameRecord game, string path)
-    {
-        if (!pcsx2.Managed || !pcsx2.AutoSaveAndResume)
-            return null;
-        return Pcsx2Adapter.ListStates(pcsx2.StatesFolder, DiscId(path, Pcsx2Adapter.Serial)).FirstOrDefault(s => s.IsAuto)?.Path;
-    }
 
     /// <summary>
     /// How a game is run, for the assistant's troubleshooting: its emulator and, with RetroArch, its core, the
@@ -343,6 +337,30 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         }
     }
 
+    /// <summary>
+    /// Before MAME starts a game from the beginning: its automatic save is moved aside, because MAME loads that
+    /// save whenever it is asked to write one on exit. The game still saves on exit as usual.
+    /// </summary>
+    private void SetAsideMameAutoSave(GameRecord game)
+    {
+        if (emulators.Mame is not { IsInstalled: true, AutoSaveAndResume: true } mame)
+            return;
+        try
+        {
+            var set = game.Serial ?? Path.GetFileNameWithoutExtension(ResolveFiles(game)[0]);
+            var auto = Path.Combine(mame.StatesFolder, set, "auto.sta");
+            if (File.Exists(auto))
+                File.Move(auto, auto + ".old", overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or LaunchException)
+        {
+        }
+    }
+
+    /// <summary>The files a save state is made of: the state and the picture beside it.</summary>
+    public static IReadOnlyList<string> FilesOf(SaveState state) =>
+        [.. new[] { state.Path, state.ScreenshotPath, state.Path + ".png" }.Where(p => p is not null && File.Exists(p)).Select(p => p!).Distinct(StringComparer.OrdinalIgnoreCase)];
+
     /// <summary>Where this game's save states are, without launching it.</summary>
     public IReadOnlyList<SaveState> GetSaveStates(GameRecord game)
     {
@@ -430,6 +448,8 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
             if (!IsRp9(files[0]))
                 gameLines = await extra(game, PlatformOf(game), Path.GetFileNameWithoutExtension(files[0]), ct);
         }
+        if (state is null && ChooseEmulator(game) == EmulatorKind.Mame)
+            SetAsideMameAutoSave(game);
         if (GameMameArtwork is { } artwork && ChooseEmulator(game) == EmulatorKind.Mame)
             await artwork(game, game.Serial ?? Path.GetFileNameWithoutExtension(ResolveFiles(game)[0]), ct);
         if (ChooseEmulator(game) == EmulatorKind.ExoDos)

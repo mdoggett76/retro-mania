@@ -98,6 +98,7 @@ public sealed class MameAdapter(string installFolder)
             psi.ArgumentList.Add("-state");
             psi.ArgumentList.Add(slot.ToString(CultureInfo.InvariantCulture));
         }
+        // Saves on exit; it also loads the automatic save when one is there, which is how that save is carried on from.
         else if (AutoSaveAndResume)
         {
             psi.ArgumentList.Add("-autosave");

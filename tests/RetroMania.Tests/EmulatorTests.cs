@@ -114,6 +114,44 @@ public class EmulatorTests
     }
 
     [Fact]
+    public void Play_starts_from_the_beginning_and_the_automatic_save_loads_only_when_asked_for()
+    {
+        using var tmp = new TempDir();
+        tmp.Write("ra/retroarch.exe", [0]);
+        tmp.Write("ra/cores/fuse_libretro.dll", [0]);
+        var ra = new RetroArchAdapter(new RetroArchOptions
+        {
+            InstallFolder = Path.Combine(tmp.Path, "ra"),
+            SaveStateFolder = Path.Combine(tmp.Path, "states"),
+            WorkFolder = tmp.Path,
+            AutoSaveAndResume = true,
+        });
+        var spectrum = PlatformCatalog.Find("zxspectrum")!;
+        string Config() => File.ReadAllText(Path.Combine(tmp.Path, "retromania-append.cfg"));
+
+        // Play: the game still saves on exit, but that save is not loaded.
+        ra.Plan(spectrum, [@"Q:\Manic Miner.tzx"], "Manic Miner", null, null);
+        Assert.Contains("savestate_auto_save = \"true\"", Config());
+        Assert.Contains("savestate_auto_load = \"false\"", Config());
+
+        // The Auto save tile: it is loaded.
+        ra.Plan(spectrum, [@"Q:\Manic Miner.tzx"], "Manic Miner", null, null, resume: true);
+        Assert.Contains("savestate_auto_load = \"true\"", Config());
+
+        // A numbered save is loaded by its slot, never the automatic one.
+        var slot = ra.Plan(spectrum, [@"Q:\Manic Miner.tzx"], "Manic Miner", null, 2);
+        Assert.Contains("savestate_auto_load = \"false\"", Config());
+        Assert.Contains("-e", slot.StartInfo.ArgumentList);
+
+        // A save state is its file and the picture beside it.
+        var state = tmp.Write("states/Fuse/Manic Miner.state.auto", [0]);
+        var picture = tmp.Write("states/Fuse/Manic Miner.state.auto.png", [0]);
+        var found = RetroArchAdapter.ListStates(Path.Combine(tmp.Path, "states", "Fuse"), "Manic Miner").Single();
+        Assert.True(found.IsAuto);
+        Assert.Equal([Path.GetFullPath(state), Path.GetFullPath(picture)], GameLauncher.FilesOf(found).Select(Path.GetFullPath));
+    }
+
+    [Fact]
     public void A_games_emulator_core_and_display_are_saved()
     {
         using var tmp = new TempDir();

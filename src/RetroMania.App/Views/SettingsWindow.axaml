@@ -86,8 +86,8 @@
                         <Border Classes="card">
                             <CheckBox IsChecked="{Binding AutoResume}">
                                 <StackPanel>
-                                    <TextBlock Text="Save on exit and resume where I left off" FontSize="14" />
-                                    <TextBlock Classes="hint" TextWrapping="Wrap" Text="RetroArch, MAME, and PCSX2 when Retro Mania installed it, save a state when a game closes and load it next time." />
+                                    <TextBlock Text="Save on exit, so I can carry on where I left off" FontSize="14" />
+                                    <TextBlock Classes="hint" TextWrapping="Wrap" Text="RetroArch, MAME, and PCSX2 when Retro Mania installed it, save a state when a game closes. It shows as Auto save under the game's save states: click it to carry on, or press Play to start from the beginning." />
                                 </StackPanel>
                             </CheckBox>
                         </Border>

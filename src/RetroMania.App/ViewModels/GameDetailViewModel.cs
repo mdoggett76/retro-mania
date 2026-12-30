@@ -592,6 +592,13 @@ public sealed partial class GameDetailViewModel : ViewModelBase
     public ObservableCollection<SaveStateViewModel> SaveStates { get; }
     public bool HasSaveStates => SaveStates.Count > 0;
 
+    /// <summary>Takes a deleted save state off the list.</summary>
+    public void RemoveState(SaveStateViewModel state)
+    {
+        SaveStates.Remove(state);
+        OnPropertyChanged(nameof(HasSaveStates));
+    }
+
     private static string Ago(DateTime utc)
     {
         var d = DateTime.UtcNow - utc.ToUniversalTime();

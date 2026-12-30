@@ -2349,6 +2349,28 @@ public partial class MainViewModel : ViewModelBase
     private Task PlayState(SaveStateViewModel? state) =>
         state is null ? Task.CompletedTask : LaunchAsync(Detail?.Tile, state.State);
 
+    /// <summary>Deletes a save state of the selected game: its file and picture go to the Recycle Bin.</summary>
+    [RelayCommand]
+    private void DeleteState(SaveStateViewModel? state)
+    {
+        if (state is null || Detail is not { } detail)
+            return;
+        try
+        {
+            foreach (var file in GameLauncher.FilesOf(state.State))
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(file,
+                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            }
+            detail.RemoveState(state);
+            StatusText = $"{state.Label} of {detail.Tile.Game.Title} went to the Recycle Bin.";
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            StatusText = $"That save state could not be deleted: {e.Message}";
+        }
+    }
+
     /// <summary>Shows the Host or Join choice for a game and gives back what was picked, or null. Set by the view.</summary>
     public Func<GameTileViewModel, Task<Netplay?>>? AskNetplay { get; set; }
 

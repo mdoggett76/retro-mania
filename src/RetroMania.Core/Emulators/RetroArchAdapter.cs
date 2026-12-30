@@ -177,7 +177,7 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
     /// <paramref name="stem"/> names the generated playlist so save states stay tied to the game.
     /// </summary>
     public LaunchPlan Plan(PlatformInfo platform, IReadOnlyList<string> contentPaths, string stem, string? preferredCore, int? stateSlot,
-        DisplaySettings? display = null, IReadOnlyList<string>? extraConfig = null)
+        DisplaySettings? display = null, IReadOnlyList<string>? extraConfig = null, bool resume = false)
     {
         if (!IsInstalled)
             throw new LaunchException($"RetroArch was not found at {options.InstallFolder}. Set its folder in Settings.");
@@ -209,7 +209,8 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
             "sort_savestates_by_content_enable = \"false\"",
             "savestate_thumbnail_enable = \"true\"",
             $"savestate_auto_save = \"{auto}\"",
-            $"savestate_auto_load = \"{auto}\"",
+            // The automatic save is only loaded when it was asked for: Play starts the game from the beginning.
+            $"savestate_auto_load = \"{(resume ? "true" : "false")}\"",
             "video_fullscreen = \"true\"",
         };
         lines.AddRange(AudioLines(ReadConfig("audio_driver"), OutputChannels()));
