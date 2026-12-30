@@ -496,6 +496,13 @@ Version 3.3.0:
 - System software: Get system software opens Vita3K's guide to Sony's downloads, and Install system software puts the downloaded .PUP files into Vita3K. Retro Mania downloads no system software itself.
 - Artwork: when no cover is found, the game's own icon and background are used until a later look-up finds better.
 
+Version 3.4.0:
+
+- Virtual Assistant: it can now change settings itself in Dolphin, PCSX2, RPCS3, Xenia Canary, xemu, Cemu, Azahar and Vita3K, as it already could in RetroArch and MAME. It proposes the change, you agree with a button, and Undo and Remove earlier fixes put the emulator back as it was.
+- What it may change: drawing resolution, texture and screen filters, anti-aliasing, picture shape, v-sync, renderer, volume and a few speed options. Paths, accounts, network and button assignments are never touched; anything else is still given as steps to do by hand.
+- A fix is kept in the library and written into the emulator's settings file just before a game starts. What the file said before is remembered and put back when no fix asks for it.
+- A question about a whole machine ("make Vita games look clearer") is answered without picking a game, and the fix is offered for all of that machine's games.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
