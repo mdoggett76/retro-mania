@@ -143,6 +143,15 @@ public class EmulatorTests
         Assert.Contains("savestate_auto_load = \"false\"", Config());
         Assert.Contains("-e", slot.StartInfo.ArgumentList);
 
+        // A stick set to act as the D-pad goes into both the launch config and the remap file a saved remap would win from.
+        ra.Plan(spectrum, [@"Q:\Manic Miner.tzx"], "Manic Miner", null, null, null, ["input_player1_analog_dpad_mode = \"3\""]);
+        Assert.Contains("input_player1_analog_dpad_mode = \"3\"", Config());
+        Assert.Contains("input_player1_analog_dpad_mode = \"3\"", File.ReadAllLines(Path.Combine(tmp.Path, "ra", "config", "remaps", "Fuse", "Fuse.rmp")));
+        Assert.True(RetroMania.Core.Doctor.RetroArchSettings.IsAllowed("input_player1_analog_dpad_mode", "3"));
+        Assert.False(RetroMania.Core.Doctor.RetroArchSettings.IsAllowed("input_player1_analog_dpad_mode", "7"));
+        ra.Plan(spectrum, [@"Q:\Manic Miner.tzx"], "Manic Miner", null, null);
+        Assert.DoesNotContain("analog_dpad", Config());
+
         // A game on several disks gets one-press disk swapping; a one-disk game does not.
         Assert.DoesNotContain("input_disk_next", Config());
         ra.Plan(spectrum, [@"Q:\Elite (Side A).tzx", @"Q:\Elite (Side B).tzx"], "Elite", null, null);

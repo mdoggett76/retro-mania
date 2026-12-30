@@ -152,6 +152,8 @@ public static class RetroArchSettings
         new("fastforward_ratio", "top speed when fast-forwarding; 0 is no limit", Number(0, 20), "0 to 20"),
         new("rewind_enable", "rewind; costs speed", Bool, "true, false"),
         new("input_poll_type_behavior", "when the controller is read: 0 early, 1 normal, 2 late (least delay)", Int(0, 2), "0 to 2"),
+        new("input_player1_analog_dpad_mode", "make a stick of pad 1 act as its D-pad, to steer with the stick: 0 off, 1 left stick, 2 right stick, 3 left stick always, 4 right stick always (use 3 or 4 when 1 or 2 does nothing)", Int(0, 4), "0 to 4"),
+        new("input_player2_analog_dpad_mode", "the same for pad 2", Int(0, 4), "0 to 4"),
         new("menu_pause_libretro", "pause the game while RetroArch's menu is open", Bool, "true, false"),
     ];
 
@@ -176,7 +178,7 @@ public static class CoreControllers
         new("Trojan Phazer Lightgun", 260), new("Lightpen", 516), new("Joystick", 261), new("Keyboard", 259), new("None", 0),
     ];
 
-    private const string AmigaNote = "Automatic suits most games. CD32 Pad gives the extra CD32 buttons (Retro Mania already uses it for CD32 games); Joystick is a plain one-button stick; Keyboard makes the pad press keys.";
+    private const string AmigaNote = "Automatic suits most games. CD32 Pad gives the extra CD32 buttons (Retro Mania already uses it for CD32 games); Joystick is a plain one-button stick; Keyboard makes the pad press keys. To steer with the left stick instead of the D-pad, set the retroarch key input_player1_analog_dpad_mode to 3 and the core option puae_analogmouse to right (so the left stick stops moving the mouse pointer).";
 
     private static readonly IReadOnlyList<Kind> Commodore = [new("RetroPad", 1), new("Joystick", 257), new("Keyboard", 259), new("None", 0)];
 

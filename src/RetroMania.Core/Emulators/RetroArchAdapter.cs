@@ -350,7 +350,8 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
             lines.AddRange(extraConfig);
         var final = LastWins(lines);
         // RetroArch reads the kind of controller in a port from its remap files only, never from this config.
-        var devices = final.Where(l => l.StartsWith("input_libretro_device_p", StringComparison.Ordinal))
+        // A stick acting as the D-pad is read from a remap file first when the game has one, so it goes there too.
+        var devices = final.Where(l => l.StartsWith("input_libretro_device_p", StringComparison.Ordinal) || l.Contains("_analog_dpad_mode", StringComparison.Ordinal))
             .Select(l => l.Split('=', 2)).ToDictionary(p => p[0].Trim(), p => p[1].Trim().Trim('"'), StringComparer.Ordinal);
         try
         {
