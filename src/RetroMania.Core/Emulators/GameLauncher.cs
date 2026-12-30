@@ -278,8 +278,24 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
             return new Doctor.DoctorTarget(game, platform, name, true, false, core, ra.CoreDisplayName(core), stem,
                 [.. platform.Cores.Where(c => c != core && ra.HasCore(c))]);
         }
-        return new Doctor.DoctorTarget(game, platform, name, false, kind == EmulatorKind.Mame && !packaged, null, null, null, []);
+        return new Doctor.DoctorTarget(game, platform, name, false, kind == EmulatorKind.Mame && !packaged, null, null, null, [])
+        {
+            Standalone = !packaged && Doctor.EmulatorSettings.For(kind) is not null ? kind : null,
+            EmulatorFolder = packaged ? null : InstallFolderOf(kind),
+        };
     }
+
+    /// <summary>Where an emulator that runs on its own is installed; null when it is not on this PC.</summary>
+    public string? InstallFolderOf(EmulatorKind kind) => kind switch
+    {
+        EmulatorKind.Dolphin => emulators.Dolphin is { IsInstalled: true } d ? d.InstallFolder : null,
+        EmulatorKind.Pcsx2 => emulators.Pcsx2 is { IsInstalled: true } p ? p.InstallFolder : null,
+        _ when StandaloneEmulators.Is(kind) => emulators.Standalone(kind) is { IsInstalled: true } s ? s.InstallFolder : null,
+        _ => null,
+    };
+
+    /// <summary>Settings the assistant changed for an emulator that runs on its own: written into its file just before the game starts.</summary>
+    public Action<GameRecord, EmulatorKind, string>? FixEmulatorSettings { get; set; }
 
     /// <summary>Which emulator would run the game, without writing anything. Throws <see cref="LaunchException"/> when none can.</summary>
     public string Describe(GameRecord game)
@@ -426,6 +442,17 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
             catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException)
             {
                 throw new LaunchException($"{game.Title} could not be unpacked: {e.Message}");
+            }
+        }
+        if (FixEmulatorSettings is { } fix && ChooseEmulator(game) is var runs && InstallFolderOf(runs) is { } installed)
+        {
+            try
+            {
+                fix(game, runs, installed);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                status?.Report($"A fix for {game.Title} could not be written into {DisplayName(runs)}'s settings: {e.Message}");
             }
         }
         if (WillInstallIntoVita3K(game))

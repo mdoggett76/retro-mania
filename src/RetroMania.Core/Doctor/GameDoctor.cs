@@ -23,6 +23,18 @@ public sealed record DoctorTarget(
 {
     /// <summary>Whether Retro Mania can change how this game is drawn (RetroArch and MAME take its display settings).</summary>
     public bool TakesDisplay => IsRetroArch || IsMame;
+
+    /// <summary>The emulator, when it is one that runs on its own with a settings file the assistant may change.</summary>
+    public EmulatorKind? Standalone { get; init; }
+
+    /// <summary>Where that emulator is installed; null when it is not on this PC.</summary>
+    public string? EmulatorFolder { get; init; }
+
+    /// <summary>That emulator's changeable settings; null for RetroArch, MAME and emulators with none.</summary>
+    public EmulatorOptions? Options => Standalone is { } kind ? EmulatorSettings.For(kind) : null;
+
+    /// <summary>The question is about every game on the machine, not this one: the game only stands for them.</summary>
+    public bool AllGames { get; init; }
 }
 
 /// <summary>What the PC is like, where it bears on a game's speed and sound.</summary>
@@ -33,8 +45,8 @@ public sealed record PcFacts(int? ScreenHz, int? SoundChannels)
 }
 
 /// <summary>
-/// One change a fix makes. <paramref name="Kind"/> is "display", "retroarch", "mame" (a MAME option), "option"
-/// (a core option) or "core" (use another core). <paramref name="Text"/> says it in words for the user.
+/// One change a fix makes. <paramref name="Kind"/> is "display", "retroarch", "mame" (a MAME option), "emu" (a setting
+/// of an emulator that runs on its own), "option" (a core option) or "core" (use another core). <paramref name="Text"/> says it in words for the user.
 /// </summary>
 public sealed record DoctorChange(string Kind, string Key, string Value, string Text);
 
@@ -109,11 +121,20 @@ public static partial class GameDoctor
                 "required": ["key", "value"]
               }
             },
+            "emulator": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "key": { "type": "string" }, "value": { "type": "string" } },
+                "required": ["key", "value"]
+              }
+            },
             "use_core": { "type": ["string", "null"] },
             "manual_steps": { "type": "array", "items": { "type": "string" } },
             "helps_all_games": { "type": "boolean" }
           },
-          "required": ["reply", "shader", "aspect", "integer_scale", "bezel", "run_ahead", "rotation", "retroarch", "core_options", "mame", "use_core", "manual_steps", "helps_all_games"]
+          "required": ["reply", "shader", "aspect", "integer_scale", "bezel", "run_ahead", "rotation", "retroarch", "core_options", "mame", "emulator", "use_core", "manual_steps", "helps_all_games"]
         }
         """;
 
@@ -122,8 +143,8 @@ public static partial class GameDoctor
         var sb = new StringBuilder();
         sb.AppendLine("""
             You are the troubleshooting assistant inside Retro Mania, a Windows front end for retro game emulators.
-            The user describes a problem with one game, or how they would like it to look, sound or feel. You are
-            given how the game is set up. Work out the most likely cause and answer with JSON only, matching the schema.
+            The user describes a problem with one game, or with every game on one machine, or how they would like
+            it to look, sound or feel. You are given how the game is set up. Work out the most likely cause and answer with JSON only, matching the schema.
 
             You cannot run the game or see the screen. Propose the fewest changes that address what the user said,
             and change nothing that is unrelated. If the facts given don't explain the problem, say so and give the
@@ -146,10 +167,12 @@ public static partial class GameDoctor
               that option really has. Never invent a key.
             - mame: MAME options to change, only from the allowed MAME list below, with a value it allows. Only
               when the emulator is MAME.
+            - emulator: settings of the game's own emulator to change, only keys from the "Emulator settings you
+              may change" list in the facts, with a value that list allows. Retro Mania makes these changes itself
+              once the user agrees, so use this field, not manual_steps, for anything on that list.
             - use_core: another core to run this game with, only one from "Other cores installed"; otherwise null.
             - manual_steps: things the user must do themselves, each one short sentence, in order. Use these for
-              anything you cannot change with the fields above, and for every emulator other than RetroArch and
-              MAME. When a controller does nothing, first say in one step what should work (which button is the
+              anything you cannot change with the fields above: never for a setting you can change. When a controller does nothing, first say in one step what should work (which button is the
               coin, which starts) before sending the user to Windows or to menus.
             - helps_all_games: true when the cause is the PC, the emulator or the core, so the same fix would help
               the machine's other games; false when it is particular to this one game.
@@ -266,6 +289,27 @@ public static partial class GameDoctor
             }
         }
 
+        if (target.AllGames)
+        {
+            sb.AppendLine();
+            sb.Append("The user is asking about every ").Append(target.Platform.Name)
+                .AppendLine(" game, not this one: the game above only stands for them. Answer for the machine as a whole and set helps_all_games true.");
+        }
+
+        if (target.Options is { } emulator)
+        {
+            var mine = EmulatorSettings.Values(tweaks, emulator, g);
+            var file = target.EmulatorFolder is { } folder ? emulator.Now(folder) : new Dictionary<string, string>();
+            sb.AppendLine();
+            sb.Append("Emulator settings you may change in ").Append(emulator.Name).AppendLine(" (key: meaning; allowed values; value now):");
+            foreach (var s in emulator.Settings)
+            {
+                sb.Append("- ").Append(s.Key).Append(": ").Append(s.Meaning).Append("; ").Append(s.Values).Append("; now ")
+                    .AppendLine(mine.TryGetValue(s.Key, out var set) ? set + " (set by an earlier fix)" : file.TryGetValue(s.Key, out var has) ? has : "the emulator's default");
+            }
+            sb.AppendLine(emulator.Knowledge);
+        }
+
         if (target.TakesDisplay)
         {
             var d = DisplayNow(target, tweaks);
@@ -278,10 +322,15 @@ public static partial class GameDoctor
             sb.Append("- run_ahead: ").AppendLine(d.RunAhead.ToString(inv));
             sb.Append("- rotation: ").AppendLine(d.Rotation.ToString(inv));
         }
-        else
+        else if (target.Options is null)
         {
             sb.AppendLine();
             sb.AppendLine("Retro Mania cannot change this emulator's settings: give manual_steps for its own menus.");
+        }
+        else
+        {
+            sb.AppendLine();
+            sb.AppendLine("The display fields (shader, aspect, integer_scale, bezel, run_ahead, rotation) do not apply to this emulator: use the emulator settings above.");
         }
 
         if (target.IsRetroArch && ra is not null)
@@ -480,6 +529,26 @@ public static partial class GameDoctor
                 }
             }
 
+            if (target.Options is { } emulator)
+            {
+                var inForce = EmulatorSettings.Values(tweaks, emulator, target.Game);
+                var file = target.EmulatorFolder is { } folder ? emulator.Now(folder) : new Dictionary<string, string>();
+                foreach (var (key, raw) in Pairs("emulator").Take(10))
+                {
+                    if (emulator.Find(key) is not { } setting || setting.Spelt(raw) is not { } value)
+                    {
+                        if (OptionValue().IsMatch(key) && OptionValue().IsMatch(raw))
+                            steps.Add($"In {emulator.Name}'s own settings, set {key} to {raw}.");
+                        continue;
+                    }
+                    var now = inForce.TryGetValue(setting.Key, out var set) ? set : file.GetValueOrDefault(setting.Key);
+                    if (now == value || changes.Any(c => c.Kind == "emu" && c.Key == setting.Key))
+                        continue;
+                    var semi = setting.Meaning.IndexOfAny([';', ':', ',']);
+                    changes.Add(new("emu", setting.Key, value, $"{emulator.Name} {setting.Key}: {value} ({(semi > 0 ? setting.Meaning[..semi] : setting.Meaning)})"));
+                }
+            }
+
             var reply = Str("reply") is { Length: > 0 } r ? r : "Here is what I would try.";
             if (changes.Count == 0 && steps.Count == 0 && !reply.Contains('?', StringComparison.Ordinal))
                 reply += " I couldn't find a setting to change for this, so nothing has been altered.";
@@ -587,6 +656,18 @@ public static partial class GameDoctor
             tweaks.Write(key, values);
         }
 
+        // An emulator that runs on its own: the fix is kept here and written into its file when a game starts.
+        var emu = changes.Where(c => c.Kind == "emu" && target.Options?.Find(c.Key)?.Accepts(c.Value) == true).ToList();
+        if (emu.Count > 0)
+        {
+            var key = scope == FixScope.Game ? EmulatorSettings.GameKey(game.Id) : EmulatorSettings.MachineKey(game.PlatformId);
+            undo.Settings.Add((key, db.GetSetting(key)));
+            var values = new Dictionary<string, string>(tweaks.Read(key), StringComparer.Ordinal);
+            foreach (var c in emu)
+                values[c.Key] = c.Value;
+            tweaks.Write(key, values);
+        }
+
         var options = changes.Where(c => c.Kind == "option").ToList();
         if (options.Count > 0 && scope != FixScope.Emulator && ra is not null && target.CoreName is not null)
         {
@@ -604,7 +685,8 @@ public static partial class GameDoctor
             }
         }
 
-        if (changes.FirstOrDefault(c => c.Kind == "core") is { } other)
+        // Another core is one game's own choice, so it is not made when the question was about the whole machine.
+        if (changes.FirstOrDefault(c => c.Kind == "core") is { } other && !target.AllGames)
             core = other.Value;
 
         if (display != game.Display || core != game.Core)
@@ -648,6 +730,7 @@ public static partial class GameDoctor
                  {
                      GameTweaks.GameKey(game.Id), GameTweaks.MachineKey(game.PlatformId), GameTweaks.EmulatorKey, GameTweaks.DisplayKey(game.PlatformId),
                      GameTweaks.MameGameKey(game.Id), GameTweaks.MameKey,
+                     EmulatorSettings.GameKey(game.Id), EmulatorSettings.MachineKey(game.PlatformId),
                  })
         {
             if (db.GetSetting(key) is { Length: > 0 } value)
@@ -659,8 +742,53 @@ public static partial class GameDoctor
         return undo;
     }
 
-    [GeneratedRegex(@"no sound|no audio|silent|\bsound\b.*\b(crackl|stutter|wrong|delay|lag|out of sync)|crackl|too fast|too slow|runs? (very |really |way )?(fast|slow)|slow ?down|stutter|\blag(s|gy|ging)?\b|judder|tearing|flicker|black screen|blank screen|won'?t (start|load|run|launch|boot|work)|doesn'?t (start|load|run|launch|boot|work)|not working|crash|freez|\bhangs?\b|glitch|blurry|blurred|too sharp|pixelated|scanline|\bfilter\b|\bshader\b|stretched|squashed|aspect|wrong (shape|size|way up)|upside down|sideways|\bbezel\b|input (lag|delay)|controls? (don'?t|not|aren'?t)|\b(problem|issue|trouble|wrong|fix|broken)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"no sound|no audio|silent|\bsound\b.*\b(crackl|stutter|wrong|delay|lag|out of sync)|crackl|too fast|too slow|runs? (very |really |way )?(fast|slow)|slow ?down|stutter|\blag(s|gy|ging)?\b|judder|tearing|\btears?\b|flicker|black screen|blank screen|won'?t (start|load|run|launch|boot|work)|doesn'?t (start|load|run|launch|boot|work)|not working|crash|freez|\bhangs?\b|glitch|blurry|blurred|too sharp|pixelated|clearer|sharper|crisper|look(s)? (better|nicer|soft|fuzzy)|resolution|upscal|scanline|\bfilter\b|\bshader\b|stretched|squashed|aspect|wrong (shape|size|way up)|upside down|sideways|\bbezel\b|input (lag|delay)|controls? (don'?t|not|aren'?t)|\b(problem|issue|trouble|wrong|fix|broken)\b", RegexOptions.IgnoreCase)]
     private static partial Regex ProblemWords();
+
+    /// <summary>
+    /// The machine a question names ("on the Vita", "my PS2 games", "in Dolphin"), when it names exactly one way
+    /// of saying a machine; the longest name found wins. Null when none is named.
+    /// </summary>
+    public static PlatformInfo? MachineNamed(string question)
+    {
+        var text = question.ToLowerInvariant();
+        PlatformInfo? best = null;
+        var length = 0;
+        void Try(string name, PlatformInfo? platform)
+        {
+            if (platform is not null && name.Length > length && name.Length >= 2 && HasWord(text, name.ToLowerInvariant()))
+                (best, length) = (platform, name.Length);
+        }
+        foreach (var p in PlatformCatalog.All)
+        {
+            if (p.IsReading || p.IsStore)
+                continue;
+            Try(p.Name, p);
+            foreach (var alias in p.FolderAliases)
+                Try(alias, p);
+        }
+        foreach (var (name, id) in Lists.ListPrompt.Aliases)
+            Try(name, PlatformCatalog.Find(id));
+        // An emulator that runs one machine names that machine.
+        foreach (var o in EmulatorSettings.All)
+        {
+            var runs = PlatformCatalog.All.Where(p => p.Emulator == o.Kind).ToList();
+            if (runs.Count == 1)
+                Try(o.Name.Split(' ')[0], runs[0]);
+        }
+        return best;
+    }
+
+    private static bool HasWord(string text, string word)
+    {
+        for (var at = text.IndexOf(word, StringComparison.Ordinal); at >= 0; at = text.IndexOf(word, at + 1, StringComparison.Ordinal))
+        {
+            var end = at + word.Length;
+            if ((at == 0 || !char.IsLetterOrDigit(text[at - 1])) && (end == text.Length || !char.IsLetterOrDigit(text[end])))
+                return true;
+        }
+        return false;
+    }
 
     /// <summary>Whether a question reads as trouble with a game, or a wish to change how one looks or runs.</summary>
     public static bool LooksLikeProblem(string question) => ProblemWords().IsMatch(question);

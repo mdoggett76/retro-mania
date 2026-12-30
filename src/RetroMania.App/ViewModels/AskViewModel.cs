@@ -43,6 +43,11 @@ public partial class AskEntry(string question, string answer, IReadOnlyList<Game
 
     public string GameButton => "This game only";
 
+    /// <summary>A question about a whole machine has no "this game": only the machine's button shows.</summary>
+    public bool ShowGameButton => Target?.AllGames != true;
+
+    public bool ShowMachineButton => CanWiden || Target?.AllGames == true;
+
     public string MachineButton => $"All {Target?.Platform.Name} games";
 
     public string EmulatorButton => "All RetroArch games";
@@ -309,7 +314,7 @@ public partial class AskViewModel : ObservableObject
 
     public bool IsFixing => _fixing is not null;
 
-    public string FixingText => _fixing is { } t ? $"Fixing: {t.Game.Title} ({t.Platform.Name})" : "";
+    public string FixingText => _fixing is not { } t ? "" : t.AllGames ? $"Fixing: all {t.Platform.Name} games" : $"Fixing: {t.Game.Title} ({t.Platform.Name})";
 
     public string QuestionHint => IsFixing ? "Say what is wrong, or how you'd like it to look" : "Ask a question about your games";
 
@@ -351,6 +356,16 @@ public partial class AskViewModel : ObservableObject
             await DiagnoseAsync(ai, question, ct);
             return;
         }
+        // A question about a machine as a whole ("make Vita games look clearer") needs no game picked: one of
+        // the machine's games stands for the rest, and the fix is offered for all of them.
+        if (named is null && GameDoctor.MachineNamed(question) is { } machine
+            && await Task.Run(() => db.QueryGames(new GameQuery(PlatformId: machine.Id, Limit: 1)), ct) is { Count: > 0 } any)
+        {
+            var played = await Task.Run(() => db.GetRecentlyPlayed(40).FirstOrDefault(g => g.PlatformId == machine.Id), ct);
+            SetFixing(_services.Launcher.Target(played ?? any[0]) with { AllGames = true });
+            await DiagnoseAsync(ai, question, ct);
+            return;
+        }
         var recent = found.Count > 1 ? found : await Task.Run(() => db.GetRecentlyPlayed(8), ct);
         // The game on the card is the likeliest "this game": it goes first, once.
         if (found.Count == 0 && Current?.Invoke() is { } shown && PlatformCatalog.Find(shown.PlatformId) is { IsReading: false })
@@ -373,7 +388,7 @@ public partial class AskViewModel : ObservableObject
     private async Task DiagnoseAsync(IAiJson ai, string problem, CancellationToken ct)
     {
         var target = _fixing!;
-        Status = $"Checking how {target.Game.Title} is set up…";
+        Status = target.AllGames ? $"Checking how {target.Platform.Name} games are set up…" : $"Checking how {target.Game.Title} is set up…";
         var ra = target.IsRetroArch ? _services.RetroArch : null;
         var tweaks = _services.Tweaks;
         var missing = _services.Launcher.MissingBios?.Invoke(target.Platform.Id) ?? [];
@@ -411,7 +426,7 @@ public partial class AskViewModel : ObservableObject
         entry.Outcome = scope switch
         {
             FixScope.Game => $"Done, for {target.Game.Title} only. Start the game to try it, then tell me how it went.",
-            FixScope.Machine => $"Done, for all {target.Platform.Name} games. Start the game to try it, then tell me how it went.",
+            FixScope.Machine => $"Done, for all {target.Platform.Name} games. Start {(target.AllGames ? "one" : "the game")} to try it, then tell me how it went.",
             _ => "Done, for every game RetroArch runs. Start the game to try it, then tell me how it went.",
         };
         if (entry.Turn is { } turn)
@@ -428,7 +443,7 @@ public partial class AskViewModel : ObservableObject
     public event EventHandler<GameRecord>? FixChanged;
 
     [RelayCommand]
-    private void ApplyToGame(AskEntry? entry) => ApplyFix(entry, FixScope.Game);
+    private void ApplyToGame(AskEntry? entry) => ApplyFix(entry, entry?.Target?.AllGames == true ? FixScope.Machine : FixScope.Game);
 
     [RelayCommand]
     private void ApplyToMachine(AskEntry? entry) => ApplyFix(entry, FixScope.Machine);

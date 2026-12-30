@@ -104,7 +104,8 @@ public sealed class GameTweaks(LibraryDatabase db)
     public bool HasAny(GameRecord game) =>
         Read(GameKey(game.Id)).Count > 0 || Read(MachineKey(game.PlatformId)).Count > 0 || Read(EmulatorKey).Count > 0
         || db.GetSetting(DisplayKey(game.PlatformId)) is { Length: > 0 }
-        || Read(MameGameKey(game.Id)).Count > 0 || Read(MameKey).Count > 0;
+        || Read(MameGameKey(game.Id)).Count > 0 || Read(MameKey).Count > 0
+        || Read(EmulatorSettings.GameKey(game.Id)).Count > 0 || Read(EmulatorSettings.MachineKey(game.PlatformId)).Count > 0;
 }
 
 /// <summary>

@@ -111,9 +111,9 @@
                                                        Foreground="{DynamicResource TextSecondaryBrush}" />
                                             <TextBlock Text="Make these changes for:" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" />
                                             <WrapPanel>
-                                                <Button Classes="primary" Content="{Binding GameButton}" Margin="0,0,8,6"
+                                                <Button Classes="primary" Content="{Binding GameButton}" Margin="0,0,8,6" IsVisible="{Binding ShowGameButton}"
                                                         Command="{Binding #Root.((vm:AskViewModel)DataContext).ApplyToGameCommand}" CommandParameter="{Binding}" />
-                                                <Button Classes="outline" Content="{Binding MachineButton}" Margin="0,0,8,6" IsVisible="{Binding CanWiden}"
+                                                <Button Classes="outline" Content="{Binding MachineButton}" Margin="0,0,8,6" IsVisible="{Binding ShowMachineButton}"
                                                         Command="{Binding #Root.((vm:AskViewModel)DataContext).ApplyToMachineCommand}" CommandParameter="{Binding}" />
                                                 <Button Classes="outline" Content="{Binding EmulatorButton}" Margin="0,0,8,6" IsVisible="{Binding CanAllRetroArch}"
                                                         Command="{Binding #Root.((vm:AskViewModel)DataContext).ApplyToEmulatorCommand}" CommandParameter="{Binding}" />
