@@ -1,0 +1,8873 @@
+{
+ "source": "Review scores and years are facts gathered from English Wikipedia's articles on each game.",
+ "publishers": [
+  {
+   "id": "activision",
+   "name": "Activision",
+   "aliases": [
+    "Activision, Inc.",
+    "Activision Inc.",
+    "Mediagenic"
+   ],
+   "founded": 1979,
+   "country": "United States",
+   "bio": "The first company to make games for someone else's console, founded by Atari programmers who wanted their names on their work. Its Atari 2600 cartridges were the best on the machine.",
+   "wikipedia": "Activision",
+   "games": [
+    {
+     "title": "Kaboom!",
+     "year": 1981,
+     "wikipedia": "Kaboom! (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Pitfall!",
+     "year": 1982,
+     "wikipedia": "Pitfall!",
+     "reviews": [
+      {
+       "by": "Arcade Express",
+       "score": "8/10"
+      },
+      {
+       "by": "Electronic Games",
+       "score": "7/10"
+      },
+      {
+       "by": "Micro & Video",
+       "score": "5/5"
+      },
+      {
+       "by": "Video Games Player",
+       "score": "A"
+      },
+      {
+       "by": "JoyStik How to Win at Video Games",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "River Raid",
+     "year": 1982,
+     "wikipedia": "River Raid",
+     "reviews": [
+      {
+       "by": "Commodore Force",
+       "score": "50%"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9/10"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "70%"
+      }
+     ]
+    },
+    {
+     "title": "H.E.R.O.",
+     "year": 1984,
+     "wikipedia": "H.E.R.O. (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "94%"
+      },
+      {
+       "by": "Personal Computer Games",
+       "score": "8/10"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "86%"
+      }
+     ]
+    },
+    {
+     "title": "Pitfall II: Lost Caverns",
+     "year": 1984,
+     "wikipedia": "Pitfall II: Lost Caverns",
+     "reviews": []
+    },
+    {
+     "title": "Ghostbusters",
+     "year": 1984,
+     "wikipedia": "Ghostbusters (1984 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "84%"
+      },
+      {
+       "by": "Crash",
+       "score": "60%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "7/10"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "8/10"
+      },
+      {
+       "by": "Home Computing Weekly",
+       "score": "5/5"
+      },
+      {
+       "by": "Sinclair Programs",
+       "score": "40%"
+      }
+     ]
+    },
+    {
+     "title": "Little Computer People",
+     "year": 1985,
+     "wikipedia": "Little Computer People",
+     "reviews": [
+      {
+       "by": "Commodore User",
+       "score": "Screen Star"
+      }
+     ]
+    },
+    {
+     "title": "Hacker",
+     "year": 1985,
+     "wikipedia": "Hacker (video game)",
+     "reviews": []
+    },
+    {
+     "title": "MechWarrior 2: 31st Century Combat",
+     "year": 1995,
+     "wikipedia": "MechWarrior 2: 31st Century Combat",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.125/10"
+      },
+      {
+       "by": "PC Gamer (US)",
+       "score": "93/100"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Maximum",
+       "score": "5/5"
+      },
+      {
+       "by": "MacUser",
+       "score": "3.5/5"
+      },
+      {
+       "by": "Sega Saturn Magazine",
+       "score": "89%"
+      }
+     ]
+    },
+    {
+     "title": "Tony Hawk's Pro Skater",
+     "year": 1999,
+     "wikipedia": "Tony Hawk's Pro Skater",
+     "reviews": []
+    }
+   ],
+   "logo": "Activision.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "atari",
+   "name": "Atari",
+   "aliases": [
+    "Atari, Inc.",
+    "Atari Games",
+    "Atari Corporation",
+    "Atari Inc.",
+    "Atari Corp."
+   ],
+   "founded": 1972,
+   "country": "United States",
+   "bio": "Where it began. Atari put Pong in a bar, the 2600 under the television and vector spaceships in every arcade, and its fall in 1983 took the American industry with it.",
+   "wikipedia": "Atari, Inc.",
+   "games": [
+    {
+     "title": "Pong",
+     "year": 1972,
+     "wikipedia": "Pong",
+     "reviews": []
+    },
+    {
+     "title": "Breakout",
+     "year": 1976,
+     "wikipedia": "Breakout (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Asteroids",
+     "year": 1979,
+     "wikipedia": "Asteroids (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Missile Command",
+     "year": 1980,
+     "wikipedia": "Missile Command",
+     "reviews": []
+    },
+    {
+     "title": "Centipede",
+     "year": 1981,
+     "wikipedia": "Centipede (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Tempest",
+     "year": 1981,
+     "wikipedia": "Tempest (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Star Wars",
+     "year": 1983,
+     "wikipedia": "Star Wars (1983 video game)",
+     "reviews": []
+    },
+    {
+     "title": "Marble Madness",
+     "year": 1984,
+     "wikipedia": "Marble Madness",
+     "reviews": []
+    },
+    {
+     "title": "Gauntlet",
+     "year": 1985,
+     "wikipedia": "Gauntlet (1985 video game)",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "859/1000"
+      },
+      {
+       "by": "Crash",
+       "score": "92%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "36/40"
+      },
+      {
+       "by": "Dragon",
+       "score": "4/5"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "5/5"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "72%"
+      }
+     ]
+    },
+    {
+     "title": "Paperboy",
+     "year": 1985,
+     "wikipedia": "Paperboy (video game)",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "816/1000"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "67%"
+      },
+      {
+       "by": "GamePro",
+       "score": "17/25"
+      },
+      {
+       "by": "Raze",
+       "score": "89%"
+      },
+      {
+       "by": "Zero",
+       "score": "79/100"
+      },
+      {
+       "by": "Console XS",
+       "score": "81%"
+      }
+     ]
+    },
+    {
+     "title": "Tempest 2000",
+     "year": 1994,
+     "wikipedia": "Tempest 2000",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "84/100"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "EP",
+       "score": "9.5/10"
+      },
+      {
+       "by": "Electronic Games",
+       "score": "B"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "97/100"
+      }
+     ]
+    }
+   ],
+   "logo": "Atari_logo_alt.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "bitmap-brothers",
+   "name": "The Bitmap Brothers",
+   "aliases": [
+    "Bitmap Brothers",
+    "Bitmap Bros"
+   ],
+   "founded": 1987,
+   "country": "United Kingdom",
+   "bio": "A London studio that treated games like records: striking metallic artwork, chart musicians on the soundtracks and its makers photographed like a band. On the Amiga and Atari ST its name on the box was reason enough to buy.",
+   "wikipedia": "The Bitmap Brothers",
+   "games": [
+    {
+     "title": "Xenon",
+     "year": 1988,
+     "wikipedia": "Xenon (video game)",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "84%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "9/10"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "9/10"
+      },
+      {
+       "by": "ACE",
+       "score": "869/1000"
+      },
+      {
+       "by": "Atari ST User",
+       "score": "10/10"
+      },
+      {
+       "by": "Power Play",
+       "score": "4.5/10"
+      }
+     ]
+    },
+    {
+     "title": "Speedball",
+     "year": 1988,
+     "wikipedia": "Speedball (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Xenon 2: Megablast",
+     "year": 1989,
+     "wikipedia": "Xenon 2: Megablast",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "91%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "96%"
+      },
+      {
+       "by": "Amiga User International",
+       "score": "9/10"
+      },
+      {
+       "by": "Atari ST User",
+       "score": "10/10"
+      },
+      {
+       "by": "Commodore User",
+       "score": "88%"
+      },
+      {
+       "by": "ST Format",
+       "score": "90%"
+      }
+     ]
+    },
+    {
+     "title": "Speedball 2: Brutal Deluxe",
+     "year": 1990,
+     "wikipedia": "Speedball 2: Brutal Deluxe",
+     "reviews": [
+      {
+       "by": "Mega",
+       "score": "81%"
+      },
+      {
+       "by": "Sega Force",
+       "score": "90%"
+      },
+      {
+       "by": "MegaTech",
+       "score": "92%"
+      },
+      {
+       "by": "Amiga Power",
+       "score": "3rd best game of all time"
+      },
+      {
+       "by": "Commodore Format",
+       "score": "Corker"
+      }
+     ]
+    },
+    {
+     "title": "Cadaver",
+     "year": 1990,
+     "wikipedia": "Cadaver (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Gods",
+     "year": 1991,
+     "wikipedia": "Gods (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "93%"
+      },
+      {
+       "by": "Dragon",
+       "score": "4/5"
+      },
+      {
+       "by": "Datormagazin",
+       "score": "97%"
+      },
+      {
+       "by": "CU Amiga",
+       "score": "93%"
+      },
+      {
+       "by": "Zero",
+       "score": "90%"
+      },
+      {
+       "by": "Amiga Computing",
+       "score": "90%"
+      }
+     ]
+    },
+    {
+     "title": "Magic Pockets",
+     "year": 1991,
+     "wikipedia": "Magic Pockets",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "93/100"
+      },
+      {
+       "by": "ACE",
+       "score": "725/1000"
+      },
+      {
+       "by": "The One",
+       "score": "94%"
+      },
+      {
+       "by": "Zero",
+       "score": "90/100"
+      }
+     ]
+    },
+    {
+     "title": "The Chaos Engine",
+     "year": 1993,
+     "wikipedia": "The Chaos Engine",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "6.8/10"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "90%"
+      },
+      {
+       "by": "Amiga Power",
+       "score": "11th best game of all time"
+      },
+      {
+       "by": "Mega",
+       "score": "15th best Mega Drive game of all time"
+      }
+     ]
+    },
+    {
+     "title": "Z",
+     "year": 1996,
+     "wikipedia": "Z (video game)",
+     "reviews": [
+      {
+       "by": "PC Zone",
+       "score": "92%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Sega Saturn Magazine",
+       "score": "85%"
+      }
+     ]
+    }
+   ],
+   "logo": "Bitmap Brothers logo.png",
+   "logoSite": "en"
+  },
+  {
+   "id": "bullfrog",
+   "name": "Bullfrog Productions",
+   "aliases": [
+    "Bullfrog",
+    "Bullfrog Productions Ltd"
+   ],
+   "founded": 1987,
+   "country": "United Kingdom",
+   "bio": "Peter Molyneux's Guildford studio invented the god game and then kept inventing. Its games let you run a tribe, a theme park, a hospital and a dungeon, each with a wicked sense of humour.",
+   "wikipedia": "Bullfrog Productions",
+   "games": [
+    {
+     "title": "Populous",
+     "year": 1989,
+     "wikipedia": "Populous (video game)",
+     "reviews": [
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "96%"
+      },
+      {
+       "by": "Raze",
+       "score": "89%"
+      },
+      {
+       "by": "Zero",
+       "score": "92%"
+      },
+      {
+       "by": "Computer Gaming World",
+       "score": "3/5"
+      },
+      {
+       "by": "Console XS",
+       "score": "88%"
+      }
+     ]
+    },
+    {
+     "title": "Powermonger",
+     "year": 1990,
+     "wikipedia": "Powermonger",
+     "reviews": [
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "6.6/10"
+      },
+      {
+       "by": "GamePro",
+       "score": "3.37/5"
+      },
+      {
+       "by": "Computer Gaming World",
+       "score": "3/5"
+      }
+     ]
+    },
+    {
+     "title": "Populous II: Trials of the Olympian Gods",
+     "year": 1991,
+     "wikipedia": "Populous II: Trials of the Olympian Gods",
+     "reviews": [
+      {
+       "by": "The One for Amiga Games",
+       "score": "96%"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "89%"
+      },
+      {
+       "by": "MegaTech",
+       "score": "89%"
+      },
+      {
+       "by": "MegaZone",
+       "score": "90%"
+      }
+     ]
+    },
+    {
+     "title": "Syndicate",
+     "year": 1993,
+     "wikipedia": "Syndicate (1993 video game)",
+     "reviews": [
+      {
+       "by": "Famitsu",
+       "score": "22/40"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Power Unlimited",
+       "score": "90/100"
+      }
+     ]
+    },
+    {
+     "title": "Magic Carpet",
+     "year": 1994,
+     "wikipedia": "Magic Carpet (video game)",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "7/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Maximum",
+       "score": "4/5"
+      },
+      {
+       "by": "Sega Saturn Magazine",
+       "score": "90%"
+      }
+     ]
+    },
+    {
+     "title": "Theme Park",
+     "year": 1994,
+     "wikipedia": "Theme Park (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "92%"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "6.5/10"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Hyper",
+       "score": "87%"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "93%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "2/5"
+      }
+     ]
+    },
+    {
+     "title": "Dungeon Keeper",
+     "year": 1997,
+     "wikipedia": "Dungeon Keeper",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "GameSpot",
+       "score": "9/10"
+      },
+      {
+       "by": "GameRevolution",
+       "score": "A"
+      },
+      {
+       "by": "Jeuxvideo.com",
+       "score": "17/20"
+      }
+     ]
+    },
+    {
+     "title": "Theme Hospital",
+     "year": 1997,
+     "wikipedia": "Theme Hospital",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "4/5"
+      },
+      {
+       "by": "PC Gamer (UK)",
+       "score": "85%"
+      },
+      {
+       "by": "GameSpot",
+       "score": "5.5/10"
+      },
+      {
+       "by": "IGN",
+       "score": "7/10"
+      },
+      {
+       "by": "Computer Gaming World",
+       "score": "4/5"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      }
+     ]
+    },
+    {
+     "title": "Populous: The Beginning",
+     "year": 1998,
+     "wikipedia": "Populous: The Beginning",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "4/5"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "GamePro",
+       "score": "4.5/5"
+      },
+      {
+       "by": "GameRevolution",
+       "score": "B+"
+      },
+      {
+       "by": "GameSpot",
+       "score": "7.5/10"
+      }
+     ]
+    }
+   ],
+   "logo": "Bullfrog-logo.svg",
+   "logoSite": "en"
+  },
+  {
+   "id": "capcom",
+   "name": "Capcom",
+   "aliases": [
+    "Capcom Co., Ltd.",
+    "Capcom U.S.A.",
+    "Capcom USA",
+    "CAPCOM"
+   ],
+   "founded": 1979,
+   "country": "Japan",
+   "bio": "Osaka's Capcom built arcade games around big, bold characters and tough but fair action. Street Fighter II filled arcades again in 1991, and Mega Man and Resident Evil kept it at the top at home.",
+   "wikipedia": "Capcom",
+   "games": [
+    {
+     "title": "1942",
+     "year": 1984,
+     "wikipedia": "1942 (video game)",
+     "reviews": [
+      {
+       "by": "Commodore User",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "Ghosts 'n Goblins",
+     "year": 1985,
+     "wikipedia": "Ghosts 'n Goblins (video game)",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "95%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "33/40"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "5/5"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "9/10"
+      },
+      {
+       "by": "ACE",
+       "score": "4/5"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "95%"
+      }
+     ]
+    },
+    {
+     "title": "Mega Man 2",
+     "year": 1988,
+     "wikipedia": "Mega Man 2",
+     "reviews": [
+      {
+       "by": "Famitsu",
+       "score": "4/5"
+      },
+      {
+       "by": "Total!",
+       "score": "83%"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "95%"
+      }
+     ]
+    },
+    {
+     "title": "Strider",
+     "year": 1989,
+     "wikipedia": "Strider (1989 arcade game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "95%"
+      },
+      {
+       "by": "Famitsu",
+       "score": "30/40"
+      },
+      {
+       "by": "GamePro",
+       "score": "22/25"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "94%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "89%"
+      },
+      {
+       "by": "Zero",
+       "score": "81%"
+      }
+     ]
+    },
+    {
+     "title": "Final Fight",
+     "year": 1989,
+     "wikipedia": "Final Fight (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Street Fighter II: The World Warrior",
+     "year": 1991,
+     "wikipedia": "Street Fighter II",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "93%"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "38/40"
+      },
+      {
+       "by": "Famitsu",
+       "score": "21/40"
+      },
+      {
+       "by": "GamePro",
+       "score": "5/5"
+      },
+      {
+       "by": "Nintendo Power",
+       "score": "16.2/20"
+      }
+     ]
+    },
+    {
+     "title": "Super Ghouls 'n Ghosts",
+     "year": 1991,
+     "wikipedia": "Super Ghouls 'n Ghosts",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "915/1000"
+      },
+      {
+       "by": "Aktueller Software Markt",
+       "score": "10/12"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "89/100"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "36/40"
+      },
+      {
+       "by": "Famitsu",
+       "score": "27/40"
+      },
+      {
+       "by": "GamePro",
+       "score": "16.5/20"
+      }
+     ]
+    },
+    {
+     "title": "Mega Man X",
+     "year": 1993,
+     "wikipedia": "Mega Man X (video game)",
+     "reviews": [
+      {
+       "by": "Game Players",
+       "score": "95/100"
+      },
+      {
+       "by": "Super Play",
+       "score": "88%"
+      },
+      {
+       "by": "M! Games",
+       "score": "76/100"
+      }
+     ]
+    },
+    {
+     "title": "Resident Evil",
+     "year": 1996,
+     "wikipedia": "Resident Evil (1996 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9.25/10"
+      },
+      {
+       "by": "Hyper",
+       "score": "90%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "5/5"
+      },
+      {
+       "by": "Entertainment Weekly",
+       "score": "A"
+      },
+      {
+       "by": "Maximum",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Street Fighter Alpha 3",
+     "year": 1998,
+     "wikipedia": "Street Fighter Alpha 3",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Eurogamer",
+       "score": "9/10"
+      },
+      {
+       "by": "Famitsu",
+       "score": "32/40"
+      },
+      {
+       "by": "GameFan",
+       "score": "288/300"
+      },
+      {
+       "by": "GamePro",
+       "score": "5/5"
+      }
+     ]
+    }
+   ],
+   "logo": "Capcom logo.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "cinemaware",
+   "name": "Cinemaware",
+   "aliases": [
+    "Cinemaware Corporation"
+   ],
+   "founded": 1985,
+   "country": "United States",
+   "bio": "Cinemaware set out to make interactive films years before the idea was fashionable. Its Amiga games borrowed from matinee serials and looked like nothing else in 1986.",
+   "wikipedia": "Cinemaware",
+   "games": [
+    {
+     "title": "Defender of the Crown",
+     "year": 1986,
+     "wikipedia": "Defender of the Crown",
+     "reviews": []
+    },
+    {
+     "title": "S.D.I.",
+     "year": 1986,
+     "wikipedia": "S.D.I. (video game)",
+     "reviews": []
+    },
+    {
+     "title": "The King of Chicago",
+     "year": 1987,
+     "wikipedia": "The King of Chicago",
+     "reviews": []
+    },
+    {
+     "title": "Sinbad and the Throne of the Falcon",
+     "year": 1987,
+     "wikipedia": "Sinbad and the Throne of the Falcon",
+     "reviews": []
+    },
+    {
+     "title": "Rocket Ranger",
+     "year": 1988,
+     "wikipedia": "Rocket Ranger",
+     "reviews": [
+      {
+       "by": "Commodore User",
+       "score": "Screen Star"
+      }
+     ]
+    },
+    {
+     "title": "TV Sports: Football",
+     "year": 1988,
+     "wikipedia": "TV Sports: Football",
+     "reviews": []
+    },
+    {
+     "title": "Lords of the Rising Sun",
+     "year": 1989,
+     "wikipedia": "Lords of the Rising Sun",
+     "reviews": []
+    },
+    {
+     "title": "It Came from the Desert",
+     "year": 1989,
+     "wikipedia": "It Came from the Desert",
+     "reviews": []
+    },
+    {
+     "title": "Wings",
+     "year": 1990,
+     "wikipedia": "Wings (1990 video game)",
+     "reviews": []
+    }
+   ],
+   "logo": "Cinemaware logo.png",
+   "logoSite": "en"
+  },
+  {
+   "id": "codemasters",
+   "name": "Codemasters",
+   "aliases": [
+    "Code Masters",
+    "The Codemasters Software Company",
+    "Codemasters Software"
+   ],
+   "founded": 1986,
+   "country": "United Kingdom",
+   "bio": "Founded by the teenage Darling brothers, Codemasters sold budget games by the million with boasts printed on every box, then grew up into one of the great racing houses. Dizzy and Micro Machines both started here.",
+   "wikipedia": "Codemasters",
+   "games": [
+    {
+     "title": "BMX Simulator",
+     "year": 1986,
+     "wikipedia": "BMX Simulator",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "63%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "7/10"
+      }
+     ]
+    },
+    {
+     "title": "Dizzy – The Ultimate Cartoon Adventure",
+     "year": 1987,
+     "wikipedia": "Dizzy – The Ultimate Cartoon Adventure",
+     "reviews": [
+      {
+       "by": "Your Sinclair",
+       "score": "7/10"
+      },
+      {
+       "by": "Crash",
+       "score": "78%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "Treasure Island Dizzy",
+     "year": 1989,
+     "wikipedia": "Treasure Island Dizzy",
+     "reviews": []
+    },
+    {
+     "title": "Fantasy World Dizzy",
+     "year": 1989,
+     "wikipedia": "Fantasy World Dizzy",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      }
+     ]
+    },
+    {
+     "title": "Micro Machines",
+     "year": 1991,
+     "wikipedia": "Micro Machines (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "89%"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "93%"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "94%"
+      },
+      {
+       "by": "Amiga Dream",
+       "score": "75%"
+      },
+      {
+       "by": "Amiga Joker",
+       "score": "81%"
+      },
+      {
+       "by": "Coming Soon",
+       "score": "85%"
+      }
+     ]
+    },
+    {
+     "title": "Micro Machines 2: Turbo Tournament",
+     "year": 1994,
+     "wikipedia": "Micro Machines 2: Turbo Tournament",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "94%"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "97%"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "95%"
+      },
+      {
+       "by": "Player One",
+       "score": "97%"
+      }
+     ]
+    },
+    {
+     "title": "Pete Sampras Tennis",
+     "year": 1994,
+     "wikipedia": "Pete Sampras Tennis",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "84/100"
+      },
+      {
+       "by": "Hyper",
+       "score": "88%"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "93/100"
+      },
+      {
+       "by": "Next Generation",
+       "score": "2/5"
+      },
+      {
+       "by": "Games World",
+       "score": "94/100"
+      },
+      {
+       "by": "Mega",
+       "score": "88%"
+      }
+     ]
+    },
+    {
+     "title": "TOCA Touring Car Championship",
+     "year": 1997,
+     "wikipedia": "TOCA Touring Car Championship",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "4/5"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "GameSpot",
+       "score": "7.8/10"
+      },
+      {
+       "by": "Hyper",
+       "score": "9/10"
+      },
+      {
+       "by": "IGN",
+       "score": "8.2/10"
+      },
+      {
+       "by": "Jeuxvideo.com",
+       "score": "15/20"
+      }
+     ]
+    },
+    {
+     "title": "Colin McRae Rally",
+     "year": 1998,
+     "wikipedia": "Colin McRae Rally (1998 video game)",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "3/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "7.75/10"
+      },
+      {
+       "by": "GameFan",
+       "score": "80%"
+      },
+      {
+       "by": "GamePro",
+       "score": "2.5/5"
+      }
+     ]
+    }
+   ],
+   "logo": "Codemasters logo.svg",
+   "logoSite": "en"
+  },
+  {
+   "id": "core-design",
+   "name": "Core Design",
+   "aliases": [
+    "Core",
+    "Core Design Ltd",
+    "Core Design Ltd."
+   ],
+   "founded": 1988,
+   "country": "United Kingdom",
+   "bio": "A Derby studio of former Gremlin staff that made handsome Amiga action games and showed off the Mega-CD. Then came an archaeologist with twin pistols.",
+   "wikipedia": "Core Design",
+   "games": [
+    {
+     "title": "Rick Dangerous",
+     "year": 1989,
+     "wikipedia": "Rick Dangerous",
+     "reviews": [
+      {
+       "by": "The One for Amiga Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Amiga Format",
+       "score": "89%"
+      },
+      {
+       "by": "ACE",
+       "score": "890/1000"
+      },
+      {
+       "by": "The One for 16-bit Games",
+       "score": "88%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "87%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "85%"
+      }
+     ]
+    },
+    {
+     "title": "Rick Dangerous 2",
+     "year": 1990,
+     "wikipedia": "Rick Dangerous 2",
+     "reviews": [
+      {
+       "by": "Amstrad Action",
+       "score": "97%"
+      },
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "Megagame"
+      }
+     ]
+    },
+    {
+     "title": "Chuck Rock",
+     "year": 1991,
+     "wikipedia": "Chuck Rock",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "83/100"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "31/40"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "91%"
+      },
+      {
+       "by": "Total!",
+       "score": "50%"
+      },
+      {
+       "by": "Sega Master Force",
+       "score": "91%"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "96%"
+      }
+     ]
+    },
+    {
+     "title": "Heimdall",
+     "year": 1991,
+     "wikipedia": "Heimdall (video game)",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "895/1000"
+      }
+     ]
+    },
+    {
+     "title": "Thunderhawk",
+     "year": 1992,
+     "wikipedia": "Thunderhawk (video game)",
+     "reviews": [
+      {
+       "by": "Edge",
+       "score": "7/10"
+      },
+      {
+       "by": "MegaTech",
+       "score": "91%"
+      },
+      {
+       "by": "Mega",
+       "score": "91%"
+      }
+     ]
+    },
+    {
+     "title": "Wonder Dog",
+     "year": 1992,
+     "wikipedia": "Wonder Dog (video game)",
+     "reviews": [
+      {
+       "by": "Beep! MegaDrive",
+       "score": "50%"
+      },
+      {
+       "by": "Hippon Super!",
+       "score": "50%"
+      },
+      {
+       "by": "Famitsu",
+       "score": "55%"
+      },
+      {
+       "by": "Sega Pro",
+       "score": "90%"
+      },
+      {
+       "by": "GamePro",
+       "score": "100%"
+      },
+      {
+       "by": "Mega Drive Advanced Gaming",
+       "score": "88%"
+      }
+     ]
+    },
+    {
+     "title": "Banshee",
+     "year": 1994,
+     "wikipedia": "Banshee (video game)",
+     "reviews": [
+      {
+       "by": "CU Amiga",
+       "score": "91/100"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "85/100"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "83/100"
+      },
+      {
+       "by": "Amiga CD32",
+       "score": "87/100"
+      }
+     ]
+    },
+    {
+     "title": "Tomb Raider",
+     "year": 1996,
+     "wikipedia": "Tomb Raider (1996 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "95%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "5/5"
+      },
+      {
+       "by": "Sega Saturn Magazine",
+       "score": "92%"
+      }
+     ]
+    },
+    {
+     "title": "Tomb Raider II",
+     "year": 1997,
+     "wikipedia": "Tomb Raider II",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "9/10"
+      },
+      {
+       "by": "GameSpot",
+       "score": "8.2/10"
+      },
+      {
+       "by": "IGN",
+       "score": "8/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Official PlayStation Magazine",
+       "score": "4.5/5"
+      },
+      {
+       "by": "PSM",
+       "score": "10/10"
+      }
+     ]
+    },
+    {
+     "title": "Fighting Force",
+     "year": 1997,
+     "wikipedia": "Fighting Force",
+     "reviews": [
+      {
+       "by": "Edge",
+       "score": "6/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "3.25/10"
+      },
+      {
+       "by": "Famitsu",
+       "score": "25/40"
+      },
+      {
+       "by": "Game Informer",
+       "score": "6.75/10"
+      },
+      {
+       "by": "GameRevolution",
+       "score": "D"
+      },
+      {
+       "by": "GameSpot",
+       "score": "4/10"
+      }
+     ]
+    }
+   ],
+   "logo": "Classic Core Design LTD log.png",
+   "logoSite": "en"
+  },
+  {
+   "id": "data-east",
+   "name": "Data East",
+   "aliases": [
+    "Data East Corporation",
+    "Data East USA",
+    "Data East Corp."
+   ],
+   "founded": 1976,
+   "country": "Japan",
+   "bio": "A cheerful second-row arcade maker with a gift for a hook: a chef chased by sausages, a karate bout scored by a judge, two bad dudes rescuing the president.",
+   "wikipedia": "Data East",
+   "games": [
+    {
+     "title": "BurgerTime",
+     "year": 1982,
+     "wikipedia": "BurgerTime",
+     "reviews": []
+    },
+    {
+     "title": "Karate Champ",
+     "year": 1984,
+     "wikipedia": "Karate Champ",
+     "reviews": []
+    },
+    {
+     "title": "Karnov",
+     "year": 1987,
+     "wikipedia": "Karnov",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "30/40"
+      },
+      {
+       "by": "Crash",
+       "score": "76%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "10/10"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "9/10"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "88%"
+      }
+     ]
+    },
+    {
+     "title": "Bad Dudes Vs. DragonNinja",
+     "year": 1988,
+     "wikipedia": "Bad Dudes Vs. DragonNinja",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "46%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "49%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "9/10"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "50%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "7/10"
+      },
+      {
+       "by": "Commodore User",
+       "score": "5/10"
+      }
+     ]
+    },
+    {
+     "title": "RoboCop",
+     "year": 1988,
+     "wikipedia": "RoboCop (1988 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "95%"
+      },
+      {
+       "by": "Crash",
+       "score": "92%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "94%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "8/10"
+      },
+      {
+       "by": "ACE",
+       "score": "807/1000"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "81%"
+      }
+     ]
+    },
+    {
+     "title": "Sly Spy",
+     "year": 1989,
+     "wikipedia": "Sly Spy",
+     "reviews": [
+      {
+       "by": "Sinclair User",
+       "score": "SU Classic"
+      }
+     ]
+    },
+    {
+     "title": "Joe & Mac",
+     "year": 1991,
+     "wikipedia": "Joe & Mac",
+     "reviews": [
+      {
+       "by": "Super Play",
+       "score": "72%"
+      },
+      {
+       "by": "Total!",
+       "score": "75%"
+      },
+      {
+       "by": "CU Amiga",
+       "score": "78%"
+      },
+      {
+       "by": "The One Amiga",
+       "score": "22%"
+      }
+     ]
+    },
+    {
+     "title": "Windjammers",
+     "year": 1994,
+     "wikipedia": "Windjammers (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Magical Drop III",
+     "year": 1997,
+     "wikipedia": "Magical Drop III",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "3.5/5"
+      },
+      {
+       "by": "Famitsu",
+       "score": "25/40"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "75%"
+      },
+      {
+       "by": "IGN",
+       "score": "5.0/10"
+      },
+      {
+       "by": "Jeuxvideo.com",
+       "score": "12/20"
+      },
+      {
+       "by": "big.N",
+       "score": "3/5"
+      }
+     ]
+    }
+   ],
+   "logo": "Data_East_Logo_clean.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "delphine",
+   "name": "Delphine Software",
+   "aliases": [
+    "Delphine",
+    "Delphine Software International"
+   ],
+   "founded": 1988,
+   "country": "France",
+   "bio": "The Paris studio that gave games a French cinema's eye. Another World and Flashback told their stories without a word of text, in animation that still looks graceful.",
+   "wikipedia": "Delphine Software International",
+   "games": [
+    {
+     "title": "Future Wars",
+     "year": 1989,
+     "wikipedia": "Future Wars",
+     "reviews": [
+      {
+       "by": "Amiga Computing",
+       "score": "93%"
+      },
+      {
+       "by": "Amiga Format",
+       "score": "84%"
+      },
+      {
+       "by": "CU Amiga",
+       "score": "88%"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "91%"
+      }
+     ]
+    },
+    {
+     "title": "Operation Stealth",
+     "year": 1990,
+     "wikipedia": "Operation Stealth",
+     "reviews": []
+    },
+    {
+     "title": "Cruise for a Corpse",
+     "year": 1991,
+     "wikipedia": "Cruise for a Corpse",
+     "reviews": []
+    },
+    {
+     "title": "Another World",
+     "year": 1991,
+     "wikipedia": "Another World (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "94%"
+      },
+      {
+       "by": "Amiga Action",
+       "score": "89%"
+      },
+      {
+       "by": "Amiga Computing",
+       "score": "89%"
+      },
+      {
+       "by": "Amiga Force",
+       "score": "90%"
+      },
+      {
+       "by": "Amiga Format",
+       "score": "82%"
+      },
+      {
+       "by": "Amiga Power",
+       "score": "89%"
+      }
+     ]
+    },
+    {
+     "title": "Flashback",
+     "year": 1992,
+     "wikipedia": "Flashback (1992 video game)",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.25/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      },
+      {
+       "by": "Entertainment Weekly",
+       "score": "B"
+      },
+      {
+       "by": "MegaTech",
+       "score": "94%"
+      },
+      {
+       "by": "Mega",
+       "score": "94%"
+      },
+      {
+       "by": "CD-i",
+       "score": "92%"
+      }
+     ]
+    },
+    {
+     "title": "Fade to Black",
+     "year": 1995,
+     "wikipedia": "Fade to Black (video game)",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8 out of 10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "PC Games",
+       "score": "Game of the Month"
+      }
+     ]
+    },
+    {
+     "title": "Moto Racer",
+     "year": 1997,
+     "wikipedia": "Moto Racer",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "4/5"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "7.25/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "8/10"
+      },
+      {
+       "by": "GameFan",
+       "score": "82%"
+      },
+      {
+       "by": "GameRevolution",
+       "score": "B+"
+      }
+     ]
+    }
+   ],
+   "logo": "Delphine Software logo new.png",
+   "logoSite": "en"
+  },
+  {
+   "id": "dma-design",
+   "name": "DMA Design",
+   "aliases": [
+    "DMA",
+    "DMA Design Ltd",
+    "DMA Design Limited",
+    "Rockstar North"
+   ],
+   "founded": 1987,
+   "country": "United Kingdom",
+   "bio": "Dundee's DMA Design is remembered for two ideas: marching green-haired creatures to safety, and stealing cars. Few studios have had even one as good.",
+   "wikipedia": "Rockstar North",
+   "games": [
+    {
+     "title": "Menace",
+     "year": 1988,
+     "wikipedia": "Menace (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Blood Money",
+     "year": 1989,
+     "wikipedia": "Blood Money (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Lemmings",
+     "year": 1991,
+     "wikipedia": "Lemmings (video game)",
+     "reviews": [
+      {
+       "by": "Amstrad Action",
+       "score": "97%"
+      },
+      {
+       "by": "Crash",
+       "score": "91%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "92%"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "6.8/10"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "92%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "91%"
+      }
+     ]
+    },
+    {
+     "title": "Oh No! More Lemmings",
+     "year": 1991,
+     "wikipedia": "Oh No! More Lemmings",
+     "reviews": []
+    },
+    {
+     "title": "Walker",
+     "year": 1993,
+     "wikipedia": "Walker (video game)",
+     "reviews": [
+      {
+       "by": "Amiga Action",
+       "score": "89%"
+      },
+      {
+       "by": "Amiga Computing",
+       "score": "87%"
+      },
+      {
+       "by": "Amiga Force",
+       "score": "73%"
+      },
+      {
+       "by": "Amiga Format",
+       "score": "81%"
+      },
+      {
+       "by": "Amiga Power",
+       "score": "85%"
+      },
+      {
+       "by": "CU Amiga",
+       "score": "82%"
+      }
+     ]
+    },
+    {
+     "title": "Lemmings 2: The Tribes",
+     "year": 1993,
+     "wikipedia": "Lemmings 2: The Tribes",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "83%"
+      },
+      {
+       "by": "Hyper",
+       "score": "88%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      }
+     ]
+    },
+    {
+     "title": "Unirally",
+     "year": 1994,
+     "wikipedia": "Uniracers",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "87/100"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "89%"
+      },
+      {
+       "by": "Hyper",
+       "score": "86/100"
+      },
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      },
+      {
+       "by": "Nintendo Power",
+       "score": "3.425/5"
+      },
+      {
+       "by": "Official Nintendo Magazine",
+       "score": "92/100"
+      }
+     ]
+    },
+    {
+     "title": "Grand Theft Auto",
+     "year": 1997,
+     "wikipedia": "Grand Theft Auto (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "7/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "7.75/10"
+      },
+      {
+       "by": "GamePro",
+       "score": "2/5"
+      },
+      {
+       "by": "GameRevolution",
+       "score": "B"
+      },
+      {
+       "by": "GameSpot",
+       "score": "6.4/10"
+      },
+      {
+       "by": "IGN",
+       "score": "6/10"
+      }
+     ]
+    },
+    {
+     "title": "Body Harvest",
+     "year": 1998,
+     "wikipedia": "Body Harvest",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "3/5"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.25/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "7.75/10"
+      },
+      {
+       "by": "GameRevolution",
+       "score": "D+"
+      },
+      {
+       "by": "GameSpot",
+       "score": "7/10"
+      }
+     ]
+    },
+    {
+     "title": "Space Station Silicon Valley",
+     "year": 1998,
+     "wikipedia": "Space Station Silicon Valley",
+     "reviews": [
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "33.5/40"
+      },
+      {
+       "by": "Game Informer",
+       "score": "6.5/10"
+      },
+      {
+       "by": "GameRevolution",
+       "score": "B+"
+      },
+      {
+       "by": "GameSpot",
+       "score": "7.1/10"
+      },
+      {
+       "by": "Hyper",
+       "score": "88%"
+      }
+     ]
+    }
+   ],
+   "logo": "Rockstar_North_Logo.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "electronic-arts",
+   "name": "Electronic Arts",
+   "aliases": [
+    "EA",
+    "Electronic Arts, Inc.",
+    "EA Sports",
+    "Electronic Arts Inc."
+   ],
+   "founded": 1982,
+   "country": "United States",
+   "bio": "Trip Hawkins founded EA to treat programmers as artists, with album-style sleeves and their photographs on the back. Its sports games on the Mega Drive made it a giant.",
+   "wikipedia": "Electronic Arts",
+   "games": [
+    {
+     "title": "Pinball Construction Set",
+     "year": 1982,
+     "wikipedia": "Pinball Construction Set",
+     "reviews": []
+    },
+    {
+     "title": "M.U.L.E.",
+     "year": 1983,
+     "wikipedia": "M.U.L.E.",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Archon: The Light and the Dark",
+     "year": 1983,
+     "wikipedia": "Archon: The Light and the Dark",
+     "reviews": []
+    },
+    {
+     "title": "The Bard's Tale",
+     "year": 1985,
+     "wikipedia": "The Bard's Tale (1985 video game)",
+     "reviews": [
+      {
+       "by": "Amstrad Action",
+       "score": "Mastergame"
+      }
+     ]
+    },
+    {
+     "title": "Skate or Die!",
+     "year": 1987,
+     "wikipedia": "Skate or Die!",
+     "reviews": []
+    },
+    {
+     "title": "John Madden Football",
+     "year": 1990,
+     "wikipedia": "John Madden Football (1990 video game)",
+     "reviews": [
+      {
+       "by": "C+VG",
+       "score": "Hit"
+      }
+     ]
+    },
+    {
+     "title": "Road Rash",
+     "year": 1991,
+     "wikipedia": "Road Rash (1991 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "91%"
+      },
+      {
+       "by": "GamePro",
+       "score": "20/20"
+      },
+      {
+       "by": "Amiga Format",
+       "score": "84%"
+      },
+      {
+       "by": "CU Amiga",
+       "score": "81%"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "91%"
+      },
+      {
+       "by": "MegaTech",
+       "score": "92%"
+      }
+     ]
+    },
+    {
+     "title": "Desert Strike: Return to the Gulf",
+     "year": 1992,
+     "wikipedia": "Desert Strike",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "92%"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "94%"
+      },
+      {
+       "by": "MegaTech",
+       "score": "93%"
+      },
+      {
+       "by": "Amiga Action",
+       "score": "90%"
+      },
+      {
+       "by": "Amiga Computing",
+       "score": "93%"
+      },
+      {
+       "by": "Amiga Format",
+       "score": "87%"
+      }
+     ]
+    },
+    {
+     "title": "FIFA International Soccer",
+     "year": 1993,
+     "wikipedia": "FIFA International Soccer",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "78/100"
+      },
+      {
+       "by": "Edge",
+       "score": "7/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "33/40"
+      },
+      {
+       "by": "GamePro",
+       "score": "18/20"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "94%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "NHL '94",
+     "year": 1993,
+     "wikipedia": "NHL '94",
+     "reviews": []
+    },
+    {
+     "title": "Need for Speed",
+     "year": 1994,
+     "wikipedia": "The Need for Speed",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "93/100"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.75/10"
+      },
+      {
+       "by": "GamePro",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "90/100"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      }
+     ]
+    }
+   ],
+   "logo": "Electronic Arts Logo Blue.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "elite",
+   "name": "Elite Systems",
+   "aliases": [
+    "Elite",
+    "Elite Systems Ltd"
+   ],
+   "founded": 1984,
+   "country": "United Kingdom",
+   "bio": "A Midlands publisher with a knack for arcade conversions on machines that had no business running them. Its Spectrum Ghosts 'n Goblins and Commando were playground legends.",
+   "wikipedia": "Elite Systems",
+   "games": [
+    {
+     "title": "Bomb Jack",
+     "year": 1984,
+     "wikipedia": "Bomb Jack",
+     "reviews": [
+      {
+       "by": "Game Zone",
+       "score": "65/100"
+      },
+      {
+       "by": "Crash",
+       "score": "Smash"
+      },
+      {
+       "by": "C+VG",
+       "score": "Hit"
+      }
+     ]
+    },
+    {
+     "title": "Commando",
+     "year": 1985,
+     "wikipedia": "Commando (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "77%"
+      },
+      {
+       "by": "New Straits Times",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "Ghosts 'n Goblins",
+     "year": 1985,
+     "wikipedia": "Ghosts 'n Goblins (video game)",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "95%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "33/40"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "5/5"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "9/10"
+      },
+      {
+       "by": "ACE",
+       "score": "4/5"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "95%"
+      }
+     ]
+    },
+    {
+     "title": "Paperboy",
+     "year": 1985,
+     "wikipedia": "Paperboy (video game)",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "816/1000"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "67%"
+      },
+      {
+       "by": "GamePro",
+       "score": "17/25"
+      },
+      {
+       "by": "Raze",
+       "score": "89%"
+      },
+      {
+       "by": "Zero",
+       "score": "79/100"
+      },
+      {
+       "by": "Console XS",
+       "score": "81%"
+      }
+     ]
+    },
+    {
+     "title": "Space Harrier",
+     "year": 1985,
+     "wikipedia": "Space Harrier",
+     "reviews": [
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      },
+      {
+       "by": "Crash",
+       "score": "77%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "82%"
+      },
+      {
+       "by": "GamePro",
+       "score": "4/5"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "5/5"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "Buggy Boy",
+     "year": 1985,
+     "wikipedia": "Buggy Boy",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "33/40"
+      },
+      {
+       "by": "Crash",
+       "score": "71%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "8/10"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "7/10"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "97%"
+      },
+      {
+       "by": "MicroHobby (ES)",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Ikari Warriors",
+     "year": 1986,
+     "wikipedia": "Ikari Warriors",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "76%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "37/40"
+      },
+      {
+       "by": "Dragon",
+       "score": "4/5"
+      },
+      {
+       "by": "Famitsu",
+       "score": "24/40"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "7/10"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "8/10"
+      }
+     ]
+    },
+    {
+     "title": "Thundercats",
+     "year": null,
+     "wikipedia": "ThunderCats (1987 video game)",
+     "reviews": [
+      {
+       "by": "Your Sinclair",
+       "score": "YS Megagame"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "epyx",
+   "name": "Epyx",
+   "aliases": [
+    "Epyx, Inc.",
+    "Automated Simulations"
+   ],
+   "founded": 1978,
+   "country": "United States",
+   "bio": "Epyx owned the joystick-waggling summer. Its Games series turned the Commodore 64 into a living-room Olympics, and it designed the handheld that became the Atari Lynx.",
+   "wikipedia": "Epyx",
+   "games": [
+    {
+     "title": "Jumpman",
+     "year": 1983,
+     "wikipedia": "Jumpman (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Pitstop II",
+     "year": 1984,
+     "wikipedia": "Pitstop II",
+     "reviews": []
+    },
+    {
+     "title": "Impossible Mission",
+     "year": 1984,
+     "wikipedia": "Impossible Mission",
+     "reviews": []
+    },
+    {
+     "title": "Summer Games",
+     "year": 1984,
+     "wikipedia": "Summer Games (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Summer Games II",
+     "year": 1985,
+     "wikipedia": "Summer Games II",
+     "reviews": [
+      {
+       "by": "Zzap!64",
+       "score": "97%"
+      },
+      {
+       "by": "Commodore User",
+       "score": "Screen Star"
+      }
+     ]
+    },
+    {
+     "title": "Winter Games",
+     "year": 1985,
+     "wikipedia": "Winter Games",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "SU Classic"
+      }
+     ]
+    },
+    {
+     "title": "World Games",
+     "year": 1986,
+     "wikipedia": "World Games (video game)",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "71%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "5/5"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "9/10"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "98%"
+      },
+      {
+       "by": "Your Computer",
+       "score": "5/5"
+      },
+      {
+       "by": "Computer Gamer",
+       "score": "65%"
+      }
+     ]
+    },
+    {
+     "title": "California Games",
+     "year": 1987,
+     "wikipedia": "California Games",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "930/1000"
+      },
+      {
+       "by": "Crash",
+       "score": "36%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "37/40"
+      },
+      {
+       "by": "Dragon",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "8/10"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "92%"
+      }
+     ]
+    }
+   ],
+   "logo": "Epyx_Logo.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "gremlin",
+   "name": "Gremlin Graphics",
+   "aliases": [
+    "Gremlin",
+    "Gremlin Interactive",
+    "Gremlin Graphics Software"
+   ],
+   "founded": 1984,
+   "country": "United Kingdom",
+   "bio": "Started above a Sheffield computer shop, Gremlin gave the 8-bit years Monty Mole and the 16-bit years Lotus and Zool. Many of Britain's best-known developers passed through its doors.",
+   "wikipedia": "Gremlin Interactive",
+   "games": [
+    {
+     "title": "Wanted: Monty Mole",
+     "year": 1984,
+     "wikipedia": "Wanted: Monty Mole",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      }
+     ]
+    },
+    {
+     "title": "Monty on the Run",
+     "year": 1985,
+     "wikipedia": "Monty on the Run",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "94%"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "90%"
+      }
+     ]
+    },
+    {
+     "title": "Thing on a Spring",
+     "year": 1985,
+     "wikipedia": "Thing on a Spring",
+     "reviews": []
+    },
+    {
+     "title": "Bounder",
+     "year": 1985,
+     "wikipedia": "Bounder (video game)",
+     "reviews": [
+      {
+       "by": "Your Sinclair",
+       "score": "9/10"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "97%"
+      },
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "Mastergame"
+      }
+     ]
+    },
+    {
+     "title": "Lotus Esprit Turbo Challenge",
+     "year": 1990,
+     "wikipedia": "Lotus (video game series)",
+     "reviews": []
+    },
+    {
+     "title": "Lotus Turbo Challenge 2",
+     "year": 1990,
+     "wikipedia": "Lotus (video game series)",
+     "reviews": []
+    },
+    {
+     "title": "Zool",
+     "year": 1992,
+     "wikipedia": "Zool",
+     "reviews": [
+      {
+       "by": "Power Unlimited",
+       "score": "80%"
+      }
+     ]
+    },
+    {
+     "title": "Premier Manager",
+     "year": 1992,
+     "wikipedia": "Premier Manager",
+     "reviews": []
+    },
+    {
+     "title": "Actua Soccer",
+     "year": 1995,
+     "wikipedia": "Actua Soccer",
+     "reviews": []
+    },
+    {
+     "title": "Loaded",
+     "year": 1995,
+     "wikipedia": "Loaded (video game)",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.25/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Maximum",
+       "score": "3/5"
+      },
+      {
+       "by": "Sega Saturn Magazine",
+       "score": "84%"
+      }
+     ]
+    }
+   ],
+   "logo": "Gremlin_Interactive_Logo.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "hewson",
+   "name": "Hewson Consultants",
+   "aliases": [
+    "Hewson",
+    "Hewson Consultants Ltd"
+   ],
+   "founded": 1981,
+   "country": "United Kingdom",
+   "bio": "Andrew Hewson published the work of gifted lone programmers and let their names sell the games. Andrew Braybrook and Raffaele Cecco made the label a mark of technical brilliance.",
+   "wikipedia": "Hewson Consultants",
+   "games": [
+    {
+     "title": "Paradroid",
+     "year": 1985,
+     "wikipedia": "Paradroid",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "9/10"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "97%"
+      },
+      {
+       "by": "Amiga Format",
+       "score": "88%"
+      },
+      {
+       "by": "Info",
+       "score": "4.5/5"
+      },
+      {
+       "by": "C+VG",
+       "score": "Blitz Game"
+      }
+     ]
+    },
+    {
+     "title": "Uridium",
+     "year": 1986,
+     "wikipedia": "Uridium",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Smash"
+      }
+     ]
+    },
+    {
+     "title": "Quazatron",
+     "year": 1986,
+     "wikipedia": "Quazatron",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "SU Classic"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "Megagame"
+      }
+     ]
+    },
+    {
+     "title": "Ranarama",
+     "year": 1987,
+     "wikipedia": "Ranarama",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "90%"
+      },
+      {
+       "by": "Computer + Video Games",
+       "score": "8.5/10"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "SU Classic"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "Megagame"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "Mastergame"
+      }
+     ]
+    },
+    {
+     "title": "Exolon",
+     "year": 1987,
+     "wikipedia": "Exolon",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "SU Classic"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "Megagame"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "Mastergame"
+      },
+      {
+       "by": "C+VG",
+       "score": "Hit"
+      }
+     ]
+    },
+    {
+     "title": "Nebulus",
+     "year": 1987,
+     "wikipedia": "Nebulus (video game)",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "Megagame"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "SU Classic"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "Gold Medal"
+      },
+      {
+       "by": "CVG",
+       "score": "CVG Hit!"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "Mastergame"
+      }
+     ]
+    },
+    {
+     "title": "Zynaps",
+     "year": 1987,
+     "wikipedia": "Zynaps",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "SU Classic"
+      },
+      {
+       "by": "Commodore User",
+       "score": "Screen Star"
+      }
+     ]
+    },
+    {
+     "title": "Cybernoid",
+     "year": 1988,
+     "wikipedia": "Cybernoid",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "SU Classic"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "Megagame"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "Mastergame"
+      }
+     ]
+    },
+    {
+     "title": "Stormlord",
+     "year": 1989,
+     "wikipedia": "Stormlord",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "Megagame"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "Mastergame"
+      }
+     ]
+    }
+   ],
+   "logo": "Hewson Consultants logo.png",
+   "logoSite": "en"
+  },
+  {
+   "id": "id",
+   "name": "id Software",
+   "aliases": [
+    "id",
+    "id Software, Inc."
+   ],
+   "founded": 1991,
+   "country": "United States",
+   "bio": "A handful of friends in Texas who made the PC a games machine. Shareware episodes of Commander Keen, Wolfenstein and Doom spread from disk to disk and invented the first-person shooter.",
+   "wikipedia": "Id Software",
+   "games": [
+    {
+     "title": "Commander Keen in Invasion of the Vorticons",
+     "year": 1990,
+     "wikipedia": "Commander Keen in Invasion of the Vorticons",
+     "reviews": []
+    },
+    {
+     "title": "Commander Keen in Goodbye, Galaxy",
+     "year": 1991,
+     "wikipedia": "Commander Keen in Goodbye, Galaxy",
+     "reviews": []
+    },
+    {
+     "title": "Wolfenstein 3D",
+     "year": 1992,
+     "wikipedia": "Wolfenstein 3D",
+     "reviews": [
+      {
+       "by": "GamePro",
+       "score": "3.5/5"
+      }
+     ]
+    },
+    {
+     "title": "Spear of Destiny",
+     "year": 1992,
+     "wikipedia": "Wolfenstein 3D",
+     "reviews": [
+      {
+       "by": "GamePro",
+       "score": "3.5/5"
+      }
+     ]
+    },
+    {
+     "title": "Doom",
+     "year": 1993,
+     "wikipedia": "Doom (1993 video game)",
+     "reviews": []
+    },
+    {
+     "title": "Doom II",
+     "year": 1994,
+     "wikipedia": "Doom II",
+     "reviews": [
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      },
+      {
+       "by": "MacUser",
+       "score": "4/5"
+      },
+      {
+       "by": "Entertainment Weekly",
+       "score": "A"
+      }
+     ]
+    },
+    {
+     "title": "Quake",
+     "year": 1996,
+     "wikipedia": "Quake (video game)",
+     "reviews": [
+      {
+       "by": "GameFan",
+       "score": "275/300"
+      },
+      {
+       "by": "Computer Games Magazine",
+       "score": "5/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "PC Gamer (UK)",
+       "score": "90/100"
+      }
+     ]
+    },
+    {
+     "title": "Quake II",
+     "year": 1997,
+     "wikipedia": "Quake II",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "4/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "3/5"
+      },
+      {
+       "by": "GameFan",
+       "score": "248/300"
+      },
+      {
+       "by": "GameSpot",
+       "score": "9.0/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Macworld",
+       "score": "4/5"
+      }
+     ]
+    },
+    {
+     "title": "Quake III Arena",
+     "year": 1999,
+     "wikipedia": "Quake III Arena",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.83/10"
+      },
+      {
+       "by": "Eurogamer",
+       "score": "9/10"
+      },
+      {
+       "by": "Famitsu",
+       "score": "25/40"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9.25/10"
+      },
+      {
+       "by": "GameFan",
+       "score": "97/100"
+      },
+      {
+       "by": "GamePro",
+       "score": "4.75/5"
+      }
+     ]
+    }
+   ],
+   "logo": "Id Software.svg",
+   "logoSite": "en"
+  },
+  {
+   "id": "imagine",
+   "name": "Imagine Software",
+   "aliases": [
+    "Imagine"
+   ],
+   "founded": 1982,
+   "country": "United Kingdom",
+   "bio": "Liverpool's Imagine rose and collapsed in eighteen months, on camera for the BBC. Ocean bought the name and used it for some of its finest arcade conversions.",
+   "wikipedia": "Imagine Software",
+   "games": [
+    {
+     "title": "Arcadia",
+     "year": 1983,
+     "wikipedia": "Arcadia (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Alchemist",
+     "year": 1983,
+     "wikipedia": "Alchemist (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Hyper Sports",
+     "year": 1984,
+     "wikipedia": "Hyper Sports",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      }
+     ]
+    },
+    {
+     "title": "Yie Ar Kung-Fu",
+     "year": 1984,
+     "wikipedia": "Yie Ar Kung-Fu",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "5/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "34/40"
+      },
+      {
+       "by": "Crash",
+       "score": "92%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "4/5"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "8/10"
+      },
+      {
+       "by": "Commodore User",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Green Beret",
+     "year": 1985,
+     "wikipedia": "Rush'n Attack",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "4/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "34/40"
+      },
+      {
+       "by": "Dragon",
+       "score": "3.5/5"
+      },
+      {
+       "by": "Crash",
+       "score": "88%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "5/5"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "81%"
+      }
+     ]
+    },
+    {
+     "title": "Arkanoid",
+     "year": 1986,
+     "wikipedia": "Arkanoid",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "8/10"
+      },
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "Génération 4",
+       "score": "92%"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "87%"
+      },
+      {
+       "by": "Crash",
+       "score": "59%"
+      },
+      {
+       "by": "Commodore User",
+       "score": "8/10"
+      }
+     ]
+    },
+    {
+     "title": "Renegade",
+     "year": 1986,
+     "wikipedia": "Renegade (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "80%"
+      },
+      {
+       "by": "Crash",
+       "score": "89%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "8/10"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "87%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "Salamander",
+     "year": 1986,
+     "wikipedia": "Salamander (video game)",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "79%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "93%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "8/10"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "66%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "8/10"
+      }
+     ]
+    },
+    {
+     "title": "Target: Renegade",
+     "year": 1988,
+     "wikipedia": "Target: Renegade",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "35/40"
+      },
+      {
+       "by": "Crash",
+       "score": "90%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "10/10"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "9/10"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "86%"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "85%"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "infogrames",
+   "name": "Infogrames",
+   "aliases": [
+    "Infogrames Entertainment",
+    "Infogrames Europe",
+    "Infogrames Multimedia"
+   ],
+   "founded": 1983,
+   "country": "France",
+   "bio": "The armadillo from Lyon. Infogrames published stylish, peculiar French games, among them the haunted house that founded survival horror, before buying half the industry.",
+   "wikipedia": "Infogrames",
+   "games": [
+    {
+     "title": "North & South",
+     "year": 1989,
+     "wikipedia": "North & South (video game)",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "Megagame"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "Mastergame"
+      }
+     ]
+    },
+    {
+     "title": "Alpha Waves",
+     "year": 1990,
+     "wikipedia": "Alpha Waves",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "600/1000"
+      },
+      {
+       "by": "Amiga Format",
+       "score": "70%"
+      },
+      {
+       "by": "Amiga Power",
+       "score": "60%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "70%"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "92%"
+      },
+      {
+       "by": "Joystick",
+       "score": "95%"
+      }
+     ]
+    },
+    {
+     "title": "Alone in the Dark",
+     "year": 1992,
+     "wikipedia": "Alone in the Dark (1992 video game)",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      },
+      {
+       "by": "3DO Magazine",
+       "score": "4/5"
+      }
+     ]
+    },
+    {
+     "title": "Alone in the Dark 2",
+     "year": 1993,
+     "wikipedia": "Alone in the Dark 2 (video game)",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "4.25/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "2/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Arcane",
+       "score": "8/10"
+      },
+      {
+       "by": "Maximum",
+       "score": "3/5"
+      },
+      {
+       "by": "Sega Saturn Magazine",
+       "score": "54%"
+      }
+     ]
+    },
+    {
+     "title": "Asterix & Obelix",
+     "year": 1995,
+     "wikipedia": "Asterix & Obelix (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Outcast",
+     "year": 1999,
+     "wikipedia": "Outcast (video game)",
+     "reviews": []
+    },
+    {
+     "title": "V-Rally",
+     "year": null,
+     "wikipedia": "V-Rally",
+     "reviews": []
+    }
+   ],
+   "logo": "Infogrames Entertainment.png",
+   "logoSite": "commons"
+  },
+  {
+   "id": "irem",
+   "name": "Irem",
+   "aliases": [
+    "Irem Corp.",
+    "Irem Corporation",
+    "IREM"
+   ],
+   "founded": 1974,
+   "country": "Japan",
+   "bio": "Irem made shooters that had to be learned, not just played. R-Type's Force pod and giant bosses set the pattern for a decade of side-scrolling shoot 'em ups.",
+   "wikipedia": "Irem",
+   "games": [
+    {
+     "title": "Moon Patrol",
+     "year": 1982,
+     "wikipedia": "Moon Patrol",
+     "reviews": []
+    },
+    {
+     "title": "Kung-Fu Master",
+     "year": 1984,
+     "wikipedia": "Kung-Fu Master (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "54%"
+      },
+      {
+       "by": "Génération 4",
+       "score": "80%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "30%"
+      },
+      {
+       "by": "Commodore User",
+       "score": "4/5"
+      },
+      {
+       "by": "Play Meter",
+       "score": "8/10"
+      },
+      {
+       "by": "Top Score",
+       "score": "3.5/4"
+      }
+     ]
+    },
+    {
+     "title": "R-Type",
+     "year": 1987,
+     "wikipedia": "R-Type",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "85%"
+      },
+      {
+       "by": "Crash",
+       "score": "92%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "90%"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "82%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "9/10"
+      },
+      {
+       "by": "Commodore User",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "Vigilante",
+     "year": 1988,
+     "wikipedia": "Vigilante (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "80%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "8/10"
+      },
+      {
+       "by": "Crash",
+       "score": "8/10"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "6/10"
+      },
+      {
+       "by": "Zero",
+       "score": "84%"
+      },
+      {
+       "by": "Computer Entertainer",
+       "score": "6/8"
+      }
+     ]
+    },
+    {
+     "title": "Image Fight",
+     "year": 1988,
+     "wikipedia": "Image Fight",
+     "reviews": []
+    },
+    {
+     "title": "R-Type II",
+     "year": 1989,
+     "wikipedia": "R-Type II",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "92%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "93%"
+      },
+      {
+       "by": "Zero",
+       "score": "5/5"
+      },
+      {
+       "by": "Commodore User",
+       "score": "86%"
+      }
+     ]
+    },
+    {
+     "title": "In the Hunt",
+     "year": 1993,
+     "wikipedia": "In the Hunt",
+     "reviews": [
+      {
+       "by": "Edge",
+       "score": "4/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.25/10"
+      },
+      {
+       "by": "Famitsu",
+       "score": "26/40"
+      },
+      {
+       "by": "GameFan",
+       "score": "212/300"
+      },
+      {
+       "by": "Next Generation",
+       "score": "1/5"
+      },
+      {
+       "by": "Gamest",
+       "score": "28/50"
+      }
+     ]
+    },
+    {
+     "title": "R-Type Delta",
+     "year": 1998,
+     "wikipedia": "R-Type Delta",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "4/5"
+      },
+      {
+       "by": "Edge",
+       "score": "7/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.25/10"
+      },
+      {
+       "by": "Famitsu",
+       "score": "34/40"
+      },
+      {
+       "by": "Game Informer",
+       "score": "7.25/10"
+      },
+      {
+       "by": "GameSpot",
+       "score": "8.2/10"
+      }
+     ]
+    }
+   ],
+   "logo": "Irem_Corporation_logo.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "konami",
+   "name": "Konami",
+   "aliases": [
+    "Konami Co., Ltd.",
+    "Konami Industry",
+    "Konami of America",
+    "Ultra Games"
+   ],
+   "founded": 1969,
+   "country": "Japan",
+   "bio": "Konami began with jukeboxes and became the most dependable name in the arcade and on the NES. Thirty lives by a famous code, a whip, a snake in a box: all Konami.",
+   "wikipedia": "Konami",
+   "games": [
+    {
+     "title": "Frogger",
+     "year": 1981,
+     "wikipedia": "Frogger",
+     "reviews": [
+      {
+       "by": "Arcade Express",
+       "score": "9/10"
+      },
+      {
+       "by": "Electronic Fun with Computers & Games",
+       "score": "A"
+      }
+     ]
+    },
+    {
+     "title": "Track & Field",
+     "year": 1983,
+     "wikipedia": "Track & Field (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Gradius",
+     "year": 1985,
+     "wikipedia": "Gradius (video game)",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "890/1000"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "90%"
+      },
+      {
+       "by": "Crash",
+       "score": "59%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "5/5"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "8/10"
+      },
+      {
+       "by": "Commodore User",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "Castlevania",
+     "year": 1986,
+     "wikipedia": "Castlevania (1986 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "80%"
+      },
+      {
+       "by": "Beep",
+       "score": "4/5"
+      }
+     ]
+    },
+    {
+     "title": "Contra",
+     "year": 1987,
+     "wikipedia": "Contra (video game)",
+     "reviews": [
+      {
+       "by": "Total!",
+       "score": "85%"
+      },
+      {
+       "by": "Famicom Hisshoubon",
+       "score": "3.5/5"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "Megagame"
+      }
+     ]
+    },
+    {
+     "title": "Metal Gear",
+     "year": 1987,
+     "wikipedia": "Metal Gear (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Teenage Mutant Ninja Turtles: Turtles in Time",
+     "year": 1991,
+     "wikipedia": "Teenage Mutant Ninja Turtles: Turtles in Time",
+     "reviews": [
+      {
+       "by": "Nintendo Power",
+       "score": "4/5"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "80%"
+      },
+      {
+       "by": "Game Zero",
+       "score": "84.5/100"
+      },
+      {
+       "by": "Game Zone",
+       "score": "93%"
+      },
+      {
+       "by": "Nintendojo",
+       "score": "9.4/10"
+      },
+      {
+       "by": "Play Meter",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "Super Castlevania IV",
+     "year": 1991,
+     "wikipedia": "Super Castlevania IV",
+     "reviews": [
+      {
+       "by": "Dragon",
+       "score": "3/5"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "93%"
+      },
+      {
+       "by": "Super Play",
+       "score": "91%"
+      },
+      {
+       "by": "Entertainment Weekly",
+       "score": "A+"
+      }
+     ]
+    },
+    {
+     "title": "International Superstar Soccer",
+     "year": 1994,
+     "wikipedia": "International Superstar Soccer",
+     "reviews": []
+    },
+    {
+     "title": "Castlevania: Symphony of the Night",
+     "year": 1997,
+     "wikipedia": "Castlevania: Symphony of the Night",
+     "reviews": [
+      {
+       "by": "1Up.com",
+       "score": "A"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "9.25/10"
+      },
+      {
+       "by": "Eurogamer",
+       "score": "9/10"
+      },
+      {
+       "by": "Famitsu",
+       "score": "32/40"
+      }
+     ]
+    },
+    {
+     "title": "Metal Gear Solid",
+     "year": 1998,
+     "wikipedia": "Metal Gear Solid (video game)",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "5/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Famitsu",
+       "score": "37/40"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9.25/10"
+      },
+      {
+       "by": "GamePro",
+       "score": "5/5"
+      }
+     ]
+    }
+   ],
+   "logo": "Konami 4th logo 1.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "lucasarts",
+   "name": "LucasArts",
+   "aliases": [
+    "Lucasfilm Games",
+    "LucasArts Entertainment",
+    "LucasArts Entertainment Company",
+    "Lucasfilm Games LLC"
+   ],
+   "founded": 1982,
+   "country": "United States",
+   "bio": "George Lucas's games division wrote the funniest adventures ever made and never let you get stuck in a dead end. It also made flying an X-wing feel exactly as it should.",
+   "wikipedia": "LucasArts",
+   "games": [
+    {
+     "title": "Maniac Mansion",
+     "year": 1987,
+     "wikipedia": "Maniac Mansion",
+     "reviews": [
+      {
+       "by": "Zzap!64",
+       "score": "93%"
+      },
+      {
+       "by": "The One",
+       "score": "83%"
+      },
+      {
+       "by": "Commodore User",
+       "score": "8/10"
+      },
+      {
+       "by": "Amiga Format",
+       "score": "73%"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "76%"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "89%"
+      }
+     ]
+    },
+    {
+     "title": "Zak McKracken and the Alien Mindbenders",
+     "year": 1988,
+     "wikipedia": "Zak McKracken and the Alien Mindbenders",
+     "reviews": []
+    },
+    {
+     "title": "The Secret of Monkey Island",
+     "year": 1990,
+     "wikipedia": "The Secret of Monkey Island",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "94%"
+      },
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "Amiga Power",
+       "score": "90%"
+      },
+      {
+       "by": "Amiga Action",
+       "score": "90%"
+      },
+      {
+       "by": "The One",
+       "score": "92%"
+      },
+      {
+       "by": "Amiga Computing",
+       "score": "90%"
+      }
+     ]
+    },
+    {
+     "title": "Monkey Island 2: LeChuck's Revenge",
+     "year": 1991,
+     "wikipedia": "Monkey Island 2: LeChuck's Revenge",
+     "reviews": []
+    },
+    {
+     "title": "Indiana Jones and the Fate of Atlantis",
+     "year": 1992,
+     "wikipedia": "Indiana Jones and the Fate of Atlantis",
+     "reviews": [
+      {
+       "by": "Aktueller Software Markt",
+       "score": "92/100"
+      },
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "Zero",
+       "score": "95/100"
+      },
+      {
+       "by": "Commodore User",
+       "score": "90%"
+      },
+      {
+       "by": "Just Adventure",
+       "score": "A+"
+      },
+      {
+       "by": "Metzomagic",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Day of the Tentacle",
+     "year": 1993,
+     "wikipedia": "Day of the Tentacle",
+     "reviews": []
+    },
+    {
+     "title": "Sam & Max Hit the Road",
+     "year": 1993,
+     "wikipedia": "Sam & Max Hit the Road",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "82/100"
+      },
+      {
+       "by": "Dragon",
+       "score": "4/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Hyper",
+       "score": "93%"
+      },
+      {
+       "by": "PC Format",
+       "score": "92%"
+      }
+     ]
+    },
+    {
+     "title": "Star Wars: X-Wing",
+     "year": 1993,
+     "wikipedia": "Star Wars: X-Wing (video game)",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "4/5"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      }
+     ]
+    },
+    {
+     "title": "Star Wars: TIE Fighter",
+     "year": 1994,
+     "wikipedia": "Star Wars: TIE Fighter",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "5/5"
+      },
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      },
+      {
+       "by": "Macworld",
+       "score": "4.5/5"
+      },
+      {
+       "by": "CGW",
+       "score": "\"Hall of Fame\""
+      }
+     ]
+    },
+    {
+     "title": "Full Throttle",
+     "year": 1995,
+     "wikipedia": "Full Throttle (1995 video game)",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "PC Gamer (US)",
+       "score": "90%"
+      },
+      {
+       "by": "PC Magazine",
+       "score": "3/4"
+      },
+      {
+       "by": "Macworld",
+       "score": "4/5"
+      },
+      {
+       "by": "MacUser",
+       "score": "4.5/5"
+      }
+     ]
+    },
+    {
+     "title": "Grim Fandango",
+     "year": 1998,
+     "wikipedia": "Grim Fandango",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "GameSpot",
+       "score": "9.3/10"
+      },
+      {
+       "by": "IGN",
+       "score": "9.4/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "5/5"
+      },
+      {
+       "by": "PC Gamer (US)",
+       "score": "91%"
+      }
+     ]
+    }
+   ],
+   "logo": "Lucasarts logo.svg",
+   "logoSite": "en"
+  },
+  {
+   "id": "microprose",
+   "name": "MicroProse",
+   "aliases": [
+    "MicroProse Software",
+    "Microprose",
+    "MicroProse Software, Inc."
+   ],
+   "founded": 1982,
+   "country": "United States",
+   "bio": "Founded by a fighter pilot and Sid Meier after a bet over an arcade game, MicroProse made simulations and strategy games with manuals as thick as novels. One more turn began here.",
+   "wikipedia": "MicroProse",
+   "games": [
+    {
+     "title": "Silent Service",
+     "year": 1985,
+     "wikipedia": "Silent Service (video game)",
+     "reviews": [
+      {
+       "by": "Sinclair User",
+       "score": "SU Classic"
+      }
+     ]
+    },
+    {
+     "title": "Gunship",
+     "year": 1986,
+     "wikipedia": "Gunship (video game)",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Smash"
+      }
+     ]
+    },
+    {
+     "title": "Sid Meier's Pirates!",
+     "year": 1987,
+     "wikipedia": "Sid Meier's Pirates!",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "5/5"
+      },
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "Compute!",
+       "score": "4/5"
+      },
+      {
+       "by": "Amiga Joker",
+       "score": "88%"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "76%"
+      },
+      {
+       "by": "Abandonia",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "F-19 Stealth Fighter",
+     "year": 1988,
+     "wikipedia": "F-19 Stealth Fighter",
+     "reviews": []
+    },
+    {
+     "title": "Railroad Tycoon",
+     "year": 1990,
+     "wikipedia": "Railroad Tycoon",
+     "reviews": []
+    },
+    {
+     "title": "Civilization",
+     "year": 1991,
+     "wikipedia": "Civilization (video game)",
+     "reviews": [
+      {
+       "by": "Game Informer",
+       "score": "8.5/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      }
+     ]
+    },
+    {
+     "title": "Formula One Grand Prix",
+     "year": 1992,
+     "wikipedia": "Formula One Grand Prix (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Master of Orion",
+     "year": 1993,
+     "wikipedia": "Master of Orion",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Next Generation",
+       "score": "2/5"
+      }
+     ]
+    },
+    {
+     "title": "UFO: Enemy Unknown",
+     "year": 1994,
+     "wikipedia": "UFO: Enemy Unknown",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "5/5"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.8/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "8.5/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "5/5"
+      },
+      {
+       "by": "Amiga Action",
+       "score": "9.2/10"
+      },
+      {
+       "by": "The One",
+       "score": "7.3/10"
+      }
+     ]
+    },
+    {
+     "title": "Transport Tycoon",
+     "year": 1994,
+     "wikipedia": "Transport Tycoon",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "4/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "90/100"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Hyper",
+       "score": "79%"
+      },
+      {
+       "by": "PC Format",
+       "score": "90%"
+      },
+      {
+       "by": "PC Gamer (UK)",
+       "score": "91/100"
+      }
+     ]
+    },
+    {
+     "title": "Grand Prix 2",
+     "year": 1996,
+     "wikipedia": "Grand Prix 2",
+     "reviews": [
+      {
+       "by": "PC Games",
+       "score": "B+"
+      }
+     ]
+    }
+   ],
+   "logo": "MicroProse.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "namco",
+   "name": "Namco",
+   "aliases": [
+    "Namco Limited",
+    "Namco Ltd.",
+    "Namcot",
+    "Namco Bandai"
+   ],
+   "founded": 1955,
+   "country": "Japan",
+   "bio": "Namco made the golden age of the arcade golden. Pac-Man was the first game character the whole world knew, and Galaga and Pole Position still draw a crowd.",
+   "wikipedia": "Namco",
+   "games": [
+    {
+     "title": "Galaxian",
+     "year": 1979,
+     "wikipedia": "Galaxian",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "15/20"
+      },
+      {
+       "by": "Electronic Fun with Computers & Games",
+       "score": "A"
+      },
+      {
+       "by": "Video Games Player",
+       "score": "B+"
+      }
+     ]
+    },
+    {
+     "title": "Pac-Man",
+     "year": 1980,
+     "wikipedia": "Pac-Man",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "9/10"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "80%"
+      },
+      {
+       "by": "Popular Computing Weekly",
+       "score": "4/5"
+      },
+      {
+       "by": "Killer List of Videogames",
+       "score": "Most Popular Game"
+      }
+     ]
+    },
+    {
+     "title": "Galaga",
+     "year": 1981,
+     "wikipedia": "Galaga",
+     "reviews": [
+      {
+       "by": "Electric Playground",
+       "score": "8/10"
+      }
+     ]
+    },
+    {
+     "title": "Dig Dug",
+     "year": 1982,
+     "wikipedia": "Dig Dug",
+     "reviews": [
+      {
+       "by": "Computer Games",
+       "score": "A"
+      },
+      {
+       "by": "Electronic Fun with Computers & Games",
+       "score": "3.5/4"
+      }
+     ]
+    },
+    {
+     "title": "Pole Position",
+     "year": 1982,
+     "wikipedia": "Pole Position",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "34/40"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "4/5"
+      },
+      {
+       "by": "Computer Gamer",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Telematch",
+       "score": "6/6"
+      },
+      {
+       "by": "Arcade Awards (1983)",
+       "score": "Coin-Op Game of the Year"
+      }
+     ]
+    },
+    {
+     "title": "Xevious",
+     "year": 1983,
+     "wikipedia": "Xevious",
+     "reviews": [
+      {
+       "by": "Your Sinclair",
+       "score": "8/10"
+      },
+      {
+       "by": "Commodore User",
+       "score": "6/10"
+      },
+      {
+       "by": "Nintendojo",
+       "score": "7.5/10"
+      }
+     ]
+    },
+    {
+     "title": "Rolling Thunder",
+     "year": 1986,
+     "wikipedia": "Rolling Thunder (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Splatterhouse",
+     "year": 1988,
+     "wikipedia": "Splatterhouse",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "92%"
+      }
+     ]
+    },
+    {
+     "title": "Ridge Racer",
+     "year": 1993,
+     "wikipedia": "Ridge Racer (1993 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "80%"
+      },
+      {
+       "by": "Dragon",
+       "score": "2/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "17.5/20"
+      },
+      {
+       "by": "Famitsu",
+       "score": "37/40"
+      },
+      {
+       "by": "GamePro",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Tekken",
+     "year": 1994,
+     "wikipedia": "Tekken (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "97%"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Hyper",
+       "score": "83%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Maximum",
+       "score": "5/5"
+      },
+      {
+       "by": "AMOA Awards",
+       "score": "Most Innovative New Technology"
+      }
+     ]
+    },
+    {
+     "title": "Tekken 3",
+     "year": 1997,
+     "wikipedia": "Tekken 3",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "39/40"
+      },
+      {
+       "by": "Famitsu",
+       "score": "39/40"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9.5/10"
+      }
+     ]
+    }
+   ],
+   "logo": "Namco logo.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "nintendo",
+   "name": "Nintendo",
+   "aliases": [
+    "Nintendo Co., Ltd.",
+    "Nintendo EAD",
+    "Nintendo R&D1",
+    "Nintendo of America"
+   ],
+   "founded": 1889,
+   "country": "Japan",
+   "bio": "A playing-card maker from Kyoto that rebuilt the games industry after the crash of 1983. Its seal of quality meant something, and Mario, Zelda and Metroid still set the standard.",
+   "wikipedia": "Nintendo",
+   "games": [
+    {
+     "title": "Donkey Kong",
+     "year": 1981,
+     "wikipedia": "Donkey Kong (1981 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "16/16"
+      },
+      {
+       "by": "Electronic Fun with Computers & Games",
+       "score": "A"
+      },
+      {
+       "by": "Electronic Games",
+       "score": "9/10"
+      },
+      {
+       "by": "Joystik",
+       "score": "5/5"
+      },
+      {
+       "by": "Video Games Player",
+       "score": "A"
+      }
+     ]
+    },
+    {
+     "title": "Super Mario Bros.",
+     "year": 1985,
+     "wikipedia": "Super Mario Bros.",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "955/1000"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "95%"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "89%"
+      },
+      {
+       "by": "Top Score",
+       "score": "4/4"
+      }
+     ]
+    },
+    {
+     "title": "The Legend of Zelda",
+     "year": 1986,
+     "wikipedia": "The Legend of Zelda (video game)",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "905/1000"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "Metroid",
+     "year": 1986,
+     "wikipedia": "Metroid (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "80%"
+      },
+      {
+       "by": "Famitsu",
+       "score": "5/5"
+      },
+      {
+       "by": "Beep",
+       "score": "3/5"
+      }
+     ]
+    },
+    {
+     "title": "Super Mario Bros. 3",
+     "year": 1988,
+     "wikipedia": "Super Mario Bros. 3",
+     "reviews": [
+      {
+       "by": "Aktueller Software Markt",
+       "score": "11/12"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "98%"
+      },
+      {
+       "by": "Total!",
+       "score": "98%"
+      },
+      {
+       "by": "Game Zone",
+       "score": "93%"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "98%"
+      },
+      {
+       "by": "Famicom Hisshoubon",
+       "score": "4.5/5"
+      }
+     ]
+    },
+    {
+     "title": "Super Mario World",
+     "year": 1990,
+     "wikipedia": "Super Mario World",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "96%"
+      },
+      {
+       "by": "Game Informer",
+       "score": "10/10"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "98%"
+      },
+      {
+       "by": "Super Play",
+       "score": "94%"
+      },
+      {
+       "by": "Cubed3",
+       "score": "9/10"
+      },
+      {
+       "by": "Entertainment Weekly",
+       "score": "B"
+      }
+     ]
+    },
+    {
+     "title": "The Legend of Zelda: A Link to the Past",
+     "year": 1991,
+     "wikipedia": "The Legend of Zelda: A Link to the Past",
+     "reviews": [
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "GamePro",
+       "score": "5/5"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "95%"
+      },
+      {
+       "by": "SNES Force",
+       "score": "93%"
+      },
+      {
+       "by": "Nintendo Power",
+       "score": "SNES Game of the Year (runner-up),"
+      }
+     ]
+    },
+    {
+     "title": "Super Metroid",
+     "year": 1994,
+     "wikipedia": "Super Metroid",
+     "reviews": [
+      {
+       "by": "Aktueller Software Markt",
+       "score": "10/12"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "91/100"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9.5/10"
+      },
+      {
+       "by": "Hyper",
+       "score": "94%"
+      },
+      {
+       "by": "Official Nintendo Magazine",
+       "score": "92/100"
+      }
+     ]
+    },
+    {
+     "title": "Super Mario 64",
+     "year": 1996,
+     "wikipedia": "Super Mario 64",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9/10"
+      },
+      {
+       "by": "GamePro",
+       "score": "5/5"
+      },
+      {
+       "by": "Hyper",
+       "score": "95%"
+      },
+      {
+       "by": "N64 Magazine",
+       "score": "96%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "The Legend of Zelda: Ocarina of Time",
+     "year": 1998,
+     "wikipedia": "The Legend of Zelda: Ocarina of Time",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "5/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "10/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9.75/10"
+      },
+      {
+       "by": "GamePro",
+       "score": "5/5"
+      },
+      {
+       "by": "GameRevolution",
+       "score": "A"
+      }
+     ]
+    }
+   ],
+   "logo": "Nintendo Logo 1970.png",
+   "logoSite": "commons"
+  },
+  {
+   "id": "ocean",
+   "name": "Ocean Software",
+   "aliases": [
+    "Ocean",
+    "Ocean Software Ltd",
+    "Ocean of America"
+   ],
+   "founded": 1983,
+   "country": "United Kingdom",
+   "bio": "The Manchester giant of the 8-bit and 16-bit years, famous for film and arcade licences and for loading screens with music you waited through gladly. Behind the licences sat one of Britain's best in-house teams.",
+   "wikipedia": "Ocean Software",
+   "games": [
+    {
+     "title": "Daley Thompson's Decathlon",
+     "year": 1984,
+     "wikipedia": "Daley Thompson's Decathlon",
+     "reviews": []
+    },
+    {
+     "title": "Head over Heels",
+     "year": 1987,
+     "wikipedia": "Head over Heels (video game)",
+     "reviews": [
+      {
+       "by": "Your Sinclair",
+       "score": "9/10"
+      },
+      {
+       "by": "Crash",
+       "score": "97%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "9/10"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "34/40"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "95%"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "98%"
+      }
+     ]
+    },
+    {
+     "title": "Wizball",
+     "year": 1987,
+     "wikipedia": "Wizball",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "36/40"
+      },
+      {
+       "by": "Crash",
+       "score": "92%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "10/10"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "8/10"
+      },
+      {
+       "by": "Commodore User",
+       "score": "8/10"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "87%"
+      }
+     ]
+    },
+    {
+     "title": "Rainbow Islands: The Story of Bubble Bobble 2",
+     "year": 1987,
+     "wikipedia": "Rainbow Islands",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "93%"
+      },
+      {
+       "by": "Crash",
+       "score": "94%"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "96%"
+      },
+      {
+       "by": "MicroHobby (ES)",
+       "score": "89%"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "93%"
+      },
+      {
+       "by": "MegaTech",
+       "score": "86%"
+      }
+     ]
+    },
+    {
+     "title": "RoboCop",
+     "year": 1988,
+     "wikipedia": "RoboCop (1988 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "95%"
+      },
+      {
+       "by": "Crash",
+       "score": "92%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "94%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "8/10"
+      },
+      {
+       "by": "ACE",
+       "score": "807/1000"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "81%"
+      }
+     ]
+    },
+    {
+     "title": "The Untouchables",
+     "year": 1989,
+     "wikipedia": "The Untouchables (video game)",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "5.8/10"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "94%"
+      },
+      {
+       "by": "Crash",
+       "score": "94%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "95%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "85%"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "96%"
+      }
+     ]
+    },
+    {
+     "title": "The Addams Family",
+     "year": 1992,
+     "wikipedia": "The Addams Family (video game)",
+     "reviews": [
+      {
+       "by": "Aktueller Software Markt",
+       "score": "5/12"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "73/100"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "5/10"
+      },
+      {
+       "by": "Hyper",
+       "score": "74/100"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "89%"
+      },
+      {
+       "by": "Super Play",
+       "score": "82%"
+      }
+     ]
+    },
+    {
+     "title": "Worms",
+     "year": 1995,
+     "wikipedia": "Worms (1995 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "2/5"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.625/10"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "64/100"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "79/100"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Play",
+       "score": "92%"
+      }
+     ]
+    },
+    {
+     "title": "Batman",
+     "year": null,
+     "wikipedia": "Batman (1989 video game)",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Smash"
+      }
+     ]
+    }
+   ],
+   "logo": "Ocean Software logo.png",
+   "logoSite": "en"
+  },
+  {
+   "id": "origin",
+   "name": "Origin Systems",
+   "aliases": [
+    "Origin",
+    "Origin Systems, Inc.",
+    "ORIGIN Systems"
+   ],
+   "founded": 1983,
+   "country": "United States",
+   "bio": "Richard Garriott's Texan studio lived by its motto, We create worlds. Ultima gave role-playing games a conscience and Wing Commander gave them a film budget.",
+   "wikipedia": "Origin Systems",
+   "games": [
+    {
+     "title": "Ultima IV: Quest of the Avatar",
+     "year": 1985,
+     "wikipedia": "Ultima IV: Quest of the Avatar",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "89%"
+      },
+      {
+       "by": "Famitsu",
+       "score": "31/40"
+      },
+      {
+       "by": "GamePro",
+       "score": "21/25"
+      }
+     ]
+    },
+    {
+     "title": "Ultima V: Warriors of Destiny",
+     "year": 1988,
+     "wikipedia": "Ultima V: Warriors of Destiny",
+     "reviews": []
+    },
+    {
+     "title": "Ultima VI: The False Prophet",
+     "year": 1990,
+     "wikipedia": "Ultima VI: The False Prophet",
+     "reviews": [
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "The One",
+       "score": "91%"
+      }
+     ]
+    },
+    {
+     "title": "Wing Commander",
+     "year": 1990,
+     "wikipedia": "Wing Commander (video game)",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Dragon",
+       "score": "6/5"
+      },
+      {
+       "by": "3DO Magazine",
+       "score": "4/5"
+      }
+     ]
+    },
+    {
+     "title": "Wing Commander II: Vengeance of the Kilrathi",
+     "year": 1991,
+     "wikipedia": "Wing Commander II: Vengeance of the Kilrathi",
+     "reviews": []
+    },
+    {
+     "title": "Ultima VII: The Black Gate",
+     "year": 1992,
+     "wikipedia": "Ultima VII: The Black Gate",
+     "reviews": [
+      {
+       "by": "Dragon",
+       "score": "4/5"
+      },
+      {
+       "by": "GamePro",
+       "score": "3.5/5"
+      }
+     ]
+    },
+    {
+     "title": "Ultima Underworld: The Stygian Abyss",
+     "year": 1992,
+     "wikipedia": "Ultima Underworld: The Stygian Abyss",
+     "reviews": [
+      {
+       "by": "Dragon",
+       "score": "6 out of 5"
+      },
+      {
+       "by": "Datormagazin",
+       "score": "5/5"
+      },
+      {
+       "by": "Mega Zone",
+       "score": "87%"
+      },
+      {
+       "by": "Power Play (DE)",
+       "score": "94%"
+      },
+      {
+       "by": "Pelit",
+       "score": "98%"
+      }
+     ]
+    },
+    {
+     "title": "Strike Commander",
+     "year": 1993,
+     "wikipedia": "Strike Commander",
+     "reviews": []
+    },
+    {
+     "title": "System Shock",
+     "year": 1994,
+     "wikipedia": "System Shock",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "4.5/5"
+      },
+      {
+       "by": "PC Format",
+       "score": "89%"
+      },
+      {
+       "by": "PC Gamer (UK)",
+       "score": "90%"
+      },
+      {
+       "by": "PC Gamer (US)",
+       "score": "96%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Boston Herald",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Crusader: No Remorse",
+     "year": 1995,
+     "wikipedia": "Crusader: No Remorse",
+     "reviews": [
+      {
+       "by": "Game Informer",
+       "score": "7.25/10"
+      },
+      {
+       "by": "PC Gamer (US)",
+       "score": "93%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Computer Games Magazine",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Arcane",
+       "score": "7/10"
+      }
+     ]
+    }
+   ],
+   "logo": "Origin Systems logo.png",
+   "logoSite": "en"
+  },
+  {
+   "id": "psygnosis",
+   "name": "Psygnosis",
+   "aliases": [
+    "Psygnosis Limited",
+    "Psygnosis Ltd",
+    "Sony Psygnosis"
+   ],
+   "founded": 1984,
+   "country": "United Kingdom",
+   "bio": "Liverpool's Psygnosis wrapped its games in Roger Dean artwork and an owl logo, and made the Amiga look a generation ahead. It went on to define the first PlayStation with WipEout.",
+   "wikipedia": "Psygnosis",
+   "games": [
+    {
+     "title": "Barbarian",
+     "year": 1987,
+     "wikipedia": "Barbarian (1987 video game)",
+     "reviews": []
+    },
+    {
+     "title": "Obliterator",
+     "year": 1988,
+     "wikipedia": "Obliterator",
+     "reviews": []
+    },
+    {
+     "title": "Shadow of the Beast",
+     "year": 1989,
+     "wikipedia": "Shadow of the Beast (1989 video game)",
+     "reviews": [
+      {
+       "by": "Famitsu",
+       "score": "20/40"
+      },
+      {
+       "by": "GameFan",
+       "score": "168/200"
+      },
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "Sega Pro",
+       "score": "90/100"
+      },
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      }
+     ]
+    },
+    {
+     "title": "Shadow of the Beast II",
+     "year": 1990,
+     "wikipedia": "Shadow of the Beast II",
+     "reviews": []
+    },
+    {
+     "title": "Lemmings",
+     "year": 1991,
+     "wikipedia": "Lemmings (video game)",
+     "reviews": [
+      {
+       "by": "Amstrad Action",
+       "score": "97%"
+      },
+      {
+       "by": "Crash",
+       "score": "91%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "92%"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "6.8/10"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "92%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "91%"
+      }
+     ]
+    },
+    {
+     "title": "Agony",
+     "year": 1992,
+     "wikipedia": "Agony (1992 video game)",
+     "reviews": []
+    },
+    {
+     "title": "Microcosm",
+     "year": 1993,
+     "wikipedia": "Microcosm (video game)",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "5.4/10"
+      },
+      {
+       "by": "Hyper",
+       "score": "83%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "2/5"
+      },
+      {
+       "by": "CU Amiga",
+       "score": "86%"
+      },
+      {
+       "by": "Power Unlimited",
+       "score": "85%"
+      }
+     ]
+    },
+    {
+     "title": "Wipeout",
+     "year": 1995,
+     "wikipedia": "Wipeout (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "96%"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "7.125/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "5/5"
+      },
+      {
+       "by": "Famitsu",
+       "score": "30/40"
+      },
+      {
+       "by": "Maximum",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Destruction Derby",
+     "year": 1995,
+     "wikipedia": "Destruction Derby",
+     "reviews": [
+      {
+       "by": "PC Gamer (US)",
+       "score": "88%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Famitsu",
+       "score": "25/40"
+      },
+      {
+       "by": "Edge",
+       "score": "7/10"
+      },
+      {
+       "by": "The Electric Playground",
+       "score": "9/10"
+      },
+      {
+       "by": "Sega Saturn Magazine",
+       "score": "68%"
+      }
+     ]
+    },
+    {
+     "title": "Colony Wars",
+     "year": 1997,
+     "wikipedia": "Colony Wars",
+     "reviews": [
+      {
+       "by": "Edge",
+       "score": "6/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "9.25/10"
+      },
+      {
+       "by": "GameSpot",
+       "score": "7.2/10"
+      },
+      {
+       "by": "IGN",
+       "score": "9.3/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "G-Police",
+     "year": 1997,
+     "wikipedia": "G-Police",
+     "reviews": [
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "GameSpot",
+       "score": "6.2/10"
+      },
+      {
+       "by": "IGN",
+       "score": "8/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Playstation Plus",
+       "score": "91%"
+      }
+     ]
+    }
+   ],
+   "logo": "Psygnosis.png",
+   "logoSite": "en"
+  },
+  {
+   "id": "rare",
+   "name": "Rare",
+   "aliases": [
+    "Rare Ltd",
+    "Rareware",
+    "Rare Limited"
+   ],
+   "founded": 1985,
+   "country": "United Kingdom",
+   "bio": "What Ultimate became. From a farmhouse in Twycross, Rare mastered the NES, then gave Nintendo some of its biggest hits with rendered apes and a certain secret agent.",
+   "wikipedia": "Rare (company)",
+   "games": [
+    {
+     "title": "R.C. Pro-Am",
+     "year": 1988,
+     "wikipedia": "R.C. Pro-Am",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "90%"
+      }
+     ]
+    },
+    {
+     "title": "Battletoads",
+     "year": 1991,
+     "wikipedia": "Battletoads (1991 video game)",
+     "reviews": [
+      {
+       "by": "Aktueller Software Markt",
+       "score": "4/12"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "91%"
+      },
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "78%"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "93%"
+      },
+      {
+       "by": "Official Nintendo Magazine",
+       "score": "85%"
+      }
+     ]
+    },
+    {
+     "title": "Donkey Kong Country",
+     "year": 1994,
+     "wikipedia": "Donkey Kong Country",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "90/100"
+      },
+      {
+       "by": "GameFan",
+       "score": "100/100"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Total!",
+       "score": "97/100"
+      },
+      {
+       "by": "Entertainment Weekly",
+       "score": "A+"
+      },
+      {
+       "by": "Top Secret",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Killer Instinct",
+     "year": 1994,
+     "wikipedia": "Killer Instinct (1994 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "93%"
+      },
+      {
+       "by": "GameFan",
+       "score": "281/300"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Official Nintendo Magazine",
+       "score": "91/100"
+      },
+      {
+       "by": "Total!",
+       "score": "95/100"
+      },
+      {
+       "by": "Entertainment Weekly",
+       "score": "A"
+      }
+     ]
+    },
+    {
+     "title": "Donkey Kong Country 2: Diddy's Kong Quest",
+     "year": 1995,
+     "wikipedia": "Donkey Kong Country 2",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "94%"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9.75/10"
+      },
+      {
+       "by": "Nintendojo",
+       "score": "9.9/10"
+      },
+      {
+       "by": "Cubed3",
+       "score": "8/10"
+      },
+      {
+       "by": "Video Software Dealers Association",
+       "score": "Video Game of the Year"
+      }
+     ]
+    },
+    {
+     "title": "GoldenEye 007",
+     "year": 1997,
+     "wikipedia": "GoldenEye 007",
+     "reviews": [
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "8.5/10"
+      },
+      {
+       "by": "GameSpot",
+       "score": "9.8/10"
+      },
+      {
+       "by": "IGN",
+       "score": "9.7/10"
+      },
+      {
+       "by": "N64 Magazine",
+       "score": "94%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Diddy Kong Racing",
+     "year": 1997,
+     "wikipedia": "Diddy Kong Racing",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "8.5/10"
+      },
+      {
+       "by": "GameSpot",
+       "score": "6.6/10"
+      },
+      {
+       "by": "IGN",
+       "score": "8.4/10"
+      },
+      {
+       "by": "N64 Magazine",
+       "score": "90%"
+      }
+     ]
+    },
+    {
+     "title": "Banjo-Kazooie",
+     "year": 1998,
+     "wikipedia": "Banjo-Kazooie (video game)",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "9.5/10"
+      },
+      {
+       "by": "GameRevolution",
+       "score": "A-"
+      },
+      {
+       "by": "GameSpot",
+       "score": "9.5/10"
+      }
+     ]
+    },
+    {
+     "title": "Perfect Dark",
+     "year": 2000,
+     "wikipedia": "Perfect Dark",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "29.5/30"
+      },
+      {
+       "by": "GamePro",
+       "score": "5/5"
+      },
+      {
+       "by": "GameSpot",
+       "score": "9.9/10"
+      },
+      {
+       "by": "IGN",
+       "score": "9.8/10"
+      }
+     ]
+    },
+    {
+     "title": "Conker's Bad Fur Day",
+     "year": 2001,
+     "wikipedia": "Conker's Bad Fur Day",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "4/5"
+      },
+      {
+       "by": "Edge",
+       "score": "7/10"
+      },
+      {
+       "by": "GamePro",
+       "score": "20/20"
+      },
+      {
+       "by": "GameRevolution",
+       "score": "B+"
+      },
+      {
+       "by": "GameSpot",
+       "score": "9.3/10"
+      },
+      {
+       "by": "Hyper",
+       "score": "85/100"
+      }
+     ]
+    }
+   ],
+   "logo": "Rare logo 2010.svg",
+   "logoSite": "en"
+  },
+  {
+   "id": "sega",
+   "name": "Sega",
+   "aliases": [
+    "SEGA",
+    "Sega Enterprises",
+    "Sega Enterprises, Ltd.",
+    "Sega of America",
+    "Sega AM2"
+   ],
+   "founded": 1960,
+   "country": "Japan",
+   "bio": "Sega ruled the arcade with moving cabinets and blue skies, then took on Nintendo at home with a hedgehog and an attitude. Its consoles are gone but few libraries are loved more.",
+   "wikipedia": "Sega",
+   "games": [
+    {
+     "title": "Zaxxon",
+     "year": 1981,
+     "wikipedia": "Zaxxon",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "35%"
+      },
+      {
+       "by": "Arcade Express",
+       "score": "9/10"
+      },
+      {
+       "by": "Electronic Fun with Computers & Games",
+       "score": "A"
+      },
+      {
+       "by": "Home Computing Weekly",
+       "score": "4/5"
+      },
+      {
+       "by": "K-Power",
+       "score": "8/10"
+      },
+      {
+       "by": "Video Games Player",
+       "score": "A"
+      }
+     ]
+    },
+    {
+     "title": "Hang-On",
+     "year": 1985,
+     "wikipedia": "Hang-On",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "25/30"
+      },
+      {
+       "by": "Génération 4",
+       "score": "75%"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "8/10"
+      },
+      {
+       "by": "Sega Pro",
+       "score": "78%"
+      },
+      {
+       "by": "VideoGame (BR)",
+       "score": "3/5"
+      }
+     ]
+    },
+    {
+     "title": "Space Harrier",
+     "year": 1985,
+     "wikipedia": "Space Harrier",
+     "reviews": [
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      },
+      {
+       "by": "Crash",
+       "score": "77%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "82%"
+      },
+      {
+       "by": "GamePro",
+       "score": "4/5"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "5/5"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "Out Run",
+     "year": 1986,
+     "wikipedia": "Out Run",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "852/1000"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "37%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "9/10"
+      },
+      {
+       "by": "Crash",
+       "score": "72%"
+      },
+      {
+       "by": "Dragon",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Génération 4",
+       "score": "82%"
+      }
+     ]
+    },
+    {
+     "title": "After Burner",
+     "year": 1987,
+     "wikipedia": "After Burner",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Crash",
+       "score": "86%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "9/10"
+      },
+      {
+       "by": "GameFan",
+       "score": "232/300"
+      },
+      {
+       "by": "GamePro",
+       "score": "15.5/20"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "90%"
+      }
+     ]
+    },
+    {
+     "title": "Shinobi",
+     "year": 1987,
+     "wikipedia": "Shinobi (1987 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "8/10"
+      },
+      {
+       "by": "Dragon",
+       "score": "4/5"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "87%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "8/10"
+      },
+      {
+       "by": "Commodore User",
+       "score": "8/10"
+      },
+      {
+       "by": "Computer Entertainer",
+       "score": "8/8"
+      }
+     ]
+    },
+    {
+     "title": "Golden Axe",
+     "year": 1989,
+     "wikipedia": "Golden Axe (video game)",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "890/1000"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "80%"
+      },
+      {
+       "by": "Crash",
+       "score": "76%"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "31/40"
+      },
+      {
+       "by": "Game Informer",
+       "score": "8.75/10"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "91%"
+      }
+     ]
+    },
+    {
+     "title": "Sonic the Hedgehog",
+     "year": 1991,
+     "wikipedia": "Sonic the Hedgehog (1991 video game)",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "925/1000"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "94%"
+      },
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "GamePro",
+       "score": "24/25"
+      },
+      {
+       "by": "Génération 4",
+       "score": "97%"
+      },
+      {
+       "by": "Raze",
+       "score": "95%"
+      }
+     ]
+    },
+    {
+     "title": "Streets of Rage 2",
+     "year": 1992,
+     "wikipedia": "Streets of Rage 2",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "95%"
+      },
+      {
+       "by": "Famitsu",
+       "score": "26/40"
+      },
+      {
+       "by": "GameFan",
+       "score": "386/400"
+      },
+      {
+       "by": "GamePro",
+       "score": "5/5"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "88%"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "90%"
+      }
+     ]
+    },
+    {
+     "title": "Virtua Fighter",
+     "year": 1993,
+     "wikipedia": "Virtua Fighter (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Sega Rally Championship",
+     "year": 1995,
+     "wikipedia": "Sega Rally Championship",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "3/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "95%"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "17/20"
+      },
+      {
+       "by": "GameFan",
+       "score": "288/300"
+      },
+      {
+       "by": "Game Informer",
+       "score": "8.5/10"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "95%"
+      }
+     ]
+    },
+    {
+     "title": "Nights into Dreams",
+     "year": 1996,
+     "wikipedia": "Nights into Dreams",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "8.5/10"
+      },
+      {
+       "by": "GameFan",
+       "score": "387/400"
+      },
+      {
+       "by": "Next Generation",
+       "score": "5/5"
+      }
+     ]
+    }
+   ],
+   "logo": "SEGA logo.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "sensible-software",
+   "name": "Sensible Software",
+   "aliases": [
+    "Sensible"
+   ],
+   "founded": 1986,
+   "country": "United Kingdom",
+   "bio": "Jon Hare and Chris Yates made small men do great things. Their tiny sprites carried some of the most playable and funniest games of the 16-bit years, from football to war.",
+   "wikipedia": "Sensible Software",
+   "games": [
+    {
+     "title": "Parallax",
+     "year": 1986,
+     "wikipedia": "Parallax (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Wizball",
+     "year": 1987,
+     "wikipedia": "Wizball",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "36/40"
+      },
+      {
+       "by": "Crash",
+       "score": "92%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "10/10"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "8/10"
+      },
+      {
+       "by": "Commodore User",
+       "score": "8/10"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "87%"
+      }
+     ]
+    },
+    {
+     "title": "Microprose Soccer",
+     "year": 1988,
+     "wikipedia": "MicroProse Soccer",
+     "reviews": [
+      {
+       "by": "Your Sinclair",
+       "score": "82%"
+      },
+      {
+       "by": "Crash",
+       "score": "90%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "75%"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "97%"
+      }
+     ]
+    },
+    {
+     "title": "Mega Lo Mania",
+     "year": 1991,
+     "wikipedia": "Mega-Lo-Mania",
+     "reviews": [
+      {
+       "by": "Amiga Computing",
+       "score": "93%"
+      },
+      {
+       "by": "ACE",
+       "score": "93%"
+      },
+      {
+       "by": "CU Amiga",
+       "score": "92%"
+      },
+      {
+       "by": "The One",
+       "score": "92%"
+      },
+      {
+       "by": "MegaTech",
+       "score": "92%"
+      },
+      {
+       "by": "Amiga Format",
+       "score": "91%"
+      }
+     ]
+    },
+    {
+     "title": "Wizkid: The Story of Wizball II",
+     "year": 1992,
+     "wikipedia": "Wizkid: The Story of Wizball II",
+     "reviews": []
+    },
+    {
+     "title": "Sensible Soccer",
+     "year": 1992,
+     "wikipedia": "Sensible Soccer",
+     "reviews": []
+    },
+    {
+     "title": "Cannon Fodder",
+     "year": 1993,
+     "wikipedia": "Cannon Fodder (video game)",
+     "reviews": [
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "7.75/10"
+      },
+      {
+       "by": "GameFan",
+       "score": "229/300"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "92%"
+      },
+      {
+       "by": "Amiga Down Under",
+       "score": "95%"
+      }
+     ]
+    },
+    {
+     "title": "Cannon Fodder 2",
+     "year": 1994,
+     "wikipedia": "Cannon Fodder 2",
+     "reviews": [
+      {
+       "by": "Amiga Format",
+       "score": "90%"
+      },
+      {
+       "by": "Amiga Power",
+       "score": "89%"
+      },
+      {
+       "by": "CU Amiga",
+       "score": "88%"
+      },
+      {
+       "by": "The One",
+       "score": "85%"
+      },
+      {
+       "by": "Amiga User International",
+       "score": "75%"
+      },
+      {
+       "by": "Amiga Computing",
+       "score": "71%"
+      }
+     ]
+    },
+    {
+     "title": "Sensible World of Soccer",
+     "year": 1994,
+     "wikipedia": "Sensible World of Soccer",
+     "reviews": []
+    },
+    {
+     "title": "Sensible Golf",
+     "year": 1995,
+     "wikipedia": "Sensible Golf",
+     "reviews": []
+    }
+   ],
+   "logo": "Sensible Software logo.png",
+   "logoSite": "en"
+  },
+  {
+   "id": "sierra",
+   "name": "Sierra On-Line",
+   "aliases": [
+    "Sierra",
+    "Sierra Entertainment",
+    "Sierra On-Line, Inc.",
+    "On-Line Systems"
+   ],
+   "founded": 1979,
+   "country": "United States",
+   "bio": "Ken and Roberta Williams began with a mystery drawn on an Apple II and built the house of the graphic adventure. Sierra's Quest series taught a generation to save early and save often.",
+   "wikipedia": "Sierra Entertainment",
+   "games": [
+    {
+     "title": "King's Quest I",
+     "year": 1984,
+     "wikipedia": "King's Quest I",
+     "reviews": []
+    },
+    {
+     "title": "Space Quest I",
+     "year": 1986,
+     "wikipedia": "Space Quest I",
+     "reviews": []
+    },
+    {
+     "title": "Leisure Suit Larry in the Land of the Lounge Lizards",
+     "year": 1987,
+     "wikipedia": "Leisure Suit Larry in the Land of the Lounge Lizards",
+     "reviews": [
+      {
+       "by": "Adventure Classic Gaming",
+       "score": "5/5"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "83%"
+      }
+     ]
+    },
+    {
+     "title": "Police Quest: In Pursuit of the Death Angel",
+     "year": 1987,
+     "wikipedia": "Police Quest: In Pursuit of the Death Angel",
+     "reviews": []
+    },
+    {
+     "title": "Quest for Glory: So You Want to Be a Hero",
+     "year": 1989,
+     "wikipedia": "Quest for Glory: So You Want to Be a Hero",
+     "reviews": []
+    },
+    {
+     "title": "King's Quest V",
+     "year": 1990,
+     "wikipedia": "King's Quest V",
+     "reviews": [
+      {
+       "by": "Dragon",
+       "score": "4/5"
+      },
+      {
+       "by": "CU Amiga",
+       "score": "89%"
+      },
+      {
+       "by": "PC Review",
+       "score": "5/10"
+      },
+      {
+       "by": "Videogame & Computer World",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "King's Quest VI",
+     "year": 1992,
+     "wikipedia": "King's Quest VI",
+     "reviews": [
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "Amiga World",
+       "score": "A-"
+      },
+      {
+       "by": "CU Amiga",
+       "score": "89%"
+      },
+      {
+       "by": "Dator Magazin",
+       "score": "3/5"
+      },
+      {
+       "by": "PC Player",
+       "score": "61%"
+      }
+     ]
+    },
+    {
+     "title": "Gabriel Knight: Sins of the Fathers",
+     "year": 1993,
+     "wikipedia": "Gabriel Knight: Sins of the Fathers",
+     "reviews": [
+      {
+       "by": "Quandary",
+       "score": "5/5"
+      },
+      {
+       "by": "Just Adventure",
+       "score": "A"
+      },
+      {
+       "by": "Adventure Classic Gaming",
+       "score": "5/5"
+      },
+      {
+       "by": "Adventure Lantern",
+       "score": "90/100"
+      },
+      {
+       "by": "Power Unlimited",
+       "score": "79%"
+      }
+     ]
+    },
+    {
+     "title": "Phantasmagoria",
+     "year": 1995,
+     "wikipedia": "Phantasmagoria (video game)",
+     "reviews": [
+      {
+       "by": "PC Gamer (US)",
+       "score": "88%"
+      },
+      {
+       "by": "Computer Gaming World",
+       "score": "4/5"
+      },
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      }
+     ]
+    },
+    {
+     "title": "Half-Life",
+     "year": 1998,
+     "wikipedia": "Half-Life (video game)",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "5/5"
+      },
+      {
+       "by": "Computer Gaming World",
+       "score": "5/5"
+      },
+      {
+       "by": "GameFan",
+       "score": "100/100"
+      },
+      {
+       "by": "GameSpot",
+       "score": "9.4/10"
+      },
+      {
+       "by": "IGN",
+       "score": "9.5/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "5/5"
+      }
+     ]
+    }
+   ],
+   "logo": "Sierra (On-Line Systems) logo.png",
+   "logoSite": "commons"
+  },
+  {
+   "id": "snk",
+   "name": "SNK",
+   "aliases": [
+    "SNK Corporation",
+    "SNK Playmore",
+    "Shin Nihon Kikaku"
+   ],
+   "founded": 1978,
+   "country": "Japan",
+   "bio": "SNK put the arcade in the home with the Neo Geo, at a price to match. Its fighting games and the gloriously animated Metal Slug kept the machine alive for fourteen years.",
+   "wikipedia": "SNK",
+   "games": [
+    {
+     "title": "Ikari Warriors",
+     "year": 1986,
+     "wikipedia": "Ikari Warriors",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "76%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "37/40"
+      },
+      {
+       "by": "Dragon",
+       "score": "4/5"
+      },
+      {
+       "by": "Famitsu",
+       "score": "24/40"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "7/10"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "8/10"
+      }
+     ]
+    },
+    {
+     "title": "Fatal Fury: King of Fighters",
+     "year": 1991,
+     "wikipedia": "Fatal Fury: King of Fighters",
+     "reviews": []
+    },
+    {
+     "title": "Art of Fighting",
+     "year": 1992,
+     "wikipedia": "Art of Fighting",
+     "reviews": []
+    },
+    {
+     "title": "Samurai Shodown",
+     "year": 1993,
+     "wikipedia": "Samurai Shodown (1993 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "90%"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "37/50"
+      },
+      {
+       "by": "Famitsu",
+       "score": "25/40"
+      },
+      {
+       "by": "GamePro",
+       "score": "17.5/20"
+      },
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      },
+      {
+       "by": "Gamest ; Grand Prize",
+       "score": "Game of the Year,"
+      }
+     ]
+    },
+    {
+     "title": "The King of Fighters '94",
+     "year": 1994,
+     "wikipedia": "The King of Fighters '94",
+     "reviews": [
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Famitsu",
+       "score": "26/40"
+      },
+      {
+       "by": "Official Nintendo Magazine",
+       "score": "81%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      }
+     ]
+    },
+    {
+     "title": "Metal Slug",
+     "year": 1996,
+     "wikipedia": "Metal Slug (1996 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "3/5"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "7.25/10"
+      },
+      {
+       "by": "Famitsu",
+       "score": "25/40"
+      },
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      },
+      {
+       "by": "Sega Saturn Magazine",
+       "score": "92%"
+      }
+     ]
+    },
+    {
+     "title": "The Last Blade",
+     "year": 1997,
+     "wikipedia": "The Last Blade",
+     "reviews": []
+    },
+    {
+     "title": "The King of Fighters '98",
+     "year": 1998,
+     "wikipedia": "The King of Fighters '98",
+     "reviews": [
+      {
+       "by": "GameSpot",
+       "score": "8.6/10"
+      },
+      {
+       "by": "IGN",
+       "score": "8.4/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "2/5"
+      },
+      {
+       "by": "Nintendo Life",
+       "score": "9/10"
+      },
+      {
+       "by": "Gaming Age",
+       "score": "B"
+      },
+      {
+       "by": "DigitallyDownloaded",
+       "score": "4/5"
+      }
+     ]
+    },
+    {
+     "title": "Metal Slug X",
+     "year": 1998,
+     "wikipedia": "Metal Slug 2",
+     "reviews": [
+      {
+       "by": "Eurogamer",
+       "score": "7/10"
+      },
+      {
+       "by": "IGN",
+       "score": "7.5/10"
+      },
+      {
+       "by": "AppSpy",
+       "score": "4/5"
+      },
+      {
+       "by": "Pocket Gamer",
+       "score": "7/10"
+      }
+     ]
+    },
+    {
+     "title": "Garou: Mark of the Wolves",
+     "year": 1999,
+     "wikipedia": "Garou: Mark of the Wolves",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8/10"
+      },
+      {
+       "by": "GameSpot",
+       "score": "8.5/10"
+      },
+      {
+       "by": "IGN",
+       "score": "9/10"
+      },
+      {
+       "by": "TouchArcade",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Meristation",
+       "score": "8/10"
+      },
+      {
+       "by": "GameRevolution",
+       "score": "B+"
+      }
+     ]
+    }
+   ],
+   "logo": "SNK Playmore logo.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "square",
+   "name": "Square",
+   "aliases": [
+    "Squaresoft",
+    "Square Co., Ltd.",
+    "Square Soft",
+    "SquareSoft",
+    "Square Enix"
+   ],
+   "founded": 1986,
+   "country": "Japan",
+   "bio": "Square named its last-chance game Final Fantasy and never needed another last chance. On the Super Nintendo and PlayStation it made role-playing games the grandest shows in gaming.",
+   "wikipedia": "Square (video game company)",
+   "games": [
+    {
+     "title": "Final Fantasy",
+     "year": 1987,
+     "wikipedia": "Final Fantasy (video game)",
+     "reviews": [
+      {
+       "by": "Famitsu",
+       "score": "34/40"
+      },
+      {
+       "by": "GamePlay RPG",
+       "score": "96%"
+      }
+     ]
+    },
+    {
+     "title": "Final Fantasy IV",
+     "year": 1991,
+     "wikipedia": "Final Fantasy IV",
+     "reviews": [
+      {
+       "by": "Dragon",
+       "score": "4/5"
+      },
+      {
+       "by": "Nintendojo",
+       "score": "10/10"
+      }
+     ]
+    },
+    {
+     "title": "Secret of Mana",
+     "year": 1993,
+     "wikipedia": "Secret of Mana",
+     "reviews": [
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "GameFan",
+       "score": "363/400"
+      },
+      {
+       "by": "Official Nintendo Magazine",
+       "score": "93%"
+      }
+     ]
+    },
+    {
+     "title": "Final Fantasy VI",
+     "year": 1994,
+     "wikipedia": "Final Fantasy VI",
+     "reviews": [
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9.5/10"
+      },
+      {
+       "by": "GameFan Megawards",
+       "score": "Role Playing Game of the Year,"
+      }
+     ]
+    },
+    {
+     "title": "Chrono Trigger",
+     "year": 1995,
+     "wikipedia": "Chrono Trigger",
+     "reviews": [
+      {
+       "by": "Edge",
+       "score": "7/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "A"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9.25/10"
+      },
+      {
+       "by": "GamePro",
+       "score": "20/20"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Nintendo Power",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "Super Mario RPG",
+     "year": 1996,
+     "wikipedia": "Super Mario RPG",
+     "reviews": [
+      {
+       "by": "Game Informer",
+       "score": "9.25/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "RPGamer",
+       "score": "4/5"
+      }
+     ]
+    },
+    {
+     "title": "Final Fantasy VII",
+     "year": 1997,
+     "wikipedia": "Final Fantasy VII",
+     "reviews": [
+      {
+       "by": "1Up.com",
+       "score": "A+"
+      },
+      {
+       "by": "AllGame",
+       "score": "5/5"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "GamePro",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9.75/10"
+      }
+     ]
+    },
+    {
+     "title": "Final Fantasy Tactics",
+     "year": 1997,
+     "wikipedia": "Final Fantasy Tactics",
+     "reviews": [
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "GameFan",
+       "score": "267/300"
+      },
+      {
+       "by": "GamePro",
+       "score": "4.5/5"
+      },
+      {
+       "by": "GameSpot",
+       "score": "8.9/10"
+      },
+      {
+       "by": "IGN",
+       "score": "8.5/10"
+      },
+      {
+       "by": "Jeuxvideo.com",
+       "score": "19/20"
+      }
+     ]
+    },
+    {
+     "title": "Xenogears",
+     "year": 1998,
+     "wikipedia": "Xenogears",
+     "reviews": [
+      {
+       "by": "AllGame",
+       "score": "4/5"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "35.5/40"
+      },
+      {
+       "by": "Famitsu",
+       "score": "31/40"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9/10"
+      },
+      {
+       "by": "GameRevolution",
+       "score": "B+"
+      }
+     ]
+    },
+    {
+     "title": "Final Fantasy IX",
+     "year": 2000,
+     "wikipedia": "Final Fantasy IX",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "5/5"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9.75/10"
+      },
+      {
+       "by": "GamePro",
+       "score": "5/5"
+      },
+      {
+       "by": "GameSpot",
+       "score": "8.5/10"
+      },
+      {
+       "by": "Hyper",
+       "score": "95%"
+      },
+      {
+       "by": "IGN",
+       "score": "9.2/10"
+      }
+     ]
+    }
+   ],
+   "logo": "Square Enix logo.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "system-3",
+   "name": "System 3",
+   "aliases": [
+    "System 3 Software",
+    "System 3 Software Ltd"
+   ],
+   "founded": 1982,
+   "country": "United Kingdom",
+   "bio": "Mark Cale's System 3 released few games and polished every one. International Karate and The Last Ninja showed how good a Commodore 64 could look and sound.",
+   "wikipedia": "System 3 (company)",
+   "games": [
+    {
+     "title": "International Karate",
+     "year": 1985,
+     "wikipedia": "International Karate",
+     "reviews": []
+    },
+    {
+     "title": "International Karate +",
+     "year": 1987,
+     "wikipedia": "International Karate +",
+     "reviews": [
+      {
+       "by": "GamesMaster",
+       "score": "43%"
+      },
+      {
+       "by": "Nintendo Power",
+       "score": "1/5"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "7/10"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "97%"
+      },
+      {
+       "by": "Advance",
+       "score": "54%"
+      },
+      {
+       "by": "576 Konzol",
+       "score": "7/10"
+      }
+     ]
+    },
+    {
+     "title": "The Last Ninja",
+     "year": 1987,
+     "wikipedia": "The Last Ninja",
+     "reviews": [
+      {
+       "by": "Dragon",
+       "score": "3/5"
+      },
+      {
+       "by": "Commodore User",
+       "score": "9/10"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "94%"
+      },
+      {
+       "by": "Datormagazin",
+       "score": "4/5"
+      },
+      {
+       "by": ".info",
+       "score": "4/5"
+      },
+      {
+       "by": "Electron User",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "Last Ninja 2",
+     "year": 1988,
+     "wikipedia": "Last Ninja 2",
+     "reviews": []
+    },
+    {
+     "title": "Myth: History in the Making",
+     "year": 1989,
+     "wikipedia": "Myth: History in the Making",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "SU Classic"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "Mastergame"
+      }
+     ]
+    },
+    {
+     "title": "Last Ninja 3",
+     "year": 1991,
+     "wikipedia": "Last Ninja 3",
+     "reviews": [
+      {
+       "by": "Computer + Video Games",
+       "score": "94%"
+      },
+      {
+       "by": "Zzap!",
+       "score": "93%"
+      },
+      {
+       "by": "CU Amiga",
+       "score": "90%"
+      },
+      {
+       "by": "The One",
+       "score": "90%"
+      },
+      {
+       "by": "Amiga Format",
+       "score": "81%"
+      },
+      {
+       "by": "Amiga Power",
+       "score": "80%"
+      }
+     ]
+    },
+    {
+     "title": "Putty",
+     "year": 1992,
+     "wikipedia": "Putty (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Constructor",
+     "year": 1997,
+     "wikipedia": "Constructor (video game)",
+     "reviews": [
+      {
+       "by": "PC PowerPlay",
+       "score": "84%"
+      }
+     ]
+    }
+   ],
+   "logo": "SYSTEM-3_Logo.png",
+   "logoSite": "commons"
+  },
+  {
+   "id": "taito",
+   "name": "Taito",
+   "aliases": [
+    "Taito Corporation",
+    "Taito America",
+    "Taito Corp."
+   ],
+   "founded": 1953,
+   "country": "Japan",
+   "bio": "Taito's Space Invaders caused a coin shortage and started everything. A decade later two bubble-blowing dinosaurs proved it had lost none of its touch.",
+   "wikipedia": "Taito",
+   "games": [
+    {
+     "title": "Space Invaders",
+     "year": 1978,
+     "wikipedia": "Space Invaders",
+     "reviews": [
+      {
+       "by": "Games World",
+       "score": "80%"
+      }
+     ]
+    },
+    {
+     "title": "Qix",
+     "year": 1981,
+     "wikipedia": "Qix",
+     "reviews": [
+      {
+       "by": "Electronic Fun",
+       "score": "4/4"
+      }
+     ]
+    },
+    {
+     "title": "Elevator Action",
+     "year": 1983,
+     "wikipedia": "Elevator Action",
+     "reviews": []
+    },
+    {
+     "title": "Arkanoid",
+     "year": 1986,
+     "wikipedia": "Arkanoid",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "8/10"
+      },
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "Génération 4",
+       "score": "92%"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "87%"
+      },
+      {
+       "by": "Crash",
+       "score": "59%"
+      },
+      {
+       "by": "Commodore User",
+       "score": "8/10"
+      }
+     ]
+    },
+    {
+     "title": "Bubble Bobble",
+     "year": 1986,
+     "wikipedia": "Bubble Bobble",
+     "reviews": []
+    },
+    {
+     "title": "Rainbow Islands: The Story of Bubble Bobble 2",
+     "year": 1987,
+     "wikipedia": "Rainbow Islands",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "93%"
+      },
+      {
+       "by": "Crash",
+       "score": "94%"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "96%"
+      },
+      {
+       "by": "MicroHobby (ES)",
+       "score": "89%"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "93%"
+      },
+      {
+       "by": "MegaTech",
+       "score": "86%"
+      }
+     ]
+    },
+    {
+     "title": "Operation Wolf",
+     "year": 1987,
+     "wikipedia": "Operation Wolf",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "91%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "91%"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "25/40"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "79%"
+      },
+      {
+       "by": "Génération 4",
+       "score": "93%"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "53%"
+      }
+     ]
+    },
+    {
+     "title": "Darius",
+     "year": 1987,
+     "wikipedia": "Darius (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "79%"
+      },
+      {
+       "by": "Raze",
+       "score": "88%"
+      },
+      {
+       "by": "Commodore User",
+       "score": "81%"
+      }
+     ]
+    },
+    {
+     "title": "Chase H.Q.",
+     "year": 1988,
+     "wikipedia": "Chase H.Q.",
+     "reviews": []
+    },
+    {
+     "title": "The NewZealand Story",
+     "year": 1988,
+     "wikipedia": "The NewZealand Story",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "87.5%"
+      },
+      {
+       "by": "Crash",
+       "score": "91%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "82%"
+      },
+      {
+       "by": "Total!",
+       "score": "93%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "93%"
+      },
+      {
+       "by": "MegaTech",
+       "score": "89%"
+      }
+     ]
+    },
+    {
+     "title": "Puzzle Bobble",
+     "year": 1994,
+     "wikipedia": "Puzzle Bobble",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "39/50"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Super Play",
+       "score": "84%"
+      }
+     ]
+    }
+   ],
+   "logo": "Taito logo.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "team17",
+   "name": "Team17",
+   "aliases": [
+    "Team 17",
+    "Team17 Software",
+    "Team 17 Software"
+   ],
+   "founded": 1990,
+   "country": "United Kingdom",
+   "bio": "Born from the Amiga public-domain scene in Yorkshire, Team17 turned out polished Amiga hits at a remarkable rate. Then a bedroom coder sent in a game about worms.",
+   "wikipedia": "Team17",
+   "games": [
+    {
+     "title": "Full Contact",
+     "year": 1991,
+     "wikipedia": "Full Contact (video game)",
+     "reviews": [
+      {
+       "by": "Génération 4",
+       "score": "83%"
+      },
+      {
+       "by": "CU Amiga",
+       "score": "80%"
+      }
+     ]
+    },
+    {
+     "title": "Alien Breed",
+     "year": 1991,
+     "wikipedia": "Alien Breed",
+     "reviews": []
+    },
+    {
+     "title": "Project-X",
+     "year": 1992,
+     "wikipedia": "Project-X",
+     "reviews": []
+    },
+    {
+     "title": "Superfrog",
+     "year": 1993,
+     "wikipedia": "Superfrog",
+     "reviews": [
+      {
+       "by": "Aktueller Software Markt",
+       "score": "10/12"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "90/100"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "90%"
+      },
+      {
+       "by": "Génération 4",
+       "score": "90%"
+      },
+      {
+       "by": "PC Zone",
+       "score": "40/100"
+      },
+      {
+       "by": "Tilt",
+       "score": "87%"
+      }
+     ]
+    },
+    {
+     "title": "Body Blows",
+     "year": 1993,
+     "wikipedia": "Body Blows",
+     "reviews": []
+    },
+    {
+     "title": "Alien Breed II: The Horror Continues",
+     "year": 1993,
+     "wikipedia": "Alien Breed II: The Horror Continues",
+     "reviews": []
+    },
+    {
+     "title": "Arcade Pool",
+     "year": 1994,
+     "wikipedia": "Arcade Pool",
+     "reviews": []
+    },
+    {
+     "title": "Worms",
+     "year": 1995,
+     "wikipedia": "Worms (1995 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "2/5"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.625/10"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "64/100"
+      },
+      {
+       "by": "Mean Machines Sega",
+       "score": "79/100"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Play",
+       "score": "92%"
+      }
+     ]
+    },
+    {
+     "title": "Worms 2",
+     "year": 1997,
+     "wikipedia": "Worms 2",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "4/5"
+      },
+      {
+       "by": "GameSpot",
+       "score": "8.8/10"
+      },
+      {
+       "by": "PC Zone",
+       "score": "82%"
+      },
+      {
+       "by": "Gambler",
+       "score": "90%"
+      },
+      {
+       "by": "GMC",
+       "score": "8/10"
+      },
+      {
+       "by": "Joystick",
+       "score": "80%"
+      }
+     ]
+    },
+    {
+     "title": "Worms Armageddon",
+     "year": 1999,
+     "wikipedia": "Worms Armageddon",
+     "reviews": [
+      {
+       "by": "Computer Gaming World",
+       "score": "4/5"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "2/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "8/10"
+      },
+      {
+       "by": "GameFan",
+       "score": "4.5/5"
+      },
+      {
+       "by": "GameRevolution",
+       "score": "B"
+      },
+      {
+       "by": "GameSpot",
+       "score": "7.8/10"
+      }
+     ]
+    }
+   ],
+   "logo": "Team17 logo (2018).svg",
+   "logoSite": "en"
+  },
+  {
+   "id": "thalamus",
+   "name": "Thalamus",
+   "aliases": [
+    "Thalamus Ltd"
+   ],
+   "founded": 1986,
+   "country": "United Kingdom",
+   "bio": "The games label of the people behind Zzap!64 magazine, and it showed. Thalamus released only a handful of Commodore 64 games and nearly all are still talked about.",
+   "wikipedia": "Thalamus Ltd",
+   "games": [
+    {
+     "title": "Sanxion",
+     "year": 1986,
+     "wikipedia": "Sanxion",
+     "reviews": []
+    },
+    {
+     "title": "Delta",
+     "year": 1987,
+     "wikipedia": "Delta (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Quedex",
+     "year": 1987,
+     "wikipedia": "Quedex",
+     "reviews": []
+    },
+    {
+     "title": "Hunter's Moon",
+     "year": 1987,
+     "wikipedia": "Hunter's Moon (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Armalyte",
+     "year": 1988,
+     "wikipedia": "Armalyte",
+     "reviews": [
+      {
+       "by": "Zzap!64",
+       "score": "97%"
+      }
+     ]
+    },
+    {
+     "title": "Creatures",
+     "year": 1990,
+     "wikipedia": "Creatures (1990 video game)",
+     "reviews": [
+      {
+       "by": "Zzap!64",
+       "score": "Gold Medal"
+      },
+      {
+       "by": "Commodore Format",
+       "score": "Corker"
+      }
+     ]
+    },
+    {
+     "title": "Creatures II: Torture Trouble",
+     "year": 1992,
+     "wikipedia": "Creatures II: Torture Trouble",
+     "reviews": []
+    }
+   ]
+  },
+  {
+   "id": "us-gold",
+   "name": "U.S. Gold",
+   "aliases": [
+    "US Gold",
+    "U.S. Gold Ltd",
+    "U. S. Gold"
+   ],
+   "founded": 1984,
+   "country": "United Kingdom",
+   "bio": "Set up in Birmingham to bring American hits to British computers, U.S. Gold became Europe's biggest publisher of its day, with arcade conversions from Capcom and Sega filling the shelves every Christmas.",
+   "wikipedia": "U.S. Gold",
+   "games": [
+    {
+     "title": "Beach Head",
+     "year": 1983,
+     "wikipedia": "Beach Head (video game)",
+     "reviews": []
+    },
+    {
+     "title": "Impossible Mission",
+     "year": 1984,
+     "wikipedia": "Impossible Mission",
+     "reviews": []
+    },
+    {
+     "title": "Gauntlet",
+     "year": 1985,
+     "wikipedia": "Gauntlet (1985 video game)",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "859/1000"
+      },
+      {
+       "by": "Crash",
+       "score": "92%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "36/40"
+      },
+      {
+       "by": "Dragon",
+       "score": "4/5"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "5/5"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "72%"
+      }
+     ]
+    },
+    {
+     "title": "Out Run",
+     "year": 1986,
+     "wikipedia": "Out Run",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "852/1000"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "37%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "9/10"
+      },
+      {
+       "by": "Crash",
+       "score": "72%"
+      },
+      {
+       "by": "Dragon",
+       "score": "4.5/5"
+      },
+      {
+       "by": "Génération 4",
+       "score": "82%"
+      }
+     ]
+    },
+    {
+     "title": "Ghouls 'n Ghosts",
+     "year": 1988,
+     "wikipedia": "Ghouls 'n Ghosts",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "905/1000"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "88%"
+      },
+      {
+       "by": "Crash",
+       "score": "92%"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "36/40"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "80%"
+      },
+      {
+       "by": "Raze",
+       "score": "93%"
+      }
+     ]
+    },
+    {
+     "title": "Forgotten Worlds",
+     "year": 1988,
+     "wikipedia": "Forgotten Worlds",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "90%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "92%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "85%"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "94%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "86%"
+      },
+      {
+       "by": "Commodore User",
+       "score": "8/10"
+      }
+     ]
+    },
+    {
+     "title": "Strider",
+     "year": 1989,
+     "wikipedia": "Strider (1989 arcade game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "95%"
+      },
+      {
+       "by": "Famitsu",
+       "score": "30/40"
+      },
+      {
+       "by": "GamePro",
+       "score": "22/25"
+      },
+      {
+       "by": "The Games Machine",
+       "score": "94%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "89%"
+      },
+      {
+       "by": "Zero",
+       "score": "81%"
+      }
+     ]
+    },
+    {
+     "title": "Street Fighter II: The World Warrior",
+     "year": 1991,
+     "wikipedia": "Street Fighter II",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "93%"
+      },
+      {
+       "by": "Edge",
+       "score": "9/10"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "38/40"
+      },
+      {
+       "by": "Famitsu",
+       "score": "21/40"
+      },
+      {
+       "by": "GamePro",
+       "score": "5/5"
+      },
+      {
+       "by": "Nintendo Power",
+       "score": "16.2/20"
+      }
+     ]
+    },
+    {
+     "title": "Another World",
+     "year": 1991,
+     "wikipedia": "Another World (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "94%"
+      },
+      {
+       "by": "Amiga Action",
+       "score": "89%"
+      },
+      {
+       "by": "Amiga Computing",
+       "score": "89%"
+      },
+      {
+       "by": "Amiga Force",
+       "score": "90%"
+      },
+      {
+       "by": "Amiga Format",
+       "score": "82%"
+      },
+      {
+       "by": "Amiga Power",
+       "score": "89%"
+      }
+     ]
+    },
+    {
+     "title": "Flashback",
+     "year": 1992,
+     "wikipedia": "Flashback (1992 video game)",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.25/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      },
+      {
+       "by": "Entertainment Weekly",
+       "score": "B"
+      },
+      {
+       "by": "MegaTech",
+       "score": "94%"
+      },
+      {
+       "by": "Mega",
+       "score": "94%"
+      },
+      {
+       "by": "CD-i",
+       "score": "92%"
+      }
+     ]
+    }
+   ],
+   "logo": "US gold logo.png",
+   "logoSite": "en"
+  },
+  {
+   "id": "ultimate",
+   "name": "Ultimate Play the Game",
+   "aliases": [
+    "Ultimate",
+    "Ashby Computers and Graphics",
+    "Ultimate Play The Game"
+   ],
+   "founded": 1982,
+   "country": "United Kingdom",
+   "bio": "The secretive Stamper brothers released a run of ZX Spectrum games that each seemed impossible on the machine. Knight Lore's isometric rooms changed how British games looked for years.",
+   "wikipedia": "Ultimate Play the Game",
+   "games": [
+    {
+     "title": "Jetpac",
+     "year": 1983,
+     "wikipedia": "Jetpac",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "9/10"
+      },
+      {
+       "by": "Home Computing Weekly",
+       "score": "4/5"
+      }
+     ]
+    },
+    {
+     "title": "Pssst",
+     "year": 1983,
+     "wikipedia": "Pssst",
+     "reviews": [
+      {
+       "by": "Home Computing Weekly",
+       "score": "5/5"
+      },
+      {
+       "by": "Your Computer",
+       "score": "4/5"
+      },
+      {
+       "by": "Personal Computer News",
+       "score": "4/5"
+      }
+     ]
+    },
+    {
+     "title": "Cookie",
+     "year": 1983,
+     "wikipedia": "Cookie (video game)",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "73%"
+      },
+      {
+       "by": "Home Computing Weekly",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Lunar Jetman",
+     "year": 1983,
+     "wikipedia": "Lunar Jetman",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "95%"
+      },
+      {
+       "by": "Home Computing Weekly",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Atic Atac",
+     "year": 1983,
+     "wikipedia": "Atic Atac",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "9/10"
+      },
+      {
+       "by": "Crash",
+       "score": "92%"
+      }
+     ]
+    },
+    {
+     "title": "Sabre Wulf",
+     "year": 1984,
+     "wikipedia": "Sabre Wulf",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "36/40"
+      },
+      {
+       "by": "Crash",
+       "score": "91%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "8/10"
+      },
+      {
+       "by": "Personal Computer Games",
+       "score": "10/10"
+      },
+      {
+       "by": "ZX Computing",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Underwurlde",
+     "year": 1984,
+     "wikipedia": "Underwurlde",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "35/40"
+      },
+      {
+       "by": "Crash",
+       "score": "92%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "8/10"
+      },
+      {
+       "by": "Zzap!64",
+       "score": "69%"
+      }
+     ]
+    },
+    {
+     "title": "Knight Lore",
+     "year": 1984,
+     "wikipedia": "Knight Lore",
+     "reviews": [
+      {
+       "by": "Amstrad Action",
+       "score": "95%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "9/10"
+      },
+      {
+       "by": "Crash",
+       "score": "94%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "9/10"
+      },
+      {
+       "by": "Your Spectrum",
+       "score": "14/15"
+      }
+     ]
+    },
+    {
+     "title": "Alien 8",
+     "year": 1985,
+     "wikipedia": "Alien 8",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "95%"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "96%"
+      },
+      {
+       "by": "Amtix!",
+       "score": "92%"
+      },
+      {
+       "by": "C+VG",
+       "score": "Star Game"
+      }
+     ]
+    },
+    {
+     "title": "Nightshade",
+     "year": 1985,
+     "wikipedia": "Nightshade (1985 video game)",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "93%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "92%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "100%"
+      },
+      {
+       "by": "Computer Gamer",
+       "score": "80%"
+      },
+      {
+       "by": "Home Computing Weekly",
+       "score": "80%"
+      },
+      {
+       "by": "Popular Computing Weekly",
+       "score": "80%"
+      }
+     ]
+    },
+    {
+     "title": "Gunfright",
+     "year": 1985,
+     "wikipedia": "Gunfright",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "93%"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "7/10"
+      },
+      {
+       "by": "Computer Gamer",
+       "score": "95%"
+      }
+     ]
+    }
+   ],
+   "logo": "Ultimate play the game logo.png",
+   "logoSite": "en"
+  },
+  {
+   "id": "westwood",
+   "name": "Westwood Studios",
+   "aliases": [
+    "Westwood",
+    "Westwood Associates",
+    "Westwood Studios, Inc."
+   ],
+   "founded": 1985,
+   "country": "United States",
+   "bio": "From a Las Vegas garage, Westwood wrote the rules of real-time strategy with Dune II and then sold millions with tanks, harvesters and wonderfully hammy video briefings.",
+   "wikipedia": "Westwood Studios",
+   "games": [
+    {
+     "title": "Eye of the Beholder",
+     "year": 1991,
+     "wikipedia": "Eye of the Beholder (video game)",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "780/1000"
+      },
+      {
+       "by": "Dragon",
+       "score": "5/5"
+      },
+      {
+       "by": "Famitsu",
+       "score": "28/40"
+      },
+      {
+       "by": "The One",
+       "score": "92%"
+      },
+      {
+       "by": "Sega Power",
+       "score": "81%"
+      },
+      {
+       "by": "MikroBitti",
+       "score": "94%"
+      }
+     ]
+    },
+    {
+     "title": "Dune II",
+     "year": 1992,
+     "wikipedia": "Dune II",
+     "reviews": [
+      {
+       "by": "Mean Machines Sega",
+       "score": "93%"
+      },
+      {
+       "by": "MegaTech",
+       "score": "91%"
+      },
+      {
+       "by": "Mega Power",
+       "score": "87%"
+      }
+     ]
+    },
+    {
+     "title": "The Legend of Kyrandia",
+     "year": 1992,
+     "wikipedia": "The Legend of Kyrandia",
+     "reviews": []
+    },
+    {
+     "title": "Lands of Lore: The Throne of Chaos",
+     "year": 1993,
+     "wikipedia": "Lands of Lore: The Throne of Chaos",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "83%"
+      },
+      {
+       "by": "Dragon",
+       "score": "4/5"
+      },
+      {
+       "by": "Edge",
+       "score": "8/10"
+      },
+      {
+       "by": "Hyper",
+       "score": "86/100"
+      },
+      {
+       "by": "Joystick",
+       "score": "91%"
+      },
+      {
+       "by": "PC Gamer (UK)",
+       "score": "82%"
+      }
+     ]
+    },
+    {
+     "title": "Command & Conquer",
+     "year": 1995,
+     "wikipedia": "Command & Conquer (1995 video game)",
+     "reviews": [
+      {
+       "by": "Computer Games Magazine",
+       "score": "5/5"
+      },
+      {
+       "by": "Computer Gaming World",
+       "score": "4/5"
+      },
+      {
+       "by": "PC Gamer (US)",
+       "score": "91%"
+      },
+      {
+       "by": "MacUser",
+       "score": "4.5/5"
+      }
+     ]
+    },
+    {
+     "title": "Command & Conquer: Red Alert",
+     "year": 1996,
+     "wikipedia": "Command & Conquer: Red Alert",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.75/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "9/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      }
+     ]
+    },
+    {
+     "title": "Blade Runner",
+     "year": 1997,
+     "wikipedia": "Blade Runner (1997 video game)",
+     "reviews": [
+      {
+       "by": "GameSpot",
+       "score": "6/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "4/5"
+      },
+      {
+       "by": "Science Fiction Weekly",
+       "score": "A+"
+      }
+     ]
+    },
+    {
+     "title": "Command & Conquer: Tiberian Sun",
+     "year": 1999,
+     "wikipedia": "Command & Conquer: Tiberian Sun",
+     "reviews": [
+      {
+       "by": "GameSpot",
+       "score": "7.9/10"
+      },
+      {
+       "by": "IGN",
+       "score": "8/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      },
+      {
+       "by": "PC Gamer",
+       "score": "92/100"
+      }
+     ]
+    }
+   ],
+   "logo": "Westwood Studios 1994.svg",
+   "logoSite": "commons"
+  },
+  {
+   "id": "midway",
+   "name": "Williams and Midway",
+   "aliases": [
+    "Williams",
+    "Williams Electronics",
+    "Midway",
+    "Midway Games",
+    "Bally Midway",
+    "Midway Manufacturing",
+    "Williams Entertainment"
+   ],
+   "founded": 1958,
+   "country": "United States",
+   "bio": "Chicago's pinball makers built the loudest, fastest and hardest arcade games in America. Defender, Robotron and Joust came first; Mortal Kombat and NBA Jam came later and caused a fuss.",
+   "wikipedia": "Midway Games",
+   "games": [
+    {
+     "title": "Defender",
+     "year": 1981,
+     "wikipedia": "Defender (video game)",
+     "reviews": [
+      {
+       "by": "Play Meter",
+       "score": "9/10"
+      }
+     ]
+    },
+    {
+     "title": "Robotron: 2084",
+     "year": 1982,
+     "wikipedia": "Robotron: 2084",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "837/1000"
+      },
+      {
+       "by": "Play Meter",
+       "score": "4/4"
+      }
+     ]
+    },
+    {
+     "title": "Joust",
+     "year": 1982,
+     "wikipedia": "Joust (video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "83%"
+      },
+      {
+       "by": "Play Meter",
+       "score": "4/4"
+      }
+     ]
+    },
+    {
+     "title": "Sinistar",
+     "year": 1983,
+     "wikipedia": "Sinistar",
+     "reviews": []
+    },
+    {
+     "title": "Spy Hunter",
+     "year": 1983,
+     "wikipedia": "Spy Hunter",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "Crash Smash"
+      }
+     ]
+    },
+    {
+     "title": "Rampage",
+     "year": 1986,
+     "wikipedia": "Rampage (video game)",
+     "reviews": [
+      {
+       "by": "Crash",
+       "score": "7/10"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "87%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "6/10"
+      },
+      {
+       "by": "Your Sinclair",
+       "score": "6/10"
+      },
+      {
+       "by": "Raze",
+       "score": "81%"
+      },
+      {
+       "by": "Console XS",
+       "score": "85%"
+      }
+     ]
+    },
+    {
+     "title": "Smash TV",
+     "year": 1990,
+     "wikipedia": "Smash TV",
+     "reviews": [
+      {
+       "by": "ACE",
+       "score": "895/1000"
+      },
+      {
+       "by": "Amstrad Action",
+       "score": "96%"
+      },
+      {
+       "by": "Crash",
+       "score": "97%"
+      },
+      {
+       "by": "Computer and Video Games",
+       "score": "83/100"
+      },
+      {
+       "by": "Mean Machines",
+       "score": "92%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "94%"
+      }
+     ]
+    },
+    {
+     "title": "Mortal Kombat",
+     "year": 1992,
+     "wikipedia": "Mortal Kombat (1992 video game)",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "72%"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "8.25/10"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "81%"
+      },
+      {
+       "by": "Sinclair User",
+       "score": "69%"
+      },
+      {
+       "by": "Electronic Games",
+       "score": "96%"
+      },
+      {
+       "by": "Mega",
+       "score": "82%"
+      }
+     ]
+    },
+    {
+     "title": "NBA Jam",
+     "year": 1993,
+     "wikipedia": "NBA Jam (1993 video game)",
+     "reviews": [
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "9/10"
+      },
+      {
+       "by": "Next Generation",
+       "score": "3/5"
+      },
+      {
+       "by": "Maximum",
+       "score": "3/5"
+      },
+      {
+       "by": "Mega",
+       "score": "91%"
+      }
+     ]
+    },
+    {
+     "title": "Mortal Kombat II",
+     "year": 1993,
+     "wikipedia": "Mortal Kombat II",
+     "reviews": [
+      {
+       "by": "Computer and Video Games",
+       "score": "93%"
+      },
+      {
+       "by": "Electronic Gaming Monthly",
+       "score": "7/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "7/10"
+      },
+      {
+       "by": "GamePro",
+       "score": "20/20"
+      },
+      {
+       "by": "GamesMaster",
+       "score": "94%"
+      },
+      {
+       "by": "Next Generation",
+       "score": "5/5"
+      }
+     ]
+    },
+    {
+     "title": "Cruis'n USA",
+     "year": 1994,
+     "wikipedia": "Cruis'n USA",
+     "reviews": [
+      {
+       "by": "Edge",
+       "score": "4/10"
+      },
+      {
+       "by": "Game Informer",
+       "score": "7.75/10"
+      },
+      {
+       "by": "N64 Magazine",
+       "score": "24%"
+      },
+      {
+       "by": "Nintendo Power",
+       "score": "3.13/5"
+      }
+     ]
+    }
+   ],
+   "logo": "Midway Games logo.svg",
+   "logoSite": "commons"
+  }
+ ]
+}

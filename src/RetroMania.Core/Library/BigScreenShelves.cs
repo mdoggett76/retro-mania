@@ -21,9 +21,9 @@ public sealed record BigShelf(string Title, IReadOnlyList<IReadOnlyList<GameReco
 public static class BigScreenShelves
 {
     public const int ShelfSize = 40;
-    public const string Favourites = "*favourites", Lists = "*lists", Journeys = "*journeys";
+    public const string Favourites = "*favourites", Lists = "*lists", Journeys = "*journeys", Publishers = "*publishers";
 
-    /// <summary>Home, Favourites, Game Lists, Journeys when there are any, then each machine and store with a game to play.</summary>
+    /// <summary>Home, Favourites, Game Lists, Journeys when there are any, Publishers, then each machine and store with a game to play.</summary>
     public static IReadOnlyList<BigTab> Tabs(LibraryDatabase db)
     {
         var tabs = new List<BigTab> { new("Home", null), new("Favourites", Favourites) };
@@ -34,6 +34,8 @@ public static class BigScreenShelves
             tabs.Add(new BigTab("Game Lists", Lists));
         if (db.GetJourneys().Count > 0)
             tabs.Add(new BigTab("Journeys", Journeys));
+        if (counts.Values.Any(n => n > 0))
+            tabs.Add(new BigTab("Publishers", Publishers));
         tabs.AddRange(PlatformCatalog.All.Where(p => counts.GetValueOrDefault(p.Id) > 0).Select(p => new BigTab(p.Name, p.Id)));
         return tabs;
     }
@@ -81,6 +83,20 @@ public static class BigScreenShelves
                     var visited = stops.Count(s => s.Visited);
                     shelves.Add(new BigShelf(journey.Name, stops.Select(s => (IReadOnlyList<GameRecord>)[s.Game]).ToList(),
                         visited == stops.Count ? "Journey complete" : $"{visited} of {stops.Count} stops visited"));
+                }
+                return shelves;
+
+            case Publishers:
+                // Publisher Spotlight: a shelf for each famous publisher, holding its best-known games that can be played.
+                var playable = RetroMania.Core.Publishers.PublisherLibrary.Playable(db).Where(OnThisPc).ToList();
+                var byTitle = RetroMania.Core.Publishers.PublisherLibrary.ByTitle(playable);
+                foreach (var publisher in RetroMania.Core.Publishers.PublisherCatalog.All)
+                {
+                    var spot = RetroMania.Core.Publishers.PublisherLibrary.For(publisher, byTitle, []);
+                    var owned = spot.Games.Where(g => g.InLibrary).Select(g => g.Copies).ToList();
+                    if (owned.Count > 0)
+                        shelves.Add(new BigShelf(publisher.Name, owned,
+                            $"Founded {publisher.Founded}, {publisher.Country}. {owned.Count} of {spot.Games.Count} best-known games in your library"));
                 }
                 return shelves;
         }

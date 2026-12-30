@@ -22,6 +22,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Publishers\publishers.json" LogicalName="RetroMania.Core.Publishers.publishers.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="RetroMania.Tests" />
   </ItemGroup>
 

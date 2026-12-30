@@ -40,6 +40,8 @@
                 </Button>
                 <Button Classes="topmenu" Content="Journeys" Command="{Binding OpenJourneysCommand}"
                         ToolTip.Tip="Guided tours through games you own, with your progress" />
+                <Button Classes="topmenu" Content="Publishers" Command="{Binding OpenPublishersCommand}"
+                        ToolTip.Tip="Publisher Spotlight: the famous publishers, their best-known games and what they scored at the time" />
                 <Button Classes="topmenu" Content="Smart Fix" Command="{Binding OpenSmartFixCommand}"
                         ToolTip.Tip="Find problems across your library and fix them in one go" />
                 <Button Classes="topmenu" Content="Summary" Command="{Binding OpenSummaryCommand}"

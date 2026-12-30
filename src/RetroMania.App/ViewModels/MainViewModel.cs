@@ -2528,6 +2528,12 @@ public partial class MainViewModel : ViewModelBase
     [RelayCommand]
     private void OpenJourneys() => JourneysRequested?.Invoke(this, EventArgs.Empty);
 
+    public event EventHandler? PublishersRequested;
+
+    /// <summary>Opens Publisher Spotlight: the famous publishers, their best-known games and what they scored.</summary>
+    [RelayCommand]
+    private void OpenPublishers() => PublishersRequested?.Invoke(this, EventArgs.Empty);
+
     public event EventHandler? SmartFixRequested;
 
     /// <summary>Opens Smart Fix: the library's problems, and the ones that can be fixed in a batch.</summary>

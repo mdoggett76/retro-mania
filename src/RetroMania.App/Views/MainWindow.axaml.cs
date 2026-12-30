@@ -749,6 +749,18 @@ public partial class MainWindow : Window
             if (journeys.Chosen is { } game)
                 vm.OpenGameCommand.Execute(game);
         };
+        vm.PublishersRequested += async (_, _) =>
+        {
+            if (Services is null)
+                return;
+            var publishers = new PublishersViewModel(Services);
+            await new PublishersWindow { DataContext = publishers }.ShowDialog(this);
+            if (publishers.Chosen is not { } game)
+                return;
+            vm.OpenGameCommand.Execute(game);
+            if (publishers.PlayChosen)
+                vm.PlayCommand.Execute(game);
+        };
         vm.SmartFixRequested += async (_, _) =>
         {
             if (Services is null)

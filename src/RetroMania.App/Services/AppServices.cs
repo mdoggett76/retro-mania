@@ -81,6 +81,7 @@ public sealed class AppServices
         Bezels = new BezelProject(Http, Path.Combine(paths.DataFolder, "bezels"));
         Ollama = new RetroMania.Core.Ai.OllamaLocal(Http, Path.Combine(paths.DataFolder, "ollama"), paths.Downloads);
         Machines = new Machines(Http, Path.Combine(paths.DataFolder, "machines"));
+        PublisherLogos = new RetroMania.Core.Publishers.PublisherLogos(Http, Path.Combine(paths.DataFolder, "publishers"));
         PrepareMediaLibrary();
         Launcher.GameRetroArchConfig = BezelLinesAsync;
         MameBezels = new RetroMania.Core.Mame.MameBezels(Http, Path.Combine(paths.DataFolder, "bezels"))
@@ -980,6 +981,9 @@ public sealed class AppServices
 
     /// <summary>Pictures and descriptions of the consoles and computers.</summary>
     public Machines Machines { get; }
+
+    /// <summary>Publisher Spotlight's logos, kept in the library once downloaded.</summary>
+    public RetroMania.Core.Publishers.PublisherLogos PublisherLogos { get; }
 
     /// <summary>Show The Bezel Project's bezels around RetroArch games. On unless turned off.</summary>
     public bool BezelsEnabled

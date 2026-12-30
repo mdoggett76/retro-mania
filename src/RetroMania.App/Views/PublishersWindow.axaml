@@ -1,0 +1,148 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:RetroMania.App.ViewModels"
+        xmlns:pub="using:RetroMania.Core.Publishers"
+        x:Class="RetroMania.App.Views.PublishersWindow"
+        x:DataType="vm:PublishersViewModel"
+        x:Name="Root"
+        Icon="/Assets/retro-mania.ico"
+        Title="Publisher Spotlight"
+        Width="1180" Height="860" MinWidth="900" MinHeight="560"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="28,22">
+        <TextBlock DockPanel.Dock="Top" Text="Publisher Spotlight" FontFamily="{DynamicResource DisplayFont}" FontSize="26" FontWeight="Bold" />
+        <TextBlock DockPanel.Dock="Top" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,4,0,14"
+                   Text="The publishers and studios that made retro gaming: who they were, the games they are remembered for and what the magazines gave them at the time. A game can be played from here once it is in your library." />
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+            <Button DockPanel.Dock="Right" Classes="outline" Content="Close" Click="Close_Click" IsCancel="True" />
+            <TextBlock FontSize="11" Foreground="{DynamicResource TextLabelBrush}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0"
+                       Text="Years and review scores are as recorded in each game's Wikipedia article (CC BY-SA). Logos are from Wikimedia Commons and Wikipedia, and belong to their owners." />
+        </DockPanel>
+
+        <Grid ColumnDefinitions="290,18,*">
+            <!-- The publishers -->
+            <ListBox Grid.Column="0" ItemsSource="{Binding Publishers}" SelectedItem="{Binding Selected}" Background="Transparent"
+                     AutomationProperties.Name="Publishers">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PublisherRow">
+                        <Grid ColumnDefinitions="74,*" Margin="0,3" AutomationProperties.Name="{Binding Name}">
+                            <!-- Logos are drawn for white paper, so each sits on a white plate whatever the theme. -->
+                            <Border Grid.Column="0" Width="64" Height="40" CornerRadius="6" Background="White" HorizontalAlignment="Left"
+                                    IsVisible="{Binding HasLogo}">
+                                <Image Source="{Binding Logo}" Stretch="Uniform" Margin="5" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            </Border>
+                            <Border Grid.Column="0" Width="64" Height="40" CornerRadius="6" HorizontalAlignment="Left" BorderThickness="1"
+                                    Background="{DynamicResource PanelBrush}" BorderBrush="{DynamicResource PanelBorderBrush}"
+                                    IsVisible="{Binding !HasLogo}">
+                                <TextBlock Text="{Binding Name}" FontSize="9" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center"
+                                           VerticalAlignment="Center" Margin="3" MaxLines="3" Foreground="{DynamicResource TextSecondaryBrush}" />
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding Owned}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" />
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- The publisher picked -->
+            <ScrollViewer Grid.Column="2" IsVisible="{Binding HasSelected}">
+                <StackPanel Margin="0,0,14,0">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Grid.Column="0" Width="170" Height="96" CornerRadius="10" Background="White" Margin="0,0,18,0" VerticalAlignment="Top"
+                                IsVisible="{Binding Selected.HasLogo}">
+                            <Image Source="{Binding Selected.Logo}" Stretch="Uniform" Margin="12" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="{Binding Selected.Name}" FontSize="24" FontWeight="Bold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Facts}" FontSize="12" Foreground="{DynamicResource CyanBrush}" />
+                            <TextBlock Text="{Binding Bio}" FontSize="13.5" TextWrapping="Wrap" LineHeight="20" Margin="0,4,0,0"
+                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <TextBlock Text="BEST-KNOWN GAMES" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6" Margin="0,22,0,8"
+                               Foreground="{DynamicResource TextLabelBrush}" />
+                    <ItemsControl ItemsSource="{Binding Games}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SpotlightGameRow">
+                                <Border Padding="12,10" Margin="0,0,0,8" CornerRadius="10" BorderThickness="1" Background="{DynamicResource PanelBrush}"
+                                        BorderBrush="{DynamicResource PanelBorderBrush}">
+                                    <Grid ColumnDefinitions="70,*,Auto">
+                                        <Border Grid.Column="0" Width="58" Height="58" CornerRadius="6" ClipToBounds="True" HorizontalAlignment="Left"
+                                                VerticalAlignment="Top" Background="{Binding Tile.CoverBackground}" IsVisible="{Binding InLibrary}">
+                                            <Panel>
+                                                <Image Source="{Binding Tile.PlaceholderWide}" Stretch="UniformToFill" IsVisible="{Binding !Tile.HasCover}" />
+                                                <Image Source="{Binding Tile.Cover}" Stretch="Uniform" Margin="2" RenderOptions.BitmapInterpolationMode="HighQuality" />
+                                            </Panel>
+                                        </Border>
+                                        <Border Grid.Column="0" Width="58" Height="58" CornerRadius="6" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                BorderThickness="1" BorderBrush="{DynamicResource PanelBorderBrush}" IsVisible="{Binding !InLibrary}">
+                                            <TextBlock Text="{Binding Year}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center" Margin="0,0,12,0">
+                                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="420" />
+                                                <TextBlock Text="{Binding Year}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}" />
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Where}" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis" />
+                                            <ItemsControl ItemsSource="{Binding Reviews}" IsVisible="{Binding HasReviews}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <WrapPanel />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="pub:PublisherReview">
+                                                        <Border CornerRadius="999" BorderThickness="1" Padding="9,2" Margin="0,2,6,2"
+                                                                BorderBrush="{DynamicResource ChipBorderBrush}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                                <TextBlock Text="{Binding By}" FontSize="11.5" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                                                <TextBlock Text="{Binding Score}" FontSize="11.5" FontWeight="Bold" />
+                                                            </StackPanel>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Text="No review scores from the time are recorded for this one." FontSize="11.5" FontStyle="Italic"
+                                                       Foreground="{DynamicResource TextMutedBrush}" IsVisible="{Binding !HasReviews}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding InLibrary}">
+                                            <Button Classes="outline" Content="Go to game"
+                                                    Command="{Binding #Root.((vm:PublishersViewModel)DataContext).OpenCommand}" CommandParameter="{Binding Tile}"
+                                                    AutomationProperties.Name="{Binding Title, StringFormat='Go to {0}'}" />
+                                            <Button Classes="primary" Content="▶  Play"
+                                                    Command="{Binding #Root.((vm:PublishersViewModel)DataContext).PlayCommand}" CommandParameter="{Binding Tile}"
+                                                    AutomationProperties.Name="{Binding Title, StringFormat='Play {0}'}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Other games in the library that name this publisher or studio -->
+                    <TextBlock Text="MORE OF THEIRS IN YOUR LIBRARY" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.6" Margin="0,16,0,8"
+                               Foreground="{DynamicResource TextLabelBrush}" IsVisible="{Binding HasMore}" />
+                    <ItemsControl ItemsSource="{Binding More}" IsVisible="{Binding HasMore}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GameTileViewModel">
+                                <Button Classes="chip" Margin="0,0,8,8" FontSize="12" Content="{Binding Title}"
+                                        ToolTip.Tip="{Binding PlatformName, StringFormat='Go to this game ({0})'}"
+                                        Command="{Binding #Root.((vm:PublishersViewModel)DataContext).OpenCommand}" CommandParameter="{Binding}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>
