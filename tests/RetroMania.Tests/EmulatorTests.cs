@@ -143,6 +143,24 @@ public class EmulatorTests
         Assert.Contains("savestate_auto_load = \"false\"", Config());
         Assert.Contains("-e", slot.StartInfo.ArgumentList);
 
+        // The kind of controller in a port goes into the core's remap file, the only place RetroArch reads it from,
+        // and never into the launch config.
+        var remap = Path.Combine(tmp.Path, "ra", "config", "remaps", "Fuse", "Fuse.rmp");
+        ra.Plan(spectrum, [@"Q:\Manic Miner.tzx"], "Manic Miner", null, null, null, ["input_libretro_device_p1 = \"513\""]);
+        Assert.Equal(["input_libretro_device_p1 = \"513\""], File.ReadAllLines(remap));
+        Assert.DoesNotContain("input_libretro_device", Config());
+        // RetroArch rewrites the file on exit with everything it knows; a launch without the fix takes only our line out.
+        File.WriteAllLines(remap, ["input_libretro_device_p1 = \"513\"", "input_player1_analog_dpad_mode = \"1\""]);
+        ra.Plan(spectrum, [@"Q:\Manic Miner.tzx"], "Manic Miner", null, null);
+        Assert.Equal(["input_player1_analog_dpad_mode = \"1\""], File.ReadAllLines(remap));
+        // A game with its own remap file has that one changed, and gets its own value back afterwards.
+        var own = tmp.Write("ra/config/remaps/Fuse/Jetpac.rmp", "input_libretro_device_p1 = \"257\"\n");
+        ra.Plan(spectrum, [@"Q:\Jetpac.tzx"], "Jetpac", null, null, null, ["input_libretro_device_p1 = \"513\""]);
+        Assert.Contains("input_libretro_device_p1 = \"513\"", File.ReadAllText(own));
+        ra.Plan(spectrum, [@"Q:\Jetpac.tzx"], "Jetpac", null, null);
+        Assert.Contains("input_libretro_device_p1 = \"257\"", File.ReadAllText(own));
+        Assert.Equal(["input_player1_analog_dpad_mode = \"1\""], File.ReadAllLines(remap));
+
         // A save state is its file and the picture beside it.
         var state = tmp.Write("states/Fuse/Manic Miner.state.auto", [0]);
         var picture = tmp.Write("states/Fuse/Manic Miner.state.auto.png", [0]);

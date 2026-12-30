@@ -513,6 +513,10 @@ Version 3.4.2:
 - Play now always starts a game from the beginning. With Save on exit ticked, the game still saves when it closes, and that save shows as Auto save under the game's save states: click it to carry on from there. Before, Play loaded it every time.
 - Save states: right-click one and choose Delete to remove it. It goes to the Recycle Bin with its picture.
 
+Version 3.4.3:
+
+- Virtual Assistant: a controller type it sets (such as a Kempston joystick on the ZX Spectrum) now takes effect. RetroArch reads it only from its remap files, so that is where it is written when the game starts; before, it was written where RetroArch ignored it. The same applies to the CD32 pad Retro Mania asks for on CD32 games.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

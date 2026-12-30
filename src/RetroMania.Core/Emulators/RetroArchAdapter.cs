@@ -89,6 +89,111 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
         }
     }
 
+    /// <summary>The folder RetroArch keeps its remap files in, as its config sets it.</summary>
+    public string RemapFolder
+    {
+        get
+        {
+            var value = ReadConfig("input_remapping_directory");
+            if (string.IsNullOrEmpty(value) || value == "default")
+                return Path.Combine(ConfigFolder, "remaps");
+            return value.StartsWith(":\\", StringComparison.Ordinal) || value.StartsWith(":/", StringComparison.Ordinal)
+                ? Path.Combine(options.InstallFolder, value[2..])
+                : value;
+        }
+    }
+
+    /// <summary>
+    /// The remap file RetroArch will load for a game: the game's own when there is one, else its folder's, else
+    /// the core's (which may not exist yet). RetroArch loads only the first of these it finds.
+    /// </summary>
+    public string RemapFileFor(string coreName, string contentStem, string? contentFolderName)
+    {
+        var folder = Path.Combine(RemapFolder, coreName);
+        var game = Path.Combine(folder, contentStem + ".rmp");
+        if (File.Exists(game))
+            return game;
+        if (!string.IsNullOrEmpty(contentFolderName) && Path.Combine(folder, contentFolderName + ".rmp") is var dir && File.Exists(dir))
+            return dir;
+        return Path.Combine(folder, coreName + ".rmp");
+    }
+
+    /// <summary>
+    /// Makes the remap file a game will load say which kind of controller is in each port. A port Retro Mania set
+    /// before and no longer asks for gets back what the file said (or the line is taken out); every other line of
+    /// the file is left alone. What was there before is remembered beside Retro Mania's launch config.
+    /// </summary>
+    public void SetPortDevices(string coreName, string contentStem, string? contentFolderName, IReadOnlyDictionary<string, string> devices)
+    {
+        // With remaps kept per controller the file's place depends on the pad's name, which is not known here.
+        if (ReadConfig("input_remap_sort_by_controller_enable") == "true")
+            return;
+        var path = RemapFileFor(coreName, contentStem, contentFolderName);
+        var notes = Path.Combine(options.WorkFolder, "retromania-remaps.json");
+        Dictionary<string, Dictionary<string, string?>> before;
+        try
+        {
+            before = File.Exists(notes)
+                ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, string?>>>(File.ReadAllText(notes)) ?? []
+                : [];
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            before = [];
+        }
+        before = new Dictionary<string, Dictionary<string, string?>>(before, StringComparer.OrdinalIgnoreCase);
+        var mine = before.GetValueOrDefault(path) ?? [];
+        if (devices.Count == 0 && mine.Count == 0)
+            return;
+
+        var lines = File.Exists(path) ? File.ReadAllLines(path).ToList() : [];
+        int At(string key) => lines.FindIndex(l => l.Split('=', 2)[0].Trim() == key);
+        void Set(string key, string? value)
+        {
+            var at = At(key);
+            if (value is null)
+            {
+                if (at >= 0)
+                    lines.RemoveAt(at);
+            }
+            else if (at >= 0)
+            {
+                lines[at] = $"{key} = \"{value}\"";
+            }
+            else
+            {
+                lines.Add($"{key} = \"{value}\"");
+            }
+        }
+        foreach (var (key, value) in devices)
+        {
+            if (!mine.ContainsKey(key))
+                mine[key] = At(key) is >= 0 and var at ? lines[at].Split('=', 2)[1].Trim().Trim('"') : null;
+            Set(key, value);
+        }
+        foreach (var key in mine.Keys.Where(k => !devices.ContainsKey(k)).ToList())
+        {
+            Set(key, mine[key]);
+            mine.Remove(key);
+        }
+
+        if (lines.Count == 0)
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        else
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllLines(path, lines, new UTF8Encoding(false));
+        }
+        if (mine.Count == 0)
+            before.Remove(path);
+        else
+            before[path] = mine;
+        File.WriteAllText(notes, System.Text.Json.JsonSerializer.Serialize(before));
+    }
+
     /// <summary>OpenGL drivers take GLSL shaders; Vulkan and Direct3D take slang.</summary>
     public bool UsesGlsl => ReadConfig("video_driver") == "gl";
 
@@ -218,7 +323,18 @@ public sealed partial class RetroArchAdapter(RetroArchOptions options)
             lines.AddRange(display.RetroArchLines());
         if (extraConfig is not null)
             lines.AddRange(extraConfig);
-        File.WriteAllText(cfg, string.Join('\n', LastWins(lines)) + "\n", new UTF8Encoding(false));
+        var final = LastWins(lines);
+        // RetroArch reads the kind of controller in a port from its remap files only, never from this config.
+        var devices = final.Where(l => l.StartsWith("input_libretro_device_p", StringComparison.Ordinal))
+            .Select(l => l.Split('=', 2)).ToDictionary(p => p[0].Trim(), p => p[1].Trim().Trim('"'), StringComparer.Ordinal);
+        try
+        {
+            SetPortDevices(CoreDisplayName(core), Path.GetFileNameWithoutExtension(content), Path.GetFileName(Path.GetDirectoryName(contentPaths[0])), devices);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+        File.WriteAllText(cfg, string.Join('\n', final.Where(l => !l.StartsWith("input_libretro_device_p", StringComparison.Ordinal))) + "\n", new UTF8Encoding(false));
 
         var psi = new ProcessStartInfo(Executable)
         {
