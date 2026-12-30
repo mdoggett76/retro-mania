@@ -488,6 +488,14 @@ Version 3.2.3:
 - Virtual Assistant: it can now fix MAME games as well as RetroArch ones. It knows how MAME works with a controller (which button is the coin, that a pad must be on when the game starts, which pad is player 1), is told which controllers are connected, and can change 21 MAME options for one game or all arcade games, each with an Undo: how controllers are read, stick dead zone, tearing, speed, input delay, sound and volume. MAME's own files are never changed.
 - Settings > Library: the button for a moved games folder is labelled Move….
 
+Version 3.3.0:
+
+- PlayStation Vita, played with Vita3K. Vita3K installs from Settings > Emulators or the setup wizard like the other emulators.
+- Import: Vita games kept as .zip or .vpk files are recognised by what is inside them, with their real titles, ids and regions. Updates and add-on packs are left out for now.
+- Play: a Vita game is installed into Vita3K the first time it is played and starts directly after that. Right-click a game for Remove from Vita3K, which frees the disk space and keeps the game in the library.
+- System software: Get system software opens Vita3K's guide to Sony's downloads, and Install system software puts the downloaded .PUP files into Vita3K. Retro Mania downloads no system software itself.
+- Artwork: when no cover is found, the game's own icon and background are used until a later look-up finds better.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
