@@ -50,6 +50,12 @@ public sealed partial class MenuEntry(string label, Action run) : ViewModelBase
     public string Label { get; } = label;
     public Action Run { get; } = run;
 
+    /// <summary>The save state this entry carries on from, when it is one: Y deletes it.</summary>
+    public SaveState? State { get; init; }
+
+    /// <summary>Y was pressed once: the entry asks for it again before the save is deleted.</summary>
+    public bool Armed { get; init; }
+
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 }
@@ -297,7 +303,13 @@ public sealed partial class BigScreenViewModel : ViewModelBase
         }
         if (IsDetailsOpen)
         {
-            NavigateList(button, StateEntries, ref _stateIndex, () => IsDetailsOpen = false);
+            if (button is PadButton.Y)
+                DeleteSelectedState();
+            else
+            {
+                Disarm();
+                NavigateList(button, StateEntries, ref _stateIndex, () => IsDetailsOpen = false);
+            }
             return;
         }
 
@@ -444,7 +456,7 @@ public sealed partial class BigScreenViewModel : ViewModelBase
         foreach (var s in states.Take(tile.HasVersions ? 4 : 7))
         {
             var state = s;
-            StateEntries.Add(new MenuEntry($"Continue from {state.Label} · {state.SavedAt:d MMM, HH:mm}", () => _ = PlayAsync(state)));
+            StateEntries.Add(StateEntry(state, false));
         }
         // The game's other versions: the same game on another machine, or another copy on this one.
         if (tile.HasVersions)
@@ -472,6 +484,57 @@ public sealed partial class BigScreenViewModel : ViewModelBase
 
     [ObservableProperty]
     public partial bool HasSaveStates { get; set; }
+
+    private MenuEntry StateEntry(SaveState state, bool armed) =>
+        new(armed ? $"Press Y again to delete {state.Label} · {state.SavedAt:d MMM, HH:mm}" : $"Continue from {state.Label} · {state.SavedAt:d MMM, HH:mm}",
+            () => _ = PlayAsync(state))
+        { State = state, Armed = armed, IsSelected = armed };
+
+    /// <summary>Takes back a first press of Y, when anything else is pressed.</summary>
+    private void Disarm()
+    {
+        for (var i = 0; i < StateEntries.Count; i++)
+        {
+            if (StateEntries[i] is { Armed: true, State: { } state })
+            {
+                StateEntries[i] = StateEntry(state, false);
+                StateEntries[i].IsSelected = i == _stateIndex;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Y on a save state: the first press asks for a second, the second sends the save and its picture to the
+    /// Recycle Bin and takes it off the list.
+    /// </summary>
+    private void DeleteSelectedState()
+    {
+        if (_stateIndex < 0 || _stateIndex >= StateEntries.Count || StateEntries[_stateIndex] is not { State: { } state } entry)
+            return;
+        if (!entry.Armed)
+        {
+            StateEntries[_stateIndex] = StateEntry(state, true);
+            return;
+        }
+        try
+        {
+            foreach (var file in GameLauncher.FilesOf(state))
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(file,
+                    Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs, Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            }
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            Disarm();
+            return;
+        }
+        // The list is built again without it; the highlight stays where it was.
+        var at = _stateIndex;
+        OpenDetails();
+        _stateIndex = Math.Clamp(at, 0, StateEntries.Count - 1);
+        Select(StateEntries, _stateIndex);
+    }
 
     /// <summary>Puts another version of the game on show, so Play starts that one, and shows its details.</summary>
     private void SwitchVersion(GameTileViewModel tile, GameRecord version)
