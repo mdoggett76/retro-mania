@@ -27,6 +27,7 @@ public static class SourcePlatformIds
         ["pce"] = (31, 86),
         ["pcecd"] = (114, 150),
         ["ps3"] = (59, 9),
+        ["psvita"] = (62, 46),
         ["xboxog"] = (32, 11),
         ["xbox360"] = (33, 12),
         ["wiiu"] = (18, 41),

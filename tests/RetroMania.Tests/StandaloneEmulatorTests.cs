@@ -15,6 +15,7 @@ public class StandaloneEmulatorTests
     [InlineData(EmulatorKind.Xenia, "xenia_canary_windows_.zip")]
     [InlineData(EmulatorKind.Cemu, "cemu-2.6-windows-x64.zip")]
     [InlineData(EmulatorKind.Azahar, "azahar-windows-msvc-2127.1.1.zip")]
+    [InlineData(EmulatorKind.Vita3K, "windows-latest.zip")]
     public void The_Windows_download_is_picked_from_a_release(EmulatorKind kind, string expected)
     {
         string[] names =
@@ -23,6 +24,7 @@ public class StandaloneEmulatorTests
             "xemu-0.8.141-dbg-windows-x86_64.zip", "xemu-0.8.141-windows-arm64.zip", "xemu-0.8.141-windows-x86_64-pdb.zip", "xemu-0.8.141-windows-x86_64.zip",
             "xenia_canary_windows_.zip", "cemu-2.6-ubuntu-22.04-x64.zip", "cemu-2.6-windows-x64.zip",
             "azahar-libretro-windows-x86_64-2127.1.1.zip", "azahar-windows-msvc-2127.1.1-installer.exe", "azahar-windows-msvc-2127.1.1.zip", "azahar-windows-mxe-2127.1.1.zip",
+            "windows-arm64-latest.zip", "windows-latest.7z", "windows-latest.zip", "ubuntu-latest.zip",
         ];
         Assert.Equal(expected, StandaloneEmulators.For(kind)!.PickAsset(names));
     }
@@ -137,5 +139,90 @@ public class StandaloneEmulatorTests
         Assert.Equal("xbox360", Assert.Single(games, g => g.Title == "Disc Game").Platform?.Id);
         Assert.Equal("xboxog", Assert.Single(games, g => g.Title == "Old Game").Platform?.Id);
         Assert.Equal("3ds", Assert.Single(games, g => g.Title == "Pocket Quest").Platform?.Id);
+    }
+
+    private static byte[] VitaZip(string folder, string id, string title, string category, byte[]? icon = null)
+    {
+        var ms = new MemoryStream();
+        using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            void Add(string name, byte[] bytes)
+            {
+                using var s = zip.CreateEntry(name).Open();
+                s.Write(bytes);
+            }
+            Add(folder + "sce_sys/param.sfo", Sfo(("TITLE", title), ("TITLE_ID", id), ("CATEGORY", category)));
+            Add(folder + "eboot.bin", new byte[4096]);
+            if (icon is not null)
+                Add(folder + "sce_sys/icon0.png", icon);
+        }
+        return ms.ToArray();
+    }
+
+    [Fact]
+    public async Task A_vita_game_is_known_by_what_is_inside_its_zip()
+    {
+        using var tmp = new TempDir();
+        // Named as collections name them, in a folder that says nothing about the machine.
+        tmp.Write("Handheld/AC ® III Liberation [PCSE00053] [USA] [NoNpDRM].zip", VitaZip("app/PCSE00053/", "PCSE00053", "Assassin's Creed® III\nLiberation", "gd"));
+        tmp.Write("Handheld/Sky Racer [PCSB00777].vpk", VitaZip("", "PCSB00777", "Sky Racer™", "gd"));
+        tmp.Write("Handheld/Sky Racer Update [PCSB00777].zip", VitaZip("patch/PCSB00777/", "PCSB00777", "Sky Racer", "gp"));
+        tmp.Write("Handheld/Sky Racer Tracks [PCSB00777].zip", VitaZip("addcont/PCSB00777/TRACKS01/", "PCSB00777", "Sky Racer Tracks", "ac"));
+        using (var plain = ZipFile.Open(Path.Combine(tmp.Path, "Handheld", "Mario Clone.zip"), ZipArchiveMode.Create))
+        {
+            using var s = plain.CreateEntry("Mario Clone.nes").Open();
+            s.Write(new byte[2048]);
+        }
+
+        var db = new LibraryDatabase(Path.Combine(tmp.Path, "lib", "library.db"));
+        var games = await new RomScanner(db, new ScanOptions()).ScanAsync([tmp.Path]);
+
+        Assert.Equal(3, games.Count); // the update and the add-on are left out
+        var ac = Assert.Single(games, g => g.Serial == "PCSE00053");
+        Assert.Equal("psvita", ac.Platform?.Id);
+        Assert.Equal("Assassin's Creed III Liberation", ac.Title);
+        Assert.Equal("USA", ac.Region);
+        var sky = Assert.Single(games, g => g.Serial == "PCSB00777");
+        Assert.Equal(("psvita", "Sky Racer", "Europe"), (sky.Platform?.Id, sky.Title, sky.Region));
+        Assert.Equal("nes", Assert.Single(games, g => g.Title == "Mario Clone").Platform?.Id);
+    }
+
+    [Fact]
+    public void A_vita_game_is_installed_the_first_time_and_started_by_its_id_after_that()
+    {
+        using var tmp = new TempDir();
+        var install = Path.Combine(tmp.Path, "Vita3K");
+        tmp.Write("Vita3K/Vita3K.exe", "exe");
+        Directory.CreateDirectory(Path.Combine(install, "portable"));
+        const string zip = @"E:\Vita\Game [PCSE00965].zip";
+
+        Assert.Equal(Path.Combine(install, "portable", "fs"), Vita3K.FsFolder(install));
+        Assert.Equal(["--frontend", "sdl", "--fullscreen", zip], Vita3K.Arguments(install, "PCSE00965", zip));
+        Assert.False(Vita3K.HasFirmware(install));
+
+        // What Vita3K leaves once it has unpacked the game and the system software.
+        tmp.Write("Vita3K/portable/fs/ux0/app/PCSE00965/eboot.bin", new byte[300]);
+        tmp.Write("Vita3K/portable/fs/vs0/vsh/shell/shell.self", "x");
+        Assert.Equal(["--frontend", "sdl", "--fullscreen", "-r", "PCSE00965"], Vita3K.Arguments(install, "PCSE00965", zip));
+        Assert.Equal(300, Vita3K.InstalledSize(install, "PCSE00965"));
+        Assert.True(Vita3K.HasFirmware(install));
+        Assert.False(Vita3K.HasFonts(install));
+        // A game whose id is not known is always given as its archive.
+        Assert.Contains(zip, Vita3K.Arguments(install, null, zip));
+
+        Assert.Equal("4830", Vita3K.BuildOf("Corresponding commit: 482b41a\nVita3K Build: 4830"));
+        Assert.Null(Vita3K.BuildOf("no build here"));
+    }
+
+    [Fact]
+    public void A_vita_game_gives_its_own_icon()
+    {
+        using var tmp = new TempDir();
+        byte[] icon = [0x89, 0x50, 0x4E, 0x47, 1, 2, 3];
+        var path = tmp.Write("Game.zip", VitaZip("app/PCSE00001/", "PCSE00001", "Game", "gd", icon));
+        var package = VitaPackage.Read(path)!;
+        Assert.Equal(icon, VitaPackage.Picture(path, package, "icon0.png"));
+        Assert.Null(VitaPackage.Picture(path, package, "pic0.png"));
+        Assert.Null(VitaPackage.Read(tmp.Write("notes.zip", "not a zip")));
     }
 }

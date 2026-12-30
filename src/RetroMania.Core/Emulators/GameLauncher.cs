@@ -140,7 +140,7 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         EmulatorKind.Dolphin => DolphinAdapter.Name,
         EmulatorKind.Pcsx2 => Pcsx2Adapter.Name,
         EmulatorKind.Mame => "MAME",
-        EmulatorKind.Rpcs3 or EmulatorKind.Xemu or EmulatorKind.Xenia or EmulatorKind.Cemu or EmulatorKind.Azahar => StandaloneEmulators.For(kind)!.Name,
+        EmulatorKind.Rpcs3 or EmulatorKind.Xemu or EmulatorKind.Xenia or EmulatorKind.Cemu or EmulatorKind.Azahar or EmulatorKind.Vita3K => StandaloneEmulators.For(kind)!.Name,
         EmulatorKind.AmigaForever => "Amiga Forever",
         EmulatorKind.C64Forever => "C64 Forever",
         EmulatorKind.C64Dreams => Collections.C64Dreams.EmulatorName,
@@ -149,6 +149,26 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
         EmulatorKind.Reader => "Retro Mania's reader",
         _ => kind.ToString(),
     };
+
+    /// <summary>A Vita game's id (PCSE00965): kept at import, or read from its archive.</summary>
+    public static string? VitaTitleId(GameRecord game, string path) =>
+        !string.IsNullOrWhiteSpace(game.Serial) ? game.Serial : Import.VitaPackage.Read(path)?.TitleId;
+
+    /// <summary>True when playing this game will first install it into Vita3K.</summary>
+    public bool WillInstallIntoVita3K(GameRecord game)
+    {
+        try
+        {
+            if (ChooseEmulator(game) != EmulatorKind.Vita3K || emulators.Standalone(EmulatorKind.Vita3K) is not { IsInstalled: true } vita)
+                return false;
+            var path = ResolveFiles(game)[0];
+            return !Vita3K.HasGame(vita.InstallFolder, VitaTitleId(game, path));
+        }
+        catch (LaunchException)
+        {
+            return false;
+        }
+    }
 
     public LaunchPlan Plan(GameRecord game, SaveState? state = null, IReadOnlyList<string>? gameLines = null)
     {
@@ -196,6 +216,10 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
                 foreach (var arg in FixMameArgs?.Invoke(game) ?? [])
                     plan.StartInfo.ArgumentList.Add(arg);
                 return plan;
+            case EmulatorKind.Vita3K:
+                var vita = emulators.Standalone(kind) ?? throw new LaunchException("Vita3K is not set up. Install it or choose its folder in Settings → Emulators.");
+                // By its id once Vita3K holds the game; from the archive the first time, which installs it.
+                return vita.Plan(Vita3K.Arguments(vita.InstallFolder, VitaTitleId(game, paths[0]), paths[0]));
             case var k when StandaloneEmulators.For(k) is { } spec:
                 var own = emulators.Standalone(k) ?? throw new LaunchException($"{spec.Name} is not set up. Install it or choose its folder in Settings → Emulators.");
                 return own.Plan(paths[0]);
@@ -404,6 +428,8 @@ public sealed class GameLauncher(LibraryDatabase db, RootResolver roots, Emulato
                 throw new LaunchException($"{game.Title} could not be unpacked: {e.Message}");
             }
         }
+        if (WillInstallIntoVita3K(game))
+            status?.Report($"Installing {game.Title} into Vita3K. This happens once, then the game starts…");
         var plan = Plan(game, netplay is null ? state : null, netplay is null ? gameLines : [.. gameLines ?? [], .. Netplay.ConfigLines]);
         if (netplay is not null)
         {

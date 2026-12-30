@@ -82,6 +82,8 @@ public partial class GamesPane : UserControl
         });
         if (!many && vm.CanPlayWithFriend)
             menu.Items.Add(new MenuItem { Header = "Play with a friend…", Command = vm.PlayWithFriendCommand });
+        if (!many && vm.CanRemoveFromVita3K)
+            menu.Items.Add(new MenuItem { Header = "Remove from Vita3K (frees disk space)", Command = vm.RemoveFromVita3KCommand });
         menu.Items.Add(new MenuItem { Header = "Game Settings", Command = vm.OpenGameSettingsCommand });
         menu.Items.Add(new MenuItem { Header = "Edit", Command = vm.EditGameCommand });
         menu.Items.Add(new MenuItem { Header = many ? $"Delete {vm.Selection.Count:N0} games" : "Delete", Command = vm.DeleteSelectedCommand });

@@ -26,6 +26,9 @@ public enum EmulatorKind
 
     /// <summary>A magazine or book, opened in Retro Mania's reader (comic-book archives) or the PC's own reader (PDFs).</summary>
     Reader,
+
+    /// <summary>Vita3K, which unpacks a PlayStation Vita game into itself before it can run.</summary>
+    Vita3K,
 }
 
 /// <summary>A system Retro Mania knows how to catalogue and launch.</summary>

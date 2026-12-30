@@ -246,6 +246,22 @@ public sealed class RomScanner(LibraryDatabase db, ScanOptions options)
             return game;
         }
 
+        // A PlayStation Vita game: a zip or vpk with the game's details inside. Updates and add-ons are left out.
+        if (ext is ".zip" or ".vpk" && VitaPackage.Read(path) is { } vita)
+        {
+            if (!vita.IsGame)
+                return null;
+            game.Platform = PlatformCatalog.Get("psvita");
+            game.Method = DetectionMethod.Package;
+            if (vita.Title.Length > 0)
+                game.Title = vita.Title;
+            game.Region = vita.Region ?? game.Region;
+            game.Tags = null;
+            game.Serial = vita.TitleId;
+            game.Files.Add(new ScannedFile(path, size, null, null, companions));
+            return game;
+        }
+
         string effectiveExt = ext;
         string? headerPath = path;
         var isArchive = PlatformCatalog.ArchiveExtensions.Contains(ext);

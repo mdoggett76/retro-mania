@@ -96,7 +96,9 @@ public sealed partial class EmulatorInstaller(HttpClient http, string emulatorsF
                         .ToDictionary(a => a.GetProperty("name").GetString() ?? "", a => a.GetProperty("browser_download_url").GetString() ?? "");
                     if (spec.PickAsset(assets.Keys) is not { } name)
                         throw new InstallException($"{spec.Name}'s latest release has no Windows download.");
-                    return (assets[name], StandaloneVersion(k, tag, name));
+                    // Vita3K has one rolling release, so its build number in the notes is its version.
+                    var notes = doc.RootElement.TryGetProperty("body", out var body) ? body.GetString() : null;
+                    return (assets[name], k == EmulatorKind.Vita3K ? Vita3K.BuildOf(notes) ?? tag : StandaloneVersion(k, tag, name));
                 }
             default:
                 throw new ArgumentOutOfRangeException(nameof(kind));

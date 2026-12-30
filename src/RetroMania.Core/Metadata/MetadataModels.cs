@@ -120,6 +120,8 @@ public sealed class SourceOrder
         ScreenScraperClient.SourceName or IgdbClient.SourceName or LibretroThumbnails.SourceName => Rank(SourceKind.Databases),
         FallbackSources.Wikipedia => Rank(SourceKind.Web),
         FallbackSources.Ai => Rank(SourceKind.Ai),
+        // Behind every source in the order, so any of them replaces it later.
+        FallbackSources.GameFile => int.MaxValue - 1,
         _ => -1,
     };
 

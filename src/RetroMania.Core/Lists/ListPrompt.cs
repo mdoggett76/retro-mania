@@ -163,6 +163,8 @@ public static class ListPrompt
         ["pc engine"] = "pce",
         ["pc engine cd"] = "pcecd",
         ["ps3"] = "ps3",
+        ["vita"] = "psvita",
+        ["ps vita"] = "psvita",
         ["original xbox"] = "xboxog",
         ["x360"] = "xbox360",
         ["xbox360"] = "xbox360",

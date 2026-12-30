@@ -14,6 +14,9 @@ public static class FallbackSources
     /// <summary>A description the AI tidied from found text, or a cover it made.</summary>
     public const string Ai = RetroMania.Core.Ai.OpenAiAssist.SourceName;
 
+    /// <summary>A picture the game's own file carries (a PS Vita game's icon and background): used when nothing better is found.</summary>
+    public const string GameFile = "Game file";
+
     public static bool Is(string? source) => source is Wikipedia or Ai;
 }
 

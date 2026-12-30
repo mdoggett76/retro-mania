@@ -25,7 +25,19 @@ public partial class SettingsWindow : Window
         vm.PickFolder = PickFolderAsync;
         vm.Confirm = (title, heading, body, yes) => MessageWindow.AskAsync(this, title, heading, body, yes);
         foreach (var row in vm.Emulators)
+        {
             row.PickFolder = PickFolderAsync;
+            row.PickFirmware = async () =>
+            {
+                var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+                {
+                    Title = "Choose the PS Vita system software files",
+                    AllowMultiple = true,
+                    FileTypeFilter = [new FilePickerFileType("PS Vita system software") { Patterns = ["*.PUP", "*.pup"] }],
+                });
+                return files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
+            };
+        }
         vm.Themes.Confirm = (title, heading, body, yes) => MessageWindow.AskAsync(this, title, heading, body, yes);
         vm.Themes.AskNewTheme = (themes, preferred) => NewThemeWindow.AskAsync(this, themes, preferred);
         vm.Themes.OpenEditor = (theme, isNew) =>

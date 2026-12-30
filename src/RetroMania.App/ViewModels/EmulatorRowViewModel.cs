@@ -42,6 +42,9 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
     /// <summary>Asks the window for a folder. Set by the view.</summary>
     public Func<string, Task<string?>>? PickFolder { get; set; }
 
+    /// <summary>Asks the window for PS Vita system software files (.PUP). Set by the view.</summary>
+    public Func<Task<System.Collections.Generic.IReadOnlyList<string>>>? PickFirmware { get; set; }
+
     [ObservableProperty]
     public partial string Folder { get; set; } = "";
 
@@ -87,6 +90,7 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShowInstall));
         OnPropertyChanged(nameof(CanCheckMame));
         OnPropertyChanged(nameof(CanOpen));
+        OnPropertyChanged(nameof(IsVita3K));
         HasMissingCores = Kind == EmulatorKind.RetroArch && _services.RetroArch is { } r &&
             PlatformCatalog.All.Any(p => p.Emulator == EmulatorKind.RetroArch && p.Cores.Count > 0 && r.ChooseCore(p) is null);
         OnPropertyChanged(nameof(HasMissingCores));
@@ -101,7 +105,7 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
                 EmulatorKind.Mame => MameSummary(folder),
                 _ when StandaloneEmulators.For(Kind) is { } spec =>
                     (EmulatorDetection.IsInside(folder, _services.Paths.Emulators) ? "Installed by Retro Mania." : "Found on this PC. Retro Mania only launches it and never changes its settings.")
-                    + (spec.Setup is null ? "" : " " + spec.Setup),
+                    + (spec.Setup is null ? "" : " " + spec.Setup) + (Kind == EmulatorKind.Vita3K ? " " + VitaFirmwareSummary(folder) : ""),
                 _ => EmulatorDetection.IsInside(folder, _services.Paths.Emulators) ? "Installed by Retro Mania." : "Found on this PC. Retro Mania only launches it and never changes its settings.",
             };
     }
@@ -121,6 +125,59 @@ public sealed partial class EmulatorRowViewModel : ViewModelBase
     }
 
     public bool CanCheckMame => Kind == EmulatorKind.Mame && IsInstalled;
+
+    /// <summary>Vita3K has two extra buttons: where to get the PS Vita system software, and installing it.</summary>
+    public bool IsVita3K => Kind == EmulatorKind.Vita3K && IsInstalled;
+
+    private static string VitaFirmwareSummary(string folder)
+    {
+        var firmware = Vita3K.HasFirmware(folder);
+        var fonts = Vita3K.HasFonts(folder);
+        return firmware && fonts
+            ? "The PS Vita system software and fonts are installed."
+            : $"Some games also need the PS Vita system software ({(firmware ? "installed" : "not installed")}) and its font package ({(fonts ? "installed" : "not installed")}): "
+              + "Get system software shows where Sony offers them, and Install system software puts the downloaded files in.";
+    }
+
+    [RelayCommand]
+    private static void VitaFirmwareHelp() =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Vita3K.FirmwareHelp) { UseShellExecute = true })?.Dispose();
+
+    /// <summary>Installs the system software files the user downloaded from Sony, one after another.</summary>
+    [RelayCommand]
+    private async Task InstallVitaFirmware()
+    {
+        if (IsBusy || PickFirmware is null || _services.Standalone(Kind) is not { IsInstalled: true } vita)
+            return;
+        var files = await PickFirmware();
+        if (files.Count == 0)
+            return;
+        IsBusy = true;
+        var failed = new System.Collections.Generic.List<string>();
+        try
+        {
+            for (var i = 0; i < files.Count; i++)
+            {
+                Status = $"Installing {Path.GetFileName(files[i])} into Vita3K ({i + 1} of {files.Count}). This can take a minute…";
+                try
+                {
+                    if (!await Vita3K.RunAsync(vita.Run(Vita3K.FirmwareArguments(files[i]))))
+                        failed.Add(Path.GetFileName(files[i]));
+                }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+                {
+                    failed.Add($"{Path.GetFileName(files[i])} ({e.Message})");
+                }
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+        Refresh();
+        if (failed.Count > 0)
+            Status = $"Vita3K could not install {string.Join(", ", failed)}. " + Status;
+    }
 
     /// <summary>An emulator with its own set-up screens (firmware, BIOS, keys) can be opened from here.</summary>
     public bool CanOpen => IsInstalled && StandaloneEmulators.Is(Kind);

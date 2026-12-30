@@ -158,6 +158,13 @@ public static class PlatformCatalog
             FolderAliases = ["sony playstation 3", "playstation 3", "ps3"],
             Cores = [], Emulator = EmulatorKind.Rpcs3, IsDiscBased = true },
 
+        // A Vita game is a .zip or .vpk holding its folder; the scanner knows one by the sce_sys\param.sfo inside.
+        new() { Id = "psvita", Name = "PlayStation Vita", Maker = "Sony", Year = 2011, Accent = "#2563EB",
+            LibretroSystem = "Sony - PlayStation Vita",
+            Extensions = [".vpk"],
+            FolderAliases = ["sony playstation vita", "playstation vita", "sony vita", "ps vita", "psvita", "vita"],
+            Cores = [], Emulator = EmulatorKind.Vita3K, IsDiscBased = true },
+
         new() { Id = "psp", Name = "PlayStation Portable", Maker = "Sony", Year = 2004, Accent = "#818CF8",
             LibretroSystem = "Sony - PlayStation Portable",
             SharedExtensions = [".iso", ".cso", ".pbp"],

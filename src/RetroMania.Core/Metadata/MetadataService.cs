@@ -518,6 +518,18 @@ public sealed class MetadataService : IDisposable
         if (painted is not null)
             media.Add(painted);
 
+        // A PS Vita game carries its own icon and background: they stand in when nothing better was found.
+        if (platform.Id == "psvita" && GameFile?.Invoke(game) is { } package && Import.VitaPackage.Read(package) is { } vita)
+        {
+            foreach (var (type, name) in new[] { (MediaType.BoxFront, "icon0.png"), (MediaType.Fanart, "pic0.png") })
+            {
+                if (settings.MediaTypes.Contains(type) && media.All(m => m.Type != type) && existing.All(m => m.Type != type)
+                    && Import.VitaPackage.Picture(package, vita, name) is { } picture
+                    && _images.Save(picture, platform.Id, type, FallbackSources.GameFile) is { } carried)
+                    media.Add(carried);
+            }
+        }
+
         var found = media.Count > 0 || existing.Count > 0 || ss is not null || igdb is not null || wiki is not null;
         game.MetaState = found ? MetadataState.Done : MetadataState.NotFound;
         _db.SaveMetadata(game, media);
@@ -611,6 +623,9 @@ public sealed class MetadataService : IDisposable
 
     /// <summary>A screenshot's address for a remake, from the remakes catalogue when it has one.</summary>
     public Func<GameRecord, string?>? RemakeImage { get; set; }
+
+    /// <summary>Where a game's first file is on this PC now; null when its drive is away.</summary>
+    public Func<GameRecord, string?>? GameFile { get; set; }
 
     /// <summary>A store's own pictures for a game, by media type, when it publishes them (Game Pass does).</summary>
     public Func<GameRecord, IReadOnlyDictionary<string, string>?>? StoreImages { get; set; }

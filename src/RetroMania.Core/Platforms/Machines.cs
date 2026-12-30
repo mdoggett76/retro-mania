@@ -41,6 +41,7 @@ public sealed class Machines(HttpClient http, string cacheFolder)
         ["psx"] = new("1994 to 2006", "Sony (Ken Kutaragi)", "About 4,100", "PlayStation (console)", "PSX-Console-wController.png"),
         ["ps2"] = new("2000 to 2013", "Sony (Ken Kutaragi)", "Over 4,000", "PlayStation 2", "Sony_PlayStation_2.png"),
         ["pce"] = new("1987 to 1994", "NEC with Hudson Soft", "About 650, HuCards and CDs", "TurboGrafx-16", "PC-Engine-Console-Set.png"),
+        ["psvita"] = new("2011 to 2019", "Sony Computer Entertainment", "About 1,500", "PlayStation Vita", "PlayStation-Vita-1101-FL.png"),
         ["ps3"] = new("2006 to 2017", "Sony (Ken Kutaragi)", "About 2,500", "PlayStation 3", "Sony-PlayStation-3-CECHA01-wController-L.jpg"),
         ["xboxog"] = new("2001 to 2009", "Microsoft (Seamus Blackley, Kevin Bachus, Ted Hase, Otto Berkes)", "About 1,000", "Xbox (console)", "Xbox-Console-wDuke-L.png"),
         ["xbox360"] = new("2005 to 2016", "Microsoft", "Over 2,000", "Xbox 360", "Xbox-360-Pro-wController.jpg"),

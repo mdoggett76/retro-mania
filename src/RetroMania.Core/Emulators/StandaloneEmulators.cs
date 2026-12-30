@@ -24,6 +24,7 @@ public sealed record StandaloneSpec(
         EmulatorKind.Xenia => n.StartsWith("xenia_canary_windows", StringComparison.OrdinalIgnoreCase) && n.EndsWith(".zip", StringComparison.OrdinalIgnoreCase),
         EmulatorKind.Cemu => n.EndsWith("-windows-x64.zip", StringComparison.OrdinalIgnoreCase),
         EmulatorKind.Azahar => n.Contains("windows-msvc", StringComparison.OrdinalIgnoreCase) && n.EndsWith(".zip", StringComparison.OrdinalIgnoreCase),
+        EmulatorKind.Vita3K => n.Equals("windows-latest.zip", StringComparison.OrdinalIgnoreCase),
         _ => false,
     });
 
@@ -36,6 +37,8 @@ public sealed record StandaloneSpec(
         EmulatorKind.Xenia => [content, "--fullscreen=true"],
         EmulatorKind.Cemu => ["-f", "-g", content],
         EmulatorKind.Azahar => ["-f", content],
+        // The plain window that closes with the game; given a game's archive, Vita3K installs it and starts it.
+        EmulatorKind.Vita3K => ["--frontend", "sdl", "--fullscreen", content],
         _ => [content],
     };
 }
@@ -54,6 +57,8 @@ public static class StandaloneEmulators
             "Disc dumps (.wud and .wux) need your console's keys in Cemu's keys.txt; .wua files and unpacked games don't.", "portable/"),
         new(EmulatorKind.Azahar, "Azahar", "Azahar", "azahar.exe", ["Azahar"], "azahar-emu/azahar", "https://azahar-emu.org/pages/download/",
             "Azahar runs decrypted game dumps only.", "user/"),
+        new(EmulatorKind.Vita3K, "Vita3K", "Vita3K", "Vita3K.exe", ["Vita3K"], "Vita3K/Vita3K", "https://vita3k.org/",
+            "A game is installed into Vita3K the first time it is played, which takes about as much disk space again.", "portable/"),
     ];
 
     public static StandaloneSpec? For(EmulatorKind kind) => All.FirstOrDefault(s => s.Kind == kind);
@@ -76,10 +81,25 @@ public sealed class StandaloneAdapter(StandaloneSpec spec, string installFolder)
     {
         if (!IsInstalled)
             throw new LaunchException($"{spec.Name} was not found at {installFolder}. Set its folder in Settings → Emulators.");
-        var psi = new ProcessStartInfo(Executable) { WorkingDirectory = installFolder, UseShellExecute = false };
-        foreach (var a in spec.Arguments(content))
-            psi.ArgumentList.Add(a);
+        return Plan(spec.Arguments(content));
+    }
+
+    /// <summary>A launch with arguments worked out elsewhere.</summary>
+    public LaunchPlan Plan(IEnumerable<string> arguments)
+    {
+        if (!IsInstalled)
+            throw new LaunchException($"{spec.Name} was not found at {installFolder}. Set its folder in Settings → Emulators.");
+        var psi = Run(arguments);
         return new LaunchPlan(spec.Name, psi, null, null);
+    }
+
+    /// <summary>The emulator with these arguments, for a job it does and then closes (installing firmware, removing a game).</summary>
+    public ProcessStartInfo Run(IEnumerable<string> arguments)
+    {
+        var psi = new ProcessStartInfo(Executable) { WorkingDirectory = installFolder, UseShellExecute = false };
+        foreach (var a in arguments)
+            psi.ArgumentList.Add(a);
+        return psi;
     }
 
     /// <summary>The emulator's own window with no game, for its first-time set-up.</summary>

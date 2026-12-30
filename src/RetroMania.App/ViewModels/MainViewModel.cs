@@ -2352,6 +2352,34 @@ public partial class MainViewModel : ViewModelBase
     /// <summary>Shows the Host or Join choice for a game and gives back what was picked, or null. Set by the view.</summary>
     public Func<GameTileViewModel, Task<Netplay?>>? AskNetplay { get; set; }
 
+    /// <summary>True when the selected game is a PS Vita game that Vita3K has unpacked, so its space can be freed.</summary>
+    public bool CanRemoveFromVita3K =>
+        _services is not null && Detail?.Tile is { } t && t.Game.PlatformId == "psvita" && !string.IsNullOrWhiteSpace(t.Game.Serial) &&
+        _services.Standalone(EmulatorKind.Vita3K) is { IsInstalled: true } vita && Vita3K.HasGame(vita.InstallFolder, t.Game.Serial);
+
+    /// <summary>Takes the selected game's unpacked copy out of Vita3K. The game stays in the library and installs again when next played.</summary>
+    [RelayCommand]
+    private async Task RemoveFromVita3K()
+    {
+        if (_services is null || Detail?.Tile is not { } tile || IsPlaying || tile.Game.Serial is not { Length: > 0 } id ||
+            _services.Standalone(EmulatorKind.Vita3K) is not { IsInstalled: true } vita)
+            return;
+        var size = Vita3K.InstalledSize(vita.InstallFolder, id);
+        StatusText = $"Removing {tile.Game.Title} from Vita3K…";
+        try
+        {
+            await Vita3K.RunAsync(vita.Run(Vita3K.RemoveArguments(id)));
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            StatusText = $"Couldn't remove {tile.Game.Title} from Vita3K: {e.Message}";
+            return;
+        }
+        StatusText = Vita3K.HasGame(vita.InstallFolder, id)
+            ? $"Vita3K did not remove {tile.Game.Title}."
+            : $"Removed {tile.Game.Title} from Vita3K and freed {size / 1048576.0:N0} MB. It stays in your library and installs again when you next play it.";
+    }
+
     /// <summary>True when the selected game can be played with a friend over the network.</summary>
     public bool CanPlayWithFriend => _services is not null && Detail?.Tile is { } t && _services.Launcher.CanNetplay(t.Game);
 

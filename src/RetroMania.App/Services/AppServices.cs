@@ -116,6 +116,17 @@ public sealed class AppServices
             return images;
         };
         Metadata.RemakeImage = game => game.Serial is { } id ? RemakeCatalog.ImageFor(id) : null;
+        Metadata.GameFile = game =>
+        {
+            try
+            {
+                return Launcher.ResolveFiles(game).FirstOrDefault();
+            }
+            catch (LaunchException)
+            {
+                return null;
+            }
+        };
         ForgetUserApiKeys();
         // Every AI request is counted against its job, a month at a time (see Settings, AI Engine).
         RetroMania.Core.Ai.AiUsage.Sink = used =>
