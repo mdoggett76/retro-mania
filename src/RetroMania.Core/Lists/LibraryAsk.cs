@@ -210,11 +210,22 @@ public static partial class LibraryAsk
         return null;
     }
 
+    [GeneratedRegex(@"\b(yesterday|today|tonight|week(end)?s?|months?|years?|days?|ago|since|between|before|after|during|christmas|easter|summer|winter|spring|autumn|(19|20)\d\d|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|june?|july?|aug(ust)?|sep(t(ember)?)?|oct(ober)?|nov(ember)?|dec(ember)?)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex NamesATime();
+
+    /// <summary>"Haven't played", "not played yet", "never play": about what has been played, never words in a game's details.</summary>
+    [GeneratedRegex(@"\b(un)?played\b|\b(not|never|haven'?t|didn'?t|yet to|still to)\b.*\bplay|\bplay(ed)?\s+(yet|before)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex PlayWording();
+
     /// <summary>Settles the time a question about play covers, and takes that time back out of the release years.</summary>
     private static AskPlan WithPlayPeriod(AskPlan plan, string about, DateOnly today)
     {
         if (PlayPeriod(about, today) is { } named)
             plan = plan with { PlayedFrom = named.From, PlayedTo = named.To };
+        // A time the question never named: asked "what did I last play", a small model is apt to answer "today",
+        // which finds nothing unless something was played today.
+        else if (plan.HasPlayPeriod && !NamesATime().IsMatch(about))
+            plan = plan with { PlayedFrom = null, PlayedTo = null };
         if (!plan.HasPlayPeriod)
             return plan;
         if (plan.PlayedFrom is { } from && plan.PlayedTo is { } to && to < from)
@@ -258,7 +269,7 @@ public static partial class LibraryAsk
         var rules = plan.Rules;
         var terms = rules.Groups.SelectMany(g => g.Terms).ToList();
         var played = rules.Played;
-        if (played == "any" && terms.Any(t => t is "unplayed" or "not played" or "not yet played" or "never played"))
+        if (played == "any" && terms.Any(t => t is "unplayed" or "not played" or "not yet played" or "never played" || (PlayWording().IsMatch(t) && Unplayed.IsMatch(t))))
             played = "not_played";
         if (played == "any" && Unplayed.IsMatch(about))
             played = "not_played";
@@ -266,7 +277,7 @@ public static partial class LibraryAsk
         var groups = rules.Groups
             .Select(g => g with
             {
-                Terms = g.Terms.Where(t => !PlayWords.Contains(t) && !(g.Field == RuleField.Text && MoodWords.Contains(t))
+                Terms = g.Terms.Where(t => !PlayWords.Contains(t) && !PlayWording().IsMatch(t) && !(g.Field == RuleField.Text && MoodWords.Contains(t))
                     && !(plan.Chipset is not null && (t.StartsWith("aga", StringComparison.Ordinal) || t is "ocs" or "ecs" or "chipset"))).ToList(),
             })
             .Where(g => g.Terms.Count + g.WeakTerms.Count > 0)

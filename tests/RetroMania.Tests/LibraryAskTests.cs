@@ -204,6 +204,31 @@ public class LibraryAskTests
     }
 
     [Fact]
+    public void Slips_about_play_are_put_right()
+    {
+        // "Haven't played" written as words to find in a game's details: no game has them, so nothing would match.
+        var unplayed = LibraryAsk.Parse("{" + Rules + """
+            ,"groups":[{"field":"genre","terms":["platform"],"weak_terms":[]},{"field":"text","terms":["not played","unplayed","haven't played","not played yet"],"weak_terms":[]}],"played":"not_played","reply":"Platform games you haven't played yet.","like":null,"chipset":"any","sort":"random","limit":12,"wants":"games"}
+            """, Context, "Which platform games haven't I played yet?");
+        var group = Assert.Single(unplayed.Rules.Groups);
+        Assert.Equal(["platform"], group.Terms);
+        Assert.Equal("not_played", unplayed.Rules.Played);
+
+        // "What did I last play" names no time: a "today" the model added is dropped, and the order kept.
+        var last = LibraryAsk.Parse("{" + Rules + """
+            ,"groups":[],"played":"any","reply":"The game you last played:","like":null,"chipset":"any","sort":"recently_played","limit":1,"wants":"games","played_from":"2026-12-31","played_to":"2026-12-31"}
+            """, Context, "What game did I last play");
+        Assert.False(last.HasPlayPeriod);
+        Assert.Equal("recently_played", last.Sort);
+
+        // A time the question does name, in words the app doesn't read itself, is the model's to give.
+        var named = LibraryAsk.Parse("{" + Rules + """
+            ,"groups":[],"played":"any","reply":"What you played:","like":null,"chipset":"any","sort":"most_played","limit":12,"wants":"games","played_from":"2026-12-24","played_to":"2026-12-26"}
+            """, Context, "What did I play over Christmas");
+        Assert.Equal(new DateOnly(2026, 12, 24), named.PlayedFrom);
+    }
+
+    [Fact]
     public void A_question_can_be_about_what_was_played_during_a_time()
     {
         var today = new DateOnly(2026, 12, 31);
