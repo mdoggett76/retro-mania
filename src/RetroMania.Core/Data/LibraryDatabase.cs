@@ -448,6 +448,21 @@ public sealed class LibraryDatabase
 
     // ---------- Intelligent lists ----------
 
+    /// <summary>
+    /// The games a list that asks for a rating leaves out only because they have none: they meet every other rule.
+    /// By title, each once, in order. Empty for a list that asks for no rating.
+    /// </summary>
+    public IReadOnlyList<string> GetUnratedListTitles(RetroMania.Core.Lists.GameListRules rules)
+    {
+        if (rules.MinRating is null)
+            return [];
+        var clauses = new List<string> { "g.Rating IS NULL" };
+        var args = new DynamicParameters();
+        AddRuleClauses(rules with { MinRating = null }, clauses, args);
+        using var c = Open();
+        return c.Query<string>($"SELECT DISTINCT g.Title FROM Game g WHERE {string.Join(" AND ", clauses)} ORDER BY g.Title COLLATE NOCASE", args).AsList();
+    }
+
     public IReadOnlyList<RetroMania.Core.Lists.GameListRecord> GetGameLists()
     {
         using var c = Open();

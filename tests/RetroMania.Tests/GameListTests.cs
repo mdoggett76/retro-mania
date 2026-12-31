@@ -216,6 +216,12 @@ public class GameListTests
         // Games with no rating are left out, as are those rated lower.
         Assert.Equal(["Spy Hunter"], Titles(db, new GameListRules { Groups = [new RuleGroup(RuleField.Genre, ["racing"])], MinRating = 80 }));
         Assert.Equal(["Road Rash", "Spy Hunter"], Titles(db, new GameListRules { MinRating = 50 }));
+        // The games left out only for having no rating can be named, so the list can say how many there are.
+        var unrated = db.GetUnratedListTitles(new GameListRules { Groups = [new RuleGroup(RuleField.Genre, ["racing"])], MinRating = 80 });
+        Assert.DoesNotContain("Spy Hunter", unrated);
+        Assert.DoesNotContain("Road Rash", unrated);
+        Assert.Equal(Titles(db, new GameListRules { Groups = [new RuleGroup(RuleField.Genre, ["racing"])] }).Except(["Spy Hunter", "Road Rash"]).Order(), unrated.Order());
+        Assert.Empty(db.GetUnratedListTitles(new GameListRules { Groups = [new RuleGroup(RuleField.Genre, ["racing"])] }));
         Assert.Null(new GameListRules { MinRating = 0 }.Cleaned().MinRating);
         Assert.Contains("Rated 80% or more", new GameListRules { MinRating = 80 }.Describe(id => id));
         Assert.Contains("\"min_rating\"", ListPrompt.Schema);

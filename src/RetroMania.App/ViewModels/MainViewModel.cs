@@ -227,8 +227,41 @@ public partial class MainViewModel : ViewModelBase
             IsIdeas = false;
             IsBuildTab = true;
         }
+        _ = CountUnratedAsync(value);
         if (!_suppressListReload && IsListsPage)
             _ = ReloadAsync();
+    }
+
+    /// <summary>For a list that asks for a rating: how many games it leaves out only because they have none.</summary>
+    [ObservableProperty]
+    public partial string ListUnratedLine { get; set; } = "";
+
+    /// <summary>The names of those games, for the line's tooltip.</summary>
+    [ObservableProperty]
+    public partial string ListUnratedTip { get; set; } = "";
+
+    private async Task CountUnratedAsync(GameListViewModel? list)
+    {
+        ListUnratedLine = "";
+        ListUnratedTip = "";
+        if (list is null || _services is not { } services || list.Rules.MinRating is not { } rating)
+            return;
+        IReadOnlyList<string> titles;
+        try
+        {
+            titles = await Task.Run(() => services.Db.GetUnratedListTitles(list.Rules));
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException)
+        {
+            return;
+        }
+        if (SelectedGameList != list || titles.Count == 0)
+            return;
+        ListUnratedLine = titles.Count == 1
+            ? $"1 more game fits but has no rating, so it is left out of this list (it asks for {rating}% or more)."
+            : $"{titles.Count:N0} more games fit but have no rating, so they are left out of this list (it asks for {rating}% or more).";
+        ListUnratedTip = "No rating: " + string.Join(", ", titles.Take(60)) + (titles.Count > 60 ? "…" : "")
+            + "\nGive a game a rating with Edit and it joins the list.";
     }
 
     // ---------- Gaming Ideas ----------

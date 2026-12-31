@@ -534,6 +534,11 @@ Version 3.5.2:
 - Game information: Switch version changes to the version picked again; before, the click was lost.
 - Switch version: a version's name no longer repeats itself ("AGA · AGA") or shows a dump mark such as "!".
 
+Version 3.5.3:
+
+- Game information: the description fills the room between the tags and the buttons instead of stopping at two lines.
+- Intelligent Game Lists: a list that asks for a rating now says how many games fit it in every other way but have no rating, and names them in a tooltip, so a "top rated" list no longer leaves them out silently.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

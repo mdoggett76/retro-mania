@@ -121,6 +121,10 @@
                         AutomationProperties.Name="Put back the games the AI check took out"
                         ToolTip.Tip="Puts back every game the AI check took out of this list" />
             </StackPanel>
+            <TextBlock Text="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ListUnratedLine}" FontSize="12"
+                       Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis"
+                       IsVisible="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ListUnratedLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       ToolTip.Tip="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ListUnratedTip}" />
             <StackPanel Spacing="4" IsVisible="{Binding #ShowRules.IsChecked}">
                 <TextBlock FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}">
                     <Run Text="“" /><Run Text="{Binding Prompt}" /><Run Text="”" />
