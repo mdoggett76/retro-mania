@@ -202,6 +202,25 @@ public class GameListTests
     }
 
     [Fact]
+    public void A_list_cut_to_a_number_keeps_its_best_rated_games_when_it_asks_for_a_rating()
+    {
+        static IReadOnlyList<GameRecord> One(string title, int? rating, int copies = 1) =>
+            [.. Enumerable.Range(0, copies).Select(_ => new GameRecord { Title = title, SortTitle = title.ToLowerInvariant(), PlatformId = "amiga", Rating = rating })];
+        IReadOnlyList<IReadOnlyList<GameRecord>> games = [One("Anarchy", 100), One("Banshee", 80, copies: 2), One("Commando", 80), One("Stardust", 85), One("Uridium 2", 95, copies: 3)];
+        static string[] Titles(IReadOnlyList<IReadOnlyList<GameRecord>> kept) => [.. kept.Select(g => g[0].Title)];
+
+        // A "best of" list: the three best rated, still in the order they came in; copies of a game count once.
+        Assert.Equal(["Anarchy", "Stardust", "Uridium 2"], Titles(ListCut.Take(games, 3, bestRated: true)));
+        Assert.Equal(3, ListCut.Take(games, 3, bestRated: true)[2].Count);
+        // Games that tie keep the earlier one.
+        Assert.Equal(["Anarchy", "Banshee", "Stardust", "Uridium 2"], Titles(ListCut.Take(games, 4, bestRated: true)));
+        // Any other list keeps the first so many; no number, or one too big, keeps them all.
+        Assert.Equal(["Anarchy", "Banshee", "Commando"], Titles(ListCut.Take(games, 3, bestRated: false)));
+        Assert.Same(games, ListCut.Take(games, 0, bestRated: true));
+        Assert.Same(games, ListCut.Take(games, 9, bestRated: true));
+    }
+
+    [Fact]
     public void A_list_can_ask_for_well_rated_games()
     {
         using var tmp = new TempDir();

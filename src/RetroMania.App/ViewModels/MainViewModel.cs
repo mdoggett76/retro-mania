@@ -1897,7 +1897,7 @@ public partial class MainViewModel : ViewModelBase
             IsLoading = true;
             var services = _services;
             var ideas = !searching && IsListsPage && IsIdeas ? (IdeaCount > 0 ? IdeaCount : RetroMania.Core.Library.GamingIdeas.Counts[^1]) : 0;
-            // A saved list shows the first so many of its games, in the order chosen.
+            // A saved list shows so many of its games, in the order chosen: see ListCut.
             var most = !searching && IsListsPage && !IsIdeas && SelectedGameList is not null ? IdeaCount : 0;
             var inList = 0;
             string? basis = null;
@@ -1919,11 +1919,12 @@ public partial class MainViewModel : ViewModelBase
                     (list, basis) = services.Db.GetGamingIdeas(ideas, query.CategoryIds is { Count: > 0 } ? query with { Rules = null } : null);
                 else
                     list = services.Db.QueryGames(query);
-                inList = list.Count;
-                if (most > 0 && list.Count > most)
-                    list = list.Take(most).ToList();
                 // A game on several machines, or more than once on one, is shown once: its versions are joined.
                 var joined = RetroMania.Core.Library.GameVersions.Group(list);
+                inList = most > 0 ? joined.Count : list.Count;
+                // The count is of games, not copies; a list that asks for a rating keeps its best-rated ones.
+                if (most > 0)
+                    joined = RetroMania.Core.Lists.ListCut.Take(joined, most, query.Rules?.MinRating is not null);
                 var last = query.Section == LibrarySection.All && query.PlatformId is null && string.IsNullOrWhiteSpace(query.Search) &&
                            query.CategoryIds is not { Count: > 0 }
                     ? services.Db.GetLastPlayed()
