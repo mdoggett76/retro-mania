@@ -22,6 +22,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\common\src\Mania.Common\Mania.Common.csproj" />
+  </ItemGroup>
+
+  <!-- The code shared by the Mania programs is a git submodule: without it nothing below would make sense. -->
+  <Target Name="CheckCommon" BeforeTargets="CollectPackageReferences;ResolveProjectReferences" Condition="!Exists('..\..\common\src\Mania.Common\Mania.Common.csproj')">
+    <Error Text="The common folder is empty. Run: git submodule update --init" />
+  </Target>
+
+  <ItemGroup>
     <EmbeddedResource Include="Publishers\publishers.json" LogicalName="RetroMania.Core.Publishers.publishers.json" />
   </ItemGroup>
 

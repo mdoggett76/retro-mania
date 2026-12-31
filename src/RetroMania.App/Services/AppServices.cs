@@ -758,13 +758,25 @@ public sealed class AppServices
     /// <summary>The built-in themes and the user's own, kept in the library's Themes folder.</summary>
     public RetroMania.Core.Themes.ThemeStore Themes => field ??= new(Path.Combine(Paths.DataFolder, "Themes"));
 
+    /// <summary>True when Retro Mania wears whichever theme Theme Mania last applied to the Mania programs.</summary>
+    public bool FollowsSuiteTheme => Db.GetSetting(ThemeSetting) == Mania.Common.Suite.ManiaSuite.FollowId;
+
+    private string? MainThemeId => RetroMania.Core.Themes.ThemeManiaThemes.Resolve(Db.GetSetting(ThemeSetting));
+
+    /// <summary>Wears the suite's theme from now on. Returns what went wrong, if anything.</summary>
+    public string? FollowSuiteTheme()
+    {
+        Db.SetSetting(ThemeSetting, Mania.Common.Suite.ManiaSuite.FollowId);
+        return ApplySavedTheme();
+    }
+
     /// <summary>
     /// Puts the theme named in the settings on screen, or the default when it can't be used.
     /// Returns what went wrong, if anything. Call on the UI thread.
     /// </summary>
     public string? ApplySavedTheme()
     {
-        var (theme, problem) = Themes.LoadOrDefault(Db.GetSetting(ThemeSetting));
+        var (theme, problem) = Themes.LoadOrDefault(MainThemeId);
         ThemeService.Apply(theme, theme.BuiltIn ? null : Themes.FolderOf(theme.Id));
         return problem is null ? null : problem + " The default theme is being used.";
     }
@@ -886,7 +898,7 @@ public sealed class AppServices
     {
         if (ThemeService.IsDraft)
             return;
-        var id = (platformId is null ? null : MachineThemeId(platformId)) ?? Db.GetSetting(ThemeSetting);
+        var id = (platformId is null ? null : MachineThemeId(platformId)) ?? MainThemeId;
         var (theme, _) = Themes.LoadOrDefault(id);
         if (theme.Id != ThemeService.Current.Id)
             ThemeService.Apply(theme, theme.BuiltIn ? null : Themes.FolderOf(theme.Id));

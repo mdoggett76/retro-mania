@@ -124,6 +124,7 @@ public partial class ThemesViewModel : ViewModelBase
             _all.Add(new ThemeRowViewModel(theme, theme.Id == inUse));
         Show(_all.FirstOrDefault(t => t.InUse) ?? _all[0]);
         DefaultInUse = inUse == Theme.DefaultId;
+        FollowsSuite = services.FollowsSuiteTheme;
         var counts = services.Db.GetPlatformCounts().ToDictionary(c => c.PlatformId, c => c.Games);
         Machines = RetroMania.Core.Platforms.PlatformCatalog.All.Where(p => counts.GetValueOrDefault(p.Id) > 0)
             .Select(p => new MachineChoice(p.Id, p.Name)).ToList();
@@ -422,5 +423,21 @@ public partial class ThemesViewModel : ViewModelBase
         foreach (var row in _all)
             row.InUse = row.Theme.Id == inUse;
         DefaultInUse = inUse == Theme.DefaultId;
+        FollowsSuite = _services.FollowsSuiteTheme;
+    }
+
+    /// <summary>True while Retro Mania wears the theme Theme Mania last applied, whichever that is.</summary>
+    [ObservableProperty]
+    public partial bool FollowsSuite { get; set; }
+
+    /// <summary>Wears the theme the other Mania programs share, now and whenever it changes.</summary>
+    [RelayCommand]
+    private void FollowSuite()
+    {
+        var problem = _services.FollowSuiteTheme();
+        MarkInUse();
+        if (_all.FirstOrDefault(t => t.InUse) is { } row)
+            Show(row);
+        Status = problem ?? $"Retro Mania now follows Theme Mania. It is wearing \"{ThemeService.Current.Name}\", and changes with the theme you apply there.";
     }
 }

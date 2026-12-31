@@ -62,6 +62,9 @@ public partial class App : Application
         if ((desktop.Args ?? []).Contains("--default-theme", StringComparer.OrdinalIgnoreCase))
             services.Db.SetSetting(AppServices.ThemeSetting, RetroMania.Core.Themes.Theme.DefaultId);
         var themeProblem = services.ApplySavedTheme();
+        // The other Mania programs can see that Retro Mania is here. It is no trouble when this can't be written.
+        _ = Task.Run(() => new Mania.Common.Suite.ManiaSuite(Mania.Common.Suite.SharedFolder.Default)
+            .Register("retro-mania", "Retro Mania", Program.Version, Environment.ProcessPath ?? ""));
         // The video player takes several seconds to start the first time: it starts now, behind the splash screen.
         Views.VideoSnap.Warm();
         var viewModel = new MainViewModel(services);

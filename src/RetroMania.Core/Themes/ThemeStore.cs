@@ -17,8 +17,8 @@ public static class BuiltInThemes
         CrimsonGold(), Blueprint(), Daylight(),
     ];
 
-    /// <summary>Every theme that ships with the app: the original ones, then the Theme Mania ones.</summary>
-    public static IReadOnlyList<Theme> All { get; } = [.. Original, .. ThemeManiaThemes.All];
+    /// <summary>Every theme the user can't change: the original ones, then the Theme Mania ones.</summary>
+    public static IReadOnlyList<Theme> All => [.. Original, .. ThemeManiaThemes.All];
 
     private static PaneRect R(PaneId pane, double x, double y, double w, double h) =>
         new() { Pane = pane, X = x, Y = y, W = w, H = h };
@@ -199,6 +199,7 @@ public sealed class ThemeStore(string folder)
     /// <summary>Every theme, built-in ones first. A user theme that can't be read is left out.</summary>
     public IReadOnlyList<Theme> List()
     {
+        ThemeManiaThemes.Reload();
         var all = BuiltInThemes.All.Select(t => t.Clone()).ToList();
         if (Directory.Exists(Folder))
         {
