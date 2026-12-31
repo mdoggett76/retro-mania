@@ -558,6 +558,13 @@ Version 3.5.6:
 - Intelligent Game Lists: a list that asks for a rating ("highest rated", "top") and is set to show a number of games now keeps its best-rated games, shown in the order you chose. Before, it kept the first so many alphabetically, so a top game late in the alphabet was cut.
 - Intelligent Game Lists: the number of games to show counts games, not copies: several copies of one game take one place.
 
+Version 3.6.0:
+
+- Themes: Theme Mania's themes are now read from the list the Mania programs share, so a new theme, including one made in Theme Mania's theme creator, appears in Retro Mania without a new version. Without Theme Mania installed, the fifteen shipped themes are still there.
+- Themes: a "Follow Theme Mania" button in Settings, Themes. Retro Mania then wears whichever theme was last applied in Theme Mania, and changes with it.
+- Themes: five themes change slightly to match Theme Mania exactly: the alert colour in Glacial and Carnival, and the secondary text in Eclipse, Lightning and Mountains.
+- The first step of sharing code between the Mania programs: Retro Mania now uses the common Mania library.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
