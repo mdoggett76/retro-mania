@@ -544,6 +544,12 @@ Version 3.5.4:
 - Virtual Assistant: "What are my most played games on the Amiga" now finds them. A local model could add an Amiga chipset the question never named, which hid every game made for the other chipset; a chipset is now used only when the question names one.
 - Virtual Assistant: "What game did I last play" is answered even with a typing slip in "play", and questions with "last", "lately" or "often" are read as being about what has been played.
 
+Version 3.5.5:
+
+- Virtual Assistant: questions about what you played during a time now work: "What are my most played games in December 2026", "What did I play yesterday", "last week", "this month", "in 2025". Games are ordered by the time played in that period. Only play started from Retro Mania has dates; a store's own play time is a lifetime total, so store games count only when launched from Retro Mania.
+- Virtual Assistant: "not including Steam" (or "except", "apart from") leaves out the machine named and nothing else.
+- Virtual Assistant: "Showing 12 of N" counts the games that have been played, for a question about play.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
