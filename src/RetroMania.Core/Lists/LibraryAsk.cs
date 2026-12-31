@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -21,6 +22,13 @@ public sealed record AskPlan(GameListRules Rules, string Reply, string? Like, st
 
     /// <summary>The game a problem is about, as the user named it, or null when they named none.</summary>
     public string? ProblemGame { get; init; }
+
+    /// <summary>"Played in December 2026": the first and last day of the time the question is about, or null.</summary>
+    public DateOnly? PlayedFrom { get; init; }
+
+    public DateOnly? PlayedTo { get; init; }
+
+    public bool HasPlayPeriod => PlayedFrom is not null || PlayedTo is not null;
 }
 
 /// <summary>A question that turned out to be about a problem with a game, with the game's name when one was given.</summary>
@@ -43,7 +51,7 @@ public sealed record AskAnswer(string Text, IReadOnlyList<GameRecord> Games, int
 /// </summary>
 public sealed record AskTurn(string Question, string Rules, int Total, string Thread);
 
-public static class LibraryAsk
+public static partial class LibraryAsk
 {
     public const int MostShown = 60;
 
@@ -65,6 +73,8 @@ public static class LibraryAsk
         props["sort"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray([.. Sorts.Select(s => (JsonNode)s)]) };
         props["limit"] = new JsonObject { ["type"] = "integer" };
         props["wants"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("games", "count") };
+        props["played_from"] = new JsonObject { ["type"] = new JsonArray("string", "null") };
+        props["played_to"] = new JsonObject { ["type"] = new JsonArray("string", "null") };
         props["follows_on"] = new JsonObject { ["type"] = "boolean" };
         props["about"] = new JsonObject { ["type"] = "string", ["enum"] = new JsonArray("library", "game_problem") };
         props["problem_game"] = new JsonObject { ["type"] = new JsonArray("string", "null") };
@@ -72,9 +82,12 @@ public static class LibraryAsk
         return schema.ToJsonString();
     }
 
-    public static string System(ListContext context)
+    public static string System(ListContext context) => System(context, DateOnly.FromDateTime(DateTime.Now));
+
+    public static string System(ListContext context, DateOnly today)
     {
         var sb = new StringBuilder();
+        sb.Append("Today is ").Append(today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).AppendLine(".");
         sb.AppendLine("""
             You answer questions about the user's own retro game library. You cannot see the games. You write search
             rules, and the app runs them against the library and shows the games it finds under your reply.
@@ -100,6 +113,10 @@ public static class LibraryAsk
             - played: "not_played" when the user asks for games they haven't played, "played" for ones they have.
               Never put words such as "played", "unplayed", "favourite", "best" or "fun" in groups: they are not in
               a game's text. Never name a machine in platforms unless the question names one.
+            - played_from, played_to: when the question is about what the user played during a time ("in December
+              2026", "this month", "last week", "in 2025", "yesterday"), the first and last day of that time as
+              YYYY-MM-DD, worked out from today's date; otherwise null. This is when the user PLAYED, so never
+              write it as year_from or year_to, which are the years games were released.
             - about: "game_problem" when the user describes trouble running or playing a game, or wants how a game
               looks, sounds or feels changed: no sound, too fast, slow, stutter, crashes, a black screen, blurry,
               stretched, "change the filter", "make it sharper", "the controls lag". Then leave the rules empty and
@@ -138,6 +155,83 @@ public static class LibraryAsk
         new(@"(have|has)(n't|n’t| not| never) (yet )?(been )?played|never played|not played|unplayed", RegexOptions.IgnoreCase);
 
     /// <summary>Whether a question names a machine, a maker or a kind of machine at all.</summary>
+    private static readonly string[] Months =
+        ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+
+    [GeneratedRegex(@"\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b(?:\s+(?:of\s+)?((?:19|20)\d\d))?", RegexOptions.IgnoreCase)]
+    private static partial Regex MonthNamed();
+
+    [GeneratedRegex(@"\b(?:in|during|for|of)\s+((?:19|20)\d\d)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex YearNamed();
+
+    /// <summary>
+    /// The time a question about play names, read from its own words: "in December 2026", "this month", "last
+    /// week", "in 2025". A small model often writes such a time as the years games were released, or leaves it out.
+    /// </summary>
+    public static (DateOnly From, DateOnly To)? PlayPeriod(string question, DateOnly today)
+    {
+        var q = question.ToLowerInvariant();
+        if (!Regex.IsMatch(q, @"\bp\W?lay(ed|ing)?\b|\bplay ?time\b|\bhours\b"))
+            return null;
+        static (DateOnly, DateOnly) Month(int year, int month) => (new DateOnly(year, month, 1), new DateOnly(year, month, DateTime.DaysInMonth(year, month)));
+        if (q.Contains("yesterday", StringComparison.Ordinal))
+            return (today.AddDays(-1), today.AddDays(-1));
+        if (q.Contains("today", StringComparison.Ordinal))
+            return (today, today);
+        var monday = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
+        if (q.Contains("this week", StringComparison.Ordinal))
+            return (monday, today);
+        if (q.Contains("last week", StringComparison.Ordinal))
+            return (monday.AddDays(-7), monday.AddDays(-1));
+        if (q.Contains("this month", StringComparison.Ordinal))
+            return Month(today.Year, today.Month);
+        if (q.Contains("last month", StringComparison.Ordinal))
+            return Month(today.AddMonths(-1).Year, today.AddMonths(-1).Month);
+        if (q.Contains("this year", StringComparison.Ordinal))
+            return (new DateOnly(today.Year, 1, 1), new DateOnly(today.Year, 12, 31));
+        if (q.Contains("last year", StringComparison.Ordinal))
+            return (new DateOnly(today.Year - 1, 1, 1), new DateOnly(today.Year - 1, 12, 31));
+        foreach (Match m in MonthNamed().Matches(q))
+        {
+            // "May" is also a plain word: it counts as a month only with a year after it.
+            if (m.Groups[1].Value == "may" && !m.Groups[2].Success)
+                continue;
+            var month = Array.FindIndex(Months, name => name.StartsWith(m.Groups[1].Value[..3], StringComparison.Ordinal)) + 1;
+            // A month with no year is the last one that has begun.
+            var year = m.Groups[2].Success ? int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) : month <= today.Month ? today.Year : today.Year - 1;
+            return Month(year, month);
+        }
+        if (YearNamed().Match(q) is { Success: true } y)
+        {
+            var year = int.Parse(y.Groups[1].Value, CultureInfo.InvariantCulture);
+            return (new DateOnly(year, 1, 1), new DateOnly(year, 12, 31));
+        }
+        return null;
+    }
+
+    /// <summary>Settles the time a question about play covers, and takes that time back out of the release years.</summary>
+    private static AskPlan WithPlayPeriod(AskPlan plan, string about, DateOnly today)
+    {
+        if (PlayPeriod(about, today) is { } named)
+            plan = plan with { PlayedFrom = named.From, PlayedTo = named.To };
+        if (!plan.HasPlayPeriod)
+            return plan;
+        if (plan.PlayedFrom is { } from && plan.PlayedTo is { } to && to < from)
+            plan = plan with { PlayedFrom = to, PlayedTo = from };
+        // The years of the time played, written as release years, would leave only games released then.
+        var first = (plan.PlayedFrom ?? plan.PlayedTo)!.Value.Year;
+        var last = (plan.PlayedTo ?? plan.PlayedFrom)!.Value.Year;
+        bool Inside(int? year) => year is null || (year >= first && year <= last);
+        var rules = plan.Rules;
+        if ((rules.YearFrom is not null || rules.YearTo is not null) && Inside(rules.YearFrom) && Inside(rules.YearTo))
+            rules = rules with { YearFrom = null, YearTo = null };
+        return plan with
+        {
+            Rules = rules with { Played = rules.Played == "not_played" ? "any" : rules.Played },
+            Sort = plan.Sort is "least_played" or "recently_played" ? plan.Sort : "most_played",
+        };
+    }
+
     private static bool NamesAMachine(string question, ListContext context)
     {
         var q = " " + new string(question.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray()) + " ";
@@ -155,6 +249,7 @@ public static class LibraryAsk
     {
         // What the conversation has been about: a follow-on question rarely repeats the machine or "not played".
         var about = thread ?? question;
+        plan = WithPlayPeriod(plan, about, DateOnly.FromDateTime(DateTime.Now));
         // A chipset the question never asked for: a small model, seeing "Amiga", is apt to pick one, which hides
         // every game made for the other.
         if (plan.Chipset is not null && !Regex.IsMatch(about, @"\b(aga|ocs|ecs|chip ?sets?|a?1200|a?4000|a?500|a?600|a?1000|a?2000|a?3000)\b", RegexOptions.IgnoreCase))
@@ -178,6 +273,16 @@ public static class LibraryAsk
             .Where(g => !(like is not null && g.Field == RuleField.Title && g.Terms.Any(t => TitleMatch.Key(t, numerals: true) == like)))
             .ToList();
         var machines = NamesAMachine(about, context);
+        // "Not including Steam": a small model lists every other machine it can think of, and misses some. The
+        // machines the question names are the ones to leave out, and nothing else is narrowed.
+        if (Regex.IsMatch(about, @"\b(not including|excluding|except|apart from|other than|but not|not on|not counting|without|ignoring)\b", RegexOptions.IgnoreCase))
+        {
+            var q = " " + new string(about.ToLowerInvariant().Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray()) + " ";
+            var named = context.Platforms.Where(p => q.Contains(" " + p.Id.ToLowerInvariant() + " ", StringComparison.Ordinal)
+                || q.Contains(" " + p.Name.ToLowerInvariant() + " ", StringComparison.Ordinal)).Select(p => p.Id).ToList();
+            if (named.Count > 0 && rules.Platforms.Count > 0 && !rules.Platforms.Intersect(named).Any())
+                rules = rules with { Platforms = [], ExcludePlatforms = [.. rules.ExcludePlatforms.Union(named)] };
+        }
         // "Two player games" is not a question about what has been played.
         // "Last", "lately" and "often" are about play too, and a slip of the finger ("p[lay") must not hide the word.
         var aboutPlay = Regex.IsMatch(about, @"\bp\W?lay(ed|ing)?\b|\bplay ?time\b|\bhours\b|\brecent|\blast\b|\blately\b|\boften\b", RegexOptions.IgnoreCase);
@@ -191,7 +296,7 @@ public static class LibraryAsk
                 ExcludePlatforms = machines ? rules.ExcludePlatforms : [],
             },
             // Ordering by play time makes no sense for a question that isn't about play, or one about games never played.
-            Sort = plan.Sort is "most_played" or "least_played" or "recently_played" && (!aboutPlay || played == "not_played") ? "best_rated" : plan.Sort,
+            Sort = !plan.HasPlayPeriod && plan.Sort is "most_played" or "least_played" or "recently_played" && (!aboutPlay || played == "not_played") ? "best_rated" : plan.Sort,
             // A reply that only repeats the question says nothing.
             Reply = plan.Reply.EndsWith('?') || plan.Reply.Equals(question.Trim(), StringComparison.OrdinalIgnoreCase) ? "Here is what I found." : plan.Reply,
         };
@@ -231,6 +336,8 @@ public static class LibraryAsk
             Str("wants") == "count",
             before is not null && root.TryGetProperty("follows_on", out var f) && f.ValueKind == JsonValueKind.True);
         // Small models often leave "about" alone: a question that reads as trouble and found no rules is one.
+        DateOnly? Day(string name) => DateOnly.TryParseExact(Str(name), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
+        plan = plan with { PlayedFrom = Day("played_from"), PlayedTo = Day("played_to") };
         var noRules = plan.Rules.Groups.Count == 0 && plan.Rules.Platforms.Count == 0 && plan.Like is null;
         if (Str("about") == "game_problem" || (question is not null && noRules && Doctor.GameDoctor.LooksLikeProblem(question)))
             return plan with { IsProblem = true, ProblemGame = Str("problem_game") is { Length: > 1 } named ? named : null };
@@ -312,6 +419,8 @@ public static class LibraryAsk
         }
 
         var query = new GameQuery(Rules: rules, Chipset: plan.Chipset, Limit: 100_000, Sort: GameSort.Rating);
+        if (plan.HasPlayPeriod)
+            return AnswerForPeriod(db, plan, query);
         var total = db.CountGames(query);
         if (plan.CountOnly)
             return new AskAnswer($"{plan.Reply.TrimEnd('.', ':', ' ')}: {total:N0}.", db.QueryGames(query with { Limit = Math.Min(plan.Limit, 12) }), total);
@@ -331,12 +440,40 @@ public static class LibraryAsk
             _ => games,
         };
         // Two copies of a game on one machine are one answer.
-        var shown = ordered.DistinctBy(g => (g.PlatformId, TitleMatch.Key(g.Title))).Take(plan.Limit).ToList();
+        var all = ordered.DistinctBy(g => (g.PlatformId, TitleMatch.Key(g.Title))).ToList();
+        var shown = all.Take(plan.Limit).ToList();
+        // "Showing 12 of" counts the games that have been played, for a question about play.
+        if (plan.Sort is "most_played" or "recently_played" && all.Count > 0)
+            total = all.Count;
         if (shown.Count == 0)
             return new AskAnswer(plan.Sort is "most_played" or "recently_played"
                 ? "You haven't played any of the games that match yet." : "Nothing in your library matches that.", [], total);
         var text = total > shown.Count && plan.Sort != "random" ? $"{plan.Reply.TrimEnd(':', ' ')}{(plan.Reply.TrimEnd().EndsWith('.') ? "" : ".")} Showing {shown.Count:N0} of {total:N0}." : plan.Reply;
         return new AskAnswer(text, shown, total);
+    }
+
+    /// <summary>"What did I play most in December": the games that match, played in that time, by the time spent on them then.</summary>
+    private static AskAnswer AnswerForPeriod(LibraryDatabase db, AskPlan plan, GameQuery query)
+    {
+        // The days are the user's own: a session late on the 31st belongs to that day, whatever the hour is in UTC.
+        DateTime? Utc(DateOnly? day, bool end) => day is { } d
+            ? DateTime.SpecifyKind(d.AddDays(end ? 1 : 0).ToDateTime(TimeOnly.MinValue), DateTimeKind.Local).ToUniversalTime() : null;
+        var played = db.GetPlayBetween(Utc(plan.PlayedFrom, false), Utc(plan.PlayedTo, true));
+        var games = played.Count == 0 ? [] : db.QueryGames(query).Where(g => played.ContainsKey(g.Id)).ToList();
+        if (plan.CountOnly)
+            return new AskAnswer($"{plan.Reply.TrimEnd('.', ':', ' ')}: {games.Count:N0}.", [.. games.Take(Math.Min(plan.Limit, 12))], games.Count);
+        if (games.Count == 0)
+            return new AskAnswer("You didn't play any games that match in that time.", [], 0);
+        IEnumerable<GameRecord> ordered = plan.Sort switch
+        {
+            "least_played" => games.OrderBy(g => played[g.Id].Seconds),
+            "recently_played" => games.OrderByDescending(g => played[g.Id].Last, StringComparer.Ordinal),
+            _ => games.OrderByDescending(g => played[g.Id].Seconds),
+        };
+        var shown = ordered.DistinctBy(g => (g.PlatformId, TitleMatch.Key(g.Title))).Take(plan.Limit).ToList();
+        // A sentence that says nothing of playing was written for some other question.
+        var reply = plan.Reply.Contains("play", StringComparison.OrdinalIgnoreCase) ? plan.Reply : "Here is what you played in that time:";
+        return new AskAnswer(reply, shown, games.Count);
     }
 
     private static IEnumerable<GameRecord> Shuffled(IReadOnlyList<GameRecord> games, Random random)

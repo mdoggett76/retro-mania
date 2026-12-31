@@ -1001,6 +1001,18 @@ public sealed class LibraryDatabase
         c.Execute("UPDATE Game SET IsFavourite = @favourite WHERE Id = @gameId", new { gameId, favourite });
     }
 
+    /// <summary>The games played between two moments (either may be open), with the seconds spent on each then and its last session.</summary>
+    public IReadOnlyDictionary<long, (long Seconds, string Last)> GetPlayBetween(DateTime? fromUtc, DateTime? beforeUtc)
+    {
+        using var c = Open();
+        var from = (fromUtc ?? DateTime.MinValue).ToString("o", CultureInfo.InvariantCulture);
+        var before = (beforeUtc ?? DateTime.MaxValue).ToString("o", CultureInfo.InvariantCulture);
+        return c.Query<(long GameId, long Seconds, string Last)>(
+                "SELECT GameId, SUM(Seconds), MAX(StartedAt) FROM PlaySession WHERE StartedAt >= @from AND StartedAt < @before GROUP BY GameId",
+                new { from, before })
+            .ToDictionary(r => r.GameId, r => (r.Seconds, r.Last));
+    }
+
     public void RecordPlay(long gameId, DateTime startedUtc, int seconds, string emulator)
     {
         using var c = Open();

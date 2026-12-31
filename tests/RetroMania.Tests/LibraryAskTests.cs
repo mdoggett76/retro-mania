@@ -203,6 +203,54 @@ public class LibraryAskTests
     }
 
     [Fact]
+    public void A_question_can_be_about_what_was_played_during_a_time()
+    {
+        var today = new DateOnly(2026, 12, 31);
+        Assert.Equal((new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31)), LibraryAsk.PlayPeriod("What are my most played games in December 2026, not including Steam", today));
+        Assert.Equal((new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30)), LibraryAsk.PlayPeriod("what did I play last month", today));
+        Assert.Equal((new DateOnly(2025, 1, 1), new DateOnly(2025, 12, 31)), LibraryAsk.PlayPeriod("Games I played in 2025", today));
+        Assert.Equal((new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 31)), LibraryAsk.PlayPeriod("most played in march", today));
+        Assert.Equal((today, today), LibraryAsk.PlayPeriod("what have I played today", today));
+        // Not about play, or no time named: release years stay release years.
+        Assert.Null(LibraryAsk.PlayPeriod("Platform games from 1990", today));
+        Assert.Null(LibraryAsk.PlayPeriod("What are my most played games", today));
+        Assert.Null(LibraryAsk.PlayPeriod("Which games may I have played on the Amiga", today));
+
+        // The library's own sessions are recent, so these are put in 2024.
+        using var tmp = new TempDir();
+        var db = Library(tmp);
+        var games = db.QueryGames(new GameQuery());
+        long Id(string title) => games.Single(g => g.Title == title).Id;
+        db.RecordPlay(Id("Turrican II"), new DateTime(2024, 12, 10, 12, 0, 0, DateTimeKind.Utc), 500, "test");
+        db.RecordPlay(Id("Super Mario World"), new DateTime(2024, 12, 11, 12, 0, 0, DateTimeKind.Utc), 900, "test");
+        db.RecordPlay(Id("Lotus Turbo Challenge"), new DateTime(2024, 11, 5, 12, 0, 0, DateTimeKind.Utc), 9000, "test");
+
+        // A small model writes the time played as release years and leaves the play fields empty: the question puts it right.
+        var plan = LibraryAsk.Parse("{" + Rules.Replace("\"year_from\":null,\"year_to\":null", "\"year_from\":2024,\"year_to\":2024") + """
+            ,"groups":[],"played":"any","reply":"Your most played games in December 2024:","like":null,"chipset":"any","sort":"best_rated","limit":12,"wants":"games"}
+            """, Context, "What are my most played games in December 2024");
+        Assert.Null(plan.Rules.YearFrom);
+        Assert.Equal(new DateOnly(2024, 12, 1), plan.PlayedFrom);
+        Assert.Equal(["Super Mario World", "Turrican II"], LibraryAsk.Answer(db, plan).Games.Select(g => g.Title));
+
+        // The AI's own dates are used when the question's words give none away.
+        var given = LibraryAsk.Parse("{" + Rules + """
+            ,"groups":[],"played":"any","reply":"Played in the autumn:","like":null,"chipset":"any","sort":"most_played","limit":12,"wants":"games",
+            "played_from":"2024-11-01","played_to":"2024-11-30"}
+            """, Context, "What did I play in the autumn");
+        Assert.Equal(["Lotus Turbo Challenge"], LibraryAsk.Answer(db, given).Games.Select(g => g.Title));
+        // "Not including the SNES": a list of every other machine the model thought of becomes one machine left out.
+        var without = LibraryAsk.Parse("{" + Rules.Replace("\"platforms\":[]", "\"platforms\":[\"amiga\"]") + """
+            ,"groups":[],"played":"any","reply":"Most played in December 2024:","like":null,"chipset":"any","sort":"most_played","limit":12,"wants":"games"}
+            """, Context, "What are my most played games in December 2024, not including the SNES");
+        Assert.Empty(without.Rules.Platforms);
+        Assert.Equal(["snes"], without.Rules.ExcludePlatforms);
+        Assert.Equal(["Turrican II"], LibraryAsk.Answer(db, without).Games.Select(g => g.Title));
+        Assert.Contains("played_from", LibraryAsk.Schema);
+        Assert.StartsWith("Today is 2026-12-31.", LibraryAsk.System(Context, today));
+    }
+
+    [Fact]
     public void A_chipset_the_question_never_named_is_dropped()
     {
         const string json = """
