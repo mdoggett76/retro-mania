@@ -32,6 +32,7 @@ public partial class FeaturedPane : UserControl
     public FeaturedPane()
     {
         InitializeComponent();
+        DescriptionHost.SizeChanged += (_, _) => FitDescription();
         SizeChanged += (_, e) => Fit(e.NewSize.Width);
         Parts.DataContextChanged += (_, _) =>
         {
@@ -139,6 +140,18 @@ public partial class FeaturedPane : UserControl
         return play + (icons * icon) + 8;
     }
 
+    /// <summary>
+    /// Side by side, the description runs to as many lines as fit between the tags and the buttons; stacked, where
+    /// the pane scrolls and has no height of its own, it keeps to five.
+    /// </summary>
+    private void FitDescription()
+    {
+        const double lineHeight = 21;
+        var lines = _shape == Shape.Upright ? 5 : Math.Max(2, (int)Math.Floor(DescriptionHost.Bounds.Height / lineHeight));
+        if (DescriptionText.MaxLines != lines)
+            DescriptionText.MaxLines = lines;
+    }
+
     private void Fit(double width)
     {
         if (width <= 0)
@@ -179,7 +192,7 @@ public partial class FeaturedPane : UserControl
         TitleText.FontSize = upright ? 26 : shape == Shape.Wide ? 36 : 30;
         TitleText.TextWrapping = upright ? TextWrapping.Wrap : TextWrapping.NoWrap;
         TitleText.MaxLines = upright ? 2 : 1;
-        DescriptionText.MaxLines = upright ? 5 : 2;
+        FitDescription();
         ButtonsRow.Margin = new Thickness(0, upright ? 16 : 0, 0, 0);
         // Room for the scroll bar beside the stacked parts.
         Parts.Margin = new Thickness(0, 0, upright ? 14 : 0, 0);

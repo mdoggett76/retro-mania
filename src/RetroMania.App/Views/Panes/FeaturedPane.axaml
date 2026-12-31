@@ -154,20 +154,9 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </DockPanel>
-                    <TextBlock x:Name="DescriptionText" Text="{Binding Description}" FontSize="14" LineHeight="21"
-                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
-                               Foreground="{DynamicResource TextSecondaryBrush}">
-                        <!-- The whole description, however long: the pane itself shows only its first lines -->
-                        <ToolTip.Tip>
-                            <ToolTip MaxWidth="640">
-                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" MaxWidth="600" FontSize="13" LineHeight="19"
-                                           MaxLines="0" TextTrimming="None" />
-                            </ToolTip>
-                        </ToolTip.Tip>
-                    </TextBlock>
                 </StackPanel>
                 <!-- Play, then the icon buttons: favourite, game settings, look up media and info -->
-                    <StackPanel x:Name="ButtonsRow" Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
+                    <StackPanel x:Name="ButtonsRow" DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" VerticalAlignment="Bottom">
                     <Button Classes="primary" Command="{Binding #Root.((vm:MainViewModel)DataContext).PlayCommand}"
                             IsEnabled="{Binding IsAvailable}">
                         <StackPanel Orientation="Horizontal" Spacing="8">
@@ -277,6 +266,20 @@
                         </Button.Flyout>
                     </Button>
                     </StackPanel>
+                <!-- The description takes the room left between the tags and the buttons: see FitDescription -->
+                <Panel x:Name="DescriptionHost" Margin="0,10,0,12" ClipToBounds="True">
+                    <TextBlock x:Name="DescriptionText" VerticalAlignment="Top" Text="{Binding Description}" FontSize="14" LineHeight="21"
+                               TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextSecondaryBrush}">
+                        <!-- The whole description, however long: the pane itself shows only its first lines -->
+                        <ToolTip.Tip>
+                            <ToolTip MaxWidth="640">
+                                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" MaxWidth="600" FontSize="13" LineHeight="19"
+                                           MaxLines="0" TextTrimming="None" />
+                            </ToolTip>
+                        </ToolTip.Tip>
+                    </TextBlock>
+                </Panel>
             </DockPanel>
 
             <!-- Save states, with the similar games under them -->
