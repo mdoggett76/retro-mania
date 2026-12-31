@@ -203,6 +203,17 @@ public class LibraryAskTests
     }
 
     [Fact]
+    public void A_chipset_the_question_never_named_is_dropped()
+    {
+        const string json = """
+            ,"groups":[],"played":"any","reply":"Your most played games on the Amiga:","like":null,"chipset":"aga","sort":"most_played","limit":12,"wants":"games"}
+            """;
+        Assert.Null(LibraryAsk.Parse("{" + Rules + json, Context, "What are my most played games on the Amiga").Chipset);
+        Assert.NotNull(LibraryAsk.Parse("{" + Rules + json, Context, "What are my most played AGA games").Chipset);
+        Assert.NotNull(LibraryAsk.Parse("{" + Rules + json, Context, "Most played games for the A1200").Chipset);
+    }
+
+    [Fact]
     public void Two_player_games_is_not_a_question_about_what_has_been_played()
     {
         var plan = LibraryAsk.Parse("{" + Rules + """

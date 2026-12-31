@@ -155,6 +155,10 @@ public static class LibraryAsk
     {
         // What the conversation has been about: a follow-on question rarely repeats the machine or "not played".
         var about = thread ?? question;
+        // A chipset the question never asked for: a small model, seeing "Amiga", is apt to pick one, which hides
+        // every game made for the other.
+        if (plan.Chipset is not null && !Regex.IsMatch(about, @"\b(aga|ocs|ecs|chip ?sets?|a?1200|a?4000|a?500|a?600|a?1000|a?2000|a?3000)\b", RegexOptions.IgnoreCase))
+            plan = plan with { Chipset = null };
         var rules = plan.Rules;
         var terms = rules.Groups.SelectMany(g => g.Terms).ToList();
         var played = rules.Played;
