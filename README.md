@@ -6,6 +6,9 @@ fetches artwork and metadata, and launches each game in the best emulator for it
 
 Built with C# on .NET 10 and Avalonia 12. Installs and updates itself from GitHub Releases with Velopack.
 
+The code shared with the other Mania programs is a git submodule in `common`: run `git submodule update --init` after
+cloning. Theme Mania's themes are read from the list it keeps for the Mania programs, so new ones appear by themselves.
+
 ## Status
 
 Phase 1 (library and RetroArch):

@@ -11,6 +11,9 @@
                 <Button Classes="primary" Content="New theme…" Command="{Binding NewThemeCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                         AutomationProperties.Name="New theme" />
                 <Button Classes="outline" Content="Import a theme…" Command="{Binding ImportCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+                <Button Classes="outline" Content="Follow Theme Mania" Command="{Binding FollowSuiteCommand}" IsVisible="{Binding !FollowsSuite}"
+                        ToolTip.Tip="Always wear the theme last applied in Theme Mania"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
                 <Button Classes="outline" Content="Back to the default theme" Command="{Binding BackToDefaultCommand}" IsVisible="{Binding !DefaultInUse}"
                         HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
             </StackPanel>

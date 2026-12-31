@@ -1,3 +1,5 @@
+using Mania.Common.Suite;
+using Mania.Common.Themes;
 using RetroMania.Core.Themes;
 
 namespace RetroMania.Tests;
@@ -46,8 +48,8 @@ public class BuiltInThemeTests
     {
         Assert.Equal(11, BuiltInThemes.Original.Count);
         Assert.All(BuiltInThemes.Original, t => Assert.Equal(ThemeManiaThemes.OriginalGroup, t.Group));
-        Assert.Equal(["Reactor", "Aqua", "Aurora", "Flight", "Frontier", "Glacial", "Jungle", "Lava", "Nightmare", "Shipwrecked",
-                "Carnival", "Eclipse", "Jurassic", "Lightning", "Mountains"],
+        Assert.Equal(["Aqua", "Aurora", "Carnival", "Eclipse", "Flight", "Frontier", "Glacial", "Jungle", "Jurassic", "Lava",
+                "Lightning", "Mountains", "Nightmare", "Reactor", "Shipwrecked"],
             ThemeManiaThemes.All.Select(t => t.Name));
         Assert.All(ThemeManiaThemes.All, t => Assert.Equal(ThemeManiaThemes.Group, t.Group));
         Assert.All(ThemeManiaThemes.All, t => Assert.StartsWith("tm-", t.Id));
@@ -57,12 +59,33 @@ public class BuiltInThemeTests
     }
 
     [Fact]
-    public void AThemeManiaAccentThatIsTooDeepToReadIsLifted()
+    public void AThemeThisVersionHasNeverHeardOfComesFromTheCatalogue()
     {
-        Assert.Equal("#E8AC28", ThemeManiaThemes.Readable("#E8AC28", "#060D15"));
-        var lifted = ThemeManiaThemes.Readable("#0A8074", "#050B0C");
-        Assert.NotEqual("#0A8074", lifted);
-        Assert.True(ThemePalette.Contrast(lifted, "#050B0C") >= 4.5);
+        var known = ThemeCatalogue.BuiltIn.Single(t => t.Id == "aqua");
+        var theme = ThemeManiaThemes.From([known with { Id = "my-reef", Name = "Reef", UserMade = true }]).Single();
+
+        Assert.Equal(("tm-my-reef", "Reef", ThemeManiaThemes.Group, true), (theme.Id, theme.Name, theme.Group, theme.BuiltIn));
+        Assert.Equal(("#040D16", "#00CEE6"), (theme.Colours.Background, theme.Colours.Accent));
+        Assert.Empty(theme.Problems());
+        Assert.Equal(4, theme.AsPlaced().Count(r => r.Visible));
+    }
+
+    [Fact]
+    public void ASettingThatFollowsTheSuiteGivesTheThemeLastAppliedToIt()
+    {
+        var folder = new SharedFolder(Path.Combine(Path.GetTempPath(), "rm-suite-" + Guid.NewGuid().ToString("N")));
+        try
+        {
+            Assert.Null(ThemeManiaThemes.Resolve("suite", folder));
+            Assert.True(new ManiaSuite(folder).SetTheme("lava"));
+            Assert.Equal("tm-lava", ThemeManiaThemes.Resolve("suite", folder));
+            Assert.Equal("ember", ThemeManiaThemes.Resolve("ember", folder));
+            Assert.Null(ThemeManiaThemes.Resolve(null, folder));
+        }
+        finally
+        {
+            Directory.Delete(folder.Path, recursive: true);
+        }
     }
 
     [Fact]
