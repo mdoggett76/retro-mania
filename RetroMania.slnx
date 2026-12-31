@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/common/">
+    <Project Path="common/src/Mania.Common.Ai/Mania.Common.Ai.csproj" />
     <Project Path="common/src/Mania.Common/Mania.Common.csproj" />
   </Folder>
   <Folder Name="/src/">

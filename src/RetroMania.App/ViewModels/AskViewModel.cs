@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Mania.Common.Ai;
 using RetroMania.App.Services;
 using RetroMania.Core.Ai;
 using RetroMania.Core.Data;

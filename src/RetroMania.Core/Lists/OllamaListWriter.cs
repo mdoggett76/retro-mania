@@ -1,6 +1,6 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Mania.Common.Ai;
 
 namespace RetroMania.Core.Lists;
 
@@ -38,7 +38,7 @@ public sealed class OllamaListWriter(HttpClient http, string model, string baseU
         }
         catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
         {
-            throw new ListWriterException(Ai.OllamaLocal.TooSlow, e);
+            throw new ListWriterException(OllamaLocal.TooSlow, e);
         }
         using (response)
         {
@@ -49,7 +49,7 @@ public sealed class OllamaListWriter(HttpClient http, string model, string baseU
                     throw new ListWriterException($"Ollama doesn't have the model {model} yet. Download it from Settings > AI Engine.");
                 throw new ListWriterException($"Ollama couldn't answer ({(int)response.StatusCode}).");
             }
-            Ai.AiUsage.RecordAnswer("Ollama", text);
+            AiUsage.RecordAnswer("Ollama", text);
             try
             {
                 using var doc = JsonDocument.Parse(text);
@@ -59,63 +59,6 @@ public sealed class OllamaListWriter(HttpClient http, string model, string baseU
             {
                 throw new ListWriterException("Ollama's answer wasn't understood.", e);
             }
-        }
-    }
-
-    /// <summary>Downloads a model into Ollama, reporting how far it has got (0 to 1, or -1 while it isn't known).</summary>
-    public static async Task PullAsync(HttpClient http, string model, IProgress<(string Status, double Fraction)> progress, CancellationToken ct,
-                                       string baseUrl = "http://localhost:11434")
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, baseUrl.TrimEnd('/') + "/api/pull")
-        {
-            Content = JsonContent.Create(new { model, stream = true }),
-        };
-        HttpResponseMessage response;
-        try
-        {
-            response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
-        }
-        catch (HttpRequestException e)
-        {
-            throw new ListWriterException("Ollama isn't running. Install it, or start it from the Start menu.", e);
-        }
-        using (response)
-        {
-            if (!response.IsSuccessStatusCode)
-                throw new ListWriterException($"Ollama couldn't download {model} ({(int)response.StatusCode}).");
-            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false));
-            while (await reader.ReadLineAsync(ct).ConfigureAwait(false) is { } line)
-            {
-                if (line.Length == 0)
-                    continue;
-                using var doc = JsonDocument.Parse(line);
-                var root = doc.RootElement;
-                if (root.TryGetProperty("error", out var error))
-                    throw new ListWriterException("Ollama couldn't download the model: " + error.GetString());
-                var status = root.TryGetProperty("status", out var s) ? s.GetString() ?? "" : "";
-                var fraction = root.TryGetProperty("total", out var t) && t.TryGetInt64(out var total) && total > 0
-                               && root.TryGetProperty("completed", out var c) && c.TryGetInt64(out var done)
-                    ? (double)done / total
-                    : -1;
-                progress.Report((status, fraction));
-            }
-        }
-    }
-
-    /// <summary>The models Ollama has downloaded, or null when Ollama isn't running.</summary>
-    public static async Task<IReadOnlyList<string>?> ModelsAsync(HttpClient http, CancellationToken ct, string baseUrl = "http://localhost:11434")
-    {
-        try
-        {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TimeSpan.FromSeconds(4));
-            using var doc = JsonDocument.Parse(await http.GetStringAsync(baseUrl.TrimEnd('/') + "/api/tags", timeout.Token).ConfigureAwait(false));
-            return doc.RootElement.GetProperty("models").EnumerateArray()
-                .Select(m => m.GetProperty("name").GetString()).OfType<string>().ToList();
-        }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or JsonException or KeyNotFoundException)
-        {
-            return null;
         }
     }
 }

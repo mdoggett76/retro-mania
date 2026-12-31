@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Mania.Common.Ai;
 
 namespace RetroMania.Core.Ai;
 

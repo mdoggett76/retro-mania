@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using Mania.Common.Ai;
 using RetroMania.Core.Ai;
 using RetroMania.Core.Companion;
 using SkiaSharp;

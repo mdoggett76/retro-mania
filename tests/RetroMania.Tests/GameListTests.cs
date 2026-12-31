@@ -28,7 +28,7 @@ public class GameListTests
     private static List<string> Titles(LibraryDatabase db, GameListRules rules) =>
         db.QueryGames(new GameQuery(Section: LibrarySection.GameLists, Rules: rules.Cleaned())).Select(g => g.Title).ToList();
 
-    private sealed class CheckingAi(Func<string, string> answer) : RetroMania.Core.Ai.IAiJson
+    private sealed class CheckingAi(Func<string, string> answer) : Mania.Common.Ai.IAiJson
     {
         public List<string> Asked { get; } = [];
 
@@ -85,8 +85,8 @@ public class GameListTests
         using var tmp = new TempDir();
         var db = Library(tmp);
         var rules = new GameListRules { Groups = [new RuleGroup(RuleField.Genre, ["racing"])] }.Cleaned();
-        var ai = new CheckingAi(_ => throw new RetroMania.Core.Ai.AiChatException("The AI is not answering."));
-        var e = await Assert.ThrowsAsync<RetroMania.Core.Ai.AiChatException>(() => ListReview.RunAsync(ai, db, "racing", rules, null, CancellationToken.None));
+        var ai = new CheckingAi(_ => throw new Mania.Common.Ai.AiChatException("The AI is not answering."));
+        var e = await Assert.ThrowsAsync<Mania.Common.Ai.AiChatException>(() => ListReview.RunAsync(ai, db, "racing", rules, null, CancellationToken.None));
         Assert.Equal("The AI is not answering.", e.Message);
     }
 

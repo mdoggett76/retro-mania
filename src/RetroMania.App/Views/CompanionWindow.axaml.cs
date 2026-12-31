@@ -306,7 +306,7 @@ public partial class CompanionWindow : Window
             _screenAnswer.Text = await System.Threading.Tasks.Task.Run(() => ScreenHelp.AskAsync(ai, title, machine, question, png, cts.Token), cts.Token)
                 + "\n\nThis is the AI's own reading of the picture and can be wrong.";
         }
-        catch (RetroMania.Core.Ai.AiChatException e)
+        catch (Mania.Common.Ai.AiChatException e)
         {
             _screenAnswer.Text = e.Message;
         }

@@ -388,7 +388,7 @@ public partial class MainViewModel : ViewModelBase
         var cts = _listCts = new CancellationTokenSource();
         try
         {
-            RetroMania.Core.Ai.AiUsage.Begin(RetroMania.Core.Ai.AiUsage.Lists);
+            Mania.Common.Ai.AiUsage.Begin(Mania.Common.Ai.AiUsage.Lists);
             await CheckListAsync(list.Id, list.Name, list.Prompt, list.Rules, cts.Token);
             LoadGameLists(list.Id);
             await ReloadAsync();
@@ -432,7 +432,7 @@ public partial class MainViewModel : ViewModelBase
                 : "";
             ListStatusIsError = ListStatus.Length > 0;
         }
-        catch (RetroMania.Core.Ai.AiChatException e)
+        catch (Mania.Common.Ai.AiChatException e)
         {
             ListStatus = $"The list is made, but its games couldn't be checked: {e.Message}";
             ListStatusIsError = true;
@@ -454,7 +454,7 @@ public partial class MainViewModel : ViewModelBase
         try
         {
             var writer = _services.ListWriter();
-            RetroMania.Core.Ai.AiUsage.Begin(RetroMania.Core.Ai.AiUsage.Lists);
+            Mania.Common.Ai.AiUsage.Begin(Mania.Common.Ai.AiUsage.Lists);
             ListStatus = $"Asking {writer.Name} to make the list…";
             var services = _services;
             var rules = await Task.Run(() => writer.WriteAsync(prompt, services.ListContext(), cts.Token), cts.Token);

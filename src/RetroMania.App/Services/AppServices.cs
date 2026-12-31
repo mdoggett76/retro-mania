@@ -79,7 +79,12 @@ public sealed class AppServices
         };
         DisplaySettings.MachineChoice = Tweaks.MachineDisplay;
         Bezels = new BezelProject(Http, Path.Combine(paths.DataFolder, "bezels"));
-        Ollama = new RetroMania.Core.Ai.OllamaLocal(Http, Path.Combine(paths.DataFolder, "ollama"), paths.Downloads);
+        // The AI settings and Ollama are shared with the other Mania programs.
+        var suite = Mania.Common.Suite.SharedFolder.Default;
+        _sharedAi = new Mania.Common.Ai.AiSettings(suite, RetroMania.Core.Ai.AiSetup.Program);
+        AiSetup = new RetroMania.Core.Ai.AiSetup(Db, _sharedAi);
+        Ollama = new Mania.Common.Ai.OllamaLocal(Http,
+            Mania.Common.Ai.OllamaHome.Settle(_sharedAi, Path.Combine(paths.DataFolder, "ollama"), suite.OllamaFolder), paths.Downloads);
         Machines = new Machines(Http, Path.Combine(paths.DataFolder, "machines"));
         PublisherLogos = new RetroMania.Core.Publishers.PublisherLogos(Http, Path.Combine(paths.DataFolder, "publishers"));
         PrepareMediaLibrary();
@@ -135,12 +140,12 @@ public sealed class AppServices
         };
         ForgetUserApiKeys();
         // Every AI request is counted against its job, a month at a time (see Settings, AI Engine).
-        RetroMania.Core.Ai.AiUsage.Sink = used =>
+        Mania.Common.Ai.AiUsage.Sink = used =>
         {
             lock (_usageLock)
             {
-                var key = RetroMania.Core.Ai.AiUsage.Key(DateTime.Now);
-                Db.SetSetting(key, RetroMania.Core.Ai.AiUsage.Add(Db.GetSetting(key), used));
+                var key = Mania.Common.Ai.AiUsage.Key(DateTime.Now);
+                Db.SetSetting(key, Mania.Common.Ai.AiUsage.Add(Db.GetSetting(key), used));
             }
         };
         RequeueWhenSourcesChange();
@@ -367,15 +372,15 @@ public sealed class AppServices
     /// <summary>
     /// The Retro Mania AI engine, used for everything but making media and info: intelligent lists, the theme
     /// designer, the Virtual Assistant and the rest. "ollama" (on this PC, free), "claude", or one of the
-    /// OpenAI-compatible services in <see cref="RetroMania.Core.Ai.AiService.All"/>, each with the user's own key.
+    /// OpenAI-compatible services in <see cref="Mania.Common.Ai.AiService.All"/>, each with the user's own key.
     /// </summary>
     public string ListAi
     {
-        get => Db.GetSetting("lists.ai") is { } ai && IsAiEngine(ai) && ai != "ollama" ? ai : "ollama";
-        set => Db.SetSetting("lists.ai", value);
+        get => AiSetup.Engine;
+        set => AiSetup.Engine = value;
     }
 
-    public static bool IsAiEngine(string? id) => id is "ollama" or "claude" || RetroMania.Core.Ai.AiService.Find(id) is not null;
+    public static bool IsAiEngine(string? id) => RetroMania.Core.Ai.AiSetup.IsEngine(id);
 
     /// <summary>The AI engine that tidies game info. Any engine can; until one is chosen it is the Retro Mania AI engine.</summary>
     public string InfoAi => InfoAiChoice ?? ListAi;
@@ -403,28 +408,28 @@ public sealed class AppServices
     }
 
     /// <summary>The user's key for one of the OpenAI-compatible services, stored encrypted for this Windows user.</summary>
-    public string? AiKey(string service) => SecretStore.Unprotect(Db.GetSetting($"lists.{service}.key"));
+    public string? AiKey(string service) => AiSetup.Key(service);
 
-    public void SetAiKey(string service, string? key) => Db.SetSetting($"lists.{service}.key", SecretStore.Protect(Blank(key)));
+    public void SetAiKey(string service, string? key) => AiSetup.SetKey(service, key);
 
     /// <summary>The model chosen for one of the OpenAI-compatible services.</summary>
-    public string AiModel(string service) => Blank(Db.GetSetting($"lists.{service}.model")) ?? "";
+    public string AiModel(string service) => AiSetup.Model(service) ?? "";
 
-    public void SetAiModel(string service, string? model) => Db.SetSetting($"lists.{service}.model", Blank(model));
+    public void SetAiModel(string service, string? model) => AiSetup.SetModel(service, model);
 
     /// <summary>The address of the user's own choice of service, such as http://localhost:1234/v1 for LM Studio.</summary>
     public string CustomAiUrl
     {
-        get => Blank(Db.GetSetting("lists.custom.url")) ?? "";
-        set => Db.SetSetting("lists.custom.url", Blank(value));
+        get => AiSetup.CustomUrl ?? "";
+        set => AiSetup.CustomUrl = value;
     }
 
     /// <summary>A chat with one of the OpenAI-compatible services, as set up in Settings or as given.</summary>
-    public RetroMania.Core.Ai.OpenAiChat AiChat(RetroMania.Core.Ai.AiService service, string? url = null, string? key = null, string? model = null) =>
-        new(Http, service.Id == RetroMania.Core.Ai.AiService.Custom ? "The AI service" : service.Name,
-            service.Id == RetroMania.Core.Ai.AiService.Custom ? url ?? CustomAiUrl : service.BaseUrl, key ?? AiKey(service.Id), model ?? AiModel(service.Id));
+    public Mania.Common.Ai.OpenAiChat AiChat(Mania.Common.Ai.AiService service, string? url = null, string? key = null, string? model = null) =>
+        new(Http, service.Id == Mania.Common.Ai.AiService.Custom ? "The AI service" : service.Name,
+            service.Id == Mania.Common.Ai.AiService.Custom ? url ?? CustomAiUrl : service.BaseUrl, key ?? AiKey(service.Id), model ?? AiModel(service.Id));
 
-    public const string DefaultOllamaModel = RetroMania.Core.Ai.ModelGuide.DefaultOllama;
+    public const string DefaultOllamaModel = Mania.Common.Ai.ModelGuide.DefaultOllama;
 
     // ---------- AI assisted image and info generation ----------
 
@@ -435,10 +440,10 @@ public sealed class AppServices
     public bool AiAssistInfo => MetadataSettings.Info.Uses(SourceKind.Ai);
 
     /// <summary>The picture model asked for on a service; the service's usual one unless the user typed another.</summary>
-    public string AiImageModel(string service) => Blank(Db.GetSetting($"ai.assist.model.{service}"))
+    public string AiImageModel(string service) => AiSetup.ImageModel(service)
         ?? RetroMania.Core.Ai.OpenAiAssist.ImageModels.GetValueOrDefault(service, "");
 
-    public void SetAiImageModel(string service, string? model) => Db.SetSetting($"ai.assist.model.{service}",
+    public void SetAiImageModel(string service, string? model) => AiSetup.SetImageModel(service,
         Blank(model) is { } m && m != RetroMania.Core.Ai.OpenAiAssist.ImageModels.GetValueOrDefault(service) ? m : null);
 
     /// <summary>The most covers the AI may make in all, since each one is paid for. The user raises it when they want more.</summary>
@@ -508,12 +513,12 @@ public sealed class AppServices
     {
         var writer = AiAssistInfo ? AiJson(InfoAi) : null;
         RetroMania.Core.Ai.IAiAssist? painter =
-            AiAssistPictures && RetroMania.Core.Ai.AiService.Find(MediaAi) is { } service
+            AiAssistPictures && Mania.Common.Ai.AiService.Find(MediaAi) is { } service
                 ? new LimitedAssist(new RetroMania.Core.Ai.OpenAiAssist(AiChat(service), AiImageModel(service.Id)), this)
                 : null;
         RetroMania.Core.Ai.IAiResearch? researcher = !AiAssistInfo || !AiInfoWebSearch ? null
             : InfoAi == "claude" ? new RetroMania.Core.Ai.ClaudeResearch(ClaudeApiKey, ClaudeModel)
-            : InfoAi == "openai" && RetroMania.Core.Ai.AiService.Find(InfoAi) is { } openAi ? new RetroMania.Core.Ai.OpenAiResearch(AiChat(openAi))
+            : InfoAi == "openai" && Mania.Common.Ai.AiService.Find(InfoAi) is { } openAi ? new RetroMania.Core.Ai.OpenAiResearch(AiChat(openAi))
             : null;
         if (researcher is not null)
             researcher = new LimitedResearch(researcher, this);
@@ -568,34 +573,46 @@ public sealed class AppServices
         return false;
     }
 
-    /// <summary>Ollama kept in Retro Mania's own folder, when the user had Retro Mania install it.</summary>
-    public RetroMania.Core.Ai.OllamaLocal Ollama { get; }
+    private readonly Mania.Common.Ai.AiSettings _sharedAi;
+
+    /// <summary>The AI engine, models and keys, shared with the other Mania programs.</summary>
+    private RetroMania.Core.Ai.AiSetup AiSetup { get; }
+
+    /// <summary>Installs the Ollama the Mania programs share, and notes where it is for the others.</summary>
+    public async Task InstallOllamaAsync(IProgress<(string Status, double Fraction)> progress, CancellationToken ct)
+    {
+        await Ollama.InstallAsync(progress, ct).ConfigureAwait(false);
+        _sharedAi.SetOllamaFolder(Ollama.Folder);
+    }
+
+    /// <summary>The Ollama the Mania programs share, when the user had one of them install it.</summary>
+    public Mania.Common.Ai.OllamaLocal Ollama { get; }
 
     /// <summary>The Claude model that writes lists and designs themes.</summary>
     public string ClaudeModel
     {
-        get => Blank(Db.GetSetting("lists.claude.model")) ?? RetroMania.Core.Ai.ModelGuide.DefaultClaude;
-        set => Db.SetSetting("lists.claude.model", Blank(value));
+        get => AiSetup.Model("claude") ?? Mania.Common.Ai.ModelGuide.DefaultClaude;
+        set => AiSetup.SetModel("claude", value);
     }
 
     /// <summary>The Ollama model that writes lists.</summary>
     public string OllamaModel
     {
-        get => Blank(Db.GetSetting("lists.ollama.model")) ?? DefaultOllamaModel;
-        set => Db.SetSetting("lists.ollama.model", Blank(value));
+        get => AiSetup.Model("ollama") ?? DefaultOllamaModel;
+        set => AiSetup.SetModel("ollama", value);
     }
 
     /// <summary>The user's own Anthropic API key, stored encrypted for this Windows user.</summary>
     public string? ClaudeApiKey
     {
-        get => SecretStore.Unprotect(Db.GetSetting("lists.claude.key"));
-        set => Db.SetSetting("lists.claude.key", SecretStore.Protect(Blank(value)));
+        get => AiSetup.Key("claude");
+        set => AiSetup.SetKey("claude", value);
     }
 
     /// <summary>The AI chosen in Settings, or why it can't be used yet.</summary>
     public IListWriter ListWriter() => ListAi == "claude" ? new ClaudeListWriter(ClaudeApiKey, ClaudeModel)
-        : RetroMania.Core.Ai.AiService.Find(ListAi) is { } service ? new RetroMania.Core.Ai.OpenAiListWriter(AiChat(service))
-        // Retro Mania's own Ollama is started when it is needed and not already answering.
+        : Mania.Common.Ai.AiService.Find(ListAi) is { } service ? new RetroMania.Core.Ai.OpenAiListWriter(AiChat(service))
+        // The shared Ollama is started when it is needed and not already answering.
         : new RetroMania.Core.Ai.StartedListWriter(new OllamaListWriter(Http, OllamaModel), ct => Ollama.EnsureRunningAsync(ct));
 
     /// <summary>Game manuals from the retrokit library on the Internet Archive, kept in the library's Manuals folder.</summary>
@@ -611,13 +628,13 @@ public sealed class AppServices
     /// An AI engine, for any question whose answer is JSON. Without a name it is the Retro Mania AI engine, which
     /// the Virtual Assistant uses; game info names the engine chosen for it.
     /// </summary>
-    public RetroMania.Core.Ai.IAiJson AiJson(string? engine = null) => (engine ??= ListAi) == "claude" ? new RetroMania.Core.Ai.ClaudeJson(ClaudeApiKey, ClaudeModel)
-        : RetroMania.Core.Ai.AiService.Find(engine) is { } service ? new RetroMania.Core.Ai.OpenAiJson(AiChat(service))
-        : new RetroMania.Core.Ai.OllamaJson(Http, OllamaModel, ct => Ollama.EnsureRunningAsync(ct));
+    public Mania.Common.Ai.IAiJson AiJson(string? engine = null) => (engine ??= ListAi) == "claude" ? new Mania.Common.Ai.ClaudeJson(ClaudeApiKey, ClaudeModel)
+        : Mania.Common.Ai.AiService.Find(engine) is { } service ? new Mania.Common.Ai.OpenAiJson(AiChat(service))
+        : new Mania.Common.Ai.OllamaJson(Http, OllamaModel, ct => Ollama.EnsureRunningAsync(ct));
 
     /// <summary>The AI chosen in Settings, for designing themes from a description in the theme editor.</summary>
     public RetroMania.Core.Themes.IThemeDesigner ThemeDesigner() => ListAi == "claude" ? new RetroMania.Core.Themes.ClaudeThemeDesigner(ClaudeApiKey, ClaudeModel)
-        : RetroMania.Core.Ai.AiService.Find(ListAi) is { } service ? new RetroMania.Core.Ai.OpenAiThemeDesigner(AiChat(service))
+        : Mania.Common.Ai.AiService.Find(ListAi) is { } service ? new RetroMania.Core.Ai.OpenAiThemeDesigner(AiChat(service))
         : new RetroMania.Core.Ai.StartedThemeDesigner(new RetroMania.Core.Themes.OllamaThemeDesigner(Http, OllamaModel), ct => Ollama.EnsureRunningAsync(ct));
 
     /// <summary>What the AI is told about the library: its machines and the genres its games use.</summary>
@@ -870,7 +887,7 @@ public sealed class AppServices
 
     /// <summary>What the AI has been used for this month, one line per job and engine; empty when it hasn't been.</summary>
     public IReadOnlyList<string> AiUsageThisMonth() =>
-        RetroMania.Core.Ai.AiUsage.Describe(RetroMania.Core.Ai.AiUsage.Read(Db.GetSetting(RetroMania.Core.Ai.AiUsage.Key(DateTime.Now))));
+        Mania.Common.Ai.AiUsage.Describe(Mania.Common.Ai.AiUsage.Read(Db.GetSetting(Mania.Common.Ai.AiUsage.Key(DateTime.Now))));
 
     // ---------- A theme of its own for a machine ----------
 

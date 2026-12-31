@@ -2,6 +2,7 @@ using System.Text.Json;
 using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
+using Mania.Common.Ai;
 
 namespace RetroMania.Core.Lists;
 
@@ -9,7 +10,7 @@ namespace RetroMania.Core.Lists;
 /// Writes lists with Claude, using the user's own API key, or with no key the Claude Console sign-in that
 /// Anthropic's ant tool saved on this PC (ant auth login).
 /// </summary>
-public sealed class ClaudeListWriter(string? apiKey, string model = Ai.ModelGuide.DefaultClaude) : IListWriter
+public sealed class ClaudeListWriter(string? apiKey, string model = ModelGuide.DefaultClaude) : IListWriter
 {
     public string Name => "Claude";
 
@@ -55,7 +56,7 @@ public sealed class ClaudeListWriter(string? apiKey, string model = Ai.ModelGuid
         {
             throw new ListWriterException("Couldn't reach Claude: " + e.Message, e);
         }
-        Ai.AiUsage.Record("Claude", response.Usage.InputTokens, response.Usage.OutputTokens);
+        AiUsage.Record("Claude", response.Usage.InputTokens, response.Usage.OutputTokens);
         if (response.StopReason == "refusal")
             throw new ListWriterException("Claude wouldn't make that list. Try wording it another way.");
         var text = string.Concat(response.Content.Select(b => b.Value).OfType<TextBlock>().Select(t => t.Text));

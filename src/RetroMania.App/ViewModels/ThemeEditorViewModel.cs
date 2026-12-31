@@ -741,7 +741,7 @@ public partial class ThemeEditorViewModel : ViewModelBase
         if (AiBusy || _finished || request.Length == 0)
             return;
         var designer = _services.ThemeDesigner();
-        RetroMania.Core.Ai.AiUsage.Begin(RetroMania.Core.Ai.AiUsage.Themes);
+        Mania.Common.Ai.AiUsage.Begin(Mania.Common.Ai.AiUsage.Themes);
         AiBusy = true;
         AiStatus = $"Asking {designer.Name}…";
         _aiCancel = new System.Threading.CancellationTokenSource();

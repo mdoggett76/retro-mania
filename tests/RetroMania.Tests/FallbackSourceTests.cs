@@ -181,7 +181,7 @@ public class FallbackSourceTests
         }
 
         /// <summary>What goes wrong for a game of this title, in turn; then the cover is made.</summary>
-        public Dictionary<string, Queue<RetroMania.Core.Ai.AiFailure>> Fails { get; } = [];
+        public Dictionary<string, Queue<Mania.Common.Ai.AiFailure>> Fails { get; } = [];
 
         public Task<string?> TidyAsync(string title, string platform, string foundText, CancellationToken ct)
         {
@@ -192,7 +192,7 @@ public class FallbackSourceTests
         public Task<byte[]?> CoverAsync(string title, string platform, int? year, string? genre, string? description, CancellationToken ct)
         {
             if (Fails.TryGetValue(title, out var fails) && fails.TryDequeue(out var kind))
-                throw new RetroMania.Core.Ai.AiChatException("no") { Kind = kind };
+                throw new Mania.Common.Ai.AiChatException("no") { Kind = kind };
             Covers++;
             using var bitmap = new SkiaSharp.SKBitmap(16, 24);
             bitmap.Erase(SkiaSharp.SKColors.Purple);
@@ -243,9 +243,9 @@ public class FallbackSourceTests
         var ids = db.QueryGames(new GameQuery()).ToDictionary(g => g.Title, g => g.Id);
         var settings = new MetadataSettings { Media = SourceOrder.DefaultMedia.Without(SourceKind.Databases), Info = SourceOrder.DefaultInfo.Without(SourceKind.Databases), MediaTypes = new HashSet<string> { MediaType.BoxFront } };
         var assist = new FakeAssist();
-        assist.Fails["Refused Zzyzx"] = new([RetroMania.Core.Ai.AiFailure.ThisRequest]);
-        assist.Fails["Busy Zzyzx"] = new([RetroMania.Core.Ai.AiFailure.Busy, RetroMania.Core.Ai.AiFailure.Busy]);
-        assist.Fails["Key Zzyzx"] = new([RetroMania.Core.Ai.AiFailure.Setup]);
+        assist.Fails["Refused Zzyzx"] = new([Mania.Common.Ai.AiFailure.ThisRequest]);
+        assist.Fails["Busy Zzyzx"] = new([Mania.Common.Ai.AiFailure.Busy, Mania.Common.Ai.AiFailure.Busy]);
+        assist.Fails["Key Zzyzx"] = new([Mania.Common.Ai.AiFailure.Setup]);
         using var service = new MetadataService(db, new AppPaths(Path.Combine(tmp.Path, "data")), () => settings, () => null,
             new HttpClient(Web(req => req.RequestUri!.Host == "api.github.com" ? (HttpStatusCode.OK, """{"tree":[]}""") : null)))
         {
@@ -321,7 +321,7 @@ public class FallbackSourceTests
                  {"type":"message","content":[{"type":"output_text","text":"<description>A puzzle game for the Game Boy released in 2020 by one author.</description>","annotations":[]}]}]}
                 """);
         });
-        var chat = new RetroMania.Core.Ai.OpenAiChat(new HttpClient(handler), "OpenAI", "https://api.openai.com/v1", "k", "gpt-x");
+        var chat = new Mania.Common.Ai.OpenAiChat(new HttpClient(handler), "OpenAI", "https://api.openai.com/v1", "k", "gpt-x");
 
         var text = await new RetroMania.Core.Ai.OpenAiResearch(chat).ResearchAsync("Zzyzx", "Game Boy", 2020, CancellationToken.None);
 
@@ -331,15 +331,6 @@ public class FallbackSourceTests
         Assert.Equal("web_search", body.RootElement.GetProperty("tools")[0].GetProperty("type").GetString());
         Assert.Equal("gpt-x", body.RootElement.GetProperty("model").GetString());
         Assert.Contains("Game: Zzyzx", body.RootElement.GetProperty("input").GetString());
-    }
-
-    [Fact]
-    public void A_picture_answer_is_read_with_or_without_a_data_prefix()
-    {
-        Assert.Equal([1, 2, 3], RetroMania.Core.Ai.OpenAiChat.Picture("""{"data":[{"b64_json":"AQID"}]}"""));
-        Assert.Equal([1, 2, 3], RetroMania.Core.Ai.OpenAiChat.Picture("""{"data":[{"b64_json":"data:image/png;base64,AQID"}]}"""));
-        Assert.Null(RetroMania.Core.Ai.OpenAiChat.Picture("""{"data":[]}"""));
-        Assert.Null(RetroMania.Core.Ai.OpenAiChat.Picture("not json"));
     }
 
     [Fact]
@@ -374,7 +365,7 @@ public class FallbackSourceTests
 
 public class SplitAssistTests
 {
-    private sealed class Writer(string answer) : RetroMania.Core.Ai.IAiJson
+    private sealed class Writer(string answer) : Mania.Common.Ai.IAiJson
     {
         public string Name => "Fake";
         public string? Asked { get; private set; }
