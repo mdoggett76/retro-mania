@@ -550,6 +550,11 @@ Version 3.5.5:
 - Virtual Assistant: "not including Steam" (or "except", "apart from") leaves out the machine named and nothing else.
 - Virtual Assistant: "Showing 12 of N" counts the games that have been played, for a question about play.
 
+Version 3.5.6:
+
+- Intelligent Game Lists: a list that asks for a rating ("highest rated", "top") and is set to show a number of games now keeps its best-rated games, shown in the order you chose. Before, it kept the first so many alphabetically, so a top game late in the alphabet was cut.
+- Intelligent Game Lists: the number of games to show counts games, not copies: several copies of one game take one place.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
