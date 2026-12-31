@@ -576,6 +576,11 @@ Version 3.7.0:
 - AI Engine: one Ollama for all the Mania programs. An Ollama inside the library folder is moved to the shared Mania folder when both are on the same drive; on another drive it stays where it is and the other programs are told where to find it. Nothing is copied or downloaded again.
 - The engines for game info and media, the limits and the count of AI use stay Retro Mania's own.
 
+Version 3.7.1:
+
+- Virtual Assistant: "Which platform games haven't I played yet?" now finds them. A small model could write "haven't played" as words to look for in a game's details, which matched nothing.
+- Virtual Assistant: "What game did I last play" now answers. A small model could add "today" as the time played, which found nothing unless something was played today.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
