@@ -56,7 +56,7 @@ public partial class SettingsViewModel : ViewModelBase
         RemovedCount = services.Db.CountRemovedGames();
         SteamApiKey = services.SteamApiKey ?? "";
         RefreshStoreList();
-        foreach (var service in RetroMania.Core.Ai.AiService.All)
+        foreach (var service in Mania.Common.Ai.AiService.All)
             _ai[service.Id] = (services.AiKey(service.Id) ?? "", services.AiModel(service.Id));
         CustomAiUrl = services.CustomAiUrl;
         ListAiOllama = services.ListAi == "ollama";
@@ -64,7 +64,7 @@ public partial class SettingsViewModel : ViewModelBase
         ListAiOpenAi = services.ListAi == "openai";
         ListAiGemini = services.ListAi == "gemini";
         ListAiOpenRouter = services.ListAi == "openrouter";
-        ListAiCustom = services.ListAi == RetroMania.Core.Ai.AiService.Custom;
+        ListAiCustom = services.ListAi == Mania.Common.Ai.AiService.Custom;
         foreach (var id in RetroMania.Core.Ai.OpenAiAssist.ImageModels.Keys)
             _aiImage[id] = services.AiImageModel(id);
         InfoEngine = InfoEngines.FirstOrDefault(e => e.Id == services.InfoAiChoice) ?? InfoEngines[0];
@@ -80,12 +80,12 @@ public partial class SettingsViewModel : ViewModelBase
         SyncStatus = services.SyncStatus;
         _enginesLoaded = true;
         RefreshEngines();
-        foreach (var choice in RetroMania.Core.Ai.ModelGuide.Ollama)
+        foreach (var choice in Mania.Common.Ai.ModelGuide.Ollama)
             OllamaModels.Add(choice.Id);
         if (!OllamaModels.Contains(services.OllamaModel))
             OllamaModels.Add(services.OllamaModel);
         OllamaModel = services.OllamaModel;
-        ClaudeModels = RetroMania.Core.Ai.ModelGuide.Claude.Select(m => m.Id).Append(services.ClaudeModel).Distinct().ToList();
+        ClaudeModels = Mania.Common.Ai.ModelGuide.Claude.Select(m => m.Id).Append(services.ClaudeModel).Distinct().ToList();
         ClaudeModel = services.ClaudeModel;
         ClaudeApiKey = services.ClaudeApiKey ?? "";
         _ = CheckOllamaAsync();
@@ -631,15 +631,15 @@ public partial class SettingsViewModel : ViewModelBase
     public partial string? OllamaModel { get; set; } = "";
 
     /// <summary>The pros and cons of the model picked.</summary>
-    public string OllamaModelNote => RetroMania.Core.Ai.ModelGuide.DescribeOllama(PickedOllamaModel);
+    public string OllamaModelNote => Mania.Common.Ai.ModelGuide.DescribeOllama(PickedOllamaModel);
 
     private string PickedOllamaModel => string.IsNullOrWhiteSpace(OllamaModel) ? AppServices.DefaultOllamaModel : OllamaModel.Trim();
 
-    /// <summary>True when no Ollama answers and Retro Mania has no copy of its own, so it can install one.</summary>
+    /// <summary>True when no Ollama answers and the Mania programs have no copy, so one can be installed.</summary>
     [ObservableProperty]
     public partial bool OllamaCanInstall { get; set; }
 
-    /// <summary>What Retro Mania's own Ollama takes up, or would.</summary>
+    /// <summary>What the shared Ollama takes up, or would.</summary>
     [ObservableProperty]
     public partial string OllamaStorage { get; set; } = "";
 
@@ -649,17 +649,17 @@ public partial class SettingsViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(ClaudeModelNote))]
     public partial string? ClaudeModel { get; set; }
 
-    public string ClaudeModelNote => RetroMania.Core.Ai.ModelGuide.DescribeClaude(ClaudeModel ?? RetroMania.Core.Ai.ModelGuide.DefaultClaude);
+    public string ClaudeModelNote => Mania.Common.Ai.ModelGuide.DescribeClaude(ClaudeModel ?? Mania.Common.Ai.ModelGuide.DefaultClaude);
 
     /// <summary>The pros and cons of the model picked for one of the other services.</summary>
     [ObservableProperty]
     public partial string AiModelNote { get; set; } = "";
 
-    private readonly Dictionary<string, RetroMania.Core.Ai.AiModelInfo> _aiInfos = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Mania.Common.Ai.AiModelInfo> _aiInfos = new(StringComparer.Ordinal);
 
     partial void OnAiModelTextChanged(string? value) =>
         AiModelNote = string.IsNullOrWhiteSpace(value) ? ""
-            : RetroMania.Core.Ai.ModelGuide.Describe(_aiInfos.GetValueOrDefault(value) ?? new RetroMania.Core.Ai.AiModelInfo(value));
+            : Mania.Common.Ai.ModelGuide.Describe(_aiInfos.GetValueOrDefault(value) ?? new Mania.Common.Ai.AiModelInfo(value));
 
     [ObservableProperty]
     public partial string ClaudeApiKey { get; set; } = "";
@@ -723,7 +723,7 @@ public partial class SettingsViewModel : ViewModelBase
         new("openai", "OpenAI"),
         new("gemini", "Google Gemini"),
         new("openrouter", "OpenRouter"),
-        new(RetroMania.Core.Ai.AiService.Custom, "Another service or program"),
+        new(Mania.Common.Ai.AiService.Custom, "Another service or program"),
     ];
 
     /// <summary>The engines that can make media: only the ones that make pictures.</summary>
@@ -746,7 +746,7 @@ public partial class SettingsViewModel : ViewModelBase
 
     /// <summary>The Retro Mania AI engine: the one picked at the top of the tab.</summary>
     private string MainEngineId => ListAiClaude ? "claude" : ListAiOpenAi ? "openai" : ListAiGemini ? "gemini" : ListAiOpenRouter ? "openrouter"
-        : ListAiCustom ? RetroMania.Core.Ai.AiService.Custom : "ollama";
+        : ListAiCustom ? Mania.Common.Ai.AiService.Custom : "ollama";
 
     private string InfoEngineId => InfoEngine?.Id is { Length: > 0 } id ? id : MainEngineId;
 
@@ -804,7 +804,7 @@ public partial class SettingsViewModel : ViewModelBase
             : $"{EngineName(info)} can't search the web. Choose Claude or OpenAI as the game info engine to use this.";
         ShowOllamaCard = main == "ollama" || info == "ollama";
         ShowClaudeCard = main == "claude" || info == "claude";
-        var inUse = new[] { main, info, media }.Where(id => RetroMania.Core.Ai.AiService.Find(id) is not null).Distinct().ToList();
+        var inUse = new[] { main, info, media }.Where(id => Mania.Common.Ai.AiService.Find(id) is not null).Distinct().ToList();
         _refreshingEngines = true;
         if (!SetupServices.Select(s => s.Id).SequenceEqual(inUse))
         {
@@ -834,7 +834,7 @@ public partial class SettingsViewModel : ViewModelBase
         if (id == MediaEngine?.Id)
             jobs.Add("media");
         SetupUsedFor = jobs.Count == 0 ? "" : "Chosen above for " + string.Join(" and ", jobs) + ".";
-        SetupIsCustom = id == RetroMania.Core.Ai.AiService.Custom;
+        SetupIsCustom = id == Mania.Common.Ai.AiService.Custom;
     }
 
     // ---------- AI assisted image and info generation ----------
@@ -977,7 +977,7 @@ public partial class SettingsViewModel : ViewModelBase
     public ObservableCollection<string> AiImageModels { get; } = [];
 
     /// <summary>What each service said it offers, kept while Settings is open so it is asked once.</summary>
-    private readonly Dictionary<string, RetroMania.Core.Ai.OtherModels> _otherModels = [];
+    private readonly Dictionary<string, Mania.Common.Ai.OtherModels> _otherModels = [];
 
     /// <summary>Makes a drop-down offer <paramref name="items"/> without ever taking away what is chosen in it.</summary>
     private static void Offer(ObservableCollection<string> list, IReadOnlyList<string> items)
@@ -997,9 +997,9 @@ public partial class SettingsViewModel : ViewModelBase
     private void OfferVoiceModels()
     {
         var found = _otherModels.GetValueOrDefault("openai");
-        Offer(VoiceListenModels, RetroMania.Core.Ai.OtherModels.Choices(found?.Listen, VoiceListenModel, "gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"));
-        Offer(VoiceSpeakModels, RetroMania.Core.Ai.OtherModels.Choices(found?.Speak, VoiceSpeakModel, "gpt-4o-mini-tts", "tts-1", "tts-1-hd"));
-        Offer(VoiceNames, RetroMania.Core.Ai.OtherModels.Choices(RetroMania.Core.Ai.OtherModels.Voices, VoiceName));
+        Offer(VoiceListenModels, Mania.Common.Ai.OtherModels.Choices(found?.Listen, VoiceListenModel, "gpt-4o-transcribe", "gpt-4o-mini-transcribe", "whisper-1"));
+        Offer(VoiceSpeakModels, Mania.Common.Ai.OtherModels.Choices(found?.Speak, VoiceSpeakModel, "gpt-4o-mini-tts", "tts-1", "tts-1-hd"));
+        Offer(VoiceNames, Mania.Common.Ai.OtherModels.Choices(Mania.Common.Ai.OtherModels.Voices, VoiceName));
     }
 
     private void OfferImageModels(string? chosen = null)
@@ -1008,20 +1008,20 @@ public partial class SettingsViewModel : ViewModelBase
             return;
         chosen ??= AiImageModel;
         var usual = RetroMania.Core.Ai.OpenAiAssist.ImageModels.GetValueOrDefault(id, "");
-        Offer(AiImageModels, RetroMania.Core.Ai.OtherModels.Choices(_otherModels.GetValueOrDefault(id)?.Picture, chosen, usual));
+        Offer(AiImageModels, Mania.Common.Ai.OtherModels.Choices(_otherModels.GetValueOrDefault(id)?.Picture, chosen, usual));
     }
 
     /// <summary>Asks a service, once, which listening, speaking and picture models the saved key can use, and fills the drop-downs.</summary>
     private async Task FindOtherModels(string serviceId)
     {
         if (_otherModels.ContainsKey(serviceId) || string.IsNullOrWhiteSpace(_services.AiKey(serviceId))
-            || RetroMania.Core.Ai.AiService.Find(serviceId) is not { } service)
+            || Mania.Common.Ai.AiService.Find(serviceId) is not { } service)
             return;
         try
         {
             _otherModels[serviceId] = await _services.AiChat(service).OtherModelsAsync(CancellationToken.None);
         }
-        catch (RetroMania.Core.Ai.AiChatException)
+        catch (Mania.Common.Ai.AiChatException)
         {
             // The usual names stay on offer.
             return;
@@ -1154,7 +1154,7 @@ public partial class SettingsViewModel : ViewModelBase
         try
         {
             var key = string.IsNullOrWhiteSpace(ClaudeApiKey) ? null : ClaudeApiKey.Trim();
-            var model = ClaudeModel ?? RetroMania.Core.Ai.ModelGuide.DefaultClaude;
+            var model = ClaudeModel ?? Mania.Common.Ai.ModelGuide.DefaultClaude;
             var rules = await new RetroMania.Core.Lists.ClaudeListWriter(key, model)
                 .WriteAsync("platform games from the 1990s", _services.ListContext(), CancellationToken.None);
             ClaudeCheckStatus = $"✓ The login details are valid. Claude answered with a list called \u201c{rules.Name}\u201d.";
@@ -1182,7 +1182,7 @@ public partial class SettingsViewModel : ViewModelBase
             _ai[_aiShown] = (AiKeyText, AiModelText ?? "");
         _aiShown = picked;
         ListAiOther = picked is not null;
-        if (picked is null || RetroMania.Core.Ai.AiService.Find(picked) is not { } service)
+        if (picked is null || Mania.Common.Ai.AiService.Find(picked) is not { } service)
             return;
         AiModels.Clear();
         _aiInfos.Clear();
@@ -1194,7 +1194,7 @@ public partial class SettingsViewModel : ViewModelBase
         AiKeyText = savedKey;
         AiModelText = savedModel.Length > 0 ? savedModel : null;
         AiHasKeyPage = service.KeyPage is not null;
-        AiServiceHeading = service.Id == RetroMania.Core.Ai.AiService.Custom ? "ANOTHER SERVICE" : service.Name.ToUpperInvariant();
+        AiServiceHeading = service.Id == Mania.Common.Ai.AiService.Custom ? "ANOTHER SERVICE" : service.Name.ToUpperInvariant();
         AiServiceHint = service.Id switch
         {
             "openai" => "Uses an OpenAI API account, which is separate from a ChatGPT subscription and is billed by use. Make a key, paste it here, then press Find models and pick one.",
@@ -1203,12 +1203,12 @@ public partial class SettingsViewModel : ViewModelBase
             _ => "For any service or program with an OpenAI-compatible API: Mistral, Groq, DeepSeek, xAI, or a program on this PC such as LM Studio (http://localhost:1234/v1). Type its address, which usually ends in /v1, and its key if it needs one, then press Find models.",
         };
         // With a key (or an address) already there, the list of models is fetched straight away.
-        if (savedKey.Length > 0 || (service.Id == RetroMania.Core.Ai.AiService.Custom && CustomAiUrl.Trim().Length > 0))
+        if (savedKey.Length > 0 || (service.Id == Mania.Common.Ai.AiService.Custom && CustomAiUrl.Trim().Length > 0))
             _ = FindAiModels();
     }
 
-    private RetroMania.Core.Ai.OpenAiChat? PickedAiChat() =>
-        PickedAiService is { } id && RetroMania.Core.Ai.AiService.Find(id) is { } service
+    private Mania.Common.Ai.OpenAiChat? PickedAiChat() =>
+        PickedAiService is { } id && Mania.Common.Ai.AiService.Find(id) is { } service
             ? _services.AiChat(service, CustomAiUrl.Trim(), AiKeyText.Trim(), (AiModelText ?? "").Trim()) : null;
 
     private bool AiIdle() => !AiBusy;
@@ -1242,7 +1242,7 @@ public partial class SettingsViewModel : ViewModelBase
                 : models.Count == 1 ? $"✓ One model found: {models[0]}."
                 : $"✓ {models.Count:N0} models found. Pick one from the Model box.";
         }
-        catch (RetroMania.Core.Ai.AiChatException e)
+        catch (Mania.Common.Ai.AiChatException e)
         {
             AiStatus = e.Message;
         }
@@ -1278,7 +1278,7 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     private void OpenAiKeyPage()
     {
-        if (PickedAiService is { } id && RetroMania.Core.Ai.AiService.Find(id)?.KeyPage is { } page)
+        if (PickedAiService is { } id && Mania.Common.Ai.AiService.Find(id)?.KeyPage is { } page)
             Process.Start(new ProcessStartInfo(page) { UseShellExecute = true });
     }
 
@@ -1296,7 +1296,7 @@ public partial class SettingsViewModel : ViewModelBase
         _services.CustomAiUrl = CustomAiUrl.Trim();
         _services.ListAi = MainEngineId;
         _services.OllamaModel = PickedOllamaModel;
-        _services.ClaudeModel = ClaudeModel ?? RetroMania.Core.Ai.ModelGuide.DefaultClaude;
+        _services.ClaudeModel = ClaudeModel ?? Mania.Common.Ai.ModelGuide.DefaultClaude;
         var key = string.IsNullOrWhiteSpace(ClaudeApiKey) ? null : ClaudeApiKey.Trim();
         if (key != _services.ClaudeApiKey)
             _services.ClaudeApiKey = key;
@@ -1311,11 +1311,11 @@ public partial class SettingsViewModel : ViewModelBase
         if (OllamaDownloading)
             return;
         var model = PickedOllamaModel;
-        // Retro Mania's own copy is started here when nothing is answering.
+        // The shared copy is started here when nothing is answering.
         var own = _services.Ollama;
         if (own.IsInstalled)
             await own.EnsureRunningAsync(CancellationToken.None);
-        var models = await RetroMania.Core.Lists.OllamaListWriter.ModelsAsync(_services.Http, CancellationToken.None);
+        var models = await Mania.Common.Ai.OllamaLocal.ModelsAsync(_services.Http, CancellationToken.None);
         OllamaNotRunning = models is null;
         OllamaCanInstall = models is null && !own.IsInstalled;
         var has = models is not null && models.Any(m => m == model || m == model + ":latest");
@@ -1329,20 +1329,20 @@ public partial class SettingsViewModel : ViewModelBase
                 OllamaModels.Add(m);
         }
         OllamaStatus = models is null
-            ? own.IsInstalled ? "Retro Mania's Ollama didn't start. Press Check again."
-                : "Ollama isn't on this PC yet. Retro Mania can install it into its own folder, or you can install it yourself and press Check again."
+            ? own.IsInstalled ? "The Mania programs' Ollama didn't start. Press Check again."
+                : "Ollama isn't on this PC yet. Retro Mania can install it for all the Mania programs, or you can install it yourself and press Check again."
             : has ? $"✓ Ollama is running and has {model}."
             : $"Ollama is running but doesn't have {model} yet. Press Download the model.";
         var folder = own.Folder;
         var used = own.IsInstalled ? await Task.Run(own.UsedBytes) : 0;
         OllamaStorage = own.IsInstalled
-            ? $"Retro Mania's Ollama and its models are using {RetroMania.Core.Library.LibraryBackup.Size(used)} in {folder}."
+            ? $"The Mania programs' Ollama and its models are using {RetroMania.Core.Library.LibraryBackup.Size(used)} in {folder}."
             : OllamaCanInstall
-                ? $"Installing downloads {RetroMania.Core.Ai.OllamaLocal.DownloadSize} and takes {RetroMania.Core.Ai.OllamaLocal.InstalledSize} in {folder}. The model is on top of that: its size is in the note above. Nothing is installed into Windows."
-                : "This is an Ollama you installed yourself, so its models are kept where it keeps them, not in Retro Mania's folder.";
+                ? $"Installing downloads {Mania.Common.Ai.OllamaLocal.DownloadSize} and takes {Mania.Common.Ai.OllamaLocal.InstalledSize} in {folder}. The model is on top of that: its size is in the note above. Nothing is installed into Windows."
+                : "This is an Ollama you installed yourself, so its models are kept where it keeps them, not in the Mania programs' folder.";
     }
 
-    /// <summary>Downloads Ollama into Retro Mania's folder, starts it, then downloads the model picked.</summary>
+    /// <summary>Downloads Ollama into the shared folder, starts it, then downloads the model picked.</summary>
     [RelayCommand(CanExecute = nameof(CanDownloadOllamaModel))]
     private async Task InstallOllama()
     {
@@ -1355,10 +1355,10 @@ public partial class SettingsViewModel : ViewModelBase
                 OllamaProgress = p.Fraction * 100;
                 OllamaStatus = p.Status;
             });
-            await _services.Ollama.InstallAsync(progress, CancellationToken.None);
+            await _services.InstallOllamaAsync(progress, CancellationToken.None);
             ok = true;
         }
-        catch (RetroMania.Core.Lists.ListWriterException e)
+        catch (Mania.Common.Ai.AiChatException e)
         {
             OllamaStatus = e.Message;
         }
@@ -1385,10 +1385,10 @@ public partial class SettingsViewModel : ViewModelBase
                 OllamaProgress = p.Fraction < 0 ? 0 : p.Fraction * 100;
                 OllamaStatus = p.Fraction >= 0 ? $"Downloading {model}: {p.Fraction:P0}" : $"{model}: {p.Status}";
             });
-            await RetroMania.Core.Lists.OllamaListWriter.PullAsync(_services.Http, model, progress, CancellationToken.None);
+            await Mania.Common.Ai.OllamaLocal.PullAsync(_services.Http, model, progress, CancellationToken.None);
             await CheckOllamaAsync();
         }
-        catch (RetroMania.Core.Lists.ListWriterException e)
+        catch (Mania.Common.Ai.AiChatException e)
         {
             OllamaStatus = e.Message;
         }

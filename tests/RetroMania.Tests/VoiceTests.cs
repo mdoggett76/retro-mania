@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using Mania.Common.Ai;
 using RetroMania.Core.Ai;
 
 namespace RetroMania.Tests;

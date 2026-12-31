@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Mania.Common.Ai;
 using RetroMania.Core.Ai;
 using RetroMania.Core.Data;
 using RetroMania.Core.Platforms;

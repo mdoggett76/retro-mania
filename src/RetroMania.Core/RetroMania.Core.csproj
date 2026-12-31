@@ -17,17 +17,17 @@
     <PackageReference Include="SharpCompress" Version="1.0.0" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <PackageReference Include="System.IO.Hashing" Version="10.0.16" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\common\src\Mania.Common\Mania.Common.csproj" />
+    <ProjectReference Include="..\..\common\src\Mania.Common.Ai\Mania.Common.Ai.csproj" />
   </ItemGroup>
 
   <!-- The code shared by the Mania programs is a git submodule: without it nothing below would make sense. -->
-  <Target Name="CheckCommon" BeforeTargets="CollectPackageReferences;ResolveProjectReferences" Condition="!Exists('..\..\common\src\Mania.Common\Mania.Common.csproj')">
-    <Error Text="The common folder is empty. Run: git submodule update --init" />
+  <Target Name="CheckCommon" BeforeTargets="CollectPackageReferences;ResolveProjectReferences" Condition="!Exists('..\..\common\src\Mania.Common.Ai\Mania.Common.Ai.csproj')">
+    <Error Text="The common folder is empty or out of date. Run: git submodule update --init" />
   </Target>
 
   <ItemGroup>

@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
+using Mania.Common.Ai;
 
 namespace RetroMania.Core.Themes;
 
@@ -404,7 +405,7 @@ public static partial class ThemeDesignPrompt
 /// Designs themes with Claude, using the user's own API key, or with no key the Claude Console sign-in that
 /// Anthropic's ant tool saved on this PC (ant auth login).
 /// </summary>
-public sealed class ClaudeThemeDesigner(string? apiKey, string model = Ai.ModelGuide.DefaultClaude) : IThemeDesigner
+public sealed class ClaudeThemeDesigner(string? apiKey, string model = ModelGuide.DefaultClaude) : IThemeDesigner
 {
     public string Name => "Claude";
 
@@ -449,7 +450,7 @@ public sealed class ClaudeThemeDesigner(string? apiKey, string model = Ai.ModelG
         {
             throw new ThemeDesignException("Couldn't reach Claude: " + e.Message, e);
         }
-        Ai.AiUsage.Record("Claude", response.Usage.InputTokens, response.Usage.OutputTokens);
+        AiUsage.Record("Claude", response.Usage.InputTokens, response.Usage.OutputTokens);
         if (response.StopReason == "refusal")
             throw new ThemeDesignException("Claude wouldn't do that. Try wording it another way.");
         return ThemeDesignPrompt.Parse(string.Concat(response.Content.Select(b => b.Value).OfType<TextBlock>().Select(t => t.Text)));
@@ -490,7 +491,7 @@ public sealed class OllamaThemeDesigner(HttpClient http, string model, string ba
         }
         catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
         {
-            throw new ThemeDesignException(Ai.OllamaLocal.TooSlow, e);
+            throw new ThemeDesignException(OllamaLocal.TooSlow, e);
         }
         using (response)
         {
@@ -501,7 +502,7 @@ public sealed class OllamaThemeDesigner(HttpClient http, string model, string ba
                     throw new ThemeDesignException($"Ollama doesn't have the model {model} yet. Download it from Settings > AI Engine.");
                 throw new ThemeDesignException($"Ollama couldn't answer ({(int)response.StatusCode}).");
             }
-            Ai.AiUsage.RecordAnswer("Ollama", text);
+            AiUsage.RecordAnswer("Ollama", text);
             try
             {
                 using var doc = JsonDocument.Parse(text);

@@ -371,7 +371,7 @@
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="label" Text="AI ENGINE" />
                                 <TextBlock Classes="hint" TextWrapping="Wrap"
-                                           Text="There are three jobs for an AI, and each can have its own engine: Retro Mania's own, one for game info and one for media. Only engines that can do a job are offered for it. A card appears further down for each engine chosen, for its login details." />
+                                           Text="There are three jobs for an AI, and each can have its own engine: Retro Mania's own, one for game info and one for media. Only engines that can do a job are offered for it. A card appears further down for each engine chosen, for its login details. The engine, models, keys and Ollama are shared with Theme Mania: what you set here applies there too." />
                                 <TextBlock Classes="label" Text="RETRO MANIA AI ENGINE" Margin="0,4,0,0" />
                                 <TextBlock FontSize="14" TextWrapping="Wrap"
                                            Text="Used for everything except making media and game info: Intelligent Game Lists, the theme designer, the Virtual Assistant, the Game Companion and Journeys." />
@@ -481,9 +481,9 @@
                                     <Button Classes="outline" Content="Check again" Command="{Binding CheckOllamaCommand}" />
                                     <Button Classes="outline" Content="Download the model" Command="{Binding DownloadOllamaModelCommand}"
                                             IsVisible="{Binding OllamaMissingModel}" />
-                                    <Button Classes="primary" Content="Install Ollama in Retro Mania's folder" Command="{Binding InstallOllamaCommand}"
+                                    <Button Classes="primary" Content="Install Ollama for the Mania programs" Command="{Binding InstallOllamaCommand}"
                                             IsVisible="{Binding OllamaCanInstall}"
-                                            ToolTip.Tip="Downloads Ollama from its own releases into Retro Mania's folder, starts it, then downloads the model picked above." />
+                                            ToolTip.Tip="Downloads Ollama from its own releases, starts it, then downloads the model picked above." />
                                     <Button Classes="outline" Content="Get Ollama…" Command="{Binding OpenOllamaSiteCommand}"
                                             IsVisible="{Binding OllamaCanInstall}" ToolTip.Tip="Ollama's own download page, for installing it yourself instead." />
                                 </StackPanel>

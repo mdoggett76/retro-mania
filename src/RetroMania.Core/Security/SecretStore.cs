@@ -1,5 +1,4 @@
-using System.Security.Cryptography;
-using System.Text;
+using Mania.Common.Ai;
 
 namespace RetroMania.Core.Security;
 
@@ -9,33 +8,9 @@ namespace RetroMania.Core.Security;
 /// </summary>
 public static class SecretStore
 {
-    private const string Prefix = "dpapi:";
-    private static readonly byte[] Entropy = "RetroMania secrets v1"u8.ToArray();
+    private static readonly Secrets Library = new("RetroMania secrets v1");
 
-    public static string? Protect(string? plain)
-    {
-        if (string.IsNullOrEmpty(plain))
-            return null;
-        if (!OperatingSystem.IsWindows())
-            return plain;
-        var data = ProtectedData.Protect(Encoding.UTF8.GetBytes(plain), Entropy, DataProtectionScope.CurrentUser);
-        return Prefix + Convert.ToBase64String(data);
-    }
+    public static string? Protect(string? plain) => Library.Protect(plain);
 
-    public static string? Unprotect(string? stored)
-    {
-        if (string.IsNullOrEmpty(stored))
-            return null;
-        if (!stored.StartsWith(Prefix, StringComparison.Ordinal) || !OperatingSystem.IsWindows())
-            return stored;
-        try
-        {
-            var data = ProtectedData.Unprotect(Convert.FromBase64String(stored[Prefix.Length..]), Entropy, DataProtectionScope.CurrentUser);
-            return Encoding.UTF8.GetString(data);
-        }
-        catch (Exception ex) when (ex is CryptographicException or FormatException)
-        {
-            return null; // made on another account or PC: the user enters it again
-        }
-    }
+    public static string? Unprotect(string? stored) => Library.Unprotect(stored);
 }

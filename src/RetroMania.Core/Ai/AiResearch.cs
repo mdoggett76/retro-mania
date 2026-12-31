@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
+using Mania.Common.Ai;
 
 namespace RetroMania.Core.Ai;
 

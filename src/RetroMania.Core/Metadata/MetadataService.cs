@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using Mania.Common.Ai;
 using RetroMania.Core.Data;
 using RetroMania.Core.Import;
 using RetroMania.Core.Library;
@@ -547,7 +548,7 @@ public sealed class MetadataService : IDisposable
     /// <summary>The AI tidies a description that a search found. Null when it can't, or isn't set up.</summary>
     private async Task<string?> TidyAsync(GameRecord game, PlatformInfo platform, string found, CancellationToken ct)
     {
-        Ai.AiUsage.Begin(Ai.AiUsage.Descriptions);
+        AiUsage.Begin(AiUsage.Descriptions);
         if (_assistOff || Assistant?.Invoke() is not { } assist)
             return null;
         return await AskAssistAsync(game, () => assist.TidyAsync(game.Title, platform.Name, found, ct), ct).ConfigureAwait(false);
@@ -558,7 +559,7 @@ public sealed class MetadataService : IDisposable
     /// <summary>The AI searches the web for the game and describes it from what it found. Null when it can't or found nothing.</summary>
     private async Task<string?> ResearchAsync(GameRecord game, PlatformInfo platform, CancellationToken ct)
     {
-        Ai.AiUsage.Begin(Ai.AiUsage.WebSearch);
+        AiUsage.Begin(AiUsage.WebSearch);
         if (_assistOff || _researchOff || Assistant?.Invoke() is not { } assist)
             return null;
         // A fault here (a model that can't search, say) stops the searching only: tidying and covers carry on.
@@ -572,7 +573,7 @@ public sealed class MetadataService : IDisposable
     /// <summary>The AI paints a cover for the game. Null when it can't, or isn't set up.</summary>
     private async Task<MediaRecord?> CoverAsync(GameRecord game, PlatformInfo platform, CancellationToken ct)
     {
-        Ai.AiUsage.Begin(Ai.AiUsage.Covers);
+        AiUsage.Begin(AiUsage.Covers);
         if (_assistOff || Assistant?.Invoke() is not { } assist)
             return null;
         var bytes = await AskAssistAsync(game, () => assist.CoverAsync(game.Title, platform.Name, game.Year, game.Genre, game.Description, ct), ct).ConfigureAwait(false);
@@ -587,7 +588,7 @@ public sealed class MetadataService : IDisposable
     /// costs that game only; a busy service is waited for and asked twice more; anything else, which needs
     /// putting right in Settings, stops the AI until the next start.
     /// </summary>
-    private async Task<T?> AskAssistAsync<T>(GameRecord game, Func<Task<T?>> ask, CancellationToken ct, Action<Ai.AiChatException>? stop = null)
+    private async Task<T?> AskAssistAsync<T>(GameRecord game, Func<Task<T?>> ask, CancellationToken ct, Action<AiChatException>? stop = null)
         where T : class
     {
         for (var attempt = 0; ; attempt++)
@@ -596,17 +597,17 @@ public sealed class MetadataService : IDisposable
             {
                 return await ask().ConfigureAwait(false);
             }
-            catch (Ai.AiChatException e) when (e.Kind == Ai.AiFailure.ThisRequest)
+            catch (AiChatException e) when (e.Kind == AiFailure.ThisRequest)
             {
                 SetStatus($"AI skipped {game.Title}: {e.Message}");
                 return null;
             }
-            catch (Ai.AiChatException e) when (e.Kind == Ai.AiFailure.Busy && attempt < 2)
+            catch (AiChatException e) when (e.Kind == AiFailure.Busy && attempt < 2)
             {
                 SetStatus($"The AI service is busy; waiting {AssistBusyWait.TotalSeconds:N0} seconds before carrying on");
                 await Task.Delay(AssistBusyWait, ct).ConfigureAwait(false);
             }
-            catch (Ai.AiChatException e)
+            catch (AiChatException e)
             {
                 (stop ?? PauseAssist)(e);
                 return null;
@@ -615,7 +616,7 @@ public sealed class MetadataService : IDisposable
     }
 
     /// <summary>A wrong key, no credit or an unknown model: say so once and leave the AI alone until the next start.</summary>
-    private void PauseAssist(Ai.AiChatException e)
+    private void PauseAssist(AiChatException e)
     {
         _assistOff = true;
         SetStatus("AI assistance paused: " + e.Message);

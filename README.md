@@ -565,6 +565,11 @@ Version 3.6.0:
 - Themes: five themes change slightly to match Theme Mania exactly: the alert colour in Glacial and Carnival, and the secondary text in Eclipse, Lightning and Mountains.
 - The first step of sharing code between the Mania programs: Retro Mania now uses the common Mania library.
 
+Next version:
+
+- AI Engine: the engine, models and keys are now shared with Theme Mania, so they are set up once. What you had in Retro Mania is brought in the first time it starts. The engines for game info and media, and the limits, stay Retro Mania's own.
+- AI Engine: the Ollama that Retro Mania installed is now shared too, and Theme Mania can start it. If your library is on the same drive as Windows' own app data, Ollama and its models move out of the library to a shared Mania folder, which takes a moment. On another drive they stay where they are. Nothing is downloaded again.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

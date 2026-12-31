@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Mania.Common.Ai;
 using RetroMania.App.Services;
 using RetroMania.Core.Ai;
 using RetroMania.Core.Lists;
@@ -151,7 +152,7 @@ public partial class JourneysViewModel : ObservableObject
         _planning = new CancellationTokenSource();
         try
         {
-            RetroMania.Core.Ai.AiUsage.Begin(RetroMania.Core.Ai.AiUsage.Journeys);
+            Mania.Common.Ai.AiUsage.Begin(Mania.Common.Ai.AiUsage.Journeys);
             var context = await Task.Run(_services.ListContext);
             var progress = new Progress<string>(s => Status = s);
             var draft = await JourneyPlanner.PlanAsync(_services.AiJson(), _services.Db, prompt, context, progress, _planning.Token);
