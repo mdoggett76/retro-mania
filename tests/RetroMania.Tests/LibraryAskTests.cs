@@ -210,6 +210,15 @@ public class LibraryAskTests
             """, Context, "Two player games from the 90s");
 
         Assert.Equal("best_rated", plan.Sort);
+
+        // A question about the last game played keeps its order, even with a slip of the finger in "play".
+        foreach (var question in new[] { "What game did I last p[lay", "What was my last game", "What have I been on lately" })
+        {
+            var last = LibraryAsk.Parse("{" + Rules + """
+                ,"groups":[],"played":"any","reply":"The last game you played:","like":null,"chipset":"any","sort":"recently_played","limit":1,"wants":"games"}
+                """, Context, question);
+            Assert.Equal("recently_played", last.Sort);
+        }
     }
 
     [Fact]

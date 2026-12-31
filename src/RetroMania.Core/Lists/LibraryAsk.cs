@@ -175,7 +175,8 @@ public static class LibraryAsk
             .ToList();
         var machines = NamesAMachine(about, context);
         // "Two player games" is not a question about what has been played.
-        var aboutPlay = Regex.IsMatch(about, @"\bplay(ed|ing)?\b|\bplay ?time\b|\bhours\b|\brecent", RegexOptions.IgnoreCase);
+        // "Last", "lately" and "often" are about play too, and a slip of the finger ("p[lay") must not hide the word.
+        var aboutPlay = Regex.IsMatch(about, @"\bp\W?lay(ed|ing)?\b|\bplay ?time\b|\bhours\b|\brecent|\blast\b|\blately\b|\boften\b", RegexOptions.IgnoreCase);
         return plan with
         {
             Rules = rules with
