@@ -539,6 +539,11 @@ Version 3.5.3:
 - Game information: the description fills the room between the tags and the buttons instead of stopping at two lines.
 - Intelligent Game Lists: a list that asks for a rating now says how many games fit it in every other way but have no rating, and names them in a tooltip, so a "top rated" list no longer leaves them out silently.
 
+Version 3.5.4:
+
+- Virtual Assistant: "What are my most played games on the Amiga" now finds them. A local model could add an Amiga chipset the question never named, which hid every game made for the other chipset; a chipset is now used only when the question names one.
+- Virtual Assistant: "What game did I last play" is answered even with a typing slip in "play", and questions with "last", "lately" or "often" are read as being about what has been played.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
