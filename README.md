@@ -570,6 +570,12 @@ Next version:
 - AI Engine: the engine, models and keys are now shared with Theme Mania, so they are set up once. What you had in Retro Mania is brought in the first time it starts. The engines for game info and media, and the limits, stay Retro Mania's own.
 - AI Engine: the Ollama that Retro Mania installed is now shared too, and Theme Mania can start it. If your library is on the same drive as Windows' own app data, Ollama and its models move out of the library to a shared Mania folder, which takes a moment. On another drive they stay where they are. Nothing is downloaded again.
 
+Version 3.7.0:
+
+- AI Engine: the engine, models and keys are now shared with the other Mania programs, so they are set up once for all of them. What Retro Mania had is brought in the first time this version starts; keys stay encrypted for your Windows account.
+- AI Engine: one Ollama for all the Mania programs. An Ollama inside the library folder is moved to the shared Mania folder when both are on the same drive; on another drive it stays where it is and the other programs are told where to find it. Nothing is copied or downloaded again.
+- The engines for game info and media, the limits and the count of AI use stay Retro Mania's own.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
