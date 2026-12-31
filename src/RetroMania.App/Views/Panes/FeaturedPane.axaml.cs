@@ -197,8 +197,10 @@ public partial class FeaturedPane : UserControl
     /// <summary>A version was picked from the list: put the list away, then show that version.</summary>
     private void Version_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
+        // The choice is read before the list is put away: closing the list empties it, and the button with it.
+        var choice = (sender as Button)?.DataContext as ViewModels.GameVersionChoice;
         VersionButton.Flyout?.Hide();
-        if (sender is Button { DataContext: ViewModels.GameVersionChoice choice } && DataContext is ViewModels.MainViewModel vm)
+        if (choice is not null && DataContext is ViewModels.MainViewModel vm)
             vm.SwitchVersionCommand.Execute(choice);
     }
 }

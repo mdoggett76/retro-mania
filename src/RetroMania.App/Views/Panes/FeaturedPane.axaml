@@ -106,37 +106,20 @@
                             BorderThickness="1" BorderBrush="{DynamicResource MagentaSoftBrush}" ToolTip.Tip="{Binding SearchMatched}">
                         <Panel>
                             <Border Background="{DynamicResource MagentaBrush}" Opacity="0.13" Margin="-8,-4" CornerRadius="6" />
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <TextBlock Text="FOUND IN" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.4" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource MagentaSoftBrush}" />
-                                <TextBlock Text="{Binding SearchMatched}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
+                            <!-- A grid, so the text is held to the card's width: it wraps to a second line, then trims -->
+                            <Grid ColumnDefinitions="Auto,*">
+                                <TextBlock Text="FOUND IN" FontSize="11" FontWeight="SemiBold" LetterSpacing="1.4" VerticalAlignment="Top"
+                                           Margin="0,2,8,0" Foreground="{DynamicResource MagentaSoftBrush}" />
+                                <TextBlock Grid.Column="1" Text="{Binding SearchMatched}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" TextWrapping="Wrap" MaxLines="2"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Grid>
                         </Panel>
                     </Border>
                     <!-- Categories: genres, series and the user's own tags -->
-                    <StackPanel Orientation="Horizontal" Spacing="6" Height="24" ClipToBounds="True">
-                        <ItemsControl ItemsSource="{Binding Categories}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" Spacing="6" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="vm:CategoryChip">
-                                    <Border Classes="tag" Classes.user="{Binding IsUser}">
-                                        <StackPanel Orientation="Horizontal" Spacing="4">
-                                            <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" />
-                                            <Button Classes="tagremove" Content="×" ToolTip.Tip="Remove"
-                                                    AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
-                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).Detail.RemoveCategoryCommand}"
-                                                    CommandParameter="{Binding}" />
-                                        </StackPanel>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <Button Classes="tagadd" Content="+ Tag" ToolTip.Tip="Add your own tag" AutomationProperties.Name="Add tag">
+                    <!-- The tags wrap onto a second row when they do not fit on one; "+ Tag" stays at the right -->
+                    <DockPanel MaxHeight="54" ClipToBounds="True">
+                        <Button DockPanel.Dock="Right" VerticalAlignment="Top" Classes="tagadd" Content="+ Tag" ToolTip.Tip="Add your own tag" AutomationProperties.Name="Add tag">
                             <Button.Flyout>
                                 <Flyout Placement="Bottom">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -150,7 +133,27 @@
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
-                    </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Categories}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CategoryChip">
+                                    <Border Classes="tag" Classes.user="{Binding IsUser}" Margin="0,0,6,6" Height="24">
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="260" />
+                                            <Button Classes="tagremove" Content="×" ToolTip.Tip="Remove"
+                                                    AutomationProperties.Name="{Binding Name, StringFormat='Remove {0}'}"
+                                                    Command="{Binding #Root.((vm:MainViewModel)DataContext).Detail.RemoveCategoryCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DockPanel>
                     <TextBlock x:Name="DescriptionText" Text="{Binding Description}" FontSize="14" LineHeight="21"
                                TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
                                Foreground="{DynamicResource TextSecondaryBrush}">

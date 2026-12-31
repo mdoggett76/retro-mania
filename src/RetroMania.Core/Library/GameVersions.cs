@@ -80,7 +80,9 @@ public static class GameVersions
             var source = Duplicates.SourceOf(new DuplicateCandidate(v.Game, v.FirstFile));
             if (source != Duplicates.OrdinarySource)
                 parts.Add(source);
-            if (!string.IsNullOrWhiteSpace(v.Game.Tags))
+            // A tag that only repeats what is already said, or is a dump mark such as "!", adds nothing.
+            if (!string.IsNullOrWhiteSpace(v.Game.Tags) && v.Game.Tags!.Any(char.IsLetterOrDigit)
+                && !parts.Contains(v.Game.Tags!, StringComparer.OrdinalIgnoreCase))
                 parts.Add(v.Game.Tags!);
             return string.Join(" \u00B7 ", parts);
         }).ToList();
