@@ -156,8 +156,39 @@ public partial class SettingsViewModel : ViewModelBase
     private async Task CheckForUpdateAsync()
     {
         UpdateStatus = "Checking…";
-        var answer = _services.Updates is { } updates ? await updates.LookAsync() : UpdateAnswer.NotInstalled;
-        UpdateStatus = UpdateWords.Answer("Retro Mania", answer, _services.Updates?.ReadyVersion);
+        InstallUpdateText = null;
+        var answer = _services.Updates is { } updates ? await updates.CheckNowAsync() : UpdateAnswer.NotInstalled;
+        UpdateStatus = UpdateWords.Answer("Retro Mania", answer, _services.Updates?.AvailableVersion);
+        if (answer is UpdateAnswer.Available or UpdateAnswer.Ready)
+            InstallUpdateText = UpdateWords.Install(answer);
+    }
+
+    /// <summary>The words of the button that installs what "Check now" found; null hides it.</summary>
+    [ObservableProperty]
+    public partial string? InstallUpdateText { get; set; }
+
+    /// <summary>Set by the window: keeps the settings, closes and restarts into the update.</summary>
+    public Action<ProgramUpdates>? RestartToUpdate { get; set; }
+
+    [RelayCommand]
+    private async Task InstallUpdateAsync()
+    {
+        if (_services.Updates is not { } updates)
+            return;
+        var button = InstallUpdateText;
+        InstallUpdateText = null;
+        var answer = await updates.GetAsync(percent => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            if (InstallUpdateText is null)
+                UpdateStatus = UpdateWords.Downloading(updates.AvailableVersion, percent);
+        }));
+        if (answer == UpdateAnswer.Ready)
+        {
+            RestartToUpdate?.Invoke(updates);
+            return;
+        }
+        InstallUpdateText = button;
+        UpdateStatus = UpdateWords.NotDownloaded;
     }
 
     // ---------- Bezels ----------

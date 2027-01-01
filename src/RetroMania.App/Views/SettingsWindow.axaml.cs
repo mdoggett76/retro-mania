@@ -23,6 +23,15 @@ public partial class SettingsWindow : Window
         if (DataContext is not SettingsViewModel vm)
             return;
         vm.PickFolder = PickFolderAsync;
+        vm.RestartToUpdate = updates =>
+        {
+            // Closed while it was downloading: the status bar offers the restart instead.
+            if (!IsVisible)
+                return;
+            _save = true;
+            Close();
+            Program.RestartToUpdate(updates);
+        };
         vm.Confirm = (title, heading, body, yes) => MessageWindow.AskAsync(this, title, heading, body, yes);
         foreach (var row in vm.Emulators)
         {

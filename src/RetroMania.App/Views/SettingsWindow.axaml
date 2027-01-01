@@ -781,6 +781,8 @@
                             <TextBlock Classes="hint" TextWrapping="Wrap" Text="{Binding UpdateAbout}" />
                             <StackPanel Orientation="Horizontal" Spacing="12">
                                 <Button Classes="outline" Content="Check now" Command="{Binding CheckForUpdateCommand}" />
+                                <Button Classes="outline" Content="{Binding InstallUpdateText}" Command="{Binding InstallUpdateCommand}"
+                                        IsVisible="{Binding InstallUpdateText, Converter={x:Static ObjectConverters.IsNotNull}}" />
                                 <TextBlock Classes="hint" Text="{Binding UpdateStatus}" VerticalAlignment="Center" />
                             </StackPanel>
                         </StackPanel>
