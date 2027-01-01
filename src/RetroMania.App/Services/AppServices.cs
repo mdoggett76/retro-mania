@@ -36,7 +36,7 @@ public sealed class AppServices
     private MameAdapter? _mame;
     private MetadataSettings? _metadataSettings;
 
-    public AppServices(AppPaths paths, UpdateService? updates)
+    public AppServices(AppPaths paths, Mania.Common.Updates.ProgramUpdates? updates)
     {
         Paths = paths;
         Updates = updates;
@@ -272,7 +272,9 @@ public sealed class AppServices
 
     /// <summary>Settings the Virtual Assistant changed to fix problems with games.</summary>
     public RetroMania.Core.Doctor.GameTweaks Tweaks { get; }
-    public UpdateService? Updates { get; }
+
+    /// <summary>Retro Mania's own updates, and the settings for when it looks for them.</summary>
+    public Mania.Common.Updates.ProgramUpdates? Updates { get; }
     public ImageCache Images { get; }
     public MetadataService Metadata { get; }
 

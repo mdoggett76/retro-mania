@@ -596,13 +596,13 @@ Or open `RetroMania.slnx` in Visual Studio and press F5.
 
 Push a version tag (for example `git tag v0.0.2; git push origin v0.0.2`). GitHub Actions tests the app,
 packages it with Velopack and publishes a GitHub Release with `RetroMania-win-Setup.exe` and delta update packages.
-Installed copies check for updates in the background after the window opens.
+When an installed copy looks for updates is set in Settings > Administration: as it starts, and daily, weekly or monthly
+while it runs. The code for it is in the common library (`Mania.Common.Updates`).
 
 ## Layout
 
 - `src/RetroMania.App`: the Avalonia app (MVVM with CommunityToolkit.Mvvm)
   - `Styles/`: the Neon Arcade palette and control styles
-  - `Services/UpdateService.cs`: Velopack update checks against GitHub Releases
   - `Views/`: main window, import wizard and settings
 - `src/RetroMania.Core`: no UI code
   - `Data/`: the SQLite library (Dapper, FTS5 search, migrations)

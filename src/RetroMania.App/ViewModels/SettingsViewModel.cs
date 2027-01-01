@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Mania.Common.Updates;
 using RetroMania.App.Services;
 using RetroMania.Core.Emulators;
 using RetroMania.Core.Metadata;
@@ -23,6 +24,7 @@ public partial class SettingsViewModel : ViewModelBase
     public SettingsViewModel(AppServices services)
     {
         _services = services;
+        LoadUpdateChoices();
         LoadGameFolders();
         AutoResume = services.AutoResume;
         StartInBigScreen = services.StartInBigScreen;
@@ -110,6 +112,52 @@ public partial class SettingsViewModel : ViewModelBase
         var counts = services.Db.GetPlatformCounts().Where(c => c.Games > 0).Select(c => c.PlatformId).ToHashSet();
         var withBezels = PlatformCatalog.All.Where(p => counts.Contains(p.Id) && RetroMania.Core.Emulators.BezelProject.Supports(p.Id)).Select(p => p.Name).ToList();
         BezelPlatforms = withBezels.Count == 0 ? "None of the platforms in your library yet." : string.Join(", ", withBezels) + ".";
+    }
+
+    // ---------- Retro Mania's own updates ----------
+
+    private UpdateChoices _updateChoicesAtOpen = UpdateChoices.Usual;
+
+    public string UpdateOnStartupText { get; } = UpdateWords.OnStartup("Retro Mania");
+
+    public string UpdateScheduleText => UpdateWords.WhileRunning;
+
+    public string UpdateAbout { get; } = UpdateWords.About("Retro Mania");
+
+    public IReadOnlyList<ScheduleChoice> UpdateSchedules => UpdateWords.Schedules;
+
+    [ObservableProperty]
+    public partial bool UpdateOnStartup { get; set; }
+
+    [ObservableProperty]
+    public partial ScheduleChoice UpdateScheduleChoice { get; set; } = UpdateWords.Schedules[0];
+
+    [ObservableProperty]
+    public partial string UpdateStatus { get; set; } = "";
+
+    private UpdateSettings UpdateSettings => _services.Updates?.Settings ?? new(Mania.Common.Suite.SharedFolder.Default, "retro-mania");
+
+    private void LoadUpdateChoices()
+    {
+        _updateChoicesAtOpen = UpdateSettings.Choices;
+        UpdateOnStartup = _updateChoicesAtOpen.OnStartup;
+        UpdateScheduleChoice = UpdateWords.For(_updateChoicesAtOpen.Schedule);
+        UpdateStatus = UpdateWords.LastChecked(UpdateSettings.LastChecked);
+    }
+
+    private void SaveUpdateChoices()
+    {
+        var choices = new UpdateChoices(UpdateOnStartup, UpdateScheduleChoice.Schedule);
+        if (choices != _updateChoicesAtOpen && UpdateSettings.Save(choices))
+            _updateChoicesAtOpen = choices;
+    }
+
+    [RelayCommand]
+    private async Task CheckForUpdateAsync()
+    {
+        UpdateStatus = "Checking…";
+        var answer = _services.Updates is { } updates ? await updates.LookAsync() : UpdateAnswer.NotInstalled;
+        UpdateStatus = UpdateWords.Answer("Retro Mania", answer, _services.Updates?.ReadyVersion);
     }
 
     // ---------- Bezels ----------
@@ -613,6 +661,7 @@ public partial class SettingsViewModel : ViewModelBase
         SaveSteamKey();
         SaveRetroAchievements();
         SaveDuplicates();
+        SaveUpdateChoices();
     }
 
     // ---------- Intelligent game lists ----------
