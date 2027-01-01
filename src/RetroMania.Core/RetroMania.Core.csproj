@@ -26,7 +26,7 @@
   </ItemGroup>
 
   <!-- The code shared by the Mania programs is a git submodule: without it nothing below would make sense. -->
-  <Target Name="CheckCommon" BeforeTargets="CollectPackageReferences;ResolveProjectReferences" Condition="!Exists('..\..\common\src\Mania.Common.Ai\Mania.Common.Ai.csproj')">
+  <Target Name="CheckCommon" BeforeTargets="CollectPackageReferences;ResolveProjectReferences" Condition="!Exists('..\..\common\src\Mania.Common.Updates\Mania.Common.Updates.csproj')">
     <Error Text="The common folder is empty or out of date. Run: git submodule update --init" />
   </Target>
 

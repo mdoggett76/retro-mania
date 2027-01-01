@@ -73,6 +73,8 @@ public partial class MainViewModel : ViewModelBase
         LoadSearchKinds();
         SideTab = services?.Db.GetSetting("ui.sideTab") == "machine" ? "machine" : "achievements";
         VersionText = services?.Updates?.CurrentVersion is { } v ? $"v{v}" : "dev build";
+        if (services?.Updates is { } updates)
+            updates.Ready += version => Dispatcher.UIThread.Post(() => UpdateVersion = version);
 
         Sections =
         [
@@ -2637,7 +2639,11 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void RestartToUpdate() => _services?.Updates?.ApplyAndRestart();
+    private void RestartToUpdate()
+    {
+        if (_services?.Updates is { } updates)
+            Program.RestartToUpdate(updates);
+    }
 
     /// <summary>Called once the window is visible; failures are non-fatal.</summary>
     public async Task CheckForUpdatesAsync()

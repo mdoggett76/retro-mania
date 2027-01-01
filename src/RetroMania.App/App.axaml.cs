@@ -7,6 +7,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Mania.Common.Updates;
 using RetroMania.App.Services;
 using RetroMania.App.ViewModels;
 using RetroMania.App.Views;
@@ -44,7 +45,10 @@ public partial class App : Application
     private static async Task StartAsync(IClassicDesktopStyleApplicationLifetime desktop, SplashWindow splash)
     {
         var shown = System.Diagnostics.Stopwatch.StartNew();
-        var updates = new UpdateService();
+        // The repository is public, so no token is needed; one can still be supplied for testing forks.
+        var updates = new ProgramUpdates(
+            new GitHubUpdates("https://github.com/mdoggett76/retro-mania", Environment.GetEnvironmentVariable("RETROMANIA_GITHUB_TOKEN")),
+            new UpdateSettings(Mania.Common.Suite.SharedFolder.Default, "retro-mania"));
         var current = $"Version {Program.Version}";
         if (await CheckForAppUpdateAsync(updates, splash, current))
             return; // restarting into the new version
@@ -101,6 +105,8 @@ public partial class App : Application
             // The first run after installing: the setup wizard. --setup shows it whatever the library holds.
             if (args.Contains("--setup", StringComparer.OrdinalIgnoreCase) || services.NeedsSetupWizard())
                 await window.ShowSetupWizardAsync();
+            // From here on the schedule looks for updates; one it finds is offered in the status bar.
+            updates.Watch();
             await viewModel.CheckForUpdatesAsync();
             // A daily safety copy of a library that passed its check, for putting right a damaged one.
             if (databaseHealthy)
@@ -189,28 +195,26 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Shows the version and checks GitHub for a newer one. Returns true when an update is downloaded
+    /// Shows the version and, when the settings want a look now, checks GitHub for a newer one. Returns true when an update is downloaded
     /// and Retro Mania is restarting into it. Never holds start-up for long: no answer within 10 seconds
     /// (no internet, say) and loading carries on.
     /// </summary>
-    private static async Task<bool> CheckForAppUpdateAsync(UpdateService updates, SplashWindow splash, string current)
+    private static async Task<bool> CheckForAppUpdateAsync(ProgramUpdates updates, SplashWindow splash, string current)
     {
         if (!updates.IsInstalled)
         {
             splash.Status = $"{current} · Development copy, not checking for updates";
             return false;
         }
+        if (!updates.WantedAtStart)
+        {
+            splash.Status = current;
+            return false;
+        }
         splash.Status = $"{current} · Checking for updates…";
         try
         {
-            var check = updates.CheckAsync();
-            if (await Task.WhenAny(check, Task.Delay(TimeSpan.FromSeconds(10))) != check)
-            {
-                splash.Status = $"{current} · No answer from the update server, carrying on";
-                await Task.Delay(800);
-                return false;
-            }
-            if (await check is not { } newer)
+            if (await updates.FindAsync(TimeSpan.FromSeconds(10)) is not { } newer)
             {
                 splash.Status = $"{current} · Latest version already installed";
                 await Task.Delay(600);
@@ -224,6 +228,12 @@ public partial class App : Application
             Program.Instance?.Dispose(); // let the new version claim the single-copy lock
             updates.ApplyAndRestart();
             return true;
+        }
+        catch (TimeoutException)
+        {
+            splash.Status = $"{current} · No answer from the update server, carrying on";
+            await Task.Delay(800);
+            return false;
         }
         catch (Exception ex)
         {

@@ -57,6 +57,20 @@ sealed class Program
             desktop.Shutdown();
     }
 
+    /// <summary>
+    /// Closes this copy and opens the update that has been downloaded. Nothing happens when a window refuses to close,
+    /// as the theme editor may: the update waits for the next start.
+    /// </summary>
+    public static void RestartToUpdate(Mania.Common.Updates.ProgramUpdates updates)
+    {
+        if (Avalonia.Application.Current?.ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+            return;
+        void Apply(object? sender, Avalonia.Controls.ApplicationLifetimes.ControlledApplicationLifetimeExitEventArgs e) => updates.ApplyAfterExit();
+        desktop.Exit += Apply;
+        if (!desktop.TryShutdown())
+            desktop.Exit -= Apply;
+    }
+
     // Avalonia configuration, don't remove; also used by visual designer.
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
