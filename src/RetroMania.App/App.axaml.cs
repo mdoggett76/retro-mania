@@ -46,8 +46,10 @@ public partial class App : Application
     {
         var shown = System.Diagnostics.Stopwatch.StartNew();
         // The repository is public, so no token is needed; one can still be supplied for testing forks.
+        // RETROMANIA_UPDATE_URL names a folder or address holding a Velopack feed instead, to try an update without publishing it.
         var updates = new ProgramUpdates(
-            new GitHubUpdates("https://github.com/mdoggett76/retro-mania", Environment.GetEnvironmentVariable("RETROMANIA_GITHUB_TOKEN")),
+            new GitHubUpdates("https://github.com/mdoggett76/retro-mania", Environment.GetEnvironmentVariable("RETROMANIA_GITHUB_TOKEN"),
+                Environment.GetEnvironmentVariable("RETROMANIA_UPDATE_URL")),
             new UpdateSettings(Mania.Common.Suite.SharedFolder.Default, "retro-mania"));
         var current = $"Version {Program.Version}";
         if (await CheckForAppUpdateAsync(updates, splash, current))
