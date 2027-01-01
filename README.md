@@ -581,6 +581,11 @@ Version 3.7.1:
 - Virtual Assistant: "Which platform games haven't I played yet?" now finds them. A small model could write "haven't played" as words to look for in a game's details, which matched nothing.
 - Virtual Assistant: "What game did I last play" now answers. A small model could add "today" as the time played, which found nothing unless something was played today.
 
+Version 3.8.0:
+
+- Updates: Settings > Administration sets when Retro Mania looks for a newer version: as it starts, and every day, week or month while it runs. The two can be used together. Until you change it, it looks as it starts, as before.
+- Updates: Check now says whether there is a newer version, with a button to download and install it. An update found while Retro Mania runs is offered in the status bar, and goes in the next time it starts if you leave it.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
