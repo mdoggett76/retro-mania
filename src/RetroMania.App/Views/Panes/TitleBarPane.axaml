@@ -38,14 +38,26 @@
                     <Button.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedLeft">
                             <MenuItem Header="Import ROMs" Command="{Binding ImportRomsCommand}"
-                                      ToolTip.Tip="ROM files for the emulated machines, and remakes you downloaded" />
+                                      ToolTip.Tip="ROM files for the emulated machines, and remakes you downloaded">
+                                <MenuItem.Icon><Path Classes="itemicon" Data="M3 6a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9 13l3 3 3-3" /></MenuItem.Icon>
+                            </MenuItem>
                             <MenuItem Header="Import a single ROM from File" Click="ImportRom_Click"
-                                      ToolTip.Tip="A game you downloaded or bought for an old machine: a ROM, a disk or tape image, or a zip holding one. It is copied into your library, listed under its machine and played in that machine's emulator." />
+                                      ToolTip.Tip="A game you downloaded or bought for an old machine: a ROM, a disk or tape image, or a zip holding one. It is copied into your library, listed under its machine and played in that machine's emulator.">
+                                <MenuItem.Icon><Path Classes="itemicon" Data="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M12 12v6M9 15l3 3 3-3" /></MenuItem.Icon>
+                            </MenuItem>
                             <MenuItem Header="Import a Windows Game" Click="ImportWindows_Click"
-                                      ToolTip.Tip="A Windows game you have, a remake or any other: its zip or 7z, which is unpacked into your library, or its program, which stays where it is. It is listed under Microsoft, Windows." />
-                            <MenuItem Header="Import MAME" Command="{Binding ImportMameCommand}" ToolTip.Tip="Arcade games from your MAME sets" />
-                            <MenuItem Header="Import C64 Dreams" Command="{Binding ImportC64DreamsCommand}" />
-                            <MenuItem Header="Import eXoDOS" Command="{Binding ImportExoDosCommand}" />
+                                      ToolTip.Tip="A Windows game you have, a remake or any other: its zip or 7z, which is unpacked into your library, or its program, which stays where it is. It is listed under Microsoft, Windows.">
+                                <MenuItem.Icon><Path Classes="itemicon" Data="M3 4h18v16H3zM3 12h18M12 4v16" /></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="Import MAME" Command="{Binding ImportMameCommand}" ToolTip.Tip="Arcade games from your MAME sets">
+                                <MenuItem.Icon><Path Classes="itemicon" Data="M12 14V7M12 7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM5 14h14l2 7H3z" /></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="Import C64 Dreams" Command="{Binding ImportC64DreamsCommand}">
+                                <MenuItem.Icon><Path Classes="itemicon" Data="M2 8h20v10H2zM6 12h.01M10 12h.01M14 12h.01M18 12h.01M7 15h10" /></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="Import eXoDOS" Command="{Binding ImportExoDosCommand}">
+                                <MenuItem.Icon><Path Classes="itemicon" Data="M3 4h18v16H3zM7 9l3 3-3 3M12 15h5" /></MenuItem.Icon>
+                            </MenuItem>
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
@@ -58,11 +70,17 @@
                     <Button.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedLeft">
                             <MenuItem Header="Summary" Command="{Binding OpenSummaryCommand}"
-                                      ToolTip.Tip="What you have played, when and for how long" />
+                                      ToolTip.Tip="What you have played, when and for how long">
+                                <MenuItem.Icon><Path Classes="itemicon" Data="M3 21h18M6 21V11M12 21V4M18 21v-7" /></MenuItem.Icon>
+                            </MenuItem>
                             <MenuItem Header="Journeys" Command="{Binding OpenJourneysCommand}"
-                                      ToolTip.Tip="Guided tours through games you own, with your progress" />
+                                      ToolTip.Tip="Guided tours through games you own, with your progress">
+                                <MenuItem.Icon><Path Classes="itemicon" Data="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14" /></MenuItem.Icon>
+                            </MenuItem>
                             <MenuItem Header="Publishers" Command="{Binding OpenPublishersCommand}"
-                                      ToolTip.Tip="Publisher Spotlight: the famous publishers, their best-known games and what they scored at the time" />
+                                      ToolTip.Tip="Publisher Spotlight: the famous publishers, their best-known games and what they scored at the time">
+                                <MenuItem.Icon><Path Classes="itemicon" Data="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z" /></MenuItem.Icon>
+                            </MenuItem>
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
@@ -75,8 +93,12 @@
                     <Button.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedLeft">
                             <MenuItem Header="Smart Fix" Command="{Binding OpenSmartFixCommand}"
-                                      ToolTip.Tip="Find problems across your library and fix them in one go" />
-                            <MenuItem Header="Settings" Command="{Binding OpenSettingsCommand}" />
+                                      ToolTip.Tip="Find problems across your library and fix them in one go">
+                                <MenuItem.Icon><Path Classes="itemicon" Data="M5 19 16 8M14 6l4 4M18 3v3M16.5 4.5h3M6 5v2M5 6h2M19 14v2M18 15h2" /></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="Settings" Command="{Binding OpenSettingsCommand}">
+                                <MenuItem.Icon><Path Classes="itemicon" Data="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4v4M10 10v4M18 16v4" /></MenuItem.Icon>
+                            </MenuItem>
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
