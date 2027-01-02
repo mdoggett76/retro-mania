@@ -606,6 +606,11 @@ Version 3.9.2:
 - Settings, What to fetch: two new lists to tick and drag into order, Main game display and Thumbnails (pictures only). Big Screen follows the main display order.
 - The menu at the top right is now buttons with icons: Continue (with the game's box art), Games (the import menu), Insights (Summary, Journeys, Publishers), Tools (Smart Fix, Settings) and Big Screen.
 
+Version 3.9.3:
+
+- Intelligent Game Lists: the AI check no longer leaves a list full of wrong games when its rules were loose (a helicopter list that had found every game mentioning "air" or "sky"). The AI now gives a verdict on every game, is believed when nearly all of them are wrong, and an answer cut short by a local model is read as far as it goes and the rest asked again.
+- The items in the Games, Insights and Tools menus each have an icon.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
