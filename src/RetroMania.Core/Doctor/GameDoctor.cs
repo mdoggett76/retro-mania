@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Mania.Common.Ai;
 using Mania.Common.Ai.Skills;
+using Mania.Common.Suite;
 using RetroMania.Core.Ai;
 using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
@@ -143,7 +144,21 @@ public static partial class GameDoctor
     /// <summary>The skill's parts, from the common library: what the AI is told, and the settings it may change.</summary>
     internal static AiSkill Skill { get; } = SkillLibrary.Get(AiSetup.Program, SkillLibrary.RetroSupport);
 
-    public static string System() => Skill.Prompt();
+    /// <summary>The skill with what the user added to it.</summary>
+    private static AiSkill SkillNow => SkillLibrary.Get(AiSetup.Program, SkillLibrary.RetroSupport, SharedFolder.Default);
+
+    /// <summary>What an addition of the user's can be limited to, for the emulator and the machine.</summary>
+    public static string MachineChoice(string platformId) => "machine-" + platformId;
+
+    private static IReadOnlyCollection<string> Now(DoctorTarget? target)
+    {
+        if (target is null)
+            return [];
+        var emulator = target.IsRetroArch ? "retroarch" : target.IsMame ? "mame" : target.Standalone?.ToString().ToLowerInvariant();
+        return emulator is null ? [MachineChoice(target.Platform.Id)] : ["emulator-" + emulator, MachineChoice(target.Platform.Id)];
+    }
+
+    public static string System(DoctorTarget? target = null, AiSkill? skill = null) => (skill ?? SkillNow).Prompt(now: Now(target));
 
     private static string ShaderName(ShaderChoice s) => s switch
     {
@@ -186,8 +201,10 @@ public static partial class GameDoctor
     private const int MostOptions = 220;
 
     /// <summary>Everything the AI is told about the game and the PC. No account names, keys or folders are in it.</summary>
-    public static string Facts(DoctorTarget target, RetroArchAdapter? ra, GameTweaks tweaks, PcFacts pc, IReadOnlyList<string> missingBios)
+    /// <param name="skill">The skill to go by, when it is not the one in use.</param>
+    public static string Facts(DoctorTarget target, RetroArchAdapter? ra, GameTweaks tweaks, PcFacts pc, IReadOnlyList<string> missingBios, AiSkill? skill = null)
     {
+        skill ??= SkillNow;
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
         var g = target.Game;
@@ -260,7 +277,11 @@ public static partial class GameDoctor
                 sb.Append("- ").Append(s.Key).Append(": ").Append(s.Meaning).Append("; ").Append(s.Values).Append("; now ")
                     .AppendLine(mine.TryGetValue(s.Key, out var set) ? set + " (set by an earlier fix)" : file.TryGetValue(s.Key, out var has) ? has : "the emulator's default");
             }
+            if (skill.Correction(emulator.SkillPart + "-settings") is { } settingsFix)
+                sb.AppendLine(settingsFix);
             sb.AppendLine(emulator.Knowledge);
+            if (skill.Correction(emulator.SkillPart) is { } knowledgeFix)
+                sb.AppendLine(knowledgeFix);
         }
 
         if (target.TakesDisplay)
@@ -532,10 +553,11 @@ public static partial class GameDoctor
 
     /// <summary>Asks the AI about a problem with a game.</summary>
     public static async Task<DoctorPlan> AskAsync(IAiJson ai, DoctorTarget target, RetroArchAdapter? ra, GameTweaks tweaks, PcFacts pc,
-        IReadOnlyList<string> missingBios, string problem, IReadOnlyList<DoctorTurn> history, CancellationToken ct)
+        IReadOnlyList<string> missingBios, string problem, IReadOnlyList<DoctorTurn> history, CancellationToken ct, AiSkill? skill = null)
     {
-        var facts = Facts(target, ra, tweaks, pc, missingBios);
-        var json = await ai.AskAsync(System(), UserText(facts, problem, history), "game_fix", Schema, ct).ConfigureAwait(false);
+        skill ??= SkillNow;
+        var facts = Facts(target, ra, tweaks, pc, missingBios, skill);
+        var json = await ai.AskAsync(System(target, skill), UserText(facts, problem, history), "game_fix", Schema, ct).ConfigureAwait(false);
         return Parse(json, target, ra, tweaks);
     }
 
