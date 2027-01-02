@@ -2639,10 +2639,12 @@ public partial class MainViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void RestartToUpdate()
+    private async Task InstallUpdateAsync()
     {
-        if (_services?.Updates is { } updates)
-            Program.RestartToUpdate(updates);
+        if (_services?.Updates is not { } updates)
+            return;
+        UpdateVersion = null;
+        await Program.InstallUpdateAsync(updates);
     }
 
     /// <summary>Called once the window is visible; failures are non-fatal.</summary>
