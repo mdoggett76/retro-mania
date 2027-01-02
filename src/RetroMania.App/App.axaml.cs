@@ -127,13 +127,15 @@ public partial class App : Application
             instance.Woken += () => Avalonia.Threading.Dispatcher.UIThread.Post(window.BringToFront);
         PadNavigation.Controllers = services.Controllers;
         services.Controllers.Start();
+        services.KeepOllama();
         desktop.ShutdownRequested += (_, _) =>
         {
             services.Metadata.Dispose();
             services.Controllers.Dispose();
-            // The Ollama Retro Mania started is closed with it; one the user runs themselves is left alone.
-            services.Ollama.Dispose();
         };
+        // The shared Ollama stops only when no other Mania program is using it; one the user runs themselves is left alone.
+        // Done on leaving for certain: a request to close can still be refused.
+        desktop.Exit += (_, _) => services.LetGoOfOllama();
     }
 
     /// <summary>After a library move: says where the library is now, and offers to delete the copy left behind.</summary>

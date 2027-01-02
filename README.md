@@ -594,6 +594,12 @@ Version 3.9.0:
 - AI Skills: you can add one more setting of RetroArch, MAME or another emulator for Retro Support to change. It is picked from the settings the emulator really has, and takes only on or off, a number within limits, or one of a list. Fixes still ask first and can be undone.
 - AI Skills: the skills are shared with Theme Mania where both use them, so an addition to Theme Designer works in both unless you keep it to one.
 
+Version 3.9.1:
+
+- AI Engine: the Ollama the Mania programs share now keeps running until the last program using it closes, in whatever order they are closed. Before, closing the program that had started it took it away from the others.
+- AI Engine: when Ollama is the engine for one of the jobs, Retro Mania starts it as it opens, and starts it again if something stops it.
+- Updates: once you choose to download and install an update, Retro Mania closes, puts it in and opens again by itself.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.

@@ -594,6 +594,21 @@ public sealed class AppServices
     /// <summary>The Ollama the Mania programs share, when the user had one of them install it.</summary>
     public Mania.Common.Ai.OllamaLocal Ollama { get; }
 
+    private Mania.Common.Ai.OllamaKeeper? _ollamaKeeper;
+
+    /// <summary>
+    /// Keeps the shared Ollama running while Retro Mania is open and it is the engine for one of the jobs, whatever the
+    /// other Mania programs do.
+    /// </summary>
+    public void KeepOllama() => _ollamaKeeper ??= new(() => Ollama.IsInstalled && (ListAi == "ollama" || InfoAi == "ollama") ? Ollama : null);
+
+    /// <summary>As Retro Mania closes: the last Mania program to do this stops the shared Ollama.</summary>
+    public void LetGoOfOllama()
+    {
+        _ollamaKeeper?.Dispose();
+        Ollama.Dispose();
+    }
+
     /// <summary>The Claude model that writes lists and designs themes.</summary>
     public string ClaudeModel
     {
