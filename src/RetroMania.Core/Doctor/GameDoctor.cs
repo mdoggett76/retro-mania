@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Mania.Common.Ai;
+using Mania.Common.Ai.Skills;
 using RetroMania.Core.Ai;
 using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
@@ -139,59 +140,10 @@ public static partial class GameDoctor
         }
         """;
 
-    public static string System()
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine("""
-            You are the troubleshooting assistant inside Retro Mania, a Windows front end for retro game emulators.
-            The user describes a problem with one game, or with every game on one machine, or how they would like
-            it to look, sound or feel. You are given how the game is set up. Work out the most likely cause and answer with JSON only, matching the schema.
+    /// <summary>The skill's parts, from the common library: what the AI is told, and the settings it may change.</summary>
+    internal static AiSkill Skill { get; } = SkillLibrary.Get(AiSetup.Program, SkillLibrary.RetroSupport);
 
-            You cannot run the game or see the screen. Propose the fewest changes that address what the user said,
-            and change nothing that is unrelated. If the facts given don't explain the problem, say so and give the
-            most likely things to try as manual_steps rather than guessing at settings.
-
-            Fields:
-            - reply: two or three short plain sentences for a non-technical user: what is probably wrong and what
-              the changes below do. Do not list setting names here; the app lists the changes under your reply.
-            - shader: the picture filter. "off" is sharp raw pixels; "crt" is a full old-television look; "crt_light"
-              is a gentler television look; "scanlines" is thin dark lines only; "lcd" is a handheld screen grid.
-              "keep" leaves it alone.
-            - aspect: the picture's shape. "core" is the game's own shape, "4:3" and "16:9" force one, "fill"
-              stretches to the whole screen. "keep" leaves it alone.
-            - integer_scale: "on" keeps pixels evenly sized (sharper, with borders), "off" fills more of the screen.
-            - bezel: the artwork around the picture, "on" or "off".
-            - run_ahead: frames of run-ahead to cut input delay, 0 to 3; -1 to leave alone. Only for 8 and 16-bit machines.
-            - rotation: quarter turns clockwise, 0 to 3; -1 to leave alone.
-            - retroarch: RetroArch settings to change, only from the allowed list below, with a value it allows.
-            - core_options: options of the game's core, only keys from the "Core options now" list, with a value
-              that option really has. Never invent a key.
-            - mame: MAME options to change, only from the allowed MAME list below, with a value it allows. Only
-              when the emulator is MAME.
-            - emulator: settings of the game's own emulator to change, only keys from the "Emulator settings you
-              may change" list in the facts, with a value that list allows. Retro Mania makes these changes itself
-              once the user agrees, so use this field, not manual_steps, for anything on that list.
-            - use_core: another core to run this game with, only one from "Other cores installed"; otherwise null.
-            - manual_steps: things the user must do themselves, each one short sentence, in order. Use these for
-              anything you cannot change with the fields above: never for a setting you can change. When a controller does nothing, first say in one step what should work (which button is the
-              coin, which starts) before sending the user to Windows or to menus.
-            - helps_all_games: true when the cause is the PC, the emulator or the core, so the same fix would help
-              the machine's other games; false when it is particular to this one game.
-
-            Use "keep", -1, null and empty lists for everything you are not changing. Display fields (shader, aspect,
-            integer_scale, bezel, run_ahead, rotation) work only where the facts say Retro Mania draws the display
-            settings. The retroarch and core_options fields work only when the emulator is RetroArch.
-
-            RetroArch settings you may change (key: meaning; allowed values):
-            """);
-        foreach (var s in RetroArchSettings.All)
-            sb.Append("- ").Append(s.Key).Append(": ").Append(s.Meaning).Append("; ").AppendLine(s.Values);
-        sb.AppendLine().AppendLine("MAME options you may change (key: meaning; allowed values):");
-        foreach (var s in MameSettings.All)
-            sb.Append("- ").Append(s.Key).Append(": ").Append(s.Meaning).Append("; ").AppendLine(s.Values);
-        sb.AppendLine().AppendLine(MameSettings.Knowledge);
-        return sb.ToString();
-    }
+    public static string System() => Skill.Prompt();
 
     private static string ShaderName(ShaderChoice s) => s switch
     {
@@ -543,7 +495,7 @@ public static partial class GameDoctor
                             steps.Add($"In MAME's own settings, set {key} to {raw}.");
                         continue;
                     }
-                    var now = inForce.GetValueOrDefault(key, setting.Default);
+                    var now = inForce.TryGetValue(key, out var set) ? set : setting.Default;
                     if (now == value || changes.Any(c => c.Kind == "mame" && c.Key == key))
                         continue;
                     var semi = setting.Meaning.IndexOfAny([';', ':']);

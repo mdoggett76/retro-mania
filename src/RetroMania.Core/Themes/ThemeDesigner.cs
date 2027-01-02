@@ -7,6 +7,8 @@ using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
 using Mania.Common.Ai;
+using Mania.Common.Ai.Skills;
+using RetroMania.Core.Ai;
 
 namespace RetroMania.Core.Themes;
 
@@ -60,7 +62,7 @@ public interface IThemeDesigner
 /// <summary>Why the AI couldn't design: not set up, not running, or a reply that made no sense.</summary>
 public sealed class ThemeDesignException(string message, Exception? inner = null) : Exception(message, inner);
 
-/// <summary>The instructions and JSON schema every AI is given for theme design, and how a reply is checked and applied.</summary>
+/// <summary>The instructions (the common Theme Designer skill) and JSON schema every AI is given for theme design, and how a reply is checked and applied.</summary>
 public static partial class ThemeDesignPrompt
 {
     private static readonly string[] PaneNames = ["TitleBar", "Featured", "Games", "Info"];
@@ -122,64 +124,13 @@ public static partial class ThemeDesignPrompt
         return doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone());
     }
 
+    private static readonly AiSkill Skill = SkillLibrary.Get(AiSetup.Program, SkillLibrary.ThemeDesigner);
+
+    /// <summary>What the AI is told: the Theme Designer skill, with the theme as it is now.</summary>
     public static string System(Theme theme, bool bigScreen, IReadOnlyList<DesignTurn> earlier)
     {
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
-        sb.AppendLine("""
-            You are the designer inside the theme editor of Retro Mania, a Windows front end for retro video games.
-            The user describes the look they want in plain words; you answer with changes to the theme as JSON only, matching the schema.
-            The user will often follow up with small requests ("a bit darker", "swap the accents", "put the navigation on the right").
-            Change ONLY what the request asks for or clearly implies. For everything else answer null (colours), "keep" (fonts, arrangement, options) and an empty panes list.
-            A first, broad request ("a 1980s arcade look", "calm forest colours") should set all five colours and both fonts.
-
-            COLOURS, each a six digit code such as "#1A2B3C":
-            - background: behind everything. Themes are usually dark here, but a light theme is fine when asked for.
-            - panel: boxes, cards and menus. A shade close to the background, slightly lighter on dark themes or slightly darker on light ones.
-            - text: the main text. Lighter and dimmer text shades are worked out from it. It must contrast strongly with background and panel (at least 7 to 1).
-            - accent: buttons, the selected item, highlights. Words on buttons are worked out to be readable on it.
-            - accent2: headings in lists, links, the selected game. It is used as text on the background, so it must stand out from it (at least 4.5 to 1) and look different from accent.
-
-            FONTS, by exact name:
-            - "Chakra Petch": angular, technical, arcade and sci-fi. "Inter": clean modern sans serif, very readable.
-            - "Segoe UI": the plain Windows look. "Bahnschrift": narrow, engineered, road-sign style. "Trebuchet MS": friendly and rounded, early 2000s.
-            - "Verdana": wide and plain, easy to read small. "Georgia": a serif, bookish and classic. "Consolas": fixed width, terminal and code.
-            display_font is for headings and game names; body_font is for lists, descriptions and buttons and should stay easy to read.
-            """);
-        if (bigScreen)
-        {
-            sb.AppendLine("""
-
-                The user is editing BIG SCREEN, the full-screen view for a TV and a game pad. Only its colours and fonts are yours to change here:
-                answer "keep" for arrangement, featured_picture and save_states, and an empty panes list.
-                """);
-        }
-        else
-        {
-            sb.AppendLine("""
-
-                LAYOUT. The navigation (search box and the list of machines, stores and lists) is always down the left of the window and is not yours to move.
-                The rest of the window is the main display, which has four panes:
-                - TitleBar: the menu bar with the page's name and the window's buttons. A flat strip 3 high, normally right across the top. Required.
-                - Featured: the selected game's picture, details and Play button. Wide and short (about 9 to 10 high), or tall and narrow at a side (about 14 wide).
-                - Games: the grid or list of games. The biggest pane. Required.
-                - Info: facts about the selected machine. Narrow and tall at a side (about 12 wide), or wide and short along the bottom (about 7 high).
-                To change the layout, prefer a ready-made arrangement by name:
-                """);
-            foreach (var a in ThemeLayouts.All)
-                sb.AppendLine(inv, $"- \"{a.Name}\"");
-            sb.AppendLine("""
-                Only when none fits, answer arrangement "custom" and give all four panes in panes. Rules for a custom layout:
-                - The grid covers the main display only: 48 columns by 27 rows; x and w count columns, y and h count rows; multiples of 0.5 only.
-                - Panes must not overlap and must stay inside the grid. Together the visible panes should fill the whole grid with no holes.
-                - Smallest sizes (w by h): TitleBar 16 by 3, Featured 10 by 7, Games 14 by 8, Info 8 by 5.
-                - Featured and Info may be left out with visible false (still give them a rectangle). The other two must be visible.
-                When the layout is not being changed, answer arrangement "keep" and an empty panes list.
-
-                OPTIONS. featured_picture: "auto" (screenshot or video with the box art in front), "screenshot" (screenshot or video alone), "box" (box art alone).
-                save_states: whether the featured game lists its save states ("show" or "hide").
-                """);
-        }
         sb.AppendLine().AppendLine(bigScreen ? "BIG SCREEN'S COLOURS AND FONTS NOW:" : "THE THEME NOW:");
         var c = bigScreen ? theme.BigScreen?.Colours ?? theme.Colours : theme.Colours;
         var f = bigScreen ? theme.BigScreen?.Fonts ?? theme.Fonts : theme.Fonts;
@@ -198,11 +149,13 @@ public static partial class ThemeDesignPrompt
             foreach (var turn in earlier.TakeLast(6))
                 sb.AppendLine(inv, $"- The user asked: \"{turn.Request}\". You answered: {turn.Summary}");
         }
-        sb.AppendLine().AppendLine("""
-            summary: one or two short sentences in plain English telling the user what you changed, without colour codes.
-            If the request asks for something you cannot change here (pictures, icons, sounds, text size, anything outside this list), change what you can and say so in the summary.
-            """);
-        return sb.ToString();
+        var values = new Dictionary<string, string>
+        {
+            ["arrangements"] = string.Join("\n", ThemeLayouts.All.Select(a => $"- \"{a.Name}\"")),
+            ["now"] = sb.ToString(),
+        };
+        // There is always a theme open in the editor, so every request is a change to one.
+        return Skill.Prompt(values, ["adjusting", bigScreen ? "big-screen" : "main-window"]);
     }
 
     /// <summary>Reads the AI's JSON reply. Anything missing or odd is taken as "leave it alone".</summary>

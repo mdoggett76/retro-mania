@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using Mania.Common.Ai.Skills;
 using RetroMania.Core.Data;
 using RetroMania.Core.Emulators;
 
@@ -109,55 +110,14 @@ public sealed class GameTweaks(LibraryDatabase db)
 }
 
 /// <summary>
-/// The RetroArch settings the assistant may change, each with the values it may take. Anything else an AI asks
+/// The RetroArch settings the assistant may change, each with the values it may take, from the Retro Support skill. Anything else an AI asks
 /// for is shown to the user as a step to do by hand: no paths, accounts, network or input settings are ever written.
 /// </summary>
 public static class RetroArchSettings
 {
-    private static bool Bool(string v) => v is "true" or "false";
+    public static IReadOnlyList<SkillSetting> All { get; } = GameDoctor.Skill.Part("retroarch-settings").Settings;
 
-    private static Func<string, bool> Int(int min, int max) =>
-        v => int.TryParse(v, NumberStyles.None, CultureInfo.InvariantCulture, out var n) && n >= min && n <= max;
-
-    private static Func<string, bool> Number(double min, double max) =>
-        v => double.TryParse(v, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var n) && n >= min && n <= max;
-
-    private static Func<string, bool> OneOf(params string[] values) => v => values.Contains(v, StringComparer.Ordinal);
-
-    public sealed record Setting(string Key, string Meaning, Func<string, bool> Accepts, string Values);
-
-    public static IReadOnlyList<Setting> All { get; } =
-    [
-        new("audio_driver", "how sound reaches Windows", OneOf("wasapi", "xaudio", "dsound", "sdl2"), "wasapi, xaudio, dsound, sdl2"),
-        new("audio_enable", "sound on or off", Bool, "true, false"),
-        new("audio_sync", "keep the game in time with the sound", Bool, "true, false"),
-        new("audio_latency", "sound buffer in milliseconds; higher cures crackling, lower cuts delay", Int(16, 512), "16 to 512"),
-        new("audio_out_rate", "sound output rate in Hz", OneOf("44100", "48000", "96000"), "44100, 48000, 96000"),
-        new("audio_volume", "volume change in decibels", Number(-40, 12), "-40 to 12"),
-        new("audio_rate_control", "small speed changes to keep sound smooth", Bool, "true, false"),
-        new("audio_wasapi_exclusive_mode", "WASAPI takes the sound device for itself", Bool, "true, false"),
-        new("video_driver", "how the picture is drawn; some cores need gl or vulkan", OneOf("d3d11", "d3d12", "vulkan", "gl", "glcore"), "d3d11, d3d12, vulkan, gl, glcore"),
-        new("video_vsync", "wait for the screen's refresh; cures tearing", Bool, "true, false"),
-        new("video_swap_interval", "screen refreshes per game frame; 0 works it out, 2 or 3 suit a 120 or 180 Hz screen", Int(0, 4), "0 to 4"),
-        new("video_threaded", "draw on a second thread; faster on weak PCs, less smooth", Bool, "true, false"),
-        new("video_hard_sync", "tighter timing with the gl driver; cuts input delay", Bool, "true, false"),
-        new("video_frame_delay", "milliseconds to wait before each frame; cuts input delay", Int(0, 19), "0 to 19"),
-        new("video_frame_delay_auto", "choose the frame delay automatically", Bool, "true, false"),
-        new("video_smooth", "bilinear smoothing: true is softer, false is sharp pixels", Bool, "true, false"),
-        new("video_refresh_rate", "the screen's refresh rate as RetroArch believes it", Number(20, 400), "20 to 400"),
-        new("video_black_frame_insertion", "black frames between game frames on a fast screen; cuts motion blur", Int(0, 5), "0 to 5"),
-        new("video_max_swapchain_images", "frames queued for the screen; fewer cuts input delay", Int(1, 4), "1 to 4"),
-        new("video_crop_overscan", "trim the rough edges of the picture", Bool, "true, false"),
-        new("vrr_runloop_enable", "run at the game's exact rate on a G-Sync or FreeSync screen", Bool, "true, false"),
-        new("fastforward_ratio", "top speed when fast-forwarding; 0 is no limit", Number(0, 20), "0 to 20"),
-        new("rewind_enable", "rewind; costs speed", Bool, "true, false"),
-        new("input_poll_type_behavior", "when the controller is read: 0 early, 1 normal, 2 late (least delay)", Int(0, 2), "0 to 2"),
-        new("input_player1_analog_dpad_mode", "make a stick of pad 1 act as its D-pad, to steer with the stick: 0 off, 1 left stick, 2 right stick, 3 left stick always, 4 right stick always (use 3 or 4 when 1 or 2 does nothing)", Int(0, 4), "0 to 4"),
-        new("input_player2_analog_dpad_mode", "the same for pad 2", Int(0, 4), "0 to 4"),
-        new("menu_pause_libretro", "pause the game while RetroArch's menu is open", Bool, "true, false"),
-    ];
-
-    private static readonly Dictionary<string, Setting> ByKey = All.ToDictionary(s => s.Key, StringComparer.Ordinal);
+    private static readonly Dictionary<string, SkillSetting> ByKey = All.ToDictionary(s => s.Key, StringComparer.Ordinal);
 
     public static bool IsAllowed(string key, string value) => ByKey.TryGetValue(key, out var s) && s.Accepts(value);
 
