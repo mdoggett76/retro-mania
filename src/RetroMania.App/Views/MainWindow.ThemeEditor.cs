@@ -283,6 +283,17 @@ public partial class MainWindow
         await ShowSettingsAsync(themes: true, themeId: saved ? themeId : null);
     }
 
+    /// <summary>What has to happen before an update may close Retro Mania, in words that follow "as soon as"; null when nothing has to.</summary>
+    public string? KeepsOpen => Vm?.IsPlaying == true ? "you have finished playing"
+        : _editor is not null ? "you close the theme editor"
+        : OwnedWindows.Count > 0 ? "you close the window that is open in Retro Mania" : null;
+
+    public void Say(string words)
+    {
+        if (Vm is { } vm)
+            vm.StatusText = words;
+    }
+
     /// <summary>Closing the main window while a theme is being edited asks the editor to close first.</summary>
     protected override void OnClosing(WindowClosingEventArgs e)
     {

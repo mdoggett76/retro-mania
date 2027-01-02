@@ -167,8 +167,8 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty]
     public partial string? InstallUpdateText { get; set; }
 
-    /// <summary>Set by the window: keeps the settings, closes and restarts into the update.</summary>
-    public Action<ProgramUpdates>? RestartToUpdate { get; set; }
+    /// <summary>Set by the window: keeps the settings, and has the downloaded update installed.</summary>
+    public Action<ProgramUpdates>? InstallNow { get; set; }
 
     [RelayCommand]
     private async Task InstallUpdateAsync()
@@ -184,7 +184,8 @@ public partial class SettingsViewModel : ViewModelBase
         }));
         if (answer == UpdateAnswer.Ready)
         {
-            RestartToUpdate?.Invoke(updates);
+            UpdateStatus = UpdateWords.Installing("Retro Mania", updates.AvailableVersion);
+            InstallNow?.Invoke(updates);
             return;
         }
         InstallUpdateText = button;
