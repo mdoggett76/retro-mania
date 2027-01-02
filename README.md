@@ -611,6 +611,10 @@ Version 3.9.3:
 - Intelligent Game Lists: the AI check no longer leaves a list full of wrong games when its rules were loose (a helicopter list that had found every game mentioning "air" or "sky"). The AI now gives a verdict on every game, is believed when nearly all of them are wrong, and an answer cut short by a local model is read as far as it goes and the rest asked again.
 - The items in the Games, Insights and Tools menus each have an icon.
 
+Version 3.9.4:
+
+- Intelligent Game Lists: the AI check now also reads the part of a game's description where the list's search word appears, not only its opening. A local model had taken Desert Strike out of a helicopter list because the opening of its description tells the story and the helicopter is mentioned further down.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
