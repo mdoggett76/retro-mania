@@ -586,6 +586,14 @@ Version 3.8.0:
 - Updates: Settings > Administration sets when Retro Mania looks for a newer version: as it starts, and every day, week or month while it runs. The two can be used together. Until you change it, it looks as it starts, as before.
 - Updates: Check now says whether there is a newer version, with a button to download and install it. An update found while Retro Mania runs is offered in the status bar, and goes in the next time it starts if you leave it.
 
+Version 3.9.0:
+
+- AI Skills: a new page in Settings shows what the AI is told for each kind of work: Theme Designer, Retro Support, Library Assistant, Game Companion and Game Details. Each skill is made of instructions, topics and actions, and all of them can be read.
+- AI Skills: you can add your own instructions, topics and actions, and correct a built-in part. The built-in parts can't be changed or deleted, so updates never clash with what you added. An addition can be for one emulator, one machine or one kind of work, and can be switched off or deleted.
+- AI Skills: Try it asks the AI the same thing without your addition and with it, and changes nothing.
+- AI Skills: you can add one more setting of RetroArch, MAME or another emulator for Retro Support to change. It is picked from the settings the emulator really has, and takes only on or off, a number within limits, or one of a list. Fixes still ask first and can be undone.
+- AI Skills: the skills are shared with Theme Mania where both use them, so an addition to Theme Designer works in both unless you keep it to one.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
