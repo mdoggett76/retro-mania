@@ -38,17 +38,19 @@ public sealed class GameTweaks(LibraryDatabase db)
     /// The MAME command-line arguments for a game: those for every MAME game, then its own, a later one replacing
     /// an earlier one for the same option. Only options on the allowed list are ever passed.
     /// </summary>
-    public IReadOnlyList<string> MameArgs(GameRecord game) => [.. MameValues(game).SelectMany(p => MameSettings.Find(p.Key)!.Args(p.Value))];
+    public IReadOnlyList<string> MameArgs(GameRecord game) => MameValues(game) is { Count: > 0 } values && MameSettings.All is var all
+        ? [.. values.SelectMany(p => all.FirstOrDefault(s => s.Key == p.Key)?.Args(p.Value) ?? [])] : [];
 
     /// <summary>The MAME options in force for a game, by name.</summary>
     public IReadOnlyDictionary<string, string> MameValues(GameRecord game)
     {
         var merged = new Dictionary<string, string>(StringComparer.Ordinal);
+        var all = MameSettings.All;
         foreach (var key in new[] { MameKey, MameGameKey(game.Id) })
         {
             foreach (var (name, value) in Read(key))
             {
-                if (MameSettings.IsAllowed(name, value))
+                if (all.Takes(name, value))
                     merged[name] = value;
             }
         }
@@ -87,11 +89,12 @@ public sealed class GameTweaks(LibraryDatabase db)
     public IReadOnlyList<string> RetroArchLines(GameRecord game)
     {
         var merged = new Dictionary<string, string>(StringComparer.Ordinal);
+        var all = RetroArchSettings.All;
         foreach (var key in new[] { EmulatorKey, MachineKey(game.PlatformId), GameKey(game.Id) })
         {
             foreach (var (name, value) in Read(key))
             {
-                if (RetroArchSettings.IsAllowed(name, value) || CoreControllers.IsStored(name, value))
+                if (all.Takes(name, value) || CoreControllers.IsStored(name, value))
                     merged[name] = value;
             }
         }
@@ -115,13 +118,15 @@ public sealed class GameTweaks(LibraryDatabase db)
 /// </summary>
 public static class RetroArchSettings
 {
-    public static IReadOnlyList<SkillSetting> All { get; } = GameDoctor.Skill.Part("retroarch-settings").Settings;
+    /// <summary>As they are in the skill at this moment, the user's own among them.</summary>
+    public static IReadOnlyList<SkillSetting> All => In(GameDoctor.SkillNow);
 
-    private static readonly Dictionary<string, SkillSetting> ByKey = All.ToDictionary(s => s.Key, StringComparer.Ordinal);
+    public static IReadOnlyList<SkillSetting> In(AiSkill skill) => skill.Settings("retroarch-settings");
 
-    public static bool IsAllowed(string key, string value) => ByKey.TryGetValue(key, out var s) && s.Accepts(value);
+    public static bool IsAllowed(string key, string value) => All.Takes(key, value);
 
-    public static bool IsKnown(string key) => ByKey.ContainsKey(key);
+    /// <summary>Whether a list has a setting that may have this value.</summary>
+    public static bool Takes(this IReadOnlyList<SkillSetting> settings, string key, string value) => settings.FirstOrDefault(s => s.Key == key)?.Accepts(value) == true;
 }
 
 /// <summary>

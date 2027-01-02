@@ -36,6 +36,9 @@ public sealed record DoctorTarget(
     /// <summary>That emulator's changeable settings; null for RetroArch, MAME and emulators with none.</summary>
     public EmulatorOptions? Options => Standalone is { } kind ? EmulatorSettings.For(kind) : null;
 
+    /// <summary>The same by a skill that is not the one in use.</summary>
+    public EmulatorOptions? OptionsIn(AiSkill skill) => Standalone is { } kind ? EmulatorSettings.For(kind, skill) : null;
+
     /// <summary>The question is about every game on the machine, not this one: the game only stands for them.</summary>
     public bool AllGames { get; init; }
 }
@@ -141,11 +144,8 @@ public static partial class GameDoctor
         }
         """;
 
-    /// <summary>The skill's parts, from the common library: what the AI is told, and the settings it may change.</summary>
-    internal static AiSkill Skill { get; } = SkillLibrary.Get(AiSetup.Program, SkillLibrary.RetroSupport);
-
-    /// <summary>The skill with what the user added to it.</summary>
-    private static AiSkill SkillNow => SkillLibrary.Get(AiSetup.Program, SkillLibrary.RetroSupport, SharedFolder.Default);
+    /// <summary>The skill, from the common library, with what the user added to it: what the AI is told, and the settings it may change.</summary>
+    internal static AiSkill SkillNow => SkillLibrary.Get(AiSetup.Program, SkillLibrary.RetroSupport, SharedFolder.Default);
 
     /// <summary>What an addition of the user's can be limited to, for the emulator and the machine.</summary>
     public static string MachineChoice(string platformId) => "machine-" + platformId;
@@ -253,9 +253,9 @@ public static partial class GameDoctor
             var mine = tweaks.MameValues(g);
             sb.AppendLine();
             sb.AppendLine("MAME options now (MAME's own menu has not been used to change button assignments unless the user says so):");
-            foreach (var s in MameSettings.All)
+            foreach (var s in MameSettings.In(skill))
             {
-                sb.Append("- ").Append(s.Key).Append(" = ").AppendLine(mine.TryGetValue(s.Key, out var set) ? set + " (set by an earlier fix)" : s.Default);
+                sb.Append("- ").Append(s.Key).Append(" = ").AppendLine(mine.TryGetValue(s.Key, out var set) ? set + " (set by an earlier fix)" : s.Default ?? "MAME's own");
             }
         }
 
@@ -266,7 +266,7 @@ public static partial class GameDoctor
                 .AppendLine(" game, not this one: the game above only stands for them. Answer for the machine as a whole and set helps_all_games true.");
         }
 
-        if (target.Options is { } emulator)
+        if (target.OptionsIn(skill) is { } emulator)
         {
             var mine = EmulatorSettings.Values(tweaks, emulator, g);
             var file = target.EmulatorFolder is { } folder ? emulator.Now(folder) : new Dictionary<string, string>();
@@ -296,7 +296,7 @@ public static partial class GameDoctor
             sb.Append("- run_ahead: ").AppendLine(d.RunAhead.ToString(inv));
             sb.Append("- rotation: ").AppendLine(d.Rotation.ToString(inv));
         }
-        else if (target.Options is null)
+        else if (target.Standalone is null)
         {
             sb.AppendLine();
             sb.AppendLine("Retro Mania cannot change this emulator's settings: give manual_steps for its own menus.");
@@ -330,7 +330,7 @@ public static partial class GameDoctor
             }
             sb.AppendLine();
             sb.AppendLine("RetroArch settings now:");
-            foreach (var s in RetroArchSettings.All)
+            foreach (var s in RetroArchSettings.In(skill))
             {
                 var value = mine.TryGetValue(s.Key, out var changed) ? changed + " (set by an earlier fix)" : ra.ReadConfig(s.Key);
                 if (!string.IsNullOrEmpty(value))
@@ -376,8 +376,10 @@ public static partial class GameDoctor
     /// Reads the AI's JSON and keeps only what Retro Mania can safely do for this game. A change that is already
     /// so is dropped; a RetroArch setting off the allowed list becomes a step for the user.
     /// </summary>
-    public static DoctorPlan Parse(string? json, DoctorTarget target, RetroArchAdapter? ra, GameTweaks tweaks)
+    /// <param name="skill">The skill to go by, when it is not the one in use.</param>
+    public static DoctorPlan Parse(string? json, DoctorTarget target, RetroArchAdapter? ra, GameTweaks tweaks, AiSkill? skill = null)
     {
+        skill ??= SkillNow;
         var text = (json ?? "").Trim();
         if (text.StartsWith("```", StringComparison.Ordinal))
         {
@@ -458,9 +460,10 @@ public static partial class GameDoctor
             if (target.IsRetroArch)
             {
                 var inForce = tweaks.RetroArchLines(target.Game).ToHashSet(StringComparer.Ordinal);
+                var all = RetroArchSettings.In(skill);
                 foreach (var (key, raw) in Pairs("retroarch").Take(10))
                 {
-                    var value = raw.ToLowerInvariant();
+                    var setting = all.FirstOrDefault(s => s.Key == key);
                     // The kind of controller in a port: only one the game's core has, by its name or number.
                     if (CoreControllers.IsKey(key) && CoreControllers.Find(target.Core, raw) is { } kind)
                     {
@@ -469,7 +472,7 @@ public static partial class GameDoctor
                             changes.Add(new("retroarch", key, number, $"Controller in port {key[^1]}: {kind.Name}"));
                         continue;
                     }
-                    if (!RetroArchSettings.IsAllowed(key, value))
+                    if (setting?.Spelt(raw.ToLowerInvariant()) is not { } value)
                     {
                         if (OptionKey().IsMatch(key) && OptionValue().IsMatch(raw))
                             steps.Add($"In RetroArch's own settings, set {key} to {raw}.");
@@ -479,7 +482,7 @@ public static partial class GameDoctor
                         continue;
                     if (!inForce.Any(l => l.StartsWith(key + " = ", StringComparison.Ordinal)) && ra?.ReadConfig(key) == value)
                         continue;
-                    var meaning = RetroArchSettings.All.First(s => s.Key == key).Meaning;
+                    var meaning = setting.Meaning;
                     var semi = meaning.IndexOf(';', StringComparison.Ordinal);
                     changes.Add(new("retroarch", key, value, $"RetroArch {key}: {value} ({(semi > 0 ? meaning[..semi] : meaning)})"));
                 }
@@ -506,16 +509,18 @@ public static partial class GameDoctor
             if (target.IsMame)
             {
                 var inForce = tweaks.MameValues(target.Game);
+                var all = MameSettings.In(skill);
                 foreach (var (rawKey, raw) in Pairs("mame").Take(8))
                 {
                     var key = rawKey.TrimStart('-').ToLowerInvariant();
                     var value = raw.ToLowerInvariant() switch { "true" or "on" or "yes" => "1", "false" or "off" or "no" => "0", var v => v };
-                    if (MameSettings.Find(key) is not { } setting || !setting.Accepts(value))
+                    if (all.FirstOrDefault(s => s.Key == key) is not { } setting || (setting.Spelt(value) ?? setting.Spelt(raw)) is not { } spelt)
                     {
                         if (OptionKey().IsMatch(key) && OptionValue().IsMatch(raw))
                             steps.Add($"In MAME's own settings, set {key} to {raw}.");
                         continue;
                     }
+                    value = spelt;
                     var now = inForce.TryGetValue(key, out var set) ? set : setting.Default;
                     if (now == value || changes.Any(c => c.Kind == "mame" && c.Key == key))
                         continue;
@@ -524,7 +529,7 @@ public static partial class GameDoctor
                 }
             }
 
-            if (target.Options is { } emulator)
+            if (target.OptionsIn(skill) is { } emulator)
             {
                 var inForce = EmulatorSettings.Values(tweaks, emulator, target.Game);
                 var file = target.EmulatorFolder is { } folder ? emulator.Now(folder) : new Dictionary<string, string>();
@@ -558,7 +563,7 @@ public static partial class GameDoctor
         skill ??= SkillNow;
         var facts = Facts(target, ra, tweaks, pc, missingBios, skill);
         var json = await ai.AskAsync(System(target, skill), UserText(facts, problem, history), "game_fix", Schema, ct).ConfigureAwait(false);
-        return Parse(json, target, ra, tweaks);
+        return Parse(json, target, ra, tweaks, skill);
     }
 
     private static DisplaySettings With(DisplaySettings d, DoctorChange c) => c.Key switch
@@ -629,8 +634,9 @@ public static partial class GameDoctor
             }
         }
 
+        var retroArch = RetroArchSettings.All;
         var settings = changes.Where(c => c.Kind == "retroarch"
-            && (RetroArchSettings.IsAllowed(c.Key, c.Value) || (CoreControllers.IsKey(c.Key) && CoreControllers.Find(target.Core, c.Value) is not null))).ToList();
+            && (retroArch.Takes(c.Key, c.Value) || (CoreControllers.IsKey(c.Key) && CoreControllers.Find(target.Core, c.Value) is not null))).ToList();
         if (settings.Count > 0)
         {
             var key = GameTweaks.KeyFor(scope, game);
@@ -642,7 +648,8 @@ public static partial class GameDoctor
         }
 
         // MAME runs one machine's games, so "all of the machine's games" and "all of MAME's" are the same thing.
-        var mame = changes.Where(c => c.Kind == "mame" && MameSettings.IsAllowed(c.Key, c.Value)).ToList();
+        var mameOptions = MameSettings.All;
+        var mame = changes.Where(c => c.Kind == "mame" && mameOptions.Takes(c.Key, c.Value)).ToList();
         if (mame.Count > 0)
         {
             var key = scope == FixScope.Game ? GameTweaks.MameGameKey(game.Id) : GameTweaks.MameKey;
@@ -654,7 +661,8 @@ public static partial class GameDoctor
         }
 
         // An emulator that runs on its own: the fix is kept here and written into its file when a game starts.
-        var emu = changes.Where(c => c.Kind == "emu" && target.Options?.Find(c.Key)?.Accepts(c.Value) == true).ToList();
+        var standalone = changes.Any(c => c.Kind == "emu") ? target.Options : null;
+        var emu = changes.Where(c => c.Kind == "emu" && standalone?.Find(c.Key)?.Accepts(c.Value) == true).ToList();
         if (emu.Count > 0)
         {
             var key = scope == FixScope.Game ? EmulatorSettings.GameKey(game.Id) : EmulatorSettings.MachineKey(game.PlatformId);
