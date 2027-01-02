@@ -28,7 +28,8 @@
                                   AutomationProperties.Name="{Binding Name}">
                             <StackPanel>
                                 <TextBlock Text="{Binding Name}" FontSize="14" />
-                                <TextBlock Classes="hint" Text="{Binding Hint}" TextWrapping="Wrap" />
+                                <TextBlock Classes="hint" Text="{Binding Hint}" TextWrapping="Wrap"
+                                           IsVisible="{Binding Hint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                             </StackPanel>
                         </CheckBox>
                     </DockPanel>

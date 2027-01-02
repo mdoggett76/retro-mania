@@ -44,6 +44,8 @@ public partial class SettingsViewModel : ViewModelBase
         MetadataEnabled = m.Enabled;
         MediaSources = new SourceListViewModel(m.Media);
         InfoSources = new SourceListViewModel(m.Info);
+        MainDisplay = new SourceListViewModel(services.MainDisplay, RetroMania.Core.Data.MediaType.Describe);
+        ThumbDisplay = new SourceListViewModel(services.ThumbDisplay, RetroMania.Core.Data.MediaType.Describe);
         Region = Regions.FirstOrDefault(r => r.Value == m.Region) ?? Regions[0];
         ScreenScraperUser = m.ScreenScraperUser ?? "";
         ScreenScraperPassword = m.ScreenScraperPassword ?? "";
@@ -600,6 +602,12 @@ public partial class SettingsViewModel : ViewModelBase
     /// <summary>Where game info is looked for: ticked, and dragged into order, best first.</summary>
     public SourceListViewModel InfoSources { get; }
 
+    /// <summary>The kinds shown as a game's main picture: the first ticked one a game has is used.</summary>
+    public SourceListViewModel MainDisplay { get; }
+
+    /// <summary>The kinds of picture shown as thumbnails under the main picture, in the order they are shown.</summary>
+    public SourceListViewModel ThumbDisplay { get; }
+
     partial void OnScreenScraperUserChanged(string value) => RefreshSources();
 
     partial void OnScreenScraperPasswordChanged(string value) => RefreshSources();
@@ -688,6 +696,8 @@ public partial class SettingsViewModel : ViewModelBase
         SaveListAi();
         SaveAssist();
         _services.MetadataSettings = BuildSettings();
+        _services.MainDisplay = MainDisplay.Order;
+        _services.ThumbDisplay = ThumbDisplay.Order;
         // After the source lists, so that turning it on with the AI newly ticked for info sends games for another look.
         _services.AiInfoWebSearch = _pendingWebSearch;
         SaveSteamKey();

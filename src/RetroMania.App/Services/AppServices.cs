@@ -967,6 +967,20 @@ public sealed class AppServices
         }
     }
 
+    /// <summary>The kinds shown as a game's main picture, best first: the first one a game has is used.</summary>
+    public SourceOrder MainDisplay
+    {
+        get => MediaDisplay.ParseMain(Db.GetSetting("display.media.main"));
+        set => Db.SetSetting("display.media.main", value.Text);
+    }
+
+    /// <summary>The kinds of picture shown as thumbnails under a game's main picture, in the order they are shown.</summary>
+    public SourceOrder ThumbDisplay
+    {
+        get => MediaDisplay.ParseThumbs(Db.GetSetting("display.media.thumbs"));
+        set => Db.SetSetting("display.media.thumbs", value.Text);
+    }
+
     /// <summary>Makes the media library folder, with a note on how to lay it out.</summary>
     private void PrepareMediaLibrary()
     {

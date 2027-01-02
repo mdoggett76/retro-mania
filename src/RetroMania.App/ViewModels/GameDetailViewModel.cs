@@ -439,25 +439,32 @@ public sealed partial class GameDetailViewModel : ViewModelBase
     [ObservableProperty]
     public partial string NewTag { get; set; } = "";
 
+    /// <summary>The main picture when it is a kind shown whole (a box, a logo); <see cref="Screenshot"/> is the kind that fills.</summary>
+    [ObservableProperty]
+    public partial Bitmap? MainFit { get; set; }
+
+    /// <summary>The game's other pictures, as a row of small pictures under the main one.</summary>
+    public ObservableCollection<MediaThumb> Thumbs { get; } = [];
+
+    public bool HasThumbs => Thumbs.Count > 0;
+
     public bool HasBoxArt => BoxArt is not null;
     public bool HasScreenshot => Screenshot is not null;
-    public bool HasArt => BoxArt is not null || Screenshot is not null;
-
-    /// <summary>Box art over a dimmed screenshot only when there are both.</summary>
-    public bool ShowBoxOverScreenshot => BoxArt is not null && Screenshot is not null;
-    public bool ShowBoxAlone => BoxArt is not null && Screenshot is null;
+    public bool HasMainFit => MainFit is not null;
+    public bool HasArt => BoxArt is not null || Screenshot is not null || MainFit is not null;
 
     partial void OnBoxArtChanged(Bitmap? value) => ArtChanged();
 
     partial void OnScreenshotChanged(Bitmap? value) => ArtChanged();
 
+    partial void OnMainFitChanged(Bitmap? value) => ArtChanged();
+
     private void ArtChanged()
     {
         OnPropertyChanged(nameof(HasBoxArt));
         OnPropertyChanged(nameof(HasScreenshot));
+        OnPropertyChanged(nameof(HasMainFit));
         OnPropertyChanged(nameof(HasArt));
-        OnPropertyChanged(nameof(ShowBoxOverScreenshot));
-        OnPropertyChanged(nameof(ShowBoxAlone));
     }
 
     /// <summary>Where the description and the pictures came from, so stand-ins can be told from the games databases.</summary>
@@ -488,18 +495,60 @@ public sealed partial class GameDetailViewModel : ViewModelBase
         var media = await Task.Run(() => services.Db.GetMedia(Tile.Game.Id));
         var sources = SourcesLine(Tile.Game.InfoSource, media.Select(m => m.Source));
         Dispatcher.UIThread.Post(() => Sources = sources);
-        var video = media.FirstOrDefault(m => m.Type == MediaType.Video) is { } v ? Path.Combine(services.Paths.DataFolder, v.File) : null;
-        Dispatcher.UIThread.Post(() => VideoPath = video is not null && System.IO.File.Exists(video) ? video : null);
+        // A video whose file has gone (a drive not connected) is passed over for the next kind.
+        var usable = await Task.Run(() => media
+            .Where(m => m.Type != MediaType.Video || System.IO.File.Exists(Path.Combine(services.Paths.DataFolder, m.File)))
+            .ToList());
+        var choice = RetroMania.Core.Metadata.MediaDisplay.Choose(usable, services.MainDisplay, services.ThumbDisplay);
+        _main = choice.Main;
+        // The box art is kept as well, for a theme that shows the box alone.
         var box = media.FirstOrDefault(m => m.Type == MediaType.BoxFront);
-        var shot = media.FirstOrDefault(m => m.Type == MediaType.Snap) ?? media.FirstOrDefault(m => m.Type == MediaType.Title);
         var boxTask = box is null ? Task.FromResult<Bitmap?>(null) : services.Images.LoadAsync(box.File, 360);
-        var shotTask = shot is null ? Task.FromResult<Bitmap?>(null) : services.Images.LoadAsync(shot.File, 780);
-        var (b, s) = (await boxTask, await shotTask);
+        var mainTask = LoadPictureAsync(services, choice.Main);
+        var thumbTasks = choice.Thumbs.Select(m => services.Images.LoadAsync(m.Thumb ?? m.File, 160)).ToList();
+        var (b, picture) = (await boxTask, await mainTask);
+        var small = await Task.WhenAll(thumbTasks);
         Dispatcher.UIThread.Post(() =>
         {
             BoxArt = b;
-            Screenshot = s;
+            ShowMain(services, choice.Main, picture);
+            Thumbs.Clear();
+            for (var i = 0; i < small.Length; i++)
+                if (small[i] is { } image)
+                    Thumbs.Add(new MediaThumb(choice.Thumbs[i], image));
+            OnPropertyChanged(nameof(HasThumbs));
         });
+    }
+
+    /// <summary>The picture or video the game shows until a thumbnail is clicked.</summary>
+    private MediaRecord? _main;
+
+    private static Task<Bitmap?> LoadPictureAsync(AppServices services, MediaRecord? media) =>
+        media is null || media.Type == MediaType.Video ? Task.FromResult<Bitmap?>(null) : services.Images.LoadAsync(media.File, 780);
+
+    /// <summary>Puts a picture or a video in the main picture: a video plays, a screenshot fills it, a box is shown whole.</summary>
+    private void ShowMain(AppServices services, MediaRecord? media, Bitmap? picture)
+    {
+        var fills = media is not null && RetroMania.Core.Metadata.MediaDisplay.Fills(media.Type);
+        VideoPath = media?.Type == MediaType.Video ? Path.Combine(services.Paths.DataFolder, media.File) : null;
+        Screenshot = fills ? picture : null;
+        MainFit = fills ? null : picture;
+    }
+
+    /// <summary>A thumbnail was clicked: it takes the main picture. Clicked again, the usual picture or video comes back.</summary>
+    [RelayCommand]
+    private async Task ShowThumbAsync(MediaThumb thumb)
+    {
+        if (_services is null)
+            return;
+        var show = thumb.IsSelected ? _main : thumb.Media;
+        foreach (var t in Thumbs)
+            t.IsSelected = !thumb.IsSelected && ReferenceEquals(t, thumb);
+        var picture = await LoadPictureAsync(_services, show);
+        // Another thumbnail may have been clicked while this one loaded.
+        var current = Thumbs.FirstOrDefault(t => t.IsSelected)?.Media ?? _main;
+        if (ReferenceEquals(current, show))
+            ShowMain(_services, show, picture);
     }
 
     private void LoadCategories()
@@ -629,3 +678,20 @@ file static class ListExtensions
 
 /// <summary>One version of a game, where the user picks which is on show.</summary>
 public sealed record GameVersionChoice(RetroMania.Core.Data.GameRecord Game, string Label, bool IsActive);
+
+/// <summary>One of a game's pictures, small, in the row under the main picture.</summary>
+public sealed partial class MediaThumb(MediaRecord media, Bitmap image) : ObservableObject
+{
+    public MediaRecord Media { get; } = media;
+
+    public Bitmap Image { get; } = image;
+
+    public string Name { get; } = MediaType.Describe(media.Type);
+
+    public string Tip => IsSelected ? $"{Name}. Click to go back to the usual picture." : $"{Name}. Click to see it in the main picture.";
+
+    /// <summary>True while this picture is the one in the main picture.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Tip))]
+    public partial bool IsSelected { get; set; }
+}

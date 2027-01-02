@@ -7,11 +7,11 @@ using RetroMania.Core.Metadata;
 namespace RetroMania.App.ViewModels;
 
 /// <summary>One source in an order of sources: its tick, and whether it can be used as things are set up.</summary>
-public partial class SourceRow(string kind) : ViewModelBase
+public partial class SourceRow(string kind, string? name = null) : ViewModelBase
 {
     public string Kind { get; } = kind;
 
-    public string Name { get; } = SourceKind.NameOf(kind);
+    public string Name { get; } = name ?? SourceKind.NameOf(kind);
 
     /// <summary>What the user chose. Kept while the source can't be used, so the tick comes back when it can.</summary>
     [ObservableProperty]
@@ -39,13 +39,15 @@ public partial class SourceRow(string kind) : ViewModelBase
     }
 }
 
-/// <summary>The sources for media or for info, as a list the user ticks and drags into order, best first.</summary>
+/// <summary>The sources for media or for info, or the kinds of picture to show, as a list the user ticks and drags into order, best first.</summary>
 public partial class SourceListViewModel : ViewModelBase
 {
-    public SourceListViewModel(SourceOrder order)
+    /// <param name="order">The order to start from.</param>
+    /// <param name="name">What each entry is called; the names of the sources when left out.</param>
+    public SourceListViewModel(SourceOrder order, System.Func<string, string>? name = null)
     {
         foreach (var kind in order.Order)
-            Rows.Add(new SourceRow(kind) { On = order.Uses(kind) });
+            Rows.Add(new SourceRow(kind, name?.Invoke(kind)) { On = order.Uses(kind) });
     }
 
     public ObservableCollection<SourceRow> Rows { get; } = [];

@@ -94,7 +94,6 @@ public partial class FeaturedPane : UserControl
         ShotLayer.IsVisible = !boxOnly;
         Video.IsVisible = !boxOnly;
         SoundLayer.IsVisible = !boxOnly;
-        BoxOverLayer.IsVisible = _picture == "auto";
         BoxAloneLayer.IsVisible = !boxOnly;
         BoxOnly.IsVisible = boxOnly;
     }

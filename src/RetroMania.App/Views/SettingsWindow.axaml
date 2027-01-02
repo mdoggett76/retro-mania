@@ -253,6 +253,19 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <TextBlock Text="What to show, and in what order" FontSize="13" Margin="0,4,0,0" />
+                                <TextBlock Classes="hint" TextWrapping="Wrap"
+                                           Text="A game's main picture is the first ticked kind in the left list that the game has. Its other pictures are shown as small pictures in a row underneath, in the order of the right list; click one to see it in the main picture. Tick the kinds to use, and drag them by the dots (or use the arrows) into order. Videos are never shown as small pictures." />
+                                <Grid ColumnDefinitions="*,16,*">
+                                    <StackPanel Grid.Column="0" Spacing="6">
+                                        <TextBlock Classes="label" Text="MAIN GAME DISPLAY" />
+                                        <v:SourceOrderList DataContext="{Binding MainDisplay}" AutomationProperties.Name="Main game display in order" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Spacing="6">
+                                        <TextBlock Classes="label" Text="THUMBNAILS" />
+                                        <v:SourceOrderList DataContext="{Binding ThumbDisplay}" AutomationProperties.Name="Thumbnails in order" />
+                                    </StackPanel>
+                                </Grid>
                             </StackPanel>
                         </Border>
                         <Border Classes="card">

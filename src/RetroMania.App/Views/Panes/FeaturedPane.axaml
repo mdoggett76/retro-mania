@@ -15,32 +15,56 @@
             BorderThickness="1" CornerRadius="18" Padding="24">
         <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
         <Grid x:Name="Parts" ColumnDefinitions="390,28,*,24,260" DataContext="{Binding Detail}" x:DataType="vm:GameDetailViewModel">
+            <!-- The main picture, with the game's other pictures as a row of small ones under it -->
+            <Grid x:Name="PictureColumn" RowDefinitions="*,Auto">
+            <ScrollViewer Grid.Row="1" x:Name="ThumbsRow" IsVisible="{Binding HasThumbs}" Margin="0,8,0,0" Padding="0,0,0,10"
+                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" AllowAutoHide="False">
+                <ScrollViewer.Styles>
+                    <Style Selector="Button.thumb">
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Background" Value="{DynamicResource InputBrush}" />
+                        <Setter Property="BorderThickness" Value="2" />
+                        <Setter Property="BorderBrush" Value="Transparent" />
+                        <Setter Property="CornerRadius" Value="6" />
+                        <Setter Property="Cursor" Value="Hand" />
+                    </Style>
+                    <Style Selector="Button.thumb:pointerover /template/ ContentPresenter">
+                        <Setter Property="BorderBrush" Value="{DynamicResource TextMutedBrush}" />
+                    </Style>
+                    <Style Selector="Button.thumb.chosen /template/ ContentPresenter">
+                        <Setter Property="BorderBrush" Value="{DynamicResource CyanBrush}" />
+                    </Style>
+                </ScrollViewer.Styles>
+                <ItemsControl x:Name="ThumbsList" ItemsSource="{Binding Thumbs}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal" Spacing="6" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:MediaThumb">
+                            <Button Classes="thumb" Classes.chosen="{Binding IsSelected}" ToolTip.Tip="{Binding Tip}"
+                                    AutomationProperties.Name="{Binding Name}"
+                                    Command="{Binding #ThumbsList.((vm:GameDetailViewModel)DataContext).ShowThumbCommand}" CommandParameter="{Binding}">
+                                <Image Source="{Binding Image}" Height="46" MaxWidth="110" Stretch="Uniform"
+                                       RenderOptions.BitmapInterpolationMode="HighQuality" />
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
             <Border x:Name="PicturePart" CornerRadius="12" Background="{Binding Tile.CoverBackground}" ClipToBounds="True">
                 <Panel>
                     <Image Source="{Binding Tile.PlaceholderWide}" Stretch="UniformToFill" IsVisible="{Binding !HasArt}" />
-                    <!-- Screenshot, dimmed, with the box art in front; or the box art alone -->
-                    <!-- The theme can ask for the screenshot alone or the box art alone: see ApplyOptions -->
+                    <!-- The main picture: a video or a screenshot fills the space, a box or a logo is shown whole -->
+                    <!-- The theme can ask for the box art alone: see ApplyOptions -->
                     <Panel x:Name="ShotLayer">
                     <Image Source="{Binding Screenshot}" Stretch="UniformToFill" IsVisible="{Binding HasScreenshot}"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                     <views:VideoSnap x:Name="Video" Source="{Binding VideoPath}" IsMuted="{Binding VideoMuted}" />
-                    <Border IsVisible="{Binding HasScreenshot}">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
-                                <GradientStop Offset="0" Color="{DynamicResource ScrimE0Color}" />
-                                <GradientStop Offset="0.45" Color="{DynamicResource Scrim80Color}" />
-                                <GradientStop Offset="1" Color="{DynamicResource Scrim10Color}" />
-                            </LinearGradientBrush>
-                        </Border.Background>
-                    </Border>
-                    </Panel>
-                    <Panel x:Name="BoxOverLayer">
-                    <Image Source="{Binding BoxArt}" IsVisible="{Binding ShowBoxOverScreenshot}" Stretch="Uniform"
-                           HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="18,40,18,18" MaxWidth="170"
-                           RenderOptions.BitmapInterpolationMode="HighQuality" />
                     </Panel>
                     <Panel x:Name="BoxAloneLayer">
-                    <Image Source="{Binding BoxArt}" IsVisible="{Binding ShowBoxAlone}" Stretch="Uniform" Margin="18,36,18,18"
+                    <Image Source="{Binding MainFit}" IsVisible="{Binding HasMainFit}" Stretch="Uniform" Margin="18,36,18,18"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                     </Panel>
                     <Image x:Name="BoxOnly" Source="{Binding BoxArt}" IsVisible="False" Stretch="Uniform" Margin="18,36,18,18"
@@ -92,6 +116,7 @@
                     </Border>
                 </Panel>
             </Border>
+            </Grid>
 
             <DockPanel x:Name="DetailsPart" Grid.Column="2">
                 <StackPanel DockPanel.Dock="Top" Spacing="10">
