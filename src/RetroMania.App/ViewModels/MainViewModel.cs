@@ -2349,6 +2349,10 @@ public partial class MainViewModel : ViewModelBase
     [ObservableProperty]
     public partial bool HasContinue { get; set; }
 
+    /// <summary>The box art of the game Continue offers, small, beside its name. Null when it has none.</summary>
+    [ObservableProperty]
+    public partial Avalonia.Media.Imaging.Bitmap? ContinueThumb { get; set; }
+
     /// <summary>Works out again which game Continue offers: at the start, and after each game.</summary>
     private async Task RefreshContinueAsync()
     {
@@ -2367,6 +2371,10 @@ public partial class MainViewModel : ViewModelBase
         ContinueText = label.Length > 34 ? label[..33].TrimEnd() + "…" : label;
         ContinueDetail = _continue?.Detail ?? "";
         HasContinue = _continue is not null;
+        var offered = _continue;
+        var thumb = offered?.Game.BoxThumb is { Length: > 0 } file ? await services.Images.LoadAsync(file) : null;
+        if (ReferenceEquals(offered, _continue))
+            ContinueThumb = thumb;
     }
 
     /// <summary>Starts the game played last, from its newest save state when it has one.</summary>

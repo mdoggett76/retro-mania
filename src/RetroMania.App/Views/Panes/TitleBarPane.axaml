@@ -12,17 +12,28 @@
         <!-- The menu, beside the window's own buttons when the pane is at the top right -->
         <Panel Height="36">
             <StackPanel x:Name="Menu" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"
-                        Spacing="2" Margin="0,0,150,0">
+                        Spacing="6" Margin="0,0,150,0">
                 <!-- Continue where I left off: the game played last, from its newest save -->
-                <Button Classes="topmenu cta" Content="{Binding ContinueText}" Command="{Binding ContinueCommand}"
+                <Button Classes="topmenu cta" Command="{Binding ContinueCommand}"
                         IsVisible="{Binding HasContinue}" ToolTip.Tip="{Binding ContinueDetail}"
-                        AutomationProperties.Name="Continue the game played last" />
-                <!-- Import Games: one screen for each kind of import -->
-                <Button Classes="topmenu cta" AutomationProperties.Name="Import Games">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Text="Import Games" VerticalAlignment="Center" />
-                        <Path Width="8" Height="5" Stretch="Uniform" VerticalAlignment="Center" Data="M0 0L5 6L10 0"
-                              Stroke="{DynamicResource CyanBrush}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" />
+                        AutomationProperties.Name="Continue the game played last">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <Border CornerRadius="3" ClipToBounds="True" Height="20" VerticalAlignment="Center"
+                                IsVisible="{Binding ContinueThumb, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <Image Source="{Binding ContinueThumb}" Height="20" MaxWidth="30" Stretch="Uniform"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        </Border>
+                        <Path Classes="menuicon" Data="M6 4l14 8-14 8z"
+                              IsVisible="{Binding ContinueThumb, Converter={x:Static ObjectConverters.IsNull}}" />
+                        <TextBlock Text="{Binding ContinueText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <!-- Games: one screen for each kind of import -->
+                <Button Classes="topmenu" AutomationProperties.Name="Games" ToolTip.Tip="Add games to your library">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <Path Classes="menuicon" Data="M6 12h4M8 10v4M15 13h.01M18 11h.01M7 6h10a5 5 0 0 1 5 5v3a4 4 0 0 1-7.2 2.4L14 15h-4l-.8 1.4A4 4 0 0 1 2 14v-3a5 5 0 0 1 5-5z" />
+                        <TextBlock Text="Games" VerticalAlignment="Center" />
+                        <Path Classes="menuarrow" Data="M0 0L5 6L10 0" />
                     </StackPanel>
                     <Button.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -38,17 +49,44 @@
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
-                <Button Classes="topmenu" Content="Journeys" Command="{Binding OpenJourneysCommand}"
-                        ToolTip.Tip="Guided tours through games you own, with your progress" />
-                <Button Classes="topmenu" Content="Publishers" Command="{Binding OpenPublishersCommand}"
-                        ToolTip.Tip="Publisher Spotlight: the famous publishers, their best-known games and what they scored at the time" />
-                <Button Classes="topmenu" Content="Smart Fix" Command="{Binding OpenSmartFixCommand}"
-                        ToolTip.Tip="Find problems across your library and fix them in one go" />
-                <Button Classes="topmenu" Content="Summary" Command="{Binding OpenSummaryCommand}"
-                        ToolTip.Tip="What you have played, when and for how long" />
-                <Button Classes="topmenu" Content="Settings" Command="{Binding OpenSettingsCommand}" />
-                <Button Classes="topmenu" Content="Big Screen" Command="{Binding OpenBigScreenCommand}"
-                        ToolTip.Tip="Full-screen view for playing with a controller (F11, or the View button on a pad)" />
+                <Button Classes="topmenu" AutomationProperties.Name="Insights" ToolTip.Tip="Your play history, guided tours and the famous publishers">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <Path Classes="menuicon" Data="M3 21h18M6 21V11M12 21V4M18 21v-7" />
+                        <TextBlock Text="Insights" VerticalAlignment="Center" />
+                        <Path Classes="menuarrow" Data="M0 0L5 6L10 0" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                            <MenuItem Header="Summary" Command="{Binding OpenSummaryCommand}"
+                                      ToolTip.Tip="What you have played, when and for how long" />
+                            <MenuItem Header="Journeys" Command="{Binding OpenJourneysCommand}"
+                                      ToolTip.Tip="Guided tours through games you own, with your progress" />
+                            <MenuItem Header="Publishers" Command="{Binding OpenPublishersCommand}"
+                                      ToolTip.Tip="Publisher Spotlight: the famous publishers, their best-known games and what they scored at the time" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Button Classes="topmenu" AutomationProperties.Name="Tools" ToolTip.Tip="Smart Fix and Settings">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <Path Classes="menuicon" Data="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z" />
+                        <TextBlock Text="Tools" VerticalAlignment="Center" />
+                        <Path Classes="menuarrow" Data="M0 0L5 6L10 0" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                            <MenuItem Header="Smart Fix" Command="{Binding OpenSmartFixCommand}"
+                                      ToolTip.Tip="Find problems across your library and fix them in one go" />
+                            <MenuItem Header="Settings" Command="{Binding OpenSettingsCommand}" />
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+                <Button Classes="topmenu" Command="{Binding OpenBigScreenCommand}" AutomationProperties.Name="Big Screen"
+                        ToolTip.Tip="Full-screen view for playing with a controller (F11, or the View button on a pad)">
+                    <StackPanel Orientation="Horizontal" Spacing="7">
+                        <Path Classes="menuicon" Data="M3 4h18v12H3zM8 20h8M12 16v4" />
+                        <TextBlock Text="Big Screen" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
         </Panel>
         <!-- The page's name and how many games it holds -->
