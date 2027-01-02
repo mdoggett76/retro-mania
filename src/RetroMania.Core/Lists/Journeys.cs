@@ -48,18 +48,6 @@ public static class JourneyPlanner
             "note":{"type":"string"}}}}}}
         """;
 
-    public const string System = """
-        You plan a "journey": a guided tour through games the user owns, for a retro games library.
-        You are given what the user wants and a numbered list of games from their library. Answer with JSON only:
-        - name: a short name for the journey, five words at most, with no quotation marks.
-        - intro: one or two sentences that say what the journey is about.
-        - stops: between 5 and 10 games from the list, fewer only when the list is shorter, in the order to play them
-          so the tour tells a story: usually oldest first, or simplest first. Each stop has "game", the game's number
-          in the list, and "note", one sentence on why it is on the tour and what to look out for.
-        Use only numbers from the list, each at most once. Prefer well-known and well-regarded games, and avoid two
-        versions of the same game. Keep notes to what you are sure of; never invent release dates or people.
-        """;
-
     /// <summary>The numbered list of games the AI chooses from.</summary>
     public static string ListFor(string prompt, IReadOnlyList<GameRecord> games)
     {
@@ -128,7 +116,7 @@ public static class JourneyPlanner
         IProgress<string>? progress, CancellationToken ct)
     {
         progress?.Report("Finding games in your library for the journey…");
-        var rules = await ai.AskAsync(LibraryAsk.System(context), prompt, "library_question", LibraryAsk.Schema, ct);
+        var rules = await ai.AskAsync(LibraryAsk.System(context, DateOnly.FromDateTime(DateTime.Now), "work-journey"), prompt, "library_question", LibraryAsk.Schema, ct);
         var plan = LibraryAsk.Parse(rules, context, prompt);
         // A wide, well-regarded pick to choose from, whatever order or number the question step asked for.
         plan = plan with
@@ -142,7 +130,7 @@ public static class JourneyPlanner
         if (games.Count < FewestStops)
             throw new ListWriterException("Your library doesn't have enough games for that journey. Try a wider idea.");
         progress?.Report($"Choosing the stops from {games.Count} games…");
-        var json = await ai.AskAsync(System, ListFor(prompt, games), "journey", Schema, ct);
+        var json = await ai.AskAsync(context.Prompt(["work-journey", "stops"]), ListFor(prompt, games), "journey", Schema, ct);
         return Parse(json, prompt, games);
     }
 }

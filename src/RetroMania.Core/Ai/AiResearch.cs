@@ -3,6 +3,7 @@ using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
 using Mania.Common.Ai;
+using Mania.Common.Ai.Skills;
 
 namespace RetroMania.Core.Ai;
 
@@ -20,15 +21,8 @@ public static partial class AiResearch
     /// <summary>The engines whose service runs web searches for the model: Claude and OpenAI.</summary>
     public static bool Supports(string? engine) => engine is "claude" or "openai";
 
-    public const string System = """
-        You write the description shown on a game's card in a retro games library. Search the web for the game
-        named, for the machine named. Then write two to four plain sentences describing the game, using only facts
-        stated on pages you found that are clearly about this game: the same title, for this machine or another
-        version of the same game. Do not guess from the title and do not write from memory alone. Write plain
-        text: no links, citations, markdown or source names.
-        Put the description between <description> and </description>. If you find no page clearly about this
-        game, answer with <description></description> and nothing else.
-        """;
+    /// <param name="skill">The Game Details skill to go by, when it is not the one in use.</param>
+    public static string System(AiSkill? skill = null) => (skill ?? Skills.Now(SkillLibrary.GameDetails)).Prompt(now: ["work-research"]);
 
     public static string User(string title, string platform, int? year) =>
         $"Game: {title}\nMachine: {platform}" + (year is { } y ? $"\nYear: {y}" : "");
@@ -55,7 +49,7 @@ public static partial class AiResearch
 }
 
 /// <summary>Claude with its web search tool, which Anthropic runs.</summary>
-public sealed class ClaudeResearch(string? apiKey, string model) : IAiResearch
+public sealed class ClaudeResearch(string? apiKey, string model, AiSkill? skill = null) : IAiResearch
 {
     public async Task<string?> ResearchAsync(string title, string platform, int? year, CancellationToken ct)
     {
@@ -67,7 +61,7 @@ public sealed class ClaudeResearch(string? apiKey, string model) : IAiResearch
             {
                 Model = model,
                 MaxTokens = 4096,
-                System = AiResearch.System,
+                System = AiResearch.System(skill),
                 OutputConfig = new OutputConfig { Effort = Effort.Low },
                 Messages = [new UserMessageParam { Content = AiResearch.User(title, platform, year) }],
                 Tools = [new ToolUnion(new WebSearchTool20250305() { MaxUses = 3 })],
@@ -108,8 +102,8 @@ public sealed class ClaudeResearch(string? apiKey, string model) : IAiResearch
 }
 
 /// <summary>OpenAI with its web search tool, through the Responses API.</summary>
-public sealed class OpenAiResearch(OpenAiChat chat) : IAiResearch
+public sealed class OpenAiResearch(OpenAiChat chat, AiSkill? skill = null) : IAiResearch
 {
     public async Task<string?> ResearchAsync(string title, string platform, int? year, CancellationToken ct) =>
-        AiResearch.Read(await chat.SearchAsync(AiResearch.System, AiResearch.User(title, platform, year), ct).ConfigureAwait(false));
+        AiResearch.Read(await chat.SearchAsync(AiResearch.System(skill), AiResearch.User(title, platform, year), ct).ConfigureAwait(false));
 }

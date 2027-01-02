@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Mania.Common.Ai;
+using Mania.Common.Ai.Skills;
 using RetroMania.Core.Ai;
 using RetroMania.Core.Data;
 using RetroMania.Core.Platforms;
@@ -52,25 +53,9 @@ public static class ListReview
         }
         """;
 
-    public static string System(string prompt) => $"""
-        You are checking a list of games in a person's retro game library. They asked for this list:
-
-        "{prompt}"
-
-        Keyword rules found the games below. Each line is a number, the game's title, its machine and year, its
-        genres, and the start of its description. Some were found for the wrong reason: a word in the description
-        that has another meaning here, or that is said only in passing.
-
-        Reply with "remove": the games that clearly do not belong in a list of what was asked for. For each, give
-        its number and, in "really_about", a few words on what the game is really about; if those words fit what
-        was asked for, the game belongs and must not be removed.
-
-        Most of the games do belong. Keep a game whose title, genres or description show the subject asked for,
-        even when the game is also something else (a pinball table, a card game or a comedy with that theme still
-        has the theme). Keep a game that partly fits, and a game with too little written about it to tell. Remove
-        a game only when you can say what it is about and that is plainly something else. Use what you know of a
-        well-known game as well as what is written. If every game belongs, reply with an empty list.
-        """;
+    /// <param name="skill">The Library Assistant skill to go by, when it is not the one in use.</param>
+    public static string System(string prompt, AiSkill? skill = null) =>
+        (skill ?? Skills.Now(SkillLibrary.LibraryAssistant)).Prompt(new Dictionary<string, string> { ["request"] = prompt }, ["work-check"]);
 
     /// <summary>The list's games not yet looked at, one line each, a game on several machines only once.</summary>
     public static IReadOnlyList<(string Title, string Line)> NotLookedAt(LibraryDatabase db, GameListRules rules)
@@ -99,11 +84,14 @@ public static class ListReview
     /// Has the AI look at the list's games that it hasn't looked at before, and returns the rules with what it found.
     /// A part that fails leaves its games for next time; when every part fails, the reason is thrown.
     /// </summary>
+    /// <param name="skill">The skill to go by, when it is not the one in use.</param>
+    /// <param name="most">The most games to look at.</param>
     public static async Task<ListReviewResult> RunAsync(IAiJson ai, LibraryDatabase db, string prompt, GameListRules rules,
-        IProgress<(int Done, int Total)>? progress, CancellationToken ct)
+        IProgress<(int Done, int Total)>? progress, CancellationToken ct, AiSkill? skill = null, int most = MostGames)
     {
         var all = NotLookedAt(db, rules);
-        var games = all.Take(MostGames).ToList();
+        var games = all.Take(most).ToList();
+        var system = System(prompt, skill);
         if (games.Count == 0)
             return new ListReviewResult(rules, 0, 0, 0, null);
 
@@ -120,7 +108,7 @@ public static class ListReview
             try
             {
                 var user = string.Join('\n', part.Select((g, i) => $"{i + 1}. {g.Line}"));
-                var json = await ai.AskAsync(System(prompt), user, "list_check", Schema, ct).ConfigureAwait(false);
+                var json = await ai.AskAsync(system, user, "list_check", Schema, ct).ConfigureAwait(false);
                 var remove = Parse(json, part.Length);
                 lock (looked)
                 {
@@ -148,7 +136,7 @@ public static class ListReview
         };
         var left = all.Count - looked.Count;
         var problem = failed is not null ? failed.Message
-            : left > 0 ? $"This list is very long: its first {MostGames:N0} games were checked. Check games again to carry on."
+            : left > 0 ? $"This list is very long: its first {most:N0} games were checked. Check games again to carry on."
             : null;
         return new ListReviewResult(result, looked.Count, out_.Count, left, problem);
     }

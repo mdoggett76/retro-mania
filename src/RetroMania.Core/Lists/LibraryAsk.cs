@@ -85,55 +85,8 @@ public static partial class LibraryAsk
 
     public static string System(ListContext context) => System(context, DateOnly.FromDateTime(DateTime.Now));
 
-    public static string System(ListContext context, DateOnly today)
-    {
-        var sb = new StringBuilder();
-        sb.Append("Today is ").Append(today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)).AppendLine(".");
-        sb.AppendLine("""
-            You answer questions about the user's own retro game library. You cannot see the games. You write search
-            rules, and the app runs them against the library and shows the games it finds under your reply.
-            Reply with JSON only, matching the schema. Never name a game in "reply": the app lists the games.
-
-            Extra fields for questions:
-            - reply: one short friendly sentence that introduces the games the rules will find, such as
-              "Here are puzzle games you haven't played yet." For a "how many" question write the
-              sentence so that a number can follow it, such as "Racing games in your library:".
-            - like: when the user wants games like a named game ("something like Turrican"), that game's title,
-              otherwise null. Also write groups that describe that kind of game, in case the named game isn't in the library.
-            - chipset: "aga" or "ocs" only when the question is about Amiga chipsets (AGA, or OCS/ECS); otherwise "any".
-            - sort: how to order the answer. "most_played", "least_played" and "recently_played" for questions about
-              the user's own play; "recently_added" for new arrivals; "newest" and "oldest" by release year;
-              "random" for "pick me something" or "what should I play"; "best_rated" when nothing else fits.
-            - limit: how many games to show, 1 to 60. One game for "pick me a game"; about 12 for an open question.
-            - wants: "count" for "how many" questions, otherwise "games".
-            - follows_on: true when earlier questions are given and the new one continues the last of them: it says
-              "those", "them", "of these", "only the", "and which", "what about", "how many of them", or makes no sense
-              alone. Then write complete rules: the rules you wrote for the last question with the change the new
-              question asks for, keeping its machines, genres, years and played setting unless the new question
-              changes them. false for a new subject, and whenever no earlier questions are given.
-            - played: "not_played" when the user asks for games they haven't played, "played" for ones they have.
-              Never put words such as "played", "unplayed", "favourite", "best" or "fun" in groups: they are not in
-              a game's text. Never name a machine in platforms unless the question names one.
-            - played_from, played_to: when the question is about what the user played during a time ("in December
-              2026", "this month", "last week", "in 2025", "yesterday"), the first and last day of that time as
-              YYYY-MM-DD, worked out from today's date; otherwise null. This is when the user PLAYED, so never
-              write it as year_from or year_to, which are the years games were released.
-            - about: "game_problem" when the user describes trouble running or playing a game, or wants how a game
-              looks, sounds or feels changed: no sound, too fast, slow, stutter, crashes, a black screen, blurry,
-              stretched, "change the filter", "make it sharper", "the controls lag". Then leave the rules empty and
-              set problem_game. For every other question "library".
-            - problem_game: with "game_problem", the game's title when the user names one, otherwise null (as in
-              "a game I played recently"). null for "library".
-            A question about time, mood or quality ("something quick", "a relaxing game") has no rule for it: choose
-            genres that fit, for example arcade, puzzle and sports games for something quick.
-            If the question is not about games in the library, set reply to a sentence saying you can only answer
-            questions about the games in this library, and leave the rules empty.
-
-            The rules themselves work as follows.
-            """);
-        sb.AppendLine(ListPrompt.System(context));
-        return sb.ToString();
-    }
+    /// <param name="work">What the question is for: one the user asked, or the first step of a journey.</param>
+    public static string System(ListContext context, DateOnly today, string work = "work-question") => context.Prompt([work, "question", "rules"], today);
 
     /// <summary>Reads the AI's JSON. Unusable answers throw <see cref="AiChatException"/>.</summary>
     public static AskPlan Parse(string? json, ListContext context) => Parse(json, context, null);
