@@ -58,17 +58,24 @@ sealed class Program
     }
 
     /// <summary>
-    /// Closes this copy and opens the update that has been downloaded. Nothing happens when a window refuses to close,
-    /// as the theme editor may: the update waits for the next start.
+    /// The user wants the downloaded update: closes this copy, updates it and opens it again. Not while a game is played
+    /// or a theme is edited, which would be cut short: it then goes in as soon as that is done.
     /// </summary>
-    public static void RestartToUpdate(Mania.Common.Updates.ProgramUpdates updates)
+    public static async System.Threading.Tasks.Task InstallUpdateAsync(Mania.Common.Updates.ProgramUpdates updates)
     {
         if (Avalonia.Application.Current?.ApplicationLifetime is not Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
             return;
-        void Apply(object? sender, Avalonia.Controls.ApplicationLifetimes.ControlledApplicationLifetimeExitEventArgs e) => updates.ApplyAfterExit();
-        desktop.Exit += Apply;
-        if (!desktop.TryShutdown())
-            desktop.Exit -= Apply;
+        var window = desktop.MainWindow as Views.MainWindow;
+        try
+        {
+            await updates.InstallAsync(() => window?.KeepsOpen is null,
+                () => window?.Say(Mania.Common.Updates.UpdateWords.Waiting(updates.ReadyVersion, window.KeepsOpen ?? "Retro Mania can close")),
+                () => desktop.TryShutdown());
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            System.Diagnostics.Trace.WriteLine($"The update goes in at the next start: {ex.Message}");
+        }
     }
 
     // Avalonia configuration, don't remove; also used by visual designer.

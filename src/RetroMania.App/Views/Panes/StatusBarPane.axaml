@@ -12,8 +12,8 @@
         <DockPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="12">
                 <Button Classes="link" Padding="0" IsVisible="{Binding UpdateVersion, Converter={x:Static ObjectConverters.IsNotNull}}"
-                        Foreground="{DynamicResource CyanBrush}" Command="{Binding RestartToUpdateCommand}">
-                    <TextBlock FontSize="12" Text="{Binding UpdateVersion, StringFormat='Update {0} ready · Restart now'}" />
+                        Foreground="{DynamicResource CyanBrush}" Command="{Binding InstallUpdateCommand}">
+                    <TextBlock FontSize="12" Text="{Binding UpdateVersion, StringFormat='Version {0} is ready: install now'}" />
                 </Button>
                 <!-- Artwork progress: click it for what is being done now and what is left -->
                 <Button x:Name="WorkButton" Classes="link" Padding="0" VerticalAlignment="Center" Cursor="Hand"
