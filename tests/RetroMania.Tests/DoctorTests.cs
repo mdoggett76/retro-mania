@@ -1,4 +1,5 @@
 using Mania.Common.Ai;
+using Mania.Common.Ai.Skills;
 using RetroMania.Core.Ai;
 using RetroMania.Core.Data;
 using RetroMania.Core.Doctor;
@@ -38,6 +39,41 @@ public class DoctorTests
         var ra = new RetroArchAdapter(new RetroArchOptions { InstallFolder = Path.Combine(tmp.Path, "ra"), SaveStateFolder = tmp.Path, WorkFolder = tmp.Path });
         var target = new DoctorTarget(game, PlatformCatalog.Find("dreamcast")!, "RetroArch · Flycast", true, false, "flycast", "Flycast", "Crazy Taxi 2 (USA)", []);
         return new Setup(db, new GameTweaks(db), ra, target);
+    }
+
+    [Fact]
+    public void The_users_additions_go_where_they_belong()
+    {
+        using var tmp = new TempDir();
+        var s = Make(tmp);
+        var shipped = SkillLibrary.Get(AiSetup.Program, SkillLibrary.RetroSupport);
+        SkillAddition Mine(string text, string? onlyFor = null, string? corrects = null) => new(shipped.Id, SkillPartKind.Topic, "", text)
+            { OnlyFor = onlyFor, Corrects = corrects, Seen = corrects is null ? [] : [shipped.Part(corrects).Version] };
+        var skill = shipped with
+        {
+            Additions = [Mine("Always."), Mine("With RetroArch.", "emulator-retroarch"), Mine("With Dolphin.", "emulator-dolphin"),
+                Mine("On Dreamcast.", GameDoctor.MachineChoice("dreamcast")), Mine("On GameCube.", GameDoctor.MachineChoice("gamecube")), Mine("Dolphin put right.", corrects: "dolphin")],
+        };
+        var system = GameDoctor.System(s.Target, skill);
+        Assert.Contains("Always.", system);
+        Assert.Contains("With RetroArch.", system);
+        Assert.Contains("On Dreamcast.", system);
+        Assert.DoesNotContain("With Dolphin.", system);
+        Assert.DoesNotContain("On GameCube.", system);
+
+        var dolphin = s.Target with { IsRetroArch = false, Standalone = EmulatorKind.Dolphin };
+        Assert.Contains("With Dolphin.", GameDoctor.System(dolphin, skill));
+        Assert.Contains("Dolphin put right.", GameDoctor.Facts(dolphin, null, s.Tweaks, new PcFacts(60, 2), [], skill));
+        Assert.DoesNotContain("Dolphin put right.", GameDoctor.Facts(s.Target, s.Ra, s.Tweaks, new PcFacts(60, 2), [], skill));
+        Assert.Equal(shipped.Prompt(), GameDoctor.System(s.Target, shipped));           // nothing added, nothing different
+    }
+
+    [Fact]
+    public void Every_emulator_the_skill_knows_can_be_chosen_for_an_addition()
+    {
+        var choices = SkillLibrary.Get(AiSetup.Program, SkillLibrary.RetroSupport).Choices.Select(c => c.Id).ToList();
+        foreach (var emulator in EmulatorSettings.All)
+            Assert.Contains("emulator-" + emulator.Kind.ToString().ToLowerInvariant(), choices);
     }
 
     private const string Fix = """

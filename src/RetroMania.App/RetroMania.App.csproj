@@ -47,6 +47,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\RetroMania.Core\RetroMania.Core.csproj" />
+    <ProjectReference Include="..\..\common\src\Mania.Common.Ai.Pages\Mania.Common.Ai.Pages.csproj" />
     <ProjectReference Include="..\..\common\src\Mania.Common.Updates\Mania.Common.Updates.csproj" />
   </ItemGroup>
 </Project>

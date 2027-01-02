@@ -10,6 +10,9 @@ namespace RetroMania.Core.Doctor;
 public sealed record EmulatorOptions(
     EmulatorKind Kind, string Name, ConfigFormat Format, Func<string, string, string> Locate, IReadOnlyList<SkillSetting> Settings, string Knowledge)
 {
+    /// <summary>The topic of the Retro Support skill that is about this emulator.</summary>
+    public string SkillPart => Kind.ToString().ToLowerInvariant();
+
     public SkillSetting? Find(string key) => Settings.FirstOrDefault(s => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>What the emulator's files say now for each setting on the list that is written there.</summary>

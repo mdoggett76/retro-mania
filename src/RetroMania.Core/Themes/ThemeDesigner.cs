@@ -8,6 +8,7 @@ using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
 using Mania.Common.Ai;
 using Mania.Common.Ai.Skills;
+using Mania.Common.Suite;
 using RetroMania.Core.Ai;
 
 namespace RetroMania.Core.Themes;
@@ -124,11 +125,11 @@ public static partial class ThemeDesignPrompt
         return doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone());
     }
 
-    private static readonly AiSkill Skill = SkillLibrary.Get(AiSetup.Program, SkillLibrary.ThemeDesigner);
-
     /// <summary>What the AI is told: the Theme Designer skill, with the theme as it is now.</summary>
-    public static string System(Theme theme, bool bigScreen, IReadOnlyList<DesignTurn> earlier)
+    /// <param name="skill">The skill to go by; the one in use, with what the user added to it, when null.</param>
+    public static string System(Theme theme, bool bigScreen, IReadOnlyList<DesignTurn> earlier, AiSkill? skill = null)
     {
+        skill ??= SkillLibrary.Get(AiSetup.Program, SkillLibrary.ThemeDesigner, SharedFolder.Default);
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
         sb.AppendLine().AppendLine(bigScreen ? "BIG SCREEN'S COLOURS AND FONTS NOW:" : "THE THEME NOW:");
@@ -155,7 +156,7 @@ public static partial class ThemeDesignPrompt
             ["now"] = sb.ToString(),
         };
         // There is always a theme open in the editor, so every request is a change to one.
-        return Skill.Prompt(values, ["adjusting", bigScreen ? "big-screen" : "main-window"]);
+        return skill.Prompt(values, ["adjusting", bigScreen ? "big-screen" : "main-window"]);
     }
 
     /// <summary>Reads the AI's JSON reply. Anything missing or odd is taken as "leave it alone".</summary>
@@ -205,6 +206,29 @@ public static partial class ThemeDesignPrompt
         {
             throw new ThemeDesignException("The AI's answer wasn't understood. Try wording it another way.", e);
         }
+    }
+
+    /// <summary>A design in words, for showing what an answer would do without doing it.</summary>
+    public static string InWords(ThemeDesign design)
+    {
+        var lines = new List<string>();
+        void Add(string name, string? value)
+        {
+            if (value is not null)
+                lines.Add($"{name}: {value}");
+        }
+        if (design.Summary.Length > 0)
+            lines.Add(design.Summary);
+        Add("Background", Hex(design.Background));
+        Add("Panel", Hex(design.Panel));
+        Add("Text", Hex(design.Text));
+        Add("Accent", Hex(design.Accent));
+        Add("Second accent", Hex(design.Accent2));
+        Add("Heading font", design.DisplayFont);
+        Add("Text font", design.BodyFont);
+        Add("Arrangement", design.Arrangement);
+        Add("Featured picture", design.FeaturedPicture);
+        return string.Join("\n", lines);
     }
 
     [GeneratedRegex("^#?([0-9A-Fa-f]{6})$")]

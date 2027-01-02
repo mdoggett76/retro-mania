@@ -47,6 +47,7 @@ public partial class SettingsWindow : Window
                 return files.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
             };
         }
+        Skills.Content = new Mania.Common.Ai.Pages.SkillsPage(vm.SkillsHost());
         vm.Themes.Confirm = (title, heading, body, yes) => MessageWindow.AskAsync(this, title, heading, body, yes);
         vm.Themes.AskNewTheme = (themes, preferred) => NewThemeWindow.AskAsync(this, themes, preferred);
         vm.Themes.OpenEditor = (theme, isNew) =>
