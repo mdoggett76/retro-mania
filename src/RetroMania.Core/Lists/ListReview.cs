@@ -24,12 +24,13 @@ public sealed record ListReviewResult(GameListRules Rules, int Looked, int Taken
 /// list stays free of them with no AI needed again. Games added to the library later are not looked at until the
 /// check is run again, which then reads only those.
 /// </summary>
-public static class ListReview
+public static partial class ListReview
 {
     /// <summary>The most games looked at in one check: a longer list has its first ones checked and the rest left.</summary>
     public const int MostGames = 1500;
 
-    private const int PerQuestion = 40;
+    // Few enough that a model's answer, a line for each game, is not cut short.
+    private const int PerQuestion = 20;
 
     public const string Schema = """
         {
@@ -43,9 +44,10 @@ public static class ListReview
                 "additionalProperties": false,
                 "properties": {
                   "number": { "type": "integer" },
-                  "really_about": { "type": "string" }
+                  "really_about": { "type": "string" },
+                  "fits_request": { "type": "boolean", "description": "true when what the game is really about is what was asked for" }
                 },
-                "required": ["number", "really_about"]
+                "required": ["number", "really_about", "fits_request"]
               }
             }
           },
@@ -95,37 +97,50 @@ public static class ListReview
         if (games.Count == 0)
             return new ListReviewResult(rules, 0, 0, 0, null);
 
-        var parts = games.Chunk(PerQuestion).ToList();
         var looked = new List<string>();
         var out_ = new List<string>();
         AiChatException? failed = null;
         var done = 0;
         progress?.Report((0, games.Count));
         using var gate = new SemaphoreSlim(3);
-        await Task.WhenAll(parts.Select(async part =>
+        // A part whose answer was cut short has its remaining games asked about again, in the next round.
+        var waiting = games;
+        for (var round = 0; round < 6 && waiting.Count > 0; round++)
         {
-            await gate.WaitAsync(ct).ConfigureAwait(false);
-            try
+            var again = new List<(string Title, string Line)>();
+            await Task.WhenAll(waiting.Chunk(PerQuestion).Select(async part =>
             {
-                var user = string.Join('\n', part.Select((g, i) => $"{i + 1}. {g.Line}"));
-                var json = await ai.AskAsync(system, user, "list_check", Schema, ct).ConfigureAwait(false);
-                var remove = Parse(json, part.Length);
-                lock (looked)
+                await gate.WaitAsync(ct).ConfigureAwait(false);
+                var covered = 0;
+                try
                 {
-                    looked.AddRange(part.Select(g => g.Title));
-                    out_.AddRange(remove.Select(i => part[i].Title));
+                    // An entry for every game, not only the ones to take out: a model asked only for those skips games it hasn't weighed.
+                    var user = string.Join('\n', part.Select((g, i) => $"{i + 1}. {g.Line}"))
+                        + $"\n\nGo through all {part.Length} games in order and write an entry for each one, in a few words: "
+                        + "fits_request is true for a game that belongs in the list and false for one that does not.";
+                    var json = await ai.AskAsync(system, user, "list_check", Schema, ct).ConfigureAwait(false);
+                    (var remove, covered) = Read(json, part.Length);
+                    lock (looked)
+                    {
+                        looked.AddRange(part.Take(covered).Select(g => g.Title));
+                        out_.AddRange(remove.Select(i => part[i].Title));
+                        // An answer that covered none of its games is not asked again: it would only come back the same.
+                        if (covered > 0)
+                            again.AddRange(part.Skip(covered));
+                    }
                 }
-            }
-            catch (AiChatException e)
-            {
-                failed = e;
-            }
-            finally
-            {
-                gate.Release();
-                progress?.Report((Interlocked.Add(ref done, part.Length), games.Count));
-            }
-        })).ConfigureAwait(false);
+                catch (AiChatException e)
+                {
+                    failed = e;
+                }
+                finally
+                {
+                    gate.Release();
+                    progress?.Report((Interlocked.Add(ref done, covered), games.Count));
+                }
+            })).ConfigureAwait(false);
+            waiting = again;
+        }
 
         if (looked.Count == 0 && failed is not null)
             throw failed;
@@ -136,32 +151,70 @@ public static class ListReview
         };
         var left = all.Count - looked.Count;
         var problem = failed is not null ? failed.Message
-            : left > 0 ? $"This list is very long: its first {most:N0} games were checked. Check games again to carry on."
+            : all.Count > most ? $"This list is very long: its first {most:N0} games were checked. Check games again to carry on."
+            : left > 0 ? $"The AI's answer couldn't be read for {left:N0} of the games. Check games again to look at those."
             : null;
         return new ListReviewResult(result, looked.Count, out_.Count, left, problem);
     }
 
     /// <summary>The places in the question of the games to take out. An answer that makes no sense takes out nothing.</summary>
-    public static IReadOnlyList<int> Parse(string json, int count)
+    public static IReadOnlyList<int> Parse(string json, int count) => Read(json, count).Remove;
+
+    /// <summary>
+    /// The games to take out, and how many of the question's games the answer got through. A whole answer got
+    /// through them all. One cut short (a model stops at its limit of words) is read as far as its last whole
+    /// entry, and got through the games up to that one; one with nothing readable got through none.
+    /// </summary>
+    public static (IReadOnlyList<int> Remove, int Covered) Read(string json, int count)
     {
         try
         {
             using var doc = JsonDocument.Parse(json);
-            if (!doc.RootElement.TryGetProperty("remove", out var remove) || remove.ValueKind != JsonValueKind.Array)
+            return (Places(doc.RootElement, count), count);
+        }
+        catch (JsonException)
+        {
+            // The whole entries of an answer that stops part way through.
+            var entries = WholeEntry().Matches(json).Select(m => m.Value).ToList();
+            try
+            {
+                using var doc = JsonDocument.Parse("{\"remove\":[" + string.Join(',', entries) + "]}");
+                var last = doc.RootElement.GetProperty("remove").EnumerateArray()
+                    .Select(e => e.TryGetProperty("number", out var n) && n.TryGetInt32(out var i) ? i : 0).DefaultIfEmpty(0).Max();
+                var covered = Math.Clamp(last, 0, count);
+                return (Places(doc.RootElement, covered), covered);
+            }
+            catch (JsonException)
+            {
+                return ([], 0);
+            }
+        }
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\{[^{}]*\}")]
+    private static partial System.Text.RegularExpressions.Regex WholeEntry();
+
+    private static IReadOnlyList<int> Places(JsonElement root, int count)
+    {
+        {
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("remove", out var remove) || remove.ValueKind != JsonValueKind.Array)
                 return [];
-            // Each is a number with what the game is about; a bare number is read too.
+            // Each is a number with what the game is about and whether that fits; a bare number is read too.
             static int? Number(JsonElement e) =>
                 e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out var n) ? n
                 : e.ValueKind == JsonValueKind.Object && e.TryGetProperty("number", out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out var m) ? m
                 : null;
-            var places = remove.EnumerateArray().Select(Number).OfType<int>()
+            static bool? Fits(JsonElement e) =>
+                e.ValueKind == JsonValueKind.Object && e.TryGetProperty("fits_request", out var f) && f.ValueKind is JsonValueKind.True or JsonValueKind.False
+                    ? f.GetBoolean() : null;
+            // A small model often writes a line for every game, the ones that belong too: those it marks as fitting stay.
+            var entries = remove.EnumerateArray().Where(e => Fits(e) != true).ToList();
+            var places = entries.Select(Number).OfType<int>()
                 .Select(n => n - 1).Where(i => i >= 0 && i < count).Distinct().ToList();
-            // An AI that would take out nearly everything has misread the question: the rules found these games for a reason.
-            return places.Count > count * 0.9 && count >= 10 ? [] : places;
-        }
-        catch (JsonException)
-        {
-            return [];
+            // An AI that would take out nearly everything without saying of each that it doesn't fit has misread the
+            // question. When it says so of each, it is believed: rules with loose words can find mostly wrong games.
+            var judged = entries.All(e => Fits(e) == false);
+            return !judged && places.Count > count * 0.9 && count >= 10 ? [] : places;
         }
     }
 }

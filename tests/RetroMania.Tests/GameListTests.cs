@@ -77,6 +77,19 @@ public class GameListTests
         Assert.Empty(ListReview.Parse("{\"remove\":[0,6,\"x\"]}", 5));
         Assert.Empty(ListReview.Parse("{\"remove\":[1,2,3,4,5,6,7,8,9,10]}", 10));
         Assert.Equal([1, 3], ListReview.Parse("{\"remove\":[2,4,2]}", 5));
+
+        // A model that writes an entry for every game: the ones it says fit stay, and the rest go, even when that is nearly all.
+        static string Entry(int n, bool fits) => $"{{\"number\":{n},\"really_about\":\"x\",\"fits_request\":{(fits ? "true" : "false")}}}";
+        var every = "{\"remove\":[" + string.Join(',', Enumerable.Range(1, 10).Select(n => Entry(n, n == 4))) + "]}";
+        Assert.Equal([0, 1, 2, 4, 5, 6, 7, 8, 9], ListReview.Parse(every, 10));
+
+        // An answer cut short is read as far as its last whole entry; the games after it were not got through.
+        var cut = "{\"remove\":[" + Entry(1, false) + "," + Entry(2, true) + "," + Entry(3, false) + ",{\"number\":4,\"really_ab";
+        var (remove, covered) = ListReview.Read(cut, 10);
+        Assert.Equal([0, 2], remove);
+        Assert.Equal(3, covered);
+        Assert.Equal(0, ListReview.Read("not json", 5).Covered);
+        Assert.Equal(5, ListReview.Read("{\"remove\":[]}", 5).Covered);
     }
 
     [Fact]
