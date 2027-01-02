@@ -48,7 +48,7 @@ public class DoctorTests
         var s = Make(tmp);
         var shipped = SkillLibrary.Get(AiSetup.Program, SkillLibrary.RetroSupport);
         SkillAddition Mine(string text, string? onlyFor = null, string? corrects = null) => new(shipped.Id, SkillPartKind.Topic, "", text)
-            { OnlyFor = onlyFor, Corrects = corrects, Seen = corrects is null ? [] : [shipped.Part(corrects).Version] };
+        { OnlyFor = onlyFor, Corrects = corrects, Seen = corrects is null ? [] : [shipped.Part(corrects).Version] };
         var skill = shipped with
         {
             Additions = [Mine("Always."), Mine("With RetroArch.", "emulator-retroarch"), Mine("With Dolphin.", "emulator-dolphin"),
