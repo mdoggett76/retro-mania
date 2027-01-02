@@ -507,6 +507,13 @@ public sealed class AppServices
         }
     }
 
+    /// <summary>The engine for game info as a searcher of the web; null when it can't search.</summary>
+    /// <param name="skill">The Game Details skill to go by, when it is not the one in use.</param>
+    internal RetroMania.Core.Ai.IAiResearch? Researcher(Mania.Common.Ai.Skills.AiSkill? skill = null) =>
+        InfoAi == "claude" ? new RetroMania.Core.Ai.ClaudeResearch(ClaudeApiKey, ClaudeModel, skill)
+        : InfoAi == "openai" && Mania.Common.Ai.AiService.Find(InfoAi) is { } openAi ? new RetroMania.Core.Ai.OpenAiResearch(AiChat(openAi), skill)
+        : null;
+
     /// <summary>
     /// The AI helper for look-ups: the engine chosen for info tidies descriptions when the AI is ticked for info,
     /// and the engine chosen for media paints covers when the AI is ticked for media. Null when neither applies.
@@ -518,10 +525,7 @@ public sealed class AppServices
             AiAssistPictures && Mania.Common.Ai.AiService.Find(MediaAi) is { } service
                 ? new LimitedAssist(new RetroMania.Core.Ai.OpenAiAssist(AiChat(service), AiImageModel(service.Id)), this)
                 : null;
-        RetroMania.Core.Ai.IAiResearch? researcher = !AiAssistInfo || !AiInfoWebSearch ? null
-            : InfoAi == "claude" ? new RetroMania.Core.Ai.ClaudeResearch(ClaudeApiKey, ClaudeModel)
-            : InfoAi == "openai" && Mania.Common.Ai.AiService.Find(InfoAi) is { } openAi ? new RetroMania.Core.Ai.OpenAiResearch(AiChat(openAi))
-            : null;
+        var researcher = !AiAssistInfo || !AiInfoWebSearch ? null : Researcher();
         if (researcher is not null)
             researcher = new LimitedResearch(researcher, this);
         return writer is null && painter is null ? null : new RetroMania.Core.Ai.SplitAssist(writer, painter, researcher);

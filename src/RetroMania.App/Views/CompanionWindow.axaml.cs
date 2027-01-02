@@ -302,8 +302,9 @@ public partial class CompanionWindow : Window
             }
             var title = _game.Title;
             var machine = PlatformCatalog.Get(_game.PlatformId).Name;
+            var platform = _game.PlatformId;
             var question = _screenQuestion.Text ?? "";
-            _screenAnswer.Text = await System.Threading.Tasks.Task.Run(() => ScreenHelp.AskAsync(ai, title, machine, question, png, cts.Token), cts.Token)
+            _screenAnswer.Text = await System.Threading.Tasks.Task.Run(() => ScreenHelp.AskAsync(ai, title, machine, question, png, cts.Token, platform), cts.Token)
                 + "\n\nThis is the AI's own reading of the picture and can be wrong.";
         }
         catch (Mania.Common.Ai.AiChatException e)

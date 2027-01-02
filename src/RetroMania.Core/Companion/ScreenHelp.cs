@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Mania.Common.Ai;
+using Mania.Common.Ai.Skills;
 using RetroMania.Core.Ai;
+using RetroMania.Core.Doctor;
 using SkiaSharp;
 
 namespace RetroMania.Core.Companion;
@@ -20,14 +22,11 @@ public static class ScreenHelp
         {"type":"object","properties":{"answer":{"type":"string"}},"required":["answer"],"additionalProperties":false}
         """;
 
-    public static string System(string title, string machine) =>
-        $"""
-        You help someone who is playing the game "{title}" on the {machine}. They show you a picture of their screen and ask a question.
-        Say briefly what the picture shows, then answer the question with practical advice for that moment of the game.
-        Go by what is in the picture. If you do not recognise the place in the game, or the picture does not look like this game, say so plainly and give general advice for this kind of game instead.
-        Never invent cheat codes, passwords or button combinations: give one only if you are sure of it.
-        Answer in plain text of at most 130 words, with no headings or lists.
-        """;
+    /// <param name="platformId">The machine's id, for what the user added for that machine alone.</param>
+    /// <param name="skill">The Game Companion skill to go by, when it is not the one in use.</param>
+    public static string System(string title, string machine, string? platformId = null, AiSkill? skill = null) =>
+        (skill ?? Skills.Now(SkillLibrary.GameCompanion)).Prompt(new Dictionary<string, string> { ["title"] = title, ["machine"] = machine },
+            platformId is null ? [] : [GameDoctor.MachineChoice(platformId)]);
 
     /// <summary>
     /// A picture file as a PNG no bigger than <see cref="LongestSide"/> on its longest side. Null when it
@@ -54,11 +53,12 @@ public static class ScreenHelp
     }
 
     /// <summary>Asks the AI about a picture of the game. Throws <see cref="AiChatException"/> in words for the user.</summary>
-    public static async Task<string> AskAsync(IAiJson ai, string title, string machine, string question, byte[] png, CancellationToken ct)
+    public static async Task<string> AskAsync(IAiJson ai, string title, string machine, string question, byte[] png, CancellationToken ct,
+        string? platformId = null, AiSkill? skill = null)
     {
         AiUsage.Begin(AiUsage.Companion);
         question = string.IsNullOrWhiteSpace(question) ? DefaultQuestion : question.Trim();
-        var json = await ai.AskAsync(System(title, machine), question, png, "screen_help", Schema, ct).ConfigureAwait(false);
+        var json = await ai.AskAsync(System(title, machine, platformId, skill), question, png, "screen_help", Schema, ct).ConfigureAwait(false);
         try
         {
             using var doc = JsonDocument.Parse(json);

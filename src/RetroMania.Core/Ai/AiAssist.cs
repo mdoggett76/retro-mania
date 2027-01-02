@@ -1,7 +1,7 @@
-using System.Text;
+using System.Globalization;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Mania.Common.Ai;
+using Mania.Common.Ai.Skills;
 
 namespace RetroMania.Core.Ai;
 
@@ -30,7 +30,8 @@ public interface IAiAssist
 /// AI help split by what each engine can do: any engine that writes (Claude, Ollama and the rest) tidies
 /// descriptions, and only a service that makes pictures paints covers. Either half may be missing.
 /// </summary>
-public sealed class SplitAssist(IAiJson? writer, IAiAssist? painter, IAiResearch? researcher = null) : IAiAssist
+/// <param name="skill">The Game Details skill to go by, when it is not the one in use.</param>
+public sealed class SplitAssist(IAiJson? writer, IAiAssist? painter, IAiResearch? researcher = null, AiSkill? skill = null) : IAiAssist
 {
     public Task<string?> ResearchAsync(string title, string platform, int? year, CancellationToken ct) =>
         researcher is null ? Task.FromResult<string?>(null) : researcher.ResearchAsync(title, platform, year, ct);
@@ -39,7 +40,7 @@ public sealed class SplitAssist(IAiJson? writer, IAiAssist? painter, IAiResearch
     {
         if (writer is null)
             return null;
-        var json = await writer.AskAsync(OpenAiAssist.TidySystem, OpenAiAssist.TidyUser(title, platform, foundText),
+        var json = await writer.AskAsync(OpenAiAssist.TidySystem(skill), OpenAiAssist.TidyUser(title, platform, foundText),
             "game_description", OpenAiAssist.TidySchema, ct).ConfigureAwait(false);
         return OpenAiAssist.ReadTidy(json);
     }
@@ -66,18 +67,13 @@ public sealed class OpenAiAssist(OpenAiChat chat, string imageModel) : IAiAssist
         {"type":"object","properties":{"description":{"type":"string"}},"required":["description"],"additionalProperties":false}
         """;
 
-    internal const string TidySystem = """
-        You write the description shown on a game's card in a retro games library. You are given a game's name, the
-        machine the user's copy runs on, and text found about the game. Write two to four plain sentences describing
-        the game. Use only facts stated in the text: never add a fact, a date, a name or a claim that is not there.
-        If the text is about a different machine's version, describe the game itself and do not claim details for
-        this machine. If the text is not about this game, answer with an empty description.
-        """;
+    /// <param name="skill">The Game Details skill to go by, when it is not the one in use.</param>
+    public static string TidySystem(AiSkill? skill = null) => (skill ?? Skills.Now(SkillLibrary.GameDetails)).Prompt(now: ["work-tidy"]);
 
     internal static string TidyUser(string title, string platform, string foundText) => $"Game: {title}\nMachine: {platform}\nText found:\n{foundText}";
 
     public async Task<string?> TidyAsync(string title, string platform, string foundText, CancellationToken ct) =>
-        ReadTidy(await chat.AskAsync(TidySystem, TidyUser(title, platform, foundText), "game_description", TidySchema, 0, ct).ConfigureAwait(false));
+        ReadTidy(await chat.AskAsync(TidySystem(), TidyUser(title, platform, foundText), "game_description", TidySchema, 0, ct).ConfigureAwait(false));
 
     /// <summary>The description in the AI's answer; null when there is none worth showing or it can't be read.</summary>
     internal static string? ReadTidy(string? json)
@@ -98,19 +94,14 @@ public sealed class OpenAiAssist(OpenAiChat chat, string imageModel) : IAiAssist
         chat.ImageAsync(imageModel, CoverPrompt(title, platform, year, genre, description), ct);
 
     /// <summary>What the picture model is asked to paint.</summary>
-    public static string CoverPrompt(string title, string platform, int? year, string? genre, string? description)
-    {
-        var sb = new StringBuilder();
-        sb.Append("Front cover box art for the ").Append(platform).Append(" video game \"").Append(title).Append('"');
-        if (year is { } y)
-            sb.Append(" (").Append(y).Append(')');
-        sb.Append(". ");
-        if (!string.IsNullOrWhiteSpace(genre))
-            sb.Append("Genre: ").Append(genre).Append(". ");
-        if (!string.IsNullOrWhiteSpace(description))
-            sb.Append("About the game: ").Append(description.Length > 400 ? description[..400] : description).Append(' ');
-        sb.Append("A painted illustration in the style of game boxes of its era, portrait format, filling the frame. ")
-          .Append("The only text is the game's title. No company logos, ratings badges, barcodes or platform markings.");
-        return sb.ToString();
-    }
+    /// <param name="skill">The Game Details skill to go by, when it is not the one in use.</param>
+    public static string CoverPrompt(string title, string platform, int? year, string? genre, string? description, AiSkill? skill = null) =>
+        (skill ?? Skills.Now(SkillLibrary.GameDetails)).Prompt(new Dictionary<string, string>
+        {
+            ["machine"] = platform,
+            ["title"] = title,
+            ["year"] = year is { } y ? string.Create(CultureInfo.InvariantCulture, $" ({y})") : "",
+            ["genre"] = string.IsNullOrWhiteSpace(genre) ? "" : $"Genre: {genre}.",
+            ["about"] = string.IsNullOrWhiteSpace(description) ? "" : "About the game: " + (description.Length > 400 ? description[..400] : description),
+        }, ["work-cover"]);
 }

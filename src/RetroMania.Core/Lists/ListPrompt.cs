@@ -1,5 +1,7 @@
-using System.Text;
+using System.Globalization;
 using System.Text.Json;
+using Mania.Common.Ai.Skills;
+using RetroMania.Core.Ai;
 using JsonN = System.Text.Json.Nodes;
 
 namespace RetroMania.Core.Lists;
@@ -8,7 +10,19 @@ namespace RetroMania.Core.Lists;
 public sealed record ListPlatform(string Id, string Name, string Maker, int Games);
 
 /// <summary>What the AI is told about the library: the machines in it and the genres its games use.</summary>
-public sealed record ListContext(IReadOnlyList<ListPlatform> Platforms, IReadOnlyList<string> Genres);
+public sealed record ListContext(IReadOnlyList<ListPlatform> Platforms, IReadOnlyList<string> Genres)
+{
+    /// <summary>The Library Assistant skill to go by, when it is not the one in use.</summary>
+    public AiSkill? Skill { get; init; }
+
+    /// <summary>What the AI is told for one piece of work.</summary>
+    internal string Prompt(IReadOnlyCollection<string> now, DateOnly? today = null) => (Skill ?? Skills.Now(SkillLibrary.LibraryAssistant)).Prompt(new Dictionary<string, string>
+    {
+        ["today"] = today?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "",
+        ["machines"] = string.Join('\n', Platforms.Select(p => $"- {p.Id}: {p.Name}, {p.Maker}")),
+        ["genres"] = string.Join(", ", Genres),
+    }, now);
+}
 
 /// <summary>Writes an intelligent list's rules from a prompt.</summary>
 public interface IListWriter
@@ -21,7 +35,7 @@ public interface IListWriter
 /// <summary>Why the AI couldn't write a list: not set up, not running, or a reply that made no sense.</summary>
 public sealed class ListWriterException(string message, Exception? inner = null) : Exception(message, inner);
 
-/// <summary>The instructions and the JSON schema every AI is given, so all of them answer the same way.</summary>
+/// <summary>The instructions, from the Library Assistant skill, and the JSON schema every AI is given, so all of them answer the same way.</summary>
 public static class ListPrompt
 {
     public const string Schema = """
@@ -88,61 +102,7 @@ public static class ListPrompt
         return doc.RootElement.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone());
     }
 
-    public static string System(ListContext context)
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine("""
-            You turn a request for a list of video games into search rules for a retro game library.
-            The rules are checked against each game's title, series, genres and description (plain English, usually a short paragraph).
-            Reply with JSON only, matching the schema.
-
-            How the rules work:
-            - platforms: machine ids to keep. Leave it EMPTY unless the request names machines, makers or kinds of machine
-              (such as "handhelds"); empty means every machine. exclude_platforms: machine ids to leave out.
-              Use only ids from the list below. "Sega Genesis" is the Mega Drive; a maker such as "Nintendo" means all of that maker's machines listed.
-            - groups: every group must match; within a group any one term is enough. Use as FEW groups as possible:
-              one group for each separate idea in the request, and none for ideas that other rules already cover
-              (years, decades, player counts, machines, makers, played or favourites). Never write the same idea twice,
-              for example once as a genre group and again as a text group: put it in one "text" group instead.
-              A plain genre request ("puzzle games") is one group. A series or character ("Mario games") is one "title" group. Terms match whole words and their
-              plural, -er and -ing forms, so "shoot" also finds "shooter" and "shooting", but "car" doesn't find "carrier". Write terms in lower case, one or two words each.
-              field "genre" looks only at genres; "title" at title and series; "text" at title, series, genres and description.
-              Give each idea its own group, with plenty of synonyms and the words a description would use.
-              Example: "racing games where you shoot people" ->
-              [{"field":"text","terms":["racing","racer","driving","car","kart","road","rally","vehicle"],"weak_terms":[]},
-               {"field":"text","terms":["shoot","gun","weapon","combat","missile","guns","machine gun","armed","battle"],"weak_terms":[]}]
-            - weak_terms: in a "text" group about a theme or setting, put here every word that fits the subject but is
-              also common in descriptions of unrelated games, and keep "terms" for words that could hardly mean anything
-              else. A weak term counts on its own only in a game's series or genres; in a title or description two
-              different weak terms are needed. Example: "wild west games" ->
-              [{"field":"text","terms":["wild west","old west","cowboy","gunslinger","gunfighter","saloon","stagecoach","bounty hunter"],
-                "weak_terms":["western","frontier","outlaw","sheriff","bandit","ranch","revolver","desperado"]}]
-              ("western" alone would bring in every game set in Western Europe, and "sheriff" every Robin Hood game.)
-              Leave weak_terms empty for genre and title groups, and when no term is ambiguous.
-            - exclude_terms: words that rule a game out anywhere in its text. Use sparingly.
-            - year_from / year_to: release years, or null. min_players: at least this many players, or null.
-            - min_rating: the lowest review score to keep, out of 100, or null. Requests for quality ("high rated", "best",
-              "top", "acclaimed", "classics", "great") mean min_rating 80; "well rated" or "good" means 70. NEVER write a group
-              for quality or acclaim: descriptions don't say how well a game was reviewed, so such a group finds nothing.
-            - Write no group for a quality a description rarely states in so many words, such as "fast-paced", "fun",
-              "addictive" or "hard". Leave it out and let the genre, the machines and the rating do the work.
-            - favourites_only and played: leave false and "any" unless the request plainly mentions favourites or what
-              the user has or hasn't played.
-            - "90s" means year_from 1990 and year_to 1999. "two player" means min_players 2.
-            - Console generations are machines, not years: "8-bit" means nes, mastersystem, gb, gbc, gamegear, atari7800,
-              c64, zxspectrum, msx, amstradcpc; "16-bit" means snes, megadrive, pce, segacd, neogeo, amiga, atarist;
-              "32-bit" or "64-bit" means psx, saturn, n64, 32x, jaguar, 3do. Put them in platforms and set no years.
-            - name: a short title for the list, 2 to 5 words. summary: one sentence saying what the list holds.
-            Prefer genre groups when a genre from the list below fits; use "text" when the idea is about content, setting or story.
-            """);
-        sb.AppendLine();
-        sb.AppendLine("Machines in the library (id: name, maker):");
-        foreach (var p in context.Platforms)
-            sb.AppendLine($"- {p.Id}: {p.Name}, {p.Maker}");
-        sb.AppendLine();
-        sb.AppendLine("Genres used in the library: " + string.Join(", ", context.Genres));
-        return sb.ToString();
-    }
+    public static string System(ListContext context) => context.Prompt(["work-list", "rules"]);
 
     internal static readonly Dictionary<string, string> Aliases = new(StringComparer.OrdinalIgnoreCase)
     {
