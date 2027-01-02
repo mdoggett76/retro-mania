@@ -9,15 +9,16 @@ namespace RetroMania.Core.Doctor;
 /// </summary>
 public static class MameSettings
 {
-    public static IReadOnlyList<SkillSetting> All { get; } = GameDoctor.Skill.Part("mame-settings").Settings;
+    /// <summary>As they are in the skill at this moment, the user's own among them.</summary>
+    public static IReadOnlyList<SkillSetting> All => In(GameDoctor.SkillNow);
 
-    private static readonly Dictionary<string, SkillSetting> ByKey = All.ToDictionary(s => s.Key, StringComparer.Ordinal);
+    public static IReadOnlyList<SkillSetting> In(AiSkill skill) => skill.Settings("mame-settings");
 
-    public static bool IsAllowed(string key, string value) => ByKey.TryGetValue(key, out var s) && s.Accepts(value);
+    public static bool IsAllowed(string key, string value) => All.Takes(key, value);
 
-    public static SkillSetting? Find(string key) => ByKey.GetValueOrDefault(key);
+    public static bool IsOnOff(this SkillSetting option) => option.Choices is ["0", "1"] or ["1", "0"];
 
     /// <summary>The option as MAME's command line takes it. One that is on or off is "-name" or "-noname", with no value after it.</summary>
     public static IEnumerable<string> Args(this SkillSetting option, string value) =>
-        option.Choices is ["0", "1"] ? [value == "1" ? "-" + option.Key : "-no" + option.Key] : ["-" + option.Key, value];
+        option.IsOnOff() ? [value == "1" ? "-" + option.Key : "-no" + option.Key] : ["-" + option.Key, value];
 }

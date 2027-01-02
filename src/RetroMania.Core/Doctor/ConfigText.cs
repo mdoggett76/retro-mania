@@ -68,6 +68,66 @@ public static class ConfigText
         return string.Join(eol, lines);
     }
 
+    /// <summary>Every value in a file, with the section and name <see cref="Get"/> finds it by. Lists, and values further in, are left out.</summary>
+    public static IReadOnlyList<(string Section, string Name, string Value)> All(string text, ConfigFormat format)
+    {
+        var all = new List<(string Section, string Name, string Value)>();
+        if (format == ConfigFormat.Xml)
+        {
+            void Into(XElement at, string path)
+            {
+                foreach (var same in at.Elements().GroupBy(e => e.Name.ToString()).Where(g => g.Count() == 1))
+                {
+                    var e = same.Single();
+                    if (e.HasElements)
+                        Into(e, path.Length == 0 ? same.Key : path + "/" + same.Key);
+                    else
+                        all.Add((path, same.Key, e.Value));
+                }
+            }
+            Into(Parse(text).Root!, "");
+            return all;
+        }
+        var section = "";
+        foreach (var line in Lines(text))
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length == 0 || trimmed[0] is '#' or ';')
+                continue;
+            string name;
+            if (format == ConfigFormat.Yaml)
+            {
+                var indent = line.Length - line.TrimStart(' ').Length;
+                var colon = trimmed.IndexOf(':', StringComparison.Ordinal);
+                if (indent is not (0 or 2) || colon <= 0 || trimmed[0] == '-')
+                    continue;
+                name = trimmed[..colon];
+                if (indent == 0)
+                    section = "";
+                if (colon == trimmed.Length - 1)
+                {
+                    section = indent == 0 ? name : section;
+                    continue;
+                }
+            }
+            else
+            {
+                if (trimmed[0] == '[')
+                {
+                    section = trimmed.Trim('[', ']');
+                    continue;
+                }
+                var eq = trimmed.IndexOf('=', StringComparison.Ordinal);
+                if (eq <= 0)
+                    continue;
+                name = trimmed[..eq].Trim();
+            }
+            if (Get(text, format, section, name) is { } value && !all.Any(a => a.Section == section && a.Name == name))
+                all.Add((section, name, value));
+        }
+        return all;
+    }
+
     private static XDocument Parse(string text)
     {
         try
@@ -181,7 +241,7 @@ public static class ConfigText
         {
             // A comment after a TOML value stays where it was.
             if (format == ConfigFormat.Toml && Regex.Match(lines[at], @"^(\s*[^=]+=\s*)(""[^""]*""|[^#\s]*)(.*)$") is { Success: true } m)
-                fresh = m.Groups[1].Value + Written(format, value) + m.Groups[3].Value;
+                fresh = m.Groups[1].Value + (m.Groups[2].Value.StartsWith('"') ? "\"" + value + "\"" : Written(format, value)) + m.Groups[3].Value;
             lines[at] = fresh;
             return;
         }

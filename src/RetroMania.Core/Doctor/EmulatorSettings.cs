@@ -13,6 +13,9 @@ public sealed record EmulatorOptions(
     /// <summary>The topic of the Retro Support skill that is about this emulator.</summary>
     public string SkillPart => Kind.ToString().ToLowerInvariant();
 
+    /// <summary>The emulator's settings files that the assistant may change.</summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
+
     public SkillSetting? Find(string key) => Settings.FirstOrDefault(s => s.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>What the emulator's files say now for each setting on the list that is written there.</summary>
@@ -114,26 +117,32 @@ public static class EmulatorSettings
     private static string Vita3KFile(string install, string file) =>
         Directory.Exists(Path.Combine(install, "portable")) ? Path.Combine(install, "portable", file) : Path.Combine(install, file);
 
-    public static IReadOnlyList<EmulatorOptions> All { get; } =
+    /// <summary>Every one of these emulators, with the settings as they are in the skill at this moment.</summary>
+    public static IReadOnlyList<EmulatorOptions> All => In(GameDoctor.SkillNow);
+
+    /// <summary>The same by a skill that is not the one in use, such as one the user is trying.</summary>
+    public static IReadOnlyList<EmulatorOptions> In(AiSkill skill) =>
     [
-        From("dolphin", EmulatorKind.Dolphin, ConfigFormat.Ini, DolphinFile),
-        From("pcsx2", EmulatorKind.Pcsx2, ConfigFormat.Ini, Pcsx2File),
-        From("rpcs3", EmulatorKind.Rpcs3, ConfigFormat.Yaml, Rpcs3File),
-        From("xenia", EmulatorKind.Xenia, ConfigFormat.Toml, XeniaFile),
-        From("xemu", EmulatorKind.Xemu, ConfigFormat.Toml, XemuFile),
-        From("cemu", EmulatorKind.Cemu, ConfigFormat.Xml, CemuFile),
-        From("azahar", EmulatorKind.Azahar, ConfigFormat.QtIni, AzaharFile),
-        From("vita3k", EmulatorKind.Vita3K, ConfigFormat.Yaml, Vita3KFile),
+        From(skill, "dolphin", EmulatorKind.Dolphin, ConfigFormat.Ini, DolphinFile),
+        From(skill, "pcsx2", EmulatorKind.Pcsx2, ConfigFormat.Ini, Pcsx2File),
+        From(skill, "rpcs3", EmulatorKind.Rpcs3, ConfigFormat.Yaml, Rpcs3File),
+        From(skill, "xenia", EmulatorKind.Xenia, ConfigFormat.Toml, XeniaFile),
+        From(skill, "xemu", EmulatorKind.Xemu, ConfigFormat.Toml, XemuFile),
+        From(skill, "cemu", EmulatorKind.Cemu, ConfigFormat.Xml, CemuFile),
+        From(skill, "azahar", EmulatorKind.Azahar, ConfigFormat.QtIni, AzaharFile),
+        From(skill, "vita3k", EmulatorKind.Vita3K, ConfigFormat.Yaml, Vita3KFile),
     ];
 
     /// <summary>An emulator as the Retro Support skill has it: a topic with what the AI should know, and an action with the settings.</summary>
-    private static EmulatorOptions From(string id, EmulatorKind kind, ConfigFormat format, Func<string, string, string> locate)
+    private static EmulatorOptions From(AiSkill skill, string id, EmulatorKind kind, ConfigFormat format, Func<string, string, string> locate)
     {
-        var topic = GameDoctor.Skill.Part(id);
-        return new(kind, topic.Title, format, locate, GameDoctor.Skill.Part(id + "-settings").Settings, topic.Text);
+        var (topic, part) = (skill.Part(id), id + "-settings");
+        // A setting of the user's is only ever in one of the files the shipped ones are in.
+        string[] files = [.. skill.Part(part).Settings.Select(s => s.File).Distinct(StringComparer.Ordinal)];
+        return new(kind, topic.Title, format, locate, [.. skill.Settings(part).Where(s => files.Contains(s.File, StringComparer.Ordinal))], topic.Text) { Files = files };
     }
 
-    public static EmulatorOptions? For(EmulatorKind kind) => All.FirstOrDefault(o => o.Kind == kind);
+    public static EmulatorOptions? For(EmulatorKind kind, AiSkill? skill = null) => (skill is null ? All : In(skill)).FirstOrDefault(o => o.Kind == kind);
 
     /// <summary>Fixes for every game on a machine that one of these emulators runs.</summary>
     public static string MachineKey(string platformId) => "tweaks.emu.platform." + platformId;
@@ -143,6 +152,9 @@ public static class EmulatorSettings
 
     /// <summary>What an emulator's file said for each setting before a fix first changed it.</summary>
     public static string BaseKey(EmulatorKind kind) => "tweaks.emu.base." + kind;
+
+    /// <summary>Where each of those settings is, so that one the user has since taken off the list can still be put back.</summary>
+    public static string PlaceKey(EmulatorKind kind) => "tweaks.emu.place." + kind;
 
     /// <summary>The settings in force for a game: its machine's, then its own. Only allowed ones.</summary>
     public static IReadOnlyDictionary<string, string> Values(GameTweaks tweaks, EmulatorOptions options, GameRecord game)
@@ -167,12 +179,16 @@ public static class EmulatorSettings
     public static void ApplyForLaunch(LibraryDatabase db, GameTweaks tweaks, EmulatorOptions options, string installFolder, GameRecord game)
     {
         var wanted = Values(tweaks, options, game);
-        var before = ReadBase(db, options.Kind);
+        var before = ReadMap(db, BaseKey(options.Kind));
         if (wanted.Count == 0 && before.Count == 0)
             return;
         var texts = new Dictionary<string, (string Was, string Now)>(StringComparer.OrdinalIgnoreCase);
         var changedBase = false;
-        foreach (var s in options.Settings)
+        // A setting no longer on the list, because the user deleted it or switched it off, is wanted by no fix: it gets its old value back.
+        var places = ReadMap(db, PlaceKey(options.Kind));
+        var gone = before.Keys.Where(k => options.Find(k) is null).Select(k => places.GetValueOrDefault(k)?.Split('|') is [var file, var section] ? new SkillSetting(k, "", null, file, section) : null)
+            .OfType<SkillSetting>().ToList();
+        foreach (var s in options.Settings.Concat(gone))
         {
             var path = options.Locate(installFolder, s.File);
             if (!texts.TryGetValue(path, out var text))
@@ -186,6 +202,7 @@ public static class EmulatorSettings
                 if (!before.ContainsKey(s.Key))
                 {
                     before[s.Key] = now;
+                    places[s.Key] = s.File + "|" + s.Section;
                     changedBase = true;
                 }
                 if (now != want)
@@ -206,14 +223,18 @@ public static class EmulatorSettings
             File.WriteAllText(path, text.Now, new System.Text.UTF8Encoding(false));
         }
         if (changedBase)
+        {
             db.SetSetting(BaseKey(options.Kind), before.Count == 0 ? null : JsonSerializer.Serialize(before));
+            places = places.Where(p => before.ContainsKey(p.Key)).ToDictionary(StringComparer.Ordinal);
+            db.SetSetting(PlaceKey(options.Kind), places.Count == 0 ? null : JsonSerializer.Serialize(places));
+        }
     }
 
-    private static Dictionary<string, string?> ReadBase(LibraryDatabase db, EmulatorKind kind)
+    private static Dictionary<string, string?> ReadMap(LibraryDatabase db, string key)
     {
         try
         {
-            return db.GetSetting(BaseKey(kind)) is { Length: > 0 } json
+            return db.GetSetting(key) is { Length: > 0 } json
                 ? JsonSerializer.Deserialize<Dictionary<string, string?>>(json) ?? []
                 : [];
         }

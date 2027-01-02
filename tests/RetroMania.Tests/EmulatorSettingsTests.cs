@@ -1,3 +1,5 @@
+using Mania.Common.Ai.Skills;
+using RetroMania.Core.Ai;
 using RetroMania.Core.Data;
 using RetroMania.Core.Doctor;
 using RetroMania.Core.Platforms;
@@ -205,5 +207,78 @@ public class EmulatorSettingsTests
         var s = Vita(tmp);
         var all = s.Target with { AllGames = true };
         Assert.Contains("every PlayStation Vita game, not this one", GameDoctor.Facts(all, null, s.Tweaks, new PcFacts(60, 2), []));
+    }
+
+    [Fact]
+    public void Every_value_in_a_settings_file_is_found_with_its_place()
+    {
+        static string All(ConfigFormat format, string text) => string.Join(" ", ConfigText.All(text, format).Select(s => $"{s.Section}|{s.Name}={s.Value}"));
+        Assert.Equal("Core|CPUThread=True GFX|MSAA=1", All(ConfigFormat.Ini, "[Core]\r\nCPUThread = True\r\n; note\r\n[GFX]\r\nMSAA = 1\r\nMSAA = 2\r\n"));
+        Assert.Equal("GPU|vsync=true GPU|name=a b", All(ConfigFormat.Toml, "[GPU]\nvsync = true # a note\nname = \"a b\"\n"));
+        Assert.Equal("Renderer|factor=2 Renderer|factor\\default=false", All(ConfigFormat.QtIni, "[Renderer]\nfactor=2\nfactor\\default=false\nvsync=1\nvsync\\default=true\n").Replace(" Renderer|vsync\\default=true", ""));
+        Assert.Equal("|top=1 Video|Scale=100 Video|After=1 |end=x", All(ConfigFormat.Yaml, "top: 1\nlist:\n  - a\nVideo:\n  Scale: 100\n  Vulkan:\n    Deep: 1\n  After: 1\nend: x\n"));
+        Assert.Equal("|check=1 Graphic|VSync=0 Graphic/Overlay|Position=2", All(ConfigFormat.Xml, "<content><check>1</check><Graphic><VSync>0</VSync><Overlay><Position>2</Position></Overlay></Graphic><P><E>a</E><E>b</E></P></content>"));
+        // A value that was in quotes stays in quotes.
+        Assert.Equal("[GPU]\nmode = \"2\" # a note\n", ConfigText.Set("[GPU]\nmode = \"1\" # a note\n", ConfigFormat.Toml, "GPU", "mode", "2"));
+    }
+
+    [Fact]
+    public void A_setting_the_user_added_is_used_in_a_fix_and_put_back_when_the_user_deletes_it()
+    {
+        using var tmp = new TempDir();
+        var s = Vita(tmp);
+        File.AppendAllText(s.Config, "boot-apps-full-screen: false\n");
+        var found = SettingFinder.In(EmulatorSettings.For(EmulatorKind.Vita3K)!, s.Install);
+        Assert.Contains(new EmulatorSetting("boot-apps-full-screen", "false", "config.yml"), found);
+
+        var setting = new SkillSetting("boot-apps-full-screen", "", null, "config.yml") { Choices = ["true", "false"] };
+        Assert.Null(SettingFinder.Problem(setting, found, "Vita3K"));
+        Assert.NotNull(SettingFinder.Problem(setting with { Key = "made-up" }, found, "Vita3K"));
+        Assert.NotNull(SettingFinder.Problem(setting with { Choices = ["1", "0"] }, found, "Vita3K"));
+
+        var shipped = SkillLibrary.Get(AiSetup.Program, SkillLibrary.RetroSupport);
+        SkillAddition Mine(SkillSetting one) => new(shipped.Id, SkillPartKind.Action, one.Key, "fills the screen at once") { SettingOf = "vita3k-settings", Setting = one };
+        var skill = shipped with { Additions = [Mine(setting), Mine(new SkillSetting("elsewhere", "", null, "other.yml") { Choices = ["a", "b"] })] };
+        Assert.Contains("- boot-apps-full-screen: fills the screen at once; true, false; now false", GameDoctor.Facts(s.Target, null, s.Tweaks, new PcFacts(60, 2), [], skill));
+        var options = EmulatorSettings.For(EmulatorKind.Vita3K, skill)!;
+        Assert.Null(options.Find("elsewhere"));                                         // not one of the emulator's own files
+
+        const string answer = """{"reply":"Try this.","emulator":[{"key":"boot-apps-full-screen","value":"True"}]}""";
+        Assert.Empty(GameDoctor.Parse(answer, s.Target, null, s.Tweaks, shipped).Changes);
+        var change = Assert.Single(GameDoctor.Parse(answer, s.Target, null, s.Tweaks, skill).Changes);
+        Assert.Equal(("emu", "boot-apps-full-screen", "true"), (change.Kind, change.Key, change.Value));
+
+        var was = File.ReadAllText(s.Config);
+        s.Tweaks.Write(EmulatorSettings.GameKey(s.One.Id), new Dictionary<string, string> { ["boot-apps-full-screen"] = "true" });
+        EmulatorSettings.ApplyForLaunch(s.Db, s.Tweaks, options, s.Install, s.One);
+        Assert.Contains("boot-apps-full-screen: true", File.ReadAllText(s.Config));
+        // Deleted: nothing says any more what the setting is, but the file gets back what it said.
+        EmulatorSettings.ApplyForLaunch(s.Db, s.Tweaks, EmulatorSettings.For(EmulatorKind.Vita3K, shipped)!, s.Install, s.One);
+        Assert.Equal(was, File.ReadAllText(s.Config));
+        Assert.Null(s.Db.GetSetting(EmulatorSettings.BaseKey(EmulatorKind.Vita3K)));
+        Assert.Null(s.Db.GetSetting(EmulatorSettings.PlaceKey(EmulatorKind.Vita3K)));
+    }
+
+    [Fact]
+    public void A_mame_option_is_given_as_mame_wants_it_however_on_and_off_are_listed()
+    {
+        foreach (var choices in new[] { new[] { "0", "1" }, ["1", "0"] })
+        {
+            var option = new SkillSetting("autosave", "") { Choices = choices };
+            Assert.Equal(["-autosave"], option.Args("1"));
+            Assert.Equal(["-noautosave"], option.Args("0"));
+        }
+        Assert.Equal(["-frameskip", "1"], new SkillSetting("frameskip", "") { Least = 0, Most = 1 }.Args("1"));
+    }
+
+    [Fact]
+    public void Retroarch_settings_are_read_from_its_own_file()
+    {
+        using var tmp = new TempDir();
+        tmp.Write("ra/retroarch.cfg", "# note\naudio_max_timing_skew = \"0.05\"\nsystem_directory = \"C:\\x\"\n");
+        var ra = new RetroMania.Core.Emulators.RetroArchAdapter(new RetroMania.Core.Emulators.RetroArchOptions { InstallFolder = Path.Combine(tmp.Path, "ra"), SaveStateFolder = tmp.Path, WorkFolder = tmp.Path });
+        var found = SettingFinder.InRetroArch(ra);
+        Assert.Equal(["audio_max_timing_skew", "system_directory"], found.Select(s => s.Key));
+        Assert.Equal("audio_max_timing_skew", Assert.Single(found, s => SettingRules.CanBeAdded(s.Key, s.Section, s.Now)).Key);
     }
 }
