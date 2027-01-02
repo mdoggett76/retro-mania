@@ -90,6 +90,15 @@ public class GameListTests
         Assert.Equal(3, covered);
         Assert.Equal(0, ListReview.Read("not json", 5).Covered);
         Assert.Equal(5, ListReview.Read("{\"remove\":[]}", 5).Covered);
+
+        // What the AI reads of a long description: its start and, when the word that found the game comes later, the passage around it.
+        var story = string.Join(' ', Enumerable.Repeat("A general threatens the world.", 12)) + " You must fly an Apache on a series of missions. " + new string('z', 300);
+        var excerpt = ListReview.Excerpt(story, ["helicopter", "fly"]);
+        Assert.StartsWith("A general threatens the world.", excerpt);
+        Assert.Contains("fly an Apache", excerpt);
+        Assert.True(excerpt.Length < 500);
+        Assert.Equal("short", ListReview.Excerpt("short", ["fly"]));
+        Assert.DoesNotContain("zzz", ListReview.Excerpt(story, ["butterfly"]));
     }
 
     [Fact]

@@ -63,6 +63,9 @@ public static partial class ListReview
     public static IReadOnlyList<(string Title, string Line)> NotLookedAt(LibraryDatabase db, GameListRules rules)
     {
         var seen = rules.Checked.ToHashSet(StringComparer.Ordinal);
+        // The rules' own words, the surest first: where one stands in a description is where the game's subject is said.
+        var words = rules.Groups.SelectMany(g => g.Terms).Concat(rules.Groups.SelectMany(g => g.WeakTerms))
+            .Where(t => t.Length > 2).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         return db.QueryGames(new GameQuery(Rules: rules, Limit: 200_000))
             .Where(g => !seen.Contains(g.Title))
             .GroupBy(g => g.Title, StringComparer.Ordinal)
@@ -76,10 +79,43 @@ public static partial class ListReview
                     line.Append(CultureInfo.InvariantCulture, $" [{g.Genre}]");
                 var text = string.Join(' ', (g.Description ?? "").Split([' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries));
                 if (text.Length > 0)
-                    line.Append(": ").Append(text.Length > 240 ? text[..240] + "…" : text);
+                    line.Append(": ").Append(Excerpt(text, words));
                 return (g.Title, line.ToString());
             })
             .ToList();
+    }
+
+    /// <summary>
+    /// What the AI reads of a description: its start, and, when the word that found the game comes later than
+    /// that, the passage around the word too. (Desert Strike's description opens with its story and only says
+    /// that you fly an Apache further down.)
+    /// </summary>
+    public static string Excerpt(string text, IReadOnlyList<string> words)
+    {
+        const int start = 240, around = 110;
+        if (text.Length <= start)
+            return text;
+        var head = text[..start];
+        var at = words
+            .Select(w => (Word: w, At: WordAt(text, w)))
+            .Where(x => x.At >= 0)
+            .Select(x => x.At)
+            .DefaultIfEmpty(-1)
+            .First();
+        if (at < start)
+            return head + "…";
+        var from = Math.Max(start, at - around);
+        var to = Math.Min(text.Length, at + around);
+        return head + "… " + (from > start ? "…" : "") + text[from..to] + (to < text.Length ? "…" : "");
+    }
+
+    /// <summary>Where a word begins in a text as a word of its own (or the start of one), or -1.</summary>
+    private static int WordAt(string text, string word)
+    {
+        for (var at = text.IndexOf(word, StringComparison.OrdinalIgnoreCase); at >= 0; at = text.IndexOf(word, at + 1, StringComparison.OrdinalIgnoreCase))
+            if (at == 0 || !char.IsLetterOrDigit(text[at - 1]))
+                return at;
+        return -1;
     }
 
     /// <summary>
