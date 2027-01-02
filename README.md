@@ -600,6 +600,12 @@ Version 3.9.1:
 - AI Engine: when Ollama is the engine for one of the jobs, Retro Mania starts it as it opens, and starts it again if something stops it.
 - Updates: once you choose to download and install an update, Retro Mania closes, puts it in and opens again by itself.
 
+Version 3.9.2:
+
+- Game info: the main picture is now one picture or video, the first kind in your order that the game has, and the game's other pictures sit in a row of thumbnails under it, with a scroll bar when they don't fit. Click a thumbnail to see it in the main picture; click it again to go back.
+- Settings, What to fetch: two new lists to tick and drag into order, Main game display and Thumbnails (pictures only). Big Screen follows the main display order.
+- The menu at the top right is now buttons with icons: Continue (with the game's box art), Games (the import menu), Insights (Summary, Journeys, Publishers), Tools (Smart Fix, Settings) and Big Screen.
+
 ## Build and run
 
 Requires the .NET 10 SDK (pinned in `global.json`) and, optionally, Visual Studio 2026 Community.
