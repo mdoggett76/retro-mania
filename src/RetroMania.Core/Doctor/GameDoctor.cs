@@ -495,7 +495,7 @@ public static partial class GameDoctor
                             steps.Add($"In MAME's own settings, set {key} to {raw}.");
                         continue;
                     }
-                    var now = inForce.GetValueOrDefault(key, setting.Default);
+                    var now = inForce.TryGetValue(key, out var set) ? set : setting.Default;
                     if (now == value || changes.Any(c => c.Kind == "mame" && c.Key == key))
                         continue;
                     var semi = setting.Meaning.IndexOfAny([';', ':']);
